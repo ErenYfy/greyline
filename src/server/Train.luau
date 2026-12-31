@@ -4,8 +4,9 @@
 -- noise. RaidFlow lets those on board out.
 --
 -- How it looks comes with the map: a model tagged ArmyTrain, as it stands at its
--- stop. Its invisible blocks are in a folder called Solid. It waits in ReplicatedStorage, and
--- each client moves its own copy (client/Train); only the blocks come from here.
+-- stop. Its invisible blocks are in a folder called Solid. It waits in
+-- ReplicatedStorage, and each client moves its own copy (client/Train); only the
+-- blocks come from here. Without the model there is no train (RaidFlow).
 -- The Extract part tells them when it stops (`Comes`) and when it goes (`Leaves`),
 -- each only once everybody can hear it anyway, so a cheat doesn't know it earlier.
 local CollectionService = game:GetService("CollectionService")

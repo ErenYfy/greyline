@@ -1,11 +1,13 @@
 --!strict
 -- Shows the army train (server/Train, Raid/Train): it comes out of the mist,
 -- brakes, stands with its engine running and drives off again. Each client moves
--- its own copy of the model the map brings, tagged ArmyTrain. Its pieces:
--- `wheel_*` turn around their own Z, `lamps_front` is what shines ahead when it
--- comes, `lamps_back` when it leaves, `lamp_inside` burns as long as it stands,
--- and `door_*` slide shut by their attribute `Shut` (a Vector3) before it goes.
--- Without a model there are only its sounds.
+-- its own copy of the model the map brings, tagged ArmyTrain. That holds one model
+-- for each piece, with its pivot where it turns or slides:
+--   wheel_*      turn around their Z, `Radius` studs
+--   door_*       stand open, and are shut `Shut` studs along X
+--   steps_*      are down, and folded up by `Fold` degrees around X
+--   steprail_*   are gone while the steps are up
+--   lamps_front, lamps_back, lamp_inside   burn when it comes, leaves, stands
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,17 +21,26 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local Train = {}
 
-local RADIUS = 1.45 -- studs, of a wheel
 local HORN = 1800 -- studs, so the whole town hears it
 local NEAR = 420
 local FROM = 700 -- studs down the line, where its horn is heard first
 local SQUEAL = 7 -- seconds before it stands
-local SHUTS = 2.4 -- seconds before it goes that the doors start to close
-local SLIDE = 1.8 -- seconds that takes
 local SHAKES = 45 -- studs within which the ground shakes
 local FULL = 32 -- studs per second at which it is loudest
 
-type Bit = { part: BasePart, at: CFrame, wheel: boolean, shut: Vector3? }
+-- One part of a piece: where the piece's pivot is on the train, and the part from there.
+type Bit = {
+	part: BasePart,
+	piece: string,
+	pivot: CFrame,
+	at: CFrame,
+	radius: number?,
+	shut: number?,
+	fold: number?,
+	rail: boolean,
+	glass: boolean, -- glows while its lamp burns
+	clear: number,
+}
 type Show = {
 	zone: BasePart,
 	stands: number,
@@ -59,6 +70,26 @@ local function loop(name: string, parent: Instance, range: number): Sound?
 	return sound
 end
 
+local function number(from: Instance, name: string): number?
+	local value = from:GetAttribute(name)
+	return if type(value) == "number" then value else nil
+end
+
+local function lamps(show: Show, name: string, on: boolean)
+	for _, bit in show.bits do
+		if bit.piece == name then
+			if bit.glass then
+				bit.part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			end
+			for _, light in bit.part:GetChildren() do
+				if light:IsA("Light") then
+					light.Enabled = on
+				end
+			end
+		end
+	end
+end
+
 local function build(zone: BasePart, stands: number): Show
 	local folder = Instance.new("Folder")
 	folder.Name = "ArmyTrainShown"
@@ -79,17 +110,25 @@ local function build(zone: BasePart, stands: number): Show
 			copy.Anchored = true
 			copy.CanCollide, copy.CanQuery, copy.CanTouch = false, false, false
 			copy.Parent = folder
-			local shut = piece:GetAttribute("Shut")
+			local whole = piece.Parent
+			local group: PVInstance = if whole and whole ~= model and whole:IsA("Model") then whole else piece
+			local pivot = group:GetPivot()
 			table.insert(bits, {
 				part = copy,
-				at = zone.CFrame:ToObjectSpace(piece.CFrame),
-				wheel = string.find(piece.Name, "^wheel") ~= nil,
-				shut = if typeof(shut) == "Vector3" then shut else nil,
+				piece = group.Name,
+				pivot = zone.CFrame:ToObjectSpace(pivot),
+				at = pivot:ToObjectSpace(piece.CFrame),
+				radius = number(group, "Radius"),
+				shut = number(group, "Shut"),
+				fold = number(group, "Fold"),
+				rail = group:GetAttribute("Hide") == true,
+				glass = piece.Material == Enum.Material.Neon,
+				clear = piece.Transparency,
 			})
 		end
 	end
 	folder.Parent = workspace
-	return {
+	local show: Show = {
 		zone = zone,
 		stands = stands,
 		bits = bits,
@@ -100,33 +139,28 @@ local function build(zone: BasePart, stands: number): Show
 		done = {},
 		shaken = 0,
 	}
-end
-
-local function lamps(show: Show, name: string, on: boolean)
-	for _, bit in show.bits do
-		if string.find(bit.part.Name, name, 1, true) == 1 then
-			bit.part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			for _, light in bit.part:GetChildren() do
-				if light:IsA("Light") then
-					light.Enabled = on
-				end
-			end
-		end
+	for _, name in { "lamps_front", "lamps_back", "lamp_inside" } do
+		lamps(show, name, false)
 	end
+	return show
 end
 
-local function place(show: Show, away: number, shut: number)
+local function place(show: Show, away: number, shut: number, fold: number)
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	local at = show.zone.CFrame * CFrame.new(-away, 0, 0)
 	for _, bit in show.bits do
-		local to = bit.at
-		if bit.wheel then
-			to *= CFrame.Angles(0, 0, away / RADIUS)
+		local to = bit.pivot
+		if bit.radius then
+			to *= CFrame.Angles(0, 0, away / bit.radius)
 		elseif bit.shut then
-			to = CFrame.new(bit.shut * shut) * to
+			to *= CFrame.new(bit.shut * shut, 0, 0)
+		elseif bit.fold then
+			to *= CFrame.Angles(math.rad(bit.fold * fold), 0, 0)
+		elseif bit.rail then
+			bit.part.Transparency = if fold > 0.05 then 1 else bit.clear
 		end
 		table.insert(parts, bit.part)
-		table.insert(places, at * to)
+		table.insert(places, at * to * bit.at)
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 	show.engine.CFrame = at * CFrame.new(-show.zone.Size.X / 2 - Rules.ENGINE / 2, 0, 0)
@@ -162,7 +196,6 @@ local function step(show: Show, dt: number)
 		Sfx.at(Sounds.takes("train/brakes"), stop, 1, NEAR, nil, 30)
 	end)
 	if now >= show.stands and now <= leaves then
-		at(show, "stands", show.stands, now, function() end)
 		if not show.done.lit then
 			show.done.lit = true
 			lamps(show, "lamp_inside", true)
@@ -172,8 +205,8 @@ local function step(show: Show, dt: number)
 	at(show, "whistle", leaves - Rules.WHISTLE, now, function()
 		Sfx.at(Sounds.takes("train/horn"), show.engine.Position, 1, HORN, nil, 60)
 	end)
-	at(show, "doors", leaves - SHUTS, now, function()
-		Sfx.at(Sounds.takes("train/doors"), stop, 0.8, 160)
+	at(show, "doors", leaves - Rules.SHUTS, now, function()
+		Sfx.at(Sounds.takes("train/doors"), stop, 1, 160)
 	end)
 	at(show, "leaves", leaves + Rules.PULLS, now, function()
 		Sfx.at(Sounds.takes("train/leaves"), show.engine.Position, 1, NEAR, nil, 30)
@@ -182,14 +215,15 @@ local function step(show: Show, dt: number)
 
 	show.folder.Parent = if away then workspace else nil
 	if away then
-		place(show, away, Ease.ramp(now, leaves - SHUTS, leaves - SHUTS + SLIDE))
+		local shut, fold = Rules.shut({ stands = show.stands, leaves = leaves }, now)
+		place(show, away, Ease.smooth(shut), Ease.smooth(fold))
 	end
 	if show.rolls then
 		show.rolls.Volume = math.min(1, speed / FULL)
 		show.rolls.PlaybackSpeed = 0.75 + 0.25 * math.min(1, speed / FULL)
 	end
 	if show.idles then
-		show.idles.Volume = if away then 0.5 else 0
+		show.idles.Volume = if away then 0.4 else 0
 	end
 	-- The ground shakes under whoever stands beside it.
 	local camera = workspace.CurrentCamera
