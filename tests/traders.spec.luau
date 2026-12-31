@@ -29,7 +29,7 @@ end
 -- Of somebody this level with all traders.
 local function account(things: { any }, level: number?): any
 	local mine: any = { stash = new("@stash"), traders = {}, progress = Quests.new() }
-	mine.progress.xp = Levels.start(Traders.PLAYER[level or 1])
+	mine.progress.xp = Levels.start(Traders.get("quartermaster").player[level or 1])
 	for _, item in things do
 		assert(Inventory.add(mine.stash, item) == nil)
 	end
@@ -182,12 +182,12 @@ return {
 		local record = mine.traders.ilse
 		-- Each of the three alone, and any two of them, open nothing.
 		for missing = 1, 3 do
-			mine.progress.xp = Levels.start(if missing == 1 then Traders.PLAYER[2] - 1 else Traders.PLAYER[4])
+			mine.progress.xp = Levels.start(if missing == 1 then Traders.get("ilse").player[2] - 1 else 24)
 			record.rep = if missing == 2 then Traders.TRUST[2] - 1 else 9999
 			record.traded = if missing == 3 then Traders.get("ilse").traded[2] - 1 else 1e9
 			assert(Deals.level(record, mine.progress, "ilse") == 1, tostring(missing))
 		end
-		mine.progress.xp = Levels.start(Traders.PLAYER[4])
+		mine.progress.xp = Levels.start(24)
 		record.rep, record.traded = Traders.TRUST[4], 1e9
 		mine.progress.quests.ilse_pharmacy = { counts = {}, done = true }
 		assert(Deals.buy(mine, "ilse", "medkit_ward", 1, NOW, uid) == nil)

@@ -8,6 +8,7 @@ export type Trader = {
 	role: string,
 	line: string, -- what they say when you walk in
 	currency: "marks" | "crowns",
+	player: { number }, -- your own level, for each of theirs
 	traded: { number }, -- Marks that have to go over the table for level 1, 2, 3 and 4
 	repairs: boolean?, -- guns and armor, for Marks
 	-- By kind (see Traders.kind): the dearest price on the shelf at level 1, 2,
@@ -81,12 +82,15 @@ People.quests = {
 	},
 } :: { [string]: { [string]: { string } } }
 
+-- `player` is the level somebody needs for each of theirs. No two open at once, so
+-- there is something new every few levels (Progress/Ahead).
 People.list = {
 	{
 		id = "quartermaster",
 		name = "Quartermaster",
 		role = "Guns, ammunition and gear",
 		line = "Sign for it, pay for it, bring it back in one piece.",
+		player = { 1, 5, 14, 24 },
 		traded = { 0, 150000, 600000, 1700000 },
 		currency = "marks",
 		sells = {
@@ -118,6 +122,7 @@ People.list = {
 		name = "Doc Ilse",
 		role = "Medicine and food",
 		line = "Sit down. Where does it hurt, and can you pay?",
+		player = { 1, 3, 9, 17 },
 		traded = { 0, 20000, 80000, 240000 }, -- her goods are cheap
 		currency = "marks",
 		sells = {
@@ -132,6 +137,7 @@ People.list = {
 		role = "Gun parts, tools and repairs",
 		line = "Don't throw that away. I can use that.",
 		repairs = true,
+		player = { 1, 4, 13, 21 },
 		traded = { 0, 60000, 260000, 750000 },
 		currency = "marks",
 		sells = {
@@ -146,6 +152,7 @@ People.list = {
 		name = "The Broker",
 		role = "Keys, valuables and swaps, in Crowns",
 		line = "I never ask where you got it.",
+		player = { 1, 6, 11, 19 },
 		traded = { 0, 30000, 150000, 450000 }, -- few valuables turn up
 		currency = "crowns",
 		sells = {

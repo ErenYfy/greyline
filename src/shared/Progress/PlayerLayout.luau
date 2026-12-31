@@ -603,7 +603,7 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 	local parts = {}
 	for i, level in Mastery.LEVELS do
 		if i > 1 then
-			table.insert(parts, `level {i} at {level.kills} kills: {percent(level.time)} time`)
+			table.insert(parts, `{level.kills} kills {percent(level.time)}`)
 		end
 	end
 	Look.words(
@@ -612,7 +612,7 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 		at.y + 5 * s,
 		at.w,
 		s,
-		`Reloading and clearing a jam with it gets faster  ·  {table.concat(parts, "  ·  ")}`,
+		`Time to reload and to clear a jam:  {table.concat(parts, "  ·  ")}`,
 		{ size = Look.small, colour = Look.dim, align = "middle" }
 	)
 	local gap = math.floor(8 * s)

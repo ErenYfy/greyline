@@ -3,6 +3,7 @@
 -- and how it ended, then whom you killed, what it taught you and what you brought
 -- out, or what dying cost. The last page leads home. client/Ending shows your
 -- soldier behind the first. What is seen before it is in Raid/EndLayout.
+local Ahead = require("../Progress/Ahead")
 local Fate = require("./Fate")
 local Growth = require("../Progress/Growth")
 local Haul = require("./Haul")
@@ -162,7 +163,11 @@ local function level(sheet: Sheet.Sheet, x: number, y: number, w: number, s: num
 	local most = now.needed == 0
 	local value = if most then "Highest" else `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`
 	local share = if most then 1 else now.into / now.needed
-	return Look.meter(sheet, x, y, w, s, `Level {now.level}`, value, share, Look.bone)
+	y = Look.meter(sheet, x, y, w, s, `Level {now.level}`, value, share, Look.bone)
+	local next = Ahead.after(now.level)
+	return if next
+		then Look.words(sheet, x, y + px(6, s), w, s, next.text, { size = Look.small, colour = Look.dim })
+		else y
 end
 
 -- A body from the front with the hits on it.
@@ -522,7 +527,7 @@ local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Res
 	y += px(if view.grown then 34 else 50, s)
 	level(sheet, (view.width - w) // 2, y, w, s, math.floor(before + (view.xp - before) * share))
 	if view.grown then
-		grown(sheet, view, s, view.grown, y + px(70, s), share)
+		grown(sheet, view, s, view.grown, y + px(84, s), share)
 	end
 end
 

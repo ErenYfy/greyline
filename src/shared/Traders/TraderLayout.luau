@@ -189,7 +189,7 @@ local function shelfOf(trader: string, filter: string?, across: number): Shelf
 		return filled[id]
 	end
 	local levels: { { Traders.Offer } } = {}
-	for l = 1, #Traders.PLAYER do
+	for l = 1, #Traders.TRUST do
 		levels[l] = {}
 	end
 	for _, offer in Traders.offers(trader) do

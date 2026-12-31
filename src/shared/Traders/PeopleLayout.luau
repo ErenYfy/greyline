@@ -49,7 +49,7 @@ function PeopleLayout.needs(
 		{
 			name = "Your level",
 			have = if progress then Quests.level(progress) else 1,
-			need = Traders.PLAYER[level + 1],
+			need = trader.player[level + 1],
 		},
 		{ name = "Traded", have = if record then record.traded or 0 else 0, need = marks },
 	}

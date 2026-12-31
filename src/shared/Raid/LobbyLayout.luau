@@ -2,6 +2,7 @@
 -- The main menu, on top of your soldier (Menu/Set): what you can do on the left,
 -- who you are and what waits for you on the right. "Enter the raid" leads to the
 -- pages of Raid/GoLayout.
+local Ahead = require("../Progress/Ahead")
 local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
@@ -123,6 +124,14 @@ local function you(sheet: Sheet.Sheet, screen: Screen, at: Column): number
 			share,
 			Look.bone
 		)
+		local next = Ahead.after(now.level)
+		if next then
+			y = Look.words(sheet, at.x, y + 6 * s, at.w, s, next.text, {
+				size = Look.small,
+				colour = Look.dim,
+				align = "right",
+			})
+		end
 	end
 	return y + 40 * s
 end
