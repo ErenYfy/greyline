@@ -54,7 +54,7 @@ local holds: { [string]: Hold } = {
 		hip = { grip = Vector3.new(0.365, -0.45, -0.80), turn = Vector3.new(0, 0, 0) },
 		sprint = { grip = Vector3.new(0.22, -0.98, -1.05), turn = Vector3.new(-18, 24, 0) },
 		-- Pointing across the view: its left side shows past the hand that holds it.
-		reload = { grip = Vector3.new(0.36, -0.42, -1.25), turn = Vector3.new(26, 55, -30) },
+		reload = { grip = Vector3.new(0.36, -0.39, -1.25), turn = Vector3.new(26, 55, -30) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.2,
