@@ -181,6 +181,73 @@ return {
 		world.pass(3)
 		assert(#world.drops == 1, "too late to let go")
 	end,
+	["a magazine from the inventory takes as long as a reload"] = function()
+		local world, _, _, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		rig(world, player, person, 2)
+		local gun = guns.held(player)
+		local old = gun.parts.magazine
+		local new = first(person.parts.rig, "mag_ar556_30")
+		local target = { holder = gun.uid, slot = "magazine" }
+		world.ask(player, "InventoryAsk", "swap", person.uid, new.uid, person.uid, gun.uid, "magazine")
+		assert(gun.parts.magazine == new)
+		world.pass(0.4)
+		local wait = world.last(player, "GunState")[2].nextShotAt
+		assert(wait > 1, "the player is told how long")
+		local before = rounds(person)
+		shoot(world, player)
+		assert(rounds(person) == before, "not in yet")
+		world.pass(wait)
+		shoot(world, player)
+		assert(rounds(person) == before - 1)
+		-- Out and in again is no way round it.
+		world.ask(player, "InventoryAsk", "pick", person.uid, new.uid)
+		assert(gun.parts.magazine == nil)
+		world.pass(0.3)
+		world.ask(player, "InventoryAsk", "move", person.uid, new.uid, person.uid, target)
+		assert(gun.parts.magazine == new and new ~= old)
+		world.pass(0.4)
+		before = rounds(person)
+		shoot(world, player)
+		assert(rounds(person) == before)
+		-- A reload with the key waits only once.
+		world.pass(wait)
+		world.ask(player, "GunReload")
+		world.pass(wait + 0.5)
+		assert(gun.parts.magazine ~= new)
+		shoot(world, player)
+		assert(rounds(person) == before - 1)
+	end,
+
+	["gun parts don't come off or go on at once in a raid"] = function()
+		local world, inventory, saves, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		rig(world, player, person, 0)
+		local gun = guns.held(player)
+		local slot, part
+		for name, item in gun.parts do
+			if name ~= "magazine" then
+				slot, part = name, item
+			end
+		end
+		local target = { holder = person.parts.rig.uid, grid = 1, x = 0, y = 0, turned = false }
+		local place = { holder = gun.uid, slot = slot }
+		world.ask(player, "InventoryAsk", "move", person.uid, part.uid, person.uid, target)
+		world.ask(player, "InventoryAsk", "pick", person.uid, part.uid)
+		world.ask(player, "InventoryAsk", "send", person.uid, part.uid, person.uid)
+		world.ask(player, "InventoryAsk", "drop", part.uid)
+		assert(gun.parts[slot] == part and #world.drops == 0)
+		local other = Inventory.new(part.id, saves.newUid())
+		assert(Inventory.add(person.parts.rig, other) == nil)
+		inventory.touched(player)
+		world.pass(1)
+		world.ask(player, "InventoryAsk", "swap", person.uid, other.uid, person.uid, gun.uid, slot)
+		assert(gun.parts[slot] == part)
+		gun.parts[slot] = nil
+		world.ask(player, "InventoryAsk", "move", person.uid, other.uid, person.uid, place)
+		assert(gun.parts[slot] == nil)
+	end,
+
 	["only lamps that are on the gun can be switched on"] = function()
 		local world, inventory = start()
 		local player, person = spawnIn(world, 1, HERE)

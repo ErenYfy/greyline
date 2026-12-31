@@ -732,11 +732,32 @@ local function byHand(
 	start()
 end
 
+-- A gun part goes on and off by hand, which takes time or a workbench ("fit").
+-- Only the magazine comes out just like that.
+local function screwed(on: Item?, slot: string?): boolean
+	local def = if on and slot and slot ~= "magazine" then Items.get(on.id) else nil
+	return def ~= nil and (def.gun ~= nil or def.part ~= nil)
+end
+
+local function tight(player: Player, from: Root, uid: string): boolean
+	local me = people[player]
+	local place = if me and not me.safe then Inventory.find(from.item, uid) else nil
+	return place ~= nil and screwed(place.holder, place.slot :: string?)
+end
+
+-- The same for the place it would go to.
+local function screwsOn(player: Player, to: Root, holder: string, slot: string?): boolean
+	local me = people[player]
+	return me ~= nil and not me.safe and screwed(Inventory.holder(to.item, holder), slot)
+end
+
 -- A quick move: to wherever it fits there.
 local function hand(player: Player, source: unknown, uid: unknown, to: Root): string?
 	local from = reach(player, source)
 	if from == nil or type(uid) ~= "string" or not knows(player, from, uid) then
 		return "gone"
+	elseif tight(player, from, uid) then
+		return "bench"
 	end
 	local unknown = unknownIn(player, from, uid)
 	local problem = Inventory.send(from.item, uid, to.item)
@@ -774,6 +795,8 @@ local actions: { [string]: Action } = {
 			return "count"
 		elseif not (knows(player, from, args[2]) and knows(player, to, target.holder)) then
 			return "gone"
+		elseif tight(player, from, args[2]) or screwsOn(player, to, target.holder, (target :: any).slot) then
+			return "bench"
 		end
 		local uid, unknown = args[2], unknownIn(player, from, args[2])
 		local problem = Inventory.move(from.item, uid, to.item, target, count, function()
@@ -826,6 +849,8 @@ local actions: { [string]: Action } = {
 			return "gone"
 		elseif not (knows(player, from, uid) and knows(player, to, holder)) then
 			return "gone"
+		elseif tight(player, from, uid) or screwsOn(player, to, holder, slot) then
+			return "bench"
 		end
 		local on = Inventory.holder(to.item, holder)
 		local old = on and on.parts and on.parts[slot]
@@ -887,6 +912,8 @@ local actions: { [string]: Action } = {
 		local me, body = people[player], Near.standing(player)
 		if me == nil or me.safe or body == nil or type(args[1]) ~= "string" then
 			return "gone"
+		elseif tight(player, me, args[1]) then
+			return "bench"
 		end
 		local unknown = unknownIn(player, me, args[1])
 		local item = Inventory.remove(me.item, args[1])

@@ -899,7 +899,7 @@ function GunController.start()
 			end
 			-- The server's clock isn't ours: only what's left of a reload counts.
 			local now = os.clock()
-			state.nextShotAt = 0
+			state.nextShotAt = if state.nextShotAt > 0 then now + state.nextShotAt else 0
 			state.wear.at = now
 			if state.reload and reloadLeft then
 				local length = state.reload.endsAt - state.reload.startedAt
