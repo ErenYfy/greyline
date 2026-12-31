@@ -186,11 +186,52 @@ return {
 			end
 		end
 	end,
+	["what opens nothing here and what only quests need turns up nowhere"] = function()
+		local Here, There = harness.shared("Map/Here"), harness.shared("Items/There")
+		local function found(): { [string]: boolean }
+			local all = {}
+			for _, place in LootRoll.places do
+				for id in LootRoll.chances(place) do
+					all[id] = true
+				end
+			end
+			return all
+		end
+		local function map(parts: string?)
+			Here.set(function(name)
+				return if name == "Places" then parts else nil
+			end)
+		end
+		map("station_street,miners_flats,station")
+		local town = found()
+		There.STORY = true
+		local story = found()
+		There.STORY = false
+		map(nil)
+		local old = found()
+		assert(town.key_n9_workroom and town.key_flat_1_right and town.key_freight_gate)
+		assert(not town.key_factory_lab and not town.key_garage_locker, "a key to a door of the old map")
+		assert(old.key_factory_lab and not old.key_n9_workroom)
+		assert(not town.signal_beacon and story.signal_beacon, "only for quests")
+		assert(town.trail_camera and town.field_camera, "the hideout needs these too")
+	end,
+	["a storage case is a great find, and workshops have what the hideout asks for"] = function()
+		local many = street.expected(street.station)
+		local cases = 0
+		for id, count in many do
+			cases += if Items.get(id).keeps then count else 0
+		end
+		assert(cases > 0.02 and cases < 0.25, `{cases} cases in a street`)
+		local tools = LootRoll.chances(LootRoll.places.tools)
+		for _, id in { "car_battery", "electric_motor", "relay_board", "copper_wire" } do
+			assert(tools[id] > 0.02, `{id}: {tools[id]} of what lies in a workshop`)
+		end
+	end,
 	["keys are in jackets, but seldom, and mostly the cheap ones"] = function()
 		local many = street.expected({ jacket = 1 })
 		local all, cheap, dear = 0, 0, 0
 		for _, def in Items.list do
-			if def.key then
+			if def.key and harness.shared("Items/There").is(def) then
 				local here = many[def.id]
 				assert(here, `{def.id} is never in a jacket`)
 				all += here
