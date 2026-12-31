@@ -7,6 +7,7 @@ local Guns = require("../Guns")
 local ItemTypes = require("../Items/Types")
 local Muzzle = require("../Effects/Muzzle")
 local Numbers = require("./Numbers")
+local Shapes = require("./Shapes")
 local Types = require("./Types")
 
 type Item = ItemTypes.Item
@@ -49,7 +50,51 @@ local SHOULDER_KG = 0.03 -- less recoil for every extra kilo
 local SLOW_KG = 0.04 -- slower to the eye for every extra kilo
 local TUBE = "tube_rifle_std" -- a model without an item, for guns that have no tube
 local HANDLING = 150 -- this many points would halve the time twice over
-local GRIP_DROP = 0.12 -- studs the hand sits lower on an upright grip
+local SHOULDERED = 0.5 -- studs from the grip to the butt; anything shorter isn't in the shoulder
+local ASIDE = 0.5 -- how far something has to point down or left to be where the hand goes
+
+-- How a part changes the way a shot feels, on top of how much it kicks: the push
+-- back, to the side and the jump of the muzzle. The numbers on the page stay.
+type Feel = { kick: number, side: number, tilt: number }
+local FEELS: { [string]: Feel } = {
+	brake = { kick = 0.75, side = 1.05, tilt = 0.95 }, -- pulls the gun forward
+	comp = { kick = 1, side = 0.9, tilt = 0.7 }, -- blows it down
+	silencer = { kick = 0.9, side = 0.9, tilt = 0.8 }, -- weight at the end and a softer shove
+	post = { kick = 1, side = 0.75, tilt = 0.95 }, -- a fist steers best
+	wedge = { kick = 1, side = 0.95, tilt = 0.85 }, -- a palm under it holds it down
+}
+local LEVEL: Feel = { kick = 1, side = 1, tilt = 1 }
+
+local WEDGES = { "angle", "rake", "fin", "stop" }
+
+local function upright(id: string): boolean
+	for _, word in WEDGES do
+		if string.find(id, word, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+local function feel(spots: { Fit.Spot }): Feel
+	local all = table.clone(LEVEL)
+	for _, spot in spots do
+		local part = spot.part
+		if part == nil or spot.closed then
+			continue
+		end
+		local one = if part.kind == "muzzle"
+			then FEELS[Muzzle.device(part.id) or ""]
+			elseif part.kind == "foregrip" then FEELS[if upright(part.id) then "post" else "wedge"]
+			else nil
+		if one then
+			all.kick *= one.kick
+			all.side *= one.side
+			all.tilt *= one.tilt
+		end
+	end
+	return all
+end
 
 local function add(totals: Totals, from: { [string]: number }, times: number)
 	for key in totals :: any do
@@ -149,6 +194,8 @@ function Build.gun(item: Item): Guns.Gun?
 	local c = Build.change(item)
 	local points = table.clone(base.rig.points)
 	points.Muzzle = muzzleAt(spots, base.rig, data)
+	local grips, max = table.clone(base.rig.grips), base.rig.max
+	local busy: { { number } } = {}
 	local zoom, sighted = 1, false
 	local sight: string?, magnified, clip: string? = nil, false, nil
 	local caliber = base.caliber
@@ -174,10 +221,31 @@ function Build.gun(item: Item): Guns.Gun?
 			points.RearAperture = spot.frame * rear
 			points.FrontPost = spot.frame * (front - Vector3.new(0, 0, spot.stretch))
 		elseif part.kind == "foregrip" then
-			local upright = string.find(part.id, "vert", 1, true) or string.find(part.id, "pod", 1, true)
-			local hand = points.Handguard
-			points.Handguard =
-				Vector3.new(hand.X, hand.Y - (if upright then GRIP_DROP else 0), spot.frame.Position.Z)
+			local hold = Shapes.holds[part.id]
+			points.Handguard = Vector3.new(points.Handguard.X, points.Handguard.Y, spot.frame.Position.Z)
+			if hold and not spot.closed then
+				grips.hold = if data.art[part.id] then hold else spot.frame * hold
+			end
+		elseif part.kind == "magazine" then
+			local foot = Shapes.feet[part.id]
+			if foot and grips.magazine and data.art[part.id] == nil then
+				grips.magazine = spot.frame * foot
+			end
+		elseif part.kind == "stock" then
+			local butt = Shapes.butts[part.id]
+			if butt and not spot.closed and data.art[part.id] == nil then
+				local back = (spot.frame * Vector3.new(0, 0, butt)).Z
+				if back - points.PistolGrip.Z > SHOULDERED then
+					max = Vector3.new(max.X, max.Y, back)
+				end
+			end
+		elseif (part.kind == "tactical" or part.kind == "bipod") and not spot.closed then
+			local ends = Shapes.lengths[part.id]
+			-- On top it's out of the way; below and on the left the hand would be in it.
+			local down = spot.frame.UpVector * (if part.hangs then -1 else 1)
+			if ends and (down.Y < -ASIDE or down.X < -ASIDE) then
+				table.insert(busy, { spot.frame.Position.Z + ends[1], spot.frame.Position.Z + ends[2] })
+			end
 		elseif part.kind == "barrel" and part.caliber then
 			caliber = part.caliber
 		elseif part.kind == "muzzle" and not spot.closed then
@@ -187,6 +255,8 @@ function Build.gun(item: Item): Guns.Gun?
 	local gun = table.clone(base)
 	gun.rig = table.clone(base.rig)
 	gun.rig.points = points
+	grips.busy = if #busy > 0 then busy else nil
+	gun.rig.grips, gun.rig.max = grips, max
 	gun.rig.min = Vector3.new(base.rig.min.X, base.rig.min.Y, points.Muzzle.Z)
 	gun.caliber = caliber
 	gun.device = device
@@ -202,10 +272,12 @@ function Build.gun(item: Item): Guns.Gun?
 		* factor(c.kg * SLOW_KG, 0.7)
 	local push = factor(c.recoil, 0.35) * factor(-c.kg * SHOULDER_KG, 0.7)
 	local recoil = table.clone(base.recoil)
+	-- Its own parts are in the gun's numbers already.
+	local new, old = feel(spots), feel(asBuilt(item.id))
 	recoil.climb *= push
-	recoil.side *= push
-	recoil.kick *= push
-	recoil.tilt *= push
+	recoil.side *= push * new.side / old.side
+	recoil.kick *= push * new.kick / old.kick
+	recoil.tilt *= push * new.tilt / old.tilt
 	gun.recoil = recoil
 	local reloadTime = table.clone(base.reloadTime)
 	for kind, seconds in reloadTime do

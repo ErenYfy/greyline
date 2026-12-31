@@ -167,6 +167,8 @@ function Fit.spots(gun: Item): { Spot }
 				at = CFrame.new(part.place)
 			elseif slot.ring and eye then
 				at *= CFrame.new(0, -eye.Y, 0)
+			elseif part and part.kind == "foregrip" and slot.near then
+				at = CFrame.new((frame * CFrame.new(slot.near)).Position)
 			elseif part and UPRIGHT[part.kind] then
 				at = CFrame.new(at.Position)
 			elseif part and part.hangs then

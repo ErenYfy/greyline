@@ -188,13 +188,32 @@ local function blend(rig: Guns.Rig, a: CFrame, b: CFrame, t: number): CFrame
 	return (a * grip):Lerp(b * grip, t) * grip:Inverse()
 end
 
--- What the other hand holds: the underside of the gun, or the grip.
+-- A foregrip far ahead takes the shoulder along, as a pump does.
+local FURTHER, LEAN = 0.82, 0.75 -- studs, and how much of it the shoulder does
+
+-- What the other hand holds: a foregrip, the underside of the gun, or its grip.
 local function supportAt(rig: Guns.Rig, hold: Holds.Hold): Vector3
 	local grip = rig.points.PistolGrip
-	if hold.reach then
-		return Grip.under(rig, math.max(rig.points.Handguard.Z, grip.Z - hold.reach))
+	if hold.reach == nil then
+		return grip
 	end
-	return grip
+	local fist = rig.grips.hold
+	if fist and fist.Z >= grip.Z - hold.reach - FURTHER then
+		return fist
+	end
+	local z = math.max(rig.points.Handguard.Z, grip.Z - hold.reach)
+	return Grip.under(rig, Grip.free(rig, z, rig.points.Handguard.Z))
+end
+
+local function reaching(rig: Guns.Rig, hold: Holds.Hold, arm: Holds.Arm): Holds.Arm
+	if hold.reach == nil or rig.grips.hold == nil then
+		return arm
+	end
+	local more = rig.points.PistolGrip.Z - hold.reach - supportAt(rig, hold).Z
+	if more <= 0 then
+		return arm
+	end
+	return { shoulder = arm.shoulder - Vector3.new(0, 0, more * LEAN), pole = arm.pole, back = arm.back }
 end
 GunPose.supportAt = supportAt
 
@@ -530,7 +549,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		support = support:Lerp(free, if hold.reach then 0 else Ease.ramp(away, 0.1, 0.8))
 	end
 
-	local left = armBetween(hold.left, hold.leftAimed, Ease.smooth(input.aim))
+	local left = reaching(rig, hold, armBetween(hold.left, hold.leftAimed, Ease.smooth(input.aim)))
 	local right = armBetween(hold.right, hold.rightAimed or hold.right, Ease.smooth(input.aim))
 	if hold.loading then
 		left = armBetween(left, hold.loading.left, tippedBy)

@@ -7,11 +7,18 @@ local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
 local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
+local Fit = harness.shared("Gunsmith/Fit")
+local GunData = harness.shared("Gunsmith/Data/Guns")
+local Gunsmith = harness.shared("Gunsmith")
+local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
+local Parts = harness.shared("Gunsmith/Parts")
+local Shapes = harness.shared("Gunsmith/Shapes")
 local Size = harness.shared("Guns/Size")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
+local ARM = 2.45 -- studs; the longest reach of a gun as it comes is 2.38
 local GAP = 0.08 -- studs; the real shapes are a bit thicker than what is measured here
 local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm's end is the hand
 -- How far from the middle of the hand: 1 is flush with its side. Seen from
@@ -203,12 +210,77 @@ local function only(kind: string, shape: any?): { any }
 	return list
 end
 
+local function own(gun: string, part: string): boolean
+	return (assert(GunData[gun]).art :: any)[part] ~= nil
+end
+
+-- Every gun with every part of this kind that goes on it.
+local function withPart(id: string, kind: string, look: (gun: any, part: string, spot: any) -> ())
+	local count = 0
+	local function uid(): string
+		count += 1
+		return `p{count}`
+	end
+	for _, part in Parts.list do
+		if part.kind ~= kind or Items.get(part.id) == nil then
+			continue
+		end
+		local item = Inventory.new(id, uid())
+		Gunsmith.factory(item, uid)
+		for _, spot in Gunsmith.spots(item) do
+			local _, problem =
+				Gunsmith.swap(item, spot.holder.uid, spot.slot.name, Inventory.new(part.id, uid()))
+			if problem then
+				continue
+			end
+			local gun = Gunsmith.gun(item)
+			if gun then
+				look(gun, part.id, Fit.spot(item, spot.holder.uid, spot.slot.name))
+			end
+			break
+		end
+	end
+end
+
 return {
 	["both hands touch every gun in every pose"] = function()
 		check(only("gun"), function(frame, side, on)
 			local gun = assert(Guns.get(frame.id))
 			return held(if frame.view == "soldier" then Size.gun(gun) else (Size.own(gun)), frame, side, on)
 		end)
+	end,
+	["the other hand closes around every foregrip, and arms are long enough"] = function()
+		local wrong = {}
+		for _, base in Guns.list do
+			withPart(base.id, "foregrip", function(gun, part, spot)
+				local own = Size.own(gun)
+				local fist = own.rig.grips.hold
+				local pose = GunPose.solve(own, { aim = 0, sprint = 0, wall = 0 })
+				local where = `{base.id} {part}`
+				if fist == nil or (pose.gun:PointToObjectSpace(pose.support) - fist).Magnitude > 0.12 then
+					table.insert(wrong, `{where}: beside it`)
+				elseif (pose.support - pose.left.shoulder).Magnitude > ARM then
+					table.insert(wrong, `{where}: out of reach`)
+				elseif fist.Y > spot.frame.Position.Y * own.rig.points.Muzzle.Z / gun.rig.points.Muzzle.Z then
+					table.insert(wrong, `{where}: over the rail`)
+				end
+			end)
+		end
+		assert(#wrong == 0, table.concat(wrong, "\n"))
+	end,
+	["the hand takes every magazine at its own foot"] = function()
+		for _, base in Guns.list do
+			withPart(base.id, "magazine", function(gun, part, spot)
+				local foot = Shapes.feet[part]
+				local hand = gun.rig.grips.magazine
+				if foot and hand and spot.part.made then
+					assert(
+						(hand - spot.frame * foot).Magnitude < 0.02 or own(base.id, part),
+						`{base.id} {part}`
+					)
+				end
+			end)
+		end
 	end,
 	["the hands hold a grenade, and the other one takes its ring"] = function()
 		check(only("grenade"), function(frame, side)

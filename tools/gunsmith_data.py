@@ -162,6 +162,8 @@ PLACE = {
     ("hn16", "rail_ext"): (313, 0, 0), ("hn20", "rail_ext"): (482, 0, 0),
     ("kp18", "slide"): (0, 0, 0), ("p9c", "slide"): (0, 0, 0),
 }
+# Their rail for a bipod is further than an arm reaches; a foregrip goes here.
+NEAR = {"hn300": (1.15 / STUDS * 1000, 0, -0.1 / STUDS * 1000), "b300": (1.15 / STUDS * 1000, 0, -0.09 / STUDS * 1000)}
 # Parts whose origin is somewhere else on the gun than their slot.
 ORIGIN = {"mount_murmur_top": (0, 0, 0), "mount_ember_bridge": (72.5, 0, -26), "gas_vk_combo": (440, 0, 0), "tac_barrel_ring": (560, 0, 0)}
 # Their grip is one piece with the receiver, so another one doesn't go on.
@@ -503,6 +505,7 @@ for g in data["guns"]:
     if short_id in RAILED and "bottom" not in guard:
         if "foregrip" not in slots and point(r, POINTS["bottom"]):
             slot("bottom", ["foregrip", "bipod", "tactical"], UNDER, 180)
+            slots["bottom"]["near"] = NEAR.get(short_id)
         rail = point(r, POINTS["side"])
         if rail and abs(rail[1]) > 5:
             slot("side", ["tactical"], SIDE + codes, 90 if rail[1] > 0 else -90)
@@ -618,6 +621,8 @@ def slot_text(name, s):
     for key in ("without", "instead"):
         if s.get(key):
             extra += f", {key} = {strings(s[key])}"
+    if s.get("near"):
+        extra += f", near = {vec(s['near'])}"
     if s.get("rail"):
         extra += f", rail = {span(s['rail'])}"
     return f'{{ name = "{name}", kinds = {strings(s["kinds"])}, codes = {strings(s["codes"])}, at = {vec(at)}{extra} }}'
