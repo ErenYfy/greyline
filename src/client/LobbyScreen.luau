@@ -107,11 +107,14 @@ end
 local function notes(): { [string]: string }
 	local done, waiting, rooms = questsReady(), InsuranceScreen.waiting(), HideoutScreen.waiting()
 	local letters = MailScreen.unread()
+	local hurt = injuries
+		and Injuries.price(Injuries.now(injuries.state, workspace:GetServerTimeNow(), injuries.speed)) > 0
 	return {
 		messages = if letters > 0 then `{letters} new` else nil,
 		quests = if done > 0 then `{done} done` else nil,
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
+		stash = if hurt then "Injured" else nil,
 		raid = if step then "Back to the raid" else nil,
 	} :: any
 end

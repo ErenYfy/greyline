@@ -408,7 +408,7 @@ local screen: any = {
 	person = person,
 	money = 61500,
 	late = false,
-	notes = { quests = "1 done", hideout = "2 ready", messages = "3 new" },
+	notes = { stash = "Injured", quests = "1 done", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
 save(

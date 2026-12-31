@@ -502,6 +502,45 @@ return {
 		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
 	end,
 
+	["who is hurt is told so in the menu and on the health tab"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		local amber = harness.shared("Menu/Look").amber
+		local function count(right: (e: any) -> boolean): number
+			local found = 0
+			for _, shown in c:front() do
+				for _, e in shown.sheet do
+					found += if right(e) then 1 else 0
+				end
+			end
+			return found
+		end
+		local function told(e: any): boolean
+			return e.text == "Injured"
+		end
+		local function dot(e: any): boolean
+			return e.fill ~= nil
+				and table.concat(e.fill, " ") == table.concat(amber, " ")
+				and e.y < 60
+				and e.w < 12
+		end
+		local function hurt(share: number?)
+			local parts = if share then { head = { share = share } } else {}
+			c.m.hear("Injuries", { at = c.world.workspace:GetServerTimeNow(), parts = parts }, 1)
+			c:wait(0.2)
+		end
+		hurt()
+		assert(count(told) == 0)
+		hurt(0.4)
+		assert(count(told) > 0)
+		press(c, "go", "stash")
+		c:wait(0.3)
+		assert(count(dot) > 0, "no dot on the tab")
+		press(c, "tab", "Health")
+		c:wait(0.3)
+		assert(count(dot) == 0)
+	end,
+
 	["traders open with all of them, and back leads there again"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
