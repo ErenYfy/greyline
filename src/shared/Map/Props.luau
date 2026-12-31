@@ -505,6 +505,9 @@ local Props: { [string]: Prop } = {
 	works_board = { low = { -11.1, -1.94, 0 }, high = { 11.1, 1.94, 0.17 }, collide = "none" },
 	wreath = { low = { -1.57, 0, -0.98 }, high = { 1.77, 0.55, 1 }, collide = "none" },
 	yard_board = { low = { -7.6, 0, -0.39 }, high = { 7.6, 8.8, 0.1 }, collide = "box" },
+}
+
+local Rooms: { [string]: Prop } = {
 	cellar_workbench_0 = { low = { -12.36, -0.21, -21.98 }, high = { 11.57, 12, -0.1 }, collide = "none" },
 	cellar_workbench_0_lid = { low = { -12.25, 7.5, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 	cellar_workbench_1 = { low = { -11.57, 0, -21.98 }, high = { 11.7, 12, -0.1 }, collide = "none" },
@@ -514,5 +517,9 @@ local Props: { [string]: Prop } = {
 	cellar_workbench_3 = { low = { -11.57, 0, -21.98 }, high = { 11.61, 12, -0.1 }, collide = "none" },
 	cellar_workbench_3_lid = { low = { -12.25, 9.9, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 }
+
+for id, room in Rooms do
+	Props[id] = room
+end
 
 return Props
