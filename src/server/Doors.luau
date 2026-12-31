@@ -355,7 +355,9 @@ function Doors.push(position: Vector3, way: Vector3, kicks: Model?): boolean
 			offset.Magnitude < PUSH
 			and offset:Dot(way) > 0
 			and math.abs(door.model:GetAttribute("Turn") :: number) < ASIDE
-			and not (door.model:GetAttribute("Locked") and door.model:GetAttribute("Key"))
+			and not (door.model:GetAttribute("Locked") and (door.model:GetAttribute("Key") or door.model:GetAttribute(
+				"Mains"
+			)))
 			and (door.easing or os.clock() >= door.usableAt)
 		then
 			door.easing = nil -- out of their hand
