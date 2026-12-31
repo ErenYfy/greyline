@@ -4,6 +4,7 @@
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
+local Features = require("../Features")
 local Letters = require("./Letters")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
@@ -837,6 +838,16 @@ Look.pages = {
 	{ page = "quests", text = "Quests" },
 	{ page = "market", text = "Market" },
 } :: { Page }
+-- The big ones there are now.
+function Look.big(): { Page }
+	local pages: { Page } = {}
+	for _, page in Look.pages do
+		if page.page ~= "quests" or Features.quests then
+			table.insert(pages, page)
+		end
+	end
+	return pages
+end
 Look.more = {
 	{ page = "messages", text = "Messages" },
 	{ page = "player", text = "Profile" },
@@ -900,7 +911,8 @@ function Look.nav(
 	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Look.line })
 	local tabs: { Page } = { { page = "raid", text = notes and notes.raid or "Main menu" } }
-	table.move(Look.pages, 1, #Look.pages, 2, tabs)
+	local big = Look.big()
+	table.move(big, 1, #big, 2, tabs)
 	table.move(Look.more, 1, #Look.more, #tabs + 1, tabs)
 	local edge, gap = px(36, s), px(40, s)
 	local main = #tabs - #Look.more

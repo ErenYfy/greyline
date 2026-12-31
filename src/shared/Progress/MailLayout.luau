@@ -3,6 +3,7 @@
 -- newest at the bottom, and on the right who that is. Finds the words for a letter
 -- (Progress/Mail only keeps what it is about).
 local Deals = require("../Traders/Deals")
+local Features = require("../Features")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
 local Mail = require("./Mail")
@@ -68,73 +69,85 @@ local OTHERS: { [string]: Sender } = {
 	},
 }
 
--- What each of them says besides the quest itself.
-local SAYS: { [string]: { hello: string, work: { string }, thanks: { string }, shelf: { string } } } = {
-	quartermaster = {
-		hello = "So you're the new one. I sign for the guns here, and I don't sell to people I don't know. Do something for me first.",
-		work = {
-			"I have something for you.",
-			"Orders are up. Read them before you go in.",
-			"Need somebody who comes back.",
+-- What each of them says besides the quest itself. `first` instead of `hello` while
+-- nobody has quests.
+local SAYS: { [string]: { hello: string, first: string, work: { string }, thanks: { string }, shelf: { string } } } =
+	{
+		quartermaster = {
+			hello = "So you're the new one. I sign for the guns here, and I don't sell to people I don't know. Do something for me first.",
+			first = "So you're the new one. I sign for the guns here. The good ones stay on the back shelf until I know you: come home alive a few times, and trade with me.",
+			work = {
+				"I have something for you.",
+				"Orders are up. Read them before you go in.",
+				"Need somebody who comes back.",
+			},
+			thanks = {
+				"Good. That's how it's done.",
+				"Signed and filed. Your pay is in your stash.",
+				"I'll remember that.",
+				"You came back with all your fingers. I like that.",
+				"The others said it couldn't be done. I didn't ask them again.",
+			},
+			shelf = { "You've earned a look at the back shelf.", "I opened another crate for you." },
 		},
-		thanks = {
-			"Good. That's how it's done.",
-			"Signed and filed. Your pay is in your stash.",
-			"I'll remember that.",
-			"You came back with all your fingers. I like that.",
-			"The others said it couldn't be done. I didn't ask them again.",
+		ilse = {
+			hello = "I patch up whoever makes it back. Try to make it back. And if you pass something I can use, bring it.",
+			first = "I patch up whoever makes it back. Try to make it back. If you find medicine you don't need, I pay for it.",
+			work = {
+				"I could use a pair of hands.",
+				"If you're going in anyway, listen.",
+				"Somebody has to do it, and I can't leave.",
+			},
+			thanks = {
+				"Thank you. Now sit down and drink something.",
+				"That helps more than you know.",
+				"You're not even bleeding. Well done.",
+				"I wrote your name down. On the good list.",
+				"Someone sleeps better tonight because of you.",
+			},
+			shelf = {
+				"I kept some better things aside for you.",
+				"You may look into the locked cabinet now.",
+			},
 		},
-		shelf = { "You've earned a look at the back shelf.", "I opened another crate for you." },
-	},
-	ilse = {
-		hello = "I patch up whoever makes it back. Try to make it back. And if you pass something I can use, bring it.",
-		work = {
-			"I could use a pair of hands.",
-			"If you're going in anyway, listen.",
-			"Somebody has to do it, and I can't leave.",
+		tinker = {
+			hello = "You there. Do you throw things away? Don't. Bring them to me and I'll make something of them.",
+			first = "You there. Do you throw things away? Don't. I buy tools and gun parts, and I repair what you broke.",
+			work = {
+				"I'm building something and a piece is missing.",
+				"Got a minute? It's a small thing. Mostly.",
+				"This one is interesting, I promise.",
+			},
+			thanks = {
+				"Ha! It fits. Take this.",
+				"Beautiful. Don't touch it, it's warm.",
+				"I knew you'd find it.",
+				"Look at that. It hums!",
+				"You have good eyes. Keep them.",
+			},
+			shelf = {
+				"I put the good parts on the table for you.",
+				"There's a drawer I don't show everybody.",
+			},
 		},
-		thanks = {
-			"Thank you. Now sit down and drink something.",
-			"That helps more than you know.",
-			"You're not even bleeding. Well done.",
-			"I wrote your name down. On the good list.",
-			"Someone sleeps better tonight because of you.",
+		broker = {
+			hello = "We haven't met, and we aren't meeting now. But I pay well for small favors.",
+			first = "We haven't met, and we aren't meeting now. But if you find something shiny, I pay more than the others.",
+			work = {
+				"There is a small matter.",
+				"Someone is asking for something. I thought of you.",
+				"Discreetly, if you can.",
+			},
+			thanks = {
+				"A pleasure. This never happened.",
+				"My client is pleased.",
+				"Prompt. I like that.",
+				"Consider the debt paid. Mine, not yours.",
+				"You ask no questions. That is worth something.",
+			},
+			shelf = { "Certain things are available to you now.", "My other list is open to you." },
 		},
-		shelf = { "I kept some better things aside for you.", "You may look into the locked cabinet now." },
-	},
-	tinker = {
-		hello = "You there. Do you throw things away? Don't. Bring them to me and I'll make something of them.",
-		work = {
-			"I'm building something and a piece is missing.",
-			"Got a minute? It's a small thing. Mostly.",
-			"This one is interesting, I promise.",
-		},
-		thanks = {
-			"Ha! It fits. Take this.",
-			"Beautiful. Don't touch it, it's warm.",
-			"I knew you'd find it.",
-			"Look at that. It hums!",
-			"You have good eyes. Keep them.",
-		},
-		shelf = { "I put the good parts on the table for you.", "There's a drawer I don't show everybody." },
-	},
-	broker = {
-		hello = "We haven't met, and we aren't meeting now. But I pay well for small favors.",
-		work = {
-			"There is a small matter.",
-			"Someone is asking for something. I thought of you.",
-			"Discreetly, if you can.",
-		},
-		thanks = {
-			"A pleasure. This never happened.",
-			"My client is pleased.",
-			"Prompt. I like that.",
-			"Consider the debt paid. Mine, not yours.",
-			"You ask no questions. That is worth something.",
-		},
-		shelf = { "Certain things are available to you now.", "My other list is open to you." },
-	},
-}
+	}
 
 local traders: { [string]: People.Trader } = {}
 for _, trader in People.list do
@@ -170,7 +183,7 @@ function MailLayout.words(letter: Mail.Letter): (string, string)
 	local says = SAYS[letter.from]
 	local quest = if letter.ids then Quests.get(letter.ids[1]) else nil
 	if letter.kind == "hello" and says then
-		return "Hello", says.hello
+		return "Hello", if Features.quests then says.hello else says.first
 	elseif letter.kind == "work" and says then
 		local said = if quest and #(letter.ids :: { string }) == 1
 			then ` {table.concat(quest.text, " ")}`
@@ -359,7 +372,7 @@ local function letterAt(
 		for _, one in view.parcels do
 			parcel = if one.id == letter.parcel then one else parcel
 		end
-	elseif (letter.kind == "work" or letter.kind == "hello") and letter.ids then
+	elseif Features.quests and (letter.kind == "work" or letter.kind == "hello") and letter.ids then
 		for i, id in letter.ids do
 			local offered = Quests.get(id)
 			if offered == nil then
@@ -536,7 +549,7 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: strin
 	if trader then
 		local progress = view.progress
 		fact("Trust level", tostring(Deals.level(view.traders[from], progress, from)))
-		if progress then
+		if progress and Features.quests then
 			local done, all, running = 0, 0, 0
 			for _, quest in Quests.offered(from :: any) do
 				local status = Quests.status(progress, quest)
@@ -547,12 +560,15 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: strin
 			fact("Quests done", `{done} of {all}`)
 			fact("Quests running", tostring(running))
 		end
-		local half = (w - px(10)) // 2
+		local half = if Features.quests then (w - px(10)) // 2 else w
 		Look.button(sheet, x, foot, half, h, s, {
 			text = "Trade",
 			middle = true,
 			action = { name = "shop", arg = `{from}/` },
 		})
+		if not Features.quests then
+			return
+		end
 		Look.button(sheet, x + w - half, foot, half, h, s, {
 			text = "Quests",
 			middle = true,

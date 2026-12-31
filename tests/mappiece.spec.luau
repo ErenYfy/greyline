@@ -95,7 +95,7 @@ return {
 		end)
 	end,
 
-	["on the page it takes the free room, and without a map comes what is next"] = function()
+	["on the page it takes the free room, and without a map comes what is next"] = harness.story(function()
 		town(function()
 			for _, size in { { 1920, 1080 }, { 1024, 768 }, { 2560, 1080 } } do
 				local progress = Quests.new()
@@ -129,5 +129,5 @@ return {
 				assert(heading("On the map") == nil and heading("Opens after it"), `{size[1]}: nothing next`)
 			end
 		end)
-	end,
+	end),
 }

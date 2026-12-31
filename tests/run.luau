@@ -2,6 +2,7 @@
 -- Runs every spec: `lune run tests/run`, or one: `lune run tests/run view`
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local Features = require("./harness").shared("Features")
 local Here = require("./harness").shared("Map/Here")
 
 local only = process.args[1]
@@ -12,6 +13,7 @@ for _, file in fs.readDir("tests") do
 		Here.set(function() -- the old town, whatever the spec before this one was about
 			return nil
 		end)
+		Features.quests = false -- as the game is now
 		local tests = (require)(`./{name}.spec`) :: { [string]: () -> () }
 		for title, run in tests do
 			local ok, problem = pcall(run)

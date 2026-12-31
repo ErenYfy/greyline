@@ -1,6 +1,7 @@
 --!strict
 -- Experience and quests on real servers with fake players.
 local harness = require("./harness")
+harness.shared("Features").quests = true -- how they work once the story is there
 local instances = require("./instances")
 local Server = require("./server")
 local Here = harness.shared("Map/Here")

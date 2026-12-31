@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Containers = require("./Containers")
 local Drifters = require("./Drifters")
+local Features = require(ReplicatedStorage.Shared.Features)
 local GunServer = require("./GunServer")
 local Hands = require("./Hands")
 local Health = require("./Health")
@@ -291,7 +292,9 @@ local function onOut(player: Player, result: RaidFlow.Result)
 end
 
 function RaidProgress.start()
-	marks()
+	if Features.quests then
+		marks()
+	end
 	Health.onDeath(onDeath)
 	RaidFlow.onOut(onOut)
 	Net.event("QuestPlace").OnServerEvent:Connect(onPlace)

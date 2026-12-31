@@ -367,16 +367,23 @@ if scene == "map" then
 			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
 			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
 		},
-		quests = {
-			{
-				text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
-				count = "0/1",
-				x = -12,
-				z = 303,
+		quests = if not harness.shared("Features").quests
+			then {}
+			else {
+				{
+					text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
+					count = "0/1",
+					x = -12,
+					z = 303,
+				},
+				{
+					text = "Take a picture in the burnt house in Station Street",
+					count = "0/1",
+					x = 48,
+					z = 311,
+				},
+				{ text = "Kill 10 drifters", count = "4/10" },
 			},
-			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 48, z = 311 },
-			{ text = "Kill 10 drifters", count = "4/10" },
-		},
 	}
 end
 local sheets = InventorySheet.build(layout, {

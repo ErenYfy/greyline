@@ -3,6 +3,7 @@
 -- they know you, what the next level takes, what they sell and what they want
 -- done. A click on one goes to their table (Traders/TraderLayout).
 local Deals = require("./Deals")
+local Features = require("../Features")
 local Kinds = require("./Kinds")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
@@ -28,6 +29,7 @@ local PAD = 22
 local FOOT = 62 -- the line about their quests
 local BAR = 50
 local ACROSS = 8 -- kinds of things they sell next to each other, in two rows
+local BIG = 6 -- the same without quests
 local MOST_APART = 60
 
 export type Need = { name: string, have: number, need: number }
@@ -43,19 +45,22 @@ function PeopleLayout.needs(
 	if marks == nil then
 		return {}
 	end
-	return {
+	local needs: { Need } = {
 		{
 			name = "Your level",
 			have = if progress then Quests.level(progress) else 1,
 			need = Traders.PLAYER[level + 1],
 		},
-		{
+		{ name = "Traded", have = if record then record.traded or 0 else 0, need = marks },
+	}
+	if Features.quests then
+		table.insert(needs, 2, {
 			name = "Trust",
 			have = math.floor(if record then record.rep else 0),
 			need = Traders.TRUST[level + 1],
-		},
-		{ name = "Traded", have = if record then record.traded or 0 else 0, need = marks },
-	}
+		})
+	end
+	return needs
 end
 
 -- What waits at them: amber when it is something to do.
@@ -92,7 +97,7 @@ function PeopleLayout.solve(view: View): Sheet.Sheet
 	for _, trader in Traders.list do
 		local record = view.records[trader.id]
 		local level = Deals.level(record, view.progress, trader.id)
-		local foot = area.bottom - px(FOOT)
+		local foot = area.bottom - if Features.quests then px(FOOT) else 0
 		Look.surface(sheet, x, area.y, wide, area.bottom - area.y)
 		add({ x = x + 1, y = area.y + 1, w = wide - 2, h = wide - 2, picture = `trader_{trader.id}` })
 		-- Their name on the darker foot of the picture.
@@ -152,14 +157,17 @@ function PeopleLayout.solve(view: View): Sheet.Sheet
 		end
 
 		-- What they sell, by kind, and when there is more of it.
-		local size = (room - px(6) * (ACROSS - 1)) // ACROSS
+		local kinds = Kinds.sold(trader.id)
+		-- Bigger while there is room, because no quests stand under them.
+		local across = if Features.quests then ACROSS else BIG
+		local size = (room - px(6) * (across - 1)) // across
 		local row = foot - px(PAD) - size * 2 - px(6)
 		local shown = 0
-		for _, kind in Kinds.sold(trader.id) do
+		for _, kind in kinds do
 			local picture = Kinds.icons[kind]
 			if picture then
-				local cell = left + shown % ACROSS * (size + px(6))
-				local top = row + shown // ACROSS * (size + px(6))
+				local cell = left + shown % across * (size + px(6))
+				local top = row + shown // across * (size + px(6))
 				add({ x = cell, y = top, w = size, h = size, fill = Look.cell, line = Look.line })
 				add({ x = cell, y = top, w = size, h = size, picture = picture, pad = 0.1 })
 				shown += 1
@@ -182,6 +190,10 @@ function PeopleLayout.solve(view: View): Sheet.Sheet
 			action = { name = "trader", arg = trader.id },
 		})
 
+		if not Features.quests then
+			x += wide + gap
+			continue
+		end
 		-- Their quests are another page.
 		local text, waits = errands(view.progress, trader.id)
 		add({

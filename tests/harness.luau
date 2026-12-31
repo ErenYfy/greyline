@@ -57,6 +57,20 @@ function harness.shared(path: string): any
 	return load(`src/shared/{path}`)
 end
 
+-- A test of quests: they are switched off until the story comes (Shared/Features).
+function harness.story(test: () -> ()): () -> ()
+	return function()
+		local Features = harness.shared("Features")
+		local before = Features.quests
+		Features.quests = true
+		local ok, problem = pcall(test)
+		Features.quests = before
+		if not ok then
+			error(problem, 0)
+		end
+	end
+end
+
 harness.CFrame = roblox.CFrame
 harness.Vector2 = roblox.Vector2
 harness.Vector3 = roblox.Vector3

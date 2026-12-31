@@ -337,7 +337,7 @@ return {
 		assert(#layout.remedies == 4 and can[`passItem {kit.uid}`] and can[`passItem {worn.uid}`])
 		assert(HealthSheet.treats(kit) == "300 health, bleeding")
 	end,
-	["the map shows ways out and quests on its paper, not where you are"] = function()
+	["the map shows ways out and quests on its paper, not where you are"] = harness.story(function()
 		local Charts = harness.shared("Map/Charts")
 		local MapSheet = harness.shared("Menu/MapSheet")
 		local chart = Charts.get("station_street")
@@ -376,7 +376,7 @@ return {
 		-- and once in the notes, never on top of each other.
 		assert(#marks == 5 and math.abs(marks[2].x - marks[3].x) >= marks[2].w)
 		assert(Charts.get(nil) == nil and Charts.get("nowhere") == nil)
-	end,
+	end),
 	["a drop says in advance what the server will say"] = function()
 		local me, crate, roots = scene()
 		local layout = solve(me, { crate })

@@ -1,5 +1,7 @@
 --!strict
 -- Player levels: how much experience things give, and which level that makes.
+local Features = require("../Features")
+
 local Levels = {}
 
 export type Level = {
@@ -39,6 +41,18 @@ Levels.QUICK = 300 -- seconds
 local LOOT_MARKS = 200 -- Marks worth of things found for one point
 local LOOT_MOST = 800
 
+-- Quests are three quarters of what a player learns. While there are none, a raid
+-- gives that much more, so the first levels come as fast (tools/career).
+local ALONE = 3.3
+
+local function alone(xp: number): number
+	return if Features.quests then xp else math.floor(xp * ALONE / 10 + 0.5) * 10
+end
+
+function Levels.head(): number
+	return alone(Levels.HEAD)
+end
+
 -- The experience at which a level begins.
 function Levels.start(level: number): number
 	local steps = math.clamp(level, 1, Levels.MAX) - 1
@@ -56,13 +70,13 @@ function Levels.of(xp: number): Level
 end
 
 function Levels.kill(kind: string, head: boolean): number
-	return (Levels.KILLS[kind] or Levels.KILLS.drifter) + (if head then Levels.HEAD else 0)
+	return alone(Levels.KILLS[kind] or Levels.KILLS.drifter) + (if head then Levels.head() else 0)
 end
 
 -- `found` is what was found and brought out, in Marks.
 function Levels.out(seconds: number, found: number): number
 	local base = if seconds < Levels.QUICK then Levels.OUT_QUICK else Levels.OUT
-	return base + math.min(LOOT_MOST, math.floor(found / LOOT_MARKS))
+	return alone(base + math.min(LOOT_MOST, math.floor(found / LOOT_MARKS)))
 end
 
 return Levels

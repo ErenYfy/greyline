@@ -2,6 +2,7 @@
 -- The stations of the hideout and what they need. Never change an `id`:
 -- it is in people's saves.
 
+local Features = require("../Features")
 local Recipes = require("./Recipes")
 
 export type Need = Recipes.Need
@@ -480,7 +481,9 @@ Rooms.list = {
 				goods = { { id = "field_radio", count = 1 }, { id = "data_drive", count = 1 } },
 				rooms = { door = 2, medical = 2, kitchen = 2 },
 				skills = { search = 3 },
-				gives = "Insurance 20% sooner, quests pay 10% more",
+				gives = if Features.quests
+					then "Insurance 20% sooner, quests pay 10% more"
+					else "Insurance 20% sooner",
 			},
 			{
 				time = 20 * HOUR,

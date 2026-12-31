@@ -3,6 +3,7 @@
 -- Pure, so the server decides with them and the client shows the same.
 local Daily = require("./Daily")
 local Extracts = require("../Raid/Extracts")
+local Features = require("../Features")
 local Here = require("../Map/Here")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
@@ -139,12 +140,12 @@ end
 
 -- Whether the map there is now has everything for this quest and those before it.
 function Quests.possible(id: string): boolean
-	return byId[id] ~= nil and possible(byId[id])
+	return Features.quests and byId[id] ~= nil and possible(byId[id])
 end
 
 function Quests.offered(trader: Trader): { Quest }
 	local offered = {}
-	for _, quest in list do
+	for _, quest in if Features.quests then list else {} do
 		if quest.trader == trader and possible(quest) then
 			table.insert(offered, quest)
 		end
@@ -234,7 +235,7 @@ end
 -- Every taken quest that isn't over, in a fixed order.
 function Quests.running(progress: Progress): { Quest }
 	local running = {}
-	for id, taken in progress.quests do
+	for id, taken in if Features.quests then progress.quests else {} do
 		local quest = Quests.get(id)
 		if quest and not taken.done then
 			table.insert(running, quest)
@@ -249,7 +250,9 @@ end
 -- Takes a quest on. Only today's daily quests can be taken.
 function Quests.take(progress: Progress, id: string, unix: number): boolean
 	local quest = byId[id]
-	if quest == nil then
+	if not Features.quests then
+		return false
+	elseif quest == nil then
 		for _, daily in Daily.offered(unix) do
 			quest = if daily.id == id then daily else quest
 		end
@@ -502,7 +505,7 @@ end
 -- Returns how many things went.
 function Quests.give(progress: Progress, id: string, stash: Item, gunUid: string?): number
 	local quest, taken = Quests.get(id), progress.quests[id]
-	if quest == nil or taken == nil or taken.done then
+	if not Features.quests or quest == nil or taken == nil or taken.done then
 		return 0
 	end
 	local total = 0
@@ -580,7 +583,7 @@ function Quests.finish(
 	more: number?
 ): ("not done" | "space")?
 	local quest = Quests.get(id)
-	if quest == nil or Quests.status(progress, quest) ~= "ready" then
+	if not Features.quests or quest == nil or Quests.status(progress, quest) ~= "ready" then
 		return "not done"
 	end
 	-- Adding is worked out the same way each time, so what fits in a copy fits.
