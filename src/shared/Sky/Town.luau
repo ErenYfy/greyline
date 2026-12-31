@@ -3,8 +3,9 @@
 -- mist is the old kind with a start and an end, because the town was built for
 -- it: at 14:00 with thin cloud everything is exactly as the map was made.
 --
--- The night is dark enough for a flashlight to matter and still shows where the
--- walls are. Tuned on pictures (design/feel/night/night_look.py in the project's
+-- The night is black: away from a burning lamp one sees nothing without a light or
+-- night vision, only roofs against the sky. What is left of the light is too
+-- little to be drawn at all (`black`), so a brighter screen shows no more. Tuned on pictures (design/feel/night/night_look.py in the project's
 -- files), not yet in Studio.
 local Sky = require("../Sky")
 
@@ -20,7 +21,9 @@ export type Look = {
 	tint: Shade,
 	saturation: number,
 	contrast: number,
+	black: number, -- anything darker than this isn't drawn, 0 to 1
 	windows: number, -- how much daylight falls through them, 0 to 1
+	shine: number, -- how much of the sky things mirror, more when wet
 	sky: string, -- which picture of the sky
 	reach: number, -- studs an enemy can see at most through this mist
 }
@@ -34,6 +37,8 @@ local THICKEST = 0.5 -- of that is left in fog
 local WET = 0.2 -- of it goes in rain
 local EYES = 110 / CLEAR -- enemies see no further than a player does
 local THIN = 0.1 -- fog there is on a usual day
+local DRY, SOAKED = 0.35, 0.9
+local NIGHT_LIGHT = 0.02
 local BRIGHT = 165 -- green of the mist by day, to tell how light it is outside
 
 type Key = {
@@ -46,6 +51,7 @@ type Key = {
 	tint: Shade,
 	saturation: number,
 	contrast: number,
+	black: number,
 }
 
 local function at(hour: number, key: Key): Key
@@ -56,14 +62,15 @@ end
 
 local NIGHT: Key = {
 	hour = 0,
-	brightness = 0.06, -- the moon behind the mist
-	ambient = { 30, 35, 48 },
-	outdoor = { 46, 54, 74 },
+	brightness = 0, -- the mist hides the moon
+	ambient = { 3, 3, 4 },
+	outdoor = { 4, 5, 7 },
 	exposure = 0.05,
-	fog = { 11, 14, 20 },
+	fog = { 2, 2, 3 },
 	tint = { 238, 244, 255 },
 	saturation = -0.15,
 	contrast = 0.09,
+	black = 0.02,
 }
 
 local BLUE: Key = { -- before sunrise and after sunset
@@ -76,18 +83,20 @@ local BLUE: Key = { -- before sunrise and after sunset
 	tint = { 243, 247, 255 },
 	saturation = -0.18,
 	contrast = 0.09,
+	black = 0,
 }
 
-local WARM: Key = { -- the sun just over the hills
+local WARM: Key = { -- the sun just over the hills: gold where it falls, blue where it doesn't
 	hour = 6.8,
-	brightness = 0.7,
-	ambient = { 86, 82, 80 },
-	outdoor = { 102, 97, 94 },
+	brightness = 2.4,
+	ambient = { 78, 82, 92 },
+	outdoor = { 96, 103, 121 },
 	exposure = 0.05,
-	fog = { 146, 134, 124 },
-	tint = { 255, 246, 230 },
-	saturation = -0.16,
-	contrast = 0.09,
+	fog = { 194, 175, 154 },
+	tint = { 255, 249, 242 },
+	saturation = 0,
+	contrast = 0.1,
+	black = 0,
 }
 
 local DAY: Key = {
@@ -100,6 +109,7 @@ local DAY: Key = {
 	tint = { 252, 250, 240 },
 	saturation = -0.24,
 	contrast = 0.09,
+	black = 0,
 }
 
 local keys: { Key } = {
@@ -117,6 +127,12 @@ local keys: { Key } = {
 
 local function mix(a: number, b: number, share: number): number
 	return a + (b - a) * share
+end
+
+-- How well one is seen under the open sky, 0 to 1. At night enemies without a
+-- light are as blind as players.
+function Town.daylight(hour: number): number
+	return math.max(NIGHT_LIGHT, (Sky.daylight(hour) - 0.25) / 0.75)
 end
 
 -- The sky takes no mist, so near the ground its picture has the colour the mist
@@ -139,12 +155,16 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 		end
 	end
 	local share = (hour - a.hour) / (b.hour - a.hour)
-	local dim = 1 - (1 - math.min(1, weather.sun)) * 0.35
+	-- Bad weather takes light away, less of it where there is little, and the
+	-- warmth out of what is left.
+	local bad = 1 - math.min(1, weather.sun)
+	local dim = 1 - bad * mix(0.15, 0.35, math.clamp(mix(a.fog[2], b.fog[2], share) / BRIGHT, 0, 1))
+	local red, blue = 1 - bad * 0.05, 1 + bad * 0.05
 	local function soft(one: Shade, two: Shade, less: number): Shade
 		return {
-			mix(one[1], two[1], share) * less,
+			mix(one[1], two[1], share) * less * red,
 			mix(one[2], two[2], share) * less,
-			mix(one[3], two[3], share) * less,
+			mix(one[3], two[3], share) * less * blue,
 		}
 	end
 	local thick = math.clamp((weather.fog - THIN) / (1 - THIN), 0, 1)
@@ -157,10 +177,16 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 		exposure = mix(a.exposure, b.exposure, share),
 		fog = fog,
 		fogEnd = fogEnd,
-		tint = soft(a.tint, b.tint, 1),
+		tint = {
+			mix(a.tint[1], b.tint[1], share),
+			mix(a.tint[2], b.tint[2], share),
+			mix(a.tint[3], b.tint[3], share),
+		},
 		saturation = mix(a.saturation, b.saturation, share),
 		contrast = mix(a.contrast, b.contrast, share),
+		black = mix(a.black, b.black, share),
 		windows = math.clamp((fog[2] / BRIGHT - 0.12) / 0.88, 0, 1),
+		shine = DRY + (SOAKED - DRY) * weather.rain,
 		sky = picture(hour, weather.sun),
 		reach = fogEnd * EYES,
 	}

@@ -6,6 +6,7 @@ local Memory = require("./Memory")
 local Natures = require("./Natures")
 local Rooms = require("./Rooms")
 local Squad = require("./Squad")
+local Sweep = require("./Sweep")
 local Thoughts = require("./Thoughts")
 
 type World = Thoughts.World
@@ -24,6 +25,7 @@ local LISTEN = 45 -- seconds before it waits for a noise again
 local STALK = 26 -- studs to a hiding place at which it slows down
 local BEHIND = 6 -- studs behind a friend who searches
 local FURTHER = 26 -- studs the second round is further out
+local HURRY = 45 -- studs from which on it doesn't look into every corner on the way at night
 local HOMESICK = 90 -- studs from home at which it goes back after a search
 
 -- Where to point the gun while someone or something is behind a corner. Asks the
@@ -70,6 +72,13 @@ local function lookAround(m: Mind, w: World, b: Body, order: Order)
 		m.glanceTill = w.now + between(w, 1, 2.8)
 	end
 	order.look = b.position + REACH * 3 + (m.glance :: Vector3)
+end
+
+-- Turns gun and light from one doorway or corner to the next.
+local function sweep(w: World, b: Body, search: Search, order: Order, toward: Vector3?)
+	local now = Sweep.step(search.sweep, w, b.position, b.look, toward)
+	search.sweep = now
+	order.look, order.sweep = now.at, true
 end
 
 -- Next to the friend who searches, looking where that one doesn't.
@@ -143,7 +152,7 @@ function Quiet.searching(m: Mind, w: World, b: Body, search: Search): Order
 		if place == nil and w.now >= search.waitTill then
 			over(m, w, search)
 		end
-		lookAround(m, w, b, order)
+		sweep(w, b, search, order, nil)
 		return order
 	end
 	local distance = flat(b.position, place)
@@ -156,6 +165,10 @@ function Quiet.searching(m: Mind, w: World, b: Body, search: Search): Order
 	if m.character.stalks and distance < STALK then
 		-- Step by step, gun on the corner they would come out from.
 		order.pace, order.look = "walk", Quiet.aim(m, w, b, place)
+	elseif w.dark and distance < HURRY then
+		-- Nobody runs into the dark. The light goes left and right of the way.
+		order.pace = "walk"
+		sweep(w, b, search, order, place - b.position)
 	end
 	return order
 end

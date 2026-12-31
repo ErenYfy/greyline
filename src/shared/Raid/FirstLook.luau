@@ -19,13 +19,14 @@ FirstLook.PLAYER = { 374, 0.2, 412 }
 FirstLook.SOLDIER = { 374, 0.2, 401 }
 FirstLook.FLOOR = { 380, 1, 408 }
 
--- What everybody starts with has no helmet, and helmets fit the tightest.
+-- What everybody starts with is only a hard hat, and helmets fit the tightest.
 local HELMET = "helmet_varrow_hc"
 
--- The soldier in what every new player gets, and a helmet.
+-- The soldier in what every new player gets, but with a real helmet.
 function FirstLook.soldier(newUid: Inventory.NewUid): Items.Item
 	local person = Inventory.new("@person", newUid())
 	Kit.give(person, Inventory.new("@stash", newUid()), newUid)
+	assert(person.parts, "nothing on").helmet = nil
 	local problem = Inventory.put(person, FirstLook.helmet(newUid), { holder = person.uid, slot = "helmet" })
 	assert(problem == nil, "the helmet doesn't go on")
 	return person

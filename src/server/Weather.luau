@@ -42,11 +42,13 @@ local function town()
 	Lighting.OutdoorAmbient = colour(look.outdoor)
 	Lighting.ExposureCompensation = look.exposure
 	Lighting.FogColor = colour(look.fog)
+	Lighting.EnvironmentSpecularScale = look.shine
 	Lighting.FogStart = Town.FOG_START
 	Lighting.FogEnd = look.fogEnd
 	grade.TintColor = colour(look.tint)
 	grade.Saturation = look.saturation
 	grade.Contrast = look.contrast
+	grade.Brightness = -look.black
 	reach = look.reach
 	workspace:SetAttribute("Windows", look.windows) -- client/Nearby
 	workspace:SetAttribute("Power", look.windows > 0.05) -- TownLamps
@@ -100,8 +102,10 @@ end
 -- 0 to 1: how well enemies see now, in the dark and in fog.
 function Weather.light(): number
 	-- In the town the mist sets how far they see (Weather.reach), not how well.
-	local sight = if misty then 1 - 0.15 * weather.rain else Sky.sight(weather)
-	return Sky.daylight(hour) * sight
+	if misty then
+		return Town.daylight(hour) * (1 - 0.15 * weather.rain)
+	end
+	return Sky.daylight(hour) * Sky.sight(weather)
 end
 
 -- Studs an enemy can see at most through the mist.
@@ -129,6 +133,7 @@ function Weather.start()
 		clouds.Parent = workspace.Terrain
 	end
 	grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "Grade" -- client/Vision
 	grade.Contrast = 0.08
 	grade.Saturation = -0.12
 	grade.Parent = Lighting

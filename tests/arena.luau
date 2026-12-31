@@ -4,6 +4,7 @@
 -- checked in a second without Roblox.
 local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
+local Beam = harness.shared("Ai/Beam")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
 local Builds = harness.shared("Ai/Builds")
@@ -25,6 +26,7 @@ local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
+local Sweep = harness.shared("Ai/Sweep")
 local Throws = harness.shared("Ai/Throws")
 local Vector3 = harness.Vector3
 
@@ -247,6 +249,7 @@ function arena.world(self: any, p: any): any
 	return {
 		now = self.now,
 		random = self.random,
+		dark = self.dark,
 		clear = function(a, b)
 			return arena.clear(self, a, b)
 		end,
@@ -444,6 +447,20 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 	p.velocity = (p.position - before) / dt
 end
 
+-- With `dark` it's night: only who stands in somebody's light is seen well.
+function arena.lit(self: any, who: any): number
+	local most = if who.lamp then 0.9 else 0.02
+	for _, other in self.people do
+		if other.alive and other.lamp and other ~= who then
+			local offset = chestOf(who) - eyeOf(other)
+			if arena.clear(self, eyeOf(other), chestOf(who)) then
+				most = math.max(most, Beam.lights(offset, other.look, Beam.GUN))
+			end
+		end
+	end
+	return most
+end
+
 local function sense(self: any, p: any, dt: number)
 	for _, other in self.people do
 		if other.side == p.side then
@@ -461,7 +478,8 @@ local function sense(self: any, p: any, dt: number)
 				position = chestOf(other),
 				speed = other.velocity.Magnitude,
 				crouched = other.crouched,
-				light = self.light or 1,
+				light = if self.dark then arena.lit(self, other) else self.light or 1,
+				reach = self.reach,
 			}) * Mind.sharpness(p.mind, self.now)
 		end
 		if rate > 0 then
@@ -725,6 +743,7 @@ function arena.step(self: any)
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
 			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
+			slow = if order.sweep then Sweep.SPEED else nil,
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0

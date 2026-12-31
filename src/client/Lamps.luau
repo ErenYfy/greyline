@@ -48,6 +48,9 @@ local ROOF, LOOKS = 40, 0.5 -- studs up to look for one, and how often in second
 local AHEAD = 1.5 -- studs in front of the glass, or a lamp lights whoever wears it
 local CALM = math.rad(12) -- how far the beam hangs below where a calm head looks
 local FOLLOW = 9 -- how quickly it comes round to where they look
+-- What your own light hits throws some of it back, or all around the spot is black.
+local BACK, BACK_RANGE, BACK_AWAY = 0.55, 16, 1.6 -- brightness right in front of it, studs, studs from the wall
+local THROWN = 60 -- studs
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
 
@@ -168,6 +171,19 @@ local function room(owner: Instance, at: CFrame): number
 	return if hit then math.max(0, hit.Distance - 0.3) else AHEAD
 end
 
+local back: PointLight -- there is only one
+local backAt = 0 -- how bright it is this frame
+
+local function throwBack(owner: Instance?, at: CFrame, strength: number)
+	local hit = workspace:Raycast(at.Position, at.LookVector * THROWN, Own.ray(owner))
+	local bright = if hit then BACK * math.min(1, strength) * (1 - hit.Distance / THROWN) else 0
+	if hit and bright > backAt then
+		backAt = bright
+		local holder = back.Parent :: Part
+		holder.CFrame = CFrame.new(hit.Position + hit.Normal * BACK_AWAY)
+	end
+end
+
 local used = 0
 local shadowed = false -- one of them throws shadows already
 local lit, crowd = 0, 1 -- lights of others this frame, and how many there have been lately
@@ -202,6 +218,9 @@ local function draw(
 			share *= against(ignore, at.Position)
 			beam.source.CFrame = at * CFrame.new(0, 0, -room(ignore, at))
 		end
+	end
+	if light and own then
+		throwBack(ignore, at, strength * (bright.wide + bright.narrow) / (ON_GUN.wide + ON_GUN.narrow))
 	end
 	beam.wide.Angle = bright.angle
 	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * share, bright.narrow * share
@@ -386,7 +405,7 @@ local function drawOthers(eye: Vector3, dt: number)
 end
 
 local function step(dt: number)
-	used, shadowed = 0, false
+	used, shadowed, backAt = 0, false, 0
 	crowd += (lit - crowd) * (1 - math.exp(-dt * 4)) -- slowly, or the rest would jump as one goes out
 	lit = 0
 	local camera = workspace.CurrentCamera
@@ -400,6 +419,7 @@ local function step(dt: number)
 		end
 		drawOthers(camera.CFrame.Position, dt)
 	end
+	back.Enabled, back.Brightness = backAt > 0.01, backAt
 	for i = used + 1, #beams do
 		local beam = beams[i]
 		beam.wide.Enabled, beam.narrow.Enabled, beam.glare.Enabled = false, false, false
@@ -411,6 +431,9 @@ local function step(dt: number)
 end
 
 function Lamps.start()
+	back = Instance.new("PointLight")
+	back.Range, back.Color, back.Enabled = BACK_RANGE, WARM, false
+	back.Parent = bare(Vector3.one * 0.05)
 	folder.Parent = workspace
 	Input.onPressed("lamps", function()
 		local held = GunController.view()

@@ -11,6 +11,7 @@ local Squad = require("./Squad")
 export type World = Cover.Map & {
 	now: number,
 	random: () -> number,
+	dark: boolean?, -- night outside
 	-- A place to walk to while nothing is going on.
 	patrol: () -> Vector3?,
 	-- A body close by that nobody is busy with and this one hasn't searched yet.
@@ -76,6 +77,7 @@ export type Order = {
 	loot: Vector3?, -- searches the body lying here
 	dark: boolean, -- puts the lamp on its hat out
 	idle: Idle?,
+	sweep: boolean?, -- turns slowly, so that its light wanders
 }
 
 export type Fight = {
@@ -121,6 +123,7 @@ export type Search = {
 	places: { Vector3 },
 	waitTill: number,
 	turn: number,
+	sweep: { at: Vector3, till: number, done: { Vector3 } }?, -- Sweep
 	running: Vector3, -- how they were moving
 	seen: { Vector3 }, -- looked into already
 	round: number,
