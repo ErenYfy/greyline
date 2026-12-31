@@ -29,6 +29,7 @@ local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
 local Pointer = require("./Pointer")
@@ -210,7 +211,7 @@ end
 -- "Evening, 16:49, rain"
 local function when(): string
 	local hour = Lighting.ClockTime
-	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(
+	return `{Night.word(hour)}, {Sky.clock(hour)}, {string.lower(
 		Going.sky(now(), workspace:GetAttribute("Sky"))
 	)}`
 end

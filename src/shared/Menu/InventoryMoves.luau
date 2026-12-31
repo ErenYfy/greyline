@@ -433,6 +433,7 @@ function InventoryMoves.choices(
 
 	group = 3
 	if home then
+		add("Look it up", "go", { "handbook", item.id })
 		if def.gun and Gunsmith.moddable(item.id) then
 			add("Change parts", "go", { "guns", item.uid })
 		end

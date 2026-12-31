@@ -25,6 +25,7 @@ export type Def = {
 	grenade: string?, -- id in Grenades
 	melee: string?, -- id in Melee
 	part: string?, -- goes on a gun: id in Gunsmith
+	guns: { string }?, -- gun parts: every gun it can end up on
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	-- Guns loaded round by round: what goes in, besides the one in the chamber.
 	holds: { caliber: string, size: number }?,

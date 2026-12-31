@@ -50,7 +50,9 @@ return {
 		local c = lobby(1366, 768)
 		press(c, "back")
 		local function round()
-			for _, page in { "traders", "hideout", "guns", "quests", "market", "insurance", "stash" } do
+			for _, page in
+				{ "traders", "hideout", "guns", "quests", "market", "insurance", "handbook", "stash" }
+			do
 				press(c, "go", page)
 			end
 			press(c, "go", "raid")
@@ -103,6 +105,7 @@ return {
 					"insurance",
 					"player",
 					"uniform",
+					"handbook",
 					"settings",
 				}
 			do
@@ -307,7 +310,7 @@ return {
 	end,
 
 	["in a small window the mouse gets to the whole page"] = function()
-		local c = lobby(1024, 768)
+		local c = lobby(900, 700)
 		assert(c:near(button(c, "back")))
 		c:click(button(c, "back"))
 		press(c, "go", "market")
@@ -317,6 +320,32 @@ return {
 		press(c, "go", "stash")
 		press(c, "go", "raid")
 		assert(c:where() == "menu")
+	end,
+
+	["in the handbook one gets from a gun to its rounds"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "handbook")
+		press(c, "shelf", 1)
+		press(c, "item", "vk47_bastion")
+		assert(button(c, "want", "vk47_bastion"), "another one is shown")
+		press(c, "item", "mag_vk47_30b")
+		c:step()
+		local picked = button(c, "want", "mag_vk47_30b")
+		assert(picked and button(c, "group", nil), "the shelf didn't open")
+		press(c, "want", "mag_vk47_30b")
+		-- And from what a room needs right to its page.
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "room", "workbench")
+		c:wait(1)
+		local need = assert(button(c, "lookup"), "nothing to look up")
+		c:click(need)
+		c:step()
+		assert(
+			c.at == "handbook" and button(c, "want", need.action.arg),
+			"the handbook is open somewhere else"
+		)
 	end,
 
 	["a finger on a key in the settings doesn't lock the page"] = function()

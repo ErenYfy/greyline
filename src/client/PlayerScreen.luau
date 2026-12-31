@@ -19,9 +19,12 @@ local tab: PlayerLayout.Tab = "raids"
 local boards: any = nil
 local askedAt = -math.huge
 local shot: Set.Shot = Set.BESIDE -- where your soldier stands
+local slow = false -- they were asked for a while ago and nothing came
+local PATIENCE = 8 -- seconds
 local AGAIN = 30 -- seconds until the boards are asked for once more
 
 function PlayerScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet
+	slow = slow or (boards == nil and os.clock() - askedAt > PATIENCE and askedAt > 0)
 	if tab == "boards" and os.clock() - askedAt > AGAIN then
 		askedAt = os.clock()
 		Net.event("Boards"):FireServer()
@@ -39,6 +42,7 @@ function PlayerScreen.solve(width: number, height: number, notes: { [string]: st
 		tab = tab,
 		day = Daily.day(workspace:GetServerTimeNow()),
 		boards = boards,
+		slow = slow,
 	})
 end
 

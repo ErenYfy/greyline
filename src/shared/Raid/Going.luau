@@ -64,16 +64,6 @@ function Going.sky(unix: number, kind: any?): string
 	return WEATHER[kind] or WEATHER[Sky.weather(unix).kind]
 end
 
--- "Night" and so on, for a time like 16.5.
-function Going.daytime(hour: number): string
-	if hour < 5.2 or hour >= 19.3 then
-		return "Night"
-	elseif hour < 9 then
-		return "Morning"
-	end
-	return if hour < 16.8 then "Day" else "Evening"
-end
-
 function Going.alone(view: View): boolean
 	return #view.squad <= 1
 end

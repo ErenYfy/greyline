@@ -27,6 +27,7 @@ local STARTS = {
 	"TraderScreen",
 	"ProgressClient",
 	"UniformScreen",
+	"HandbookScreen",
 	"HideoutScreen",
 	"InsuranceScreen",
 	"GunsmithScreen",
@@ -215,7 +216,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				if string.match(message.name, "No$") then
 					table.insert(me.said, message.args[#message.args])
 				end
-				events[message.name].OnClientEvent.fire(table.unpack(copy(message.args)))
+				-- With nothing in between, as in "every kind of thing", the rest still arrives.
+				local args = copy(message.args)
+				events[message.name].OnClientEvent.fire(table.unpack(args, 1, table.maxn(args)))
 			end
 		end
 	end

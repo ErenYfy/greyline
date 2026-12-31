@@ -190,10 +190,11 @@ function Set.workshop(): Sketch.Sketch
 end
 
 -- The lamps on that gun: over the camera's shoulder, from the other side, and
--- from behind along its edges. They don't reach the wall.
+-- from behind along its edges. They don't reach the wall, and are nearly white, or
+-- a gun's colours aren't its own.
 Set.GUN_LAMPS = {
-	{ at = { -4, 5, -1.5 }, range = 14, bright = 2.3, colour = { 255, 244, 228 } },
-	{ at = { 6, 0.5, -3 }, range = 13, bright = 1.1, colour = WARM },
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 2.3, colour = { 255, 248, 240 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 1.1, colour = { 255, 244, 230 } },
 	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 2.4, colour = COLD },
 } :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
 

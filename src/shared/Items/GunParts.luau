@@ -48,6 +48,7 @@ for _, part in Parts.list do
 			stack = 1,
 			slots = {},
 			part = part.id,
+			guns = fits[part.id],
 			magazine = if part.kind == "magazine"
 				then {
 					caliber = part.caliber :: string,

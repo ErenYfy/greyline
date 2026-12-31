@@ -76,7 +76,7 @@ end
 
 function MarketScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	seenAt = os.clock()
-	if seenAt - askedAt > AGAIN and level() >= Market.LEVEL then
+	if seenAt - askedAt > AGAIN then
 		look()
 	end
 	local sheet

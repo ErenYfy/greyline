@@ -180,6 +180,7 @@ local function market(name: string, more: { [string]: any })
 	save(name, (MarketLayout.solve(view)), "#0b0c0d")
 end
 
+market("market-locked", { level = 4 })
 market("market-browse", { sure = "o3" })
 market("market-afford", { found = Market.page({}, nil, 1, NOW), counts = {} })
 market("market-mine", { tab = "mine" })

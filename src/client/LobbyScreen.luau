@@ -13,6 +13,7 @@ local Fetch = require("./Fetch")
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunsmithScreen = require("./GunsmithScreen")
+local HandbookScreen = require("./HandbookScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
@@ -63,13 +64,17 @@ type Page = {
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
 	soldier: (() -> (Set.Shot?, boolean?))?, -- your soldier stands there behind it, or with true only the place
-	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
+	-- A swipe. Such a page always fits the screen, unless it `pans`: then it says false
+	-- for a swipe that wasn't for it.
+	turn: ((by: Vector2) -> boolean?)?,
+	pans: boolean?,
 }
 
 -- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
 	create = CreateScreen,
 	guns = GunsmithScreen,
+	handbook = HandbookScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
 	intro = IntroScreen,
@@ -146,6 +151,8 @@ local function press(action: Sheet.Action)
 		Returning.press(action)
 	elseif action.name == "go" then
 		go(action.arg)
+	elseif action.name == "lookup" then
+		go("handbook", action.arg)
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
 			leave()
@@ -244,9 +251,7 @@ function LobbyScreen.start()
 			return
 		end
 		local turn = if page then PAGES[page].turn else nil
-		if turn then
-			turn(by)
-		else
+		if turn == nil or turn(by) == false then
 			pan += by
 		end
 	end)
@@ -261,7 +266,8 @@ function LobbyScreen.start()
 		end
 	end)
 	Pointer.onPressed(function(more, how, used)
-		if more or used or how == "hold" or Input.inMenu() then
+		-- What is drawn may still be the page before: a click on it isn't for this one.
+		if more or used or fresh or how == "hold" or Input.inMenu() then
 			return
 		end
 		local at = Pointer.onPage()
@@ -279,7 +285,7 @@ function LobbyScreen.start()
 	RunService.RenderStepped:Connect(function(dt)
 		-- The gear screen hides the mouse for the raid; here it always stays.
 		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse" and not HideoutScreen.free()
-		local fits = page ~= nil and PAGES[page].turn ~= nil
+		local fits = page ~= nil and PAGES[page].turn ~= nil and not PAGES[page].pans
 		local whole = gui.AbsoluteSize
 		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
 		-- Leaving for the raid closes everything else.

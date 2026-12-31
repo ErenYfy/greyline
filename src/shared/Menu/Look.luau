@@ -578,6 +578,19 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	end
 end
 
+-- A click on a thing that is only named somewhere opens the handbook at it
+-- (client/LobbyScreen), so this goes over its tile.
+function Look.lookup(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, id: string)
+	add(sheet, {
+		x = x + 1,
+		y = y + 1,
+		w = w - 1,
+		h = h - 1,
+		over = Look.bone,
+		action = { name = "lookup", arg = id },
+	})
+end
+
 -- Empty cells for items.
 function Look.grid(sheet: Sheet.Sheet, x: number, y: number, columns: number, rows: number, cell: number)
 	local w, h = columns * cell + 1, rows * cell + 1
@@ -764,6 +777,7 @@ Look.pages = {
 Look.more = {
 	{ page = "player", text = "Profile" },
 	{ page = "uniform", text = "Uniform" },
+	{ page = "handbook", text = "Handbook" },
 	{ page = "insurance", text = "Insurance" },
 	{ page = "settings", text = "Settings" },
 } :: { Page }
@@ -805,9 +819,9 @@ function Look.top(sheet: Sheet.Sheet, width: number, s: number, title: string, n
 	end
 end
 
-local SMALLER = 0.68 -- how wide the last four are against the others
+local SMALLER = 0.62 -- how wide the last five are against the others
 
--- The pages one is on all the time are big, the other four stand quieter at the
+-- The pages one is on all the time are big, the other five stand quieter at the
 -- right. An amber dot on a page says that something waits there: `notes`, by page.
 function Look.nav(
 	sheet: Sheet.Sheet,
