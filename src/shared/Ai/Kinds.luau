@@ -67,6 +67,7 @@ export type Kind = {
 	uniforms: { string },
 	heads: { string }?, -- faces of their own, one of these
 	looks: { Look }?, -- instead of the above, for some of them
+	styles: { Style }?, -- how the others dress; left out: anything in the game, by price
 	-- What it always wears, one of each list. "none" goes without. A slot that
 	-- isn't here stays empty; without `wears` everything is picked by price.
 	wears: { [Items.Slot]: { string } }?,
@@ -87,6 +88,14 @@ export type Look = {
 	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 	character: string?, -- who dresses like this is another sort of person than the rest
+}
+
+-- What goes together on somebody who dresses himself: of each slot one of these, by
+-- price, so better things turn up where it is dangerous. A slot that isn't named
+-- stays empty. `chance` is a weight, for the quiet edge of the map and the middle.
+export type Style = {
+	chance: { number },
+	wears: { [Items.Slot]: { string } },
 }
 
 -- `chance` is 1 when left out.
@@ -250,6 +259,97 @@ local BOSS: Pockets.Pockets = {
 local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
 local GUARD_EYES = { range = 420, angle = 130, close = 9, ears = 1.1 }
 
+-- How people dress who stayed in the closed town.
+local TOWN: { Style } = {
+	-- What was in the wardrobe.
+	{
+		chance = { 0.6, 0.3 },
+		wears = {
+			helmet = { "hat_watchcap", "hat_ballcap", "hat_bandana", "hat_ushanka" },
+			face = {
+				"face_hollowmere_ski",
+				"face_hollowmere_bala",
+				"face_hollowmere_neoprene",
+				"face_miner_rag",
+				"face_strake_respirator",
+			},
+			rig = { "rig_bandolier", "rig_strap", "rig_strap_bk", "rig_hollowmere_micro", "rig_minnow_rg" },
+			backpack = { "pack_hollowmere_sling", "daypack", "daypack_bk", "pack_grimwald_duffel" },
+			armor = { "armor_undercover", "armor_undercover_tn", "vest_soft" },
+			eyes = { "eyes_ostrin_roamer", "eyes_ostrin_navigator" },
+		},
+	},
+	-- Out of an army store that nobody guards any more.
+	{
+		chance = { 0.4, 0.4 },
+		wears = {
+			helmet = {
+				"hat_boonie_wd",
+				"hat_patrol",
+				"hat_ushanka",
+				"helmet_kordava_tanker",
+				"helmet_steelpot",
+				"helmet_kordava_k28",
+				"helmet_kordava_k47",
+			},
+			face = {
+				"face_hollowmere_veil",
+				"face_hollowmere_shemagh",
+				"face_hollowmere_bala",
+				"face_grimwald_gp5",
+			},
+			rig = {
+				"rig_grimwald_t56",
+				"rig_grimwald_lifchik",
+				"rig_grimwald_harrier",
+				"rig_fieldman_od",
+				"rig_brigand",
+			},
+			backpack = {
+				"pack_grimwald_para",
+				"pack_grimwald_duffel",
+				"pack_grimwald_medic",
+				"pack_grimwald_patrol3",
+				"pack_grimwald_trizip",
+			},
+			armor = {
+				"armor_flak9_mg",
+				"armor_flak9",
+				"armor_grimwald_ot2",
+				"armor_grimwald_guardian2",
+				"armor_grimwald_k3",
+			},
+		},
+	},
+	-- Taken off somebody who knew what he was buying, all in black.
+	{
+		chance = { 0, 0.3 },
+		wears = {
+			helmet = {
+				"hat_watchcap",
+				"helmet_varrow_mt",
+				"helmet_kordava_k47_bk",
+				"helmet_ashby_cs_bk",
+				"helmet_calder_railback_bk",
+				"helmet_varrow_hc_bk",
+			},
+			face = { "face_hollowmere_ski", "face_hollowmere_bala", "face_strake_mesh" },
+			rig = {
+				"rig_recce_bk",
+				"rig_fieldman_bk",
+				"rig_split6_bk",
+				"carrier_hollowmere_slick_bk",
+				"carrier_lpv2_bk",
+				"carrier_drift3_bk",
+			},
+			backpack = { "daypack_bk", "pack_hollowmere_needle_bk", "pack_assault_bk" },
+			armor = { "vest_soft", "armor_gatekeeper_bk", "armor_featherline_bk" },
+			headset = { "headset_tolvane_supra", "headset_quillmere_c3", "headset_quillmere_c4" },
+			eyes = { "eyes_lumivane_crossline", "eyes_ostrin_jshield", "eyes_ostrin_diffract" },
+		},
+	},
+}
+
 local kinds: { [string]: Kind } = {
 	drifter = {
 		id = "drifter",
@@ -277,6 +377,7 @@ local kinds: { [string]: Kind } = {
 			"uniform_drifter_work_b",
 		},
 		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
+		styles = TOWN,
 		looks = {
 			-- From the Halvard mine, in what they wore on the last shift.
 			{
@@ -326,7 +427,7 @@ local kinds: { [string]: Kind } = {
 		wears = {
 			melee = { "melee_cane", "melee_sever1", "melee_ram30", "melee_breach2" },
 			face = { "face_hollowmere_ski", "face_strake_mesh", "face_hollowmere_bala", "none" },
-			helmet = { "hat_watchcap", "hat_bandana", "none" },
+			helmet = { "hat_watchcap", "hat_bandana", "hat_ballcap" },
 			backpack = { "pack_hollowmere_sling", "daypack", "none" },
 		},
 		pockets = SCAVENGER,
@@ -354,11 +455,12 @@ local kinds: { [string]: Kind } = {
 		guns = { "vm91_ploughman", "vd98_boreal", "vd54_steppe", "sr308_longrun" },
 		builds = { "far" },
 		ammo = 0,
-		uniforms = { "uniform_field_wood", "uniform_field_flora", "uniform_drifter_work" },
+		uniforms = { "uniform_drifter_work_b", "uniform_drifter_hoodie_b", "uniform_field_flora" },
+		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
 		wears = {
 			rig = { "rig_strap", "rig_grimwald_lifchik", "rig_bandolier" },
-			face = { "face_hollowmere_veil", "face_hollowmere_shemagh", "none" },
-			helmet = { "hat_boonie_wd", "hat_watchcap", "none" },
+			face = { "face_hollowmere_veil", "face_hollowmere_shemagh" },
+			helmet = { "hat_boonie_wd", "hat_watchcap" },
 			backpack = { "daypack", "none" },
 		},
 		pockets = SCAVENGER,
