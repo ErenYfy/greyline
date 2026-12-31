@@ -10,6 +10,7 @@ local GunParts = require("./GunParts")
 local Guns = require("../Guns")
 local Holds = require("./Holds")
 local Reloads = require("./Reloads")
+local Scopes = require("./Scopes")
 
 export type Input = {
 	aim: number, -- 0 hip, 1 sights up
@@ -132,10 +133,6 @@ local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): C
 end
 
 local CLOSEST = 0.3 -- studs from the eye to a sight
--- A rear sight far down the gun (AKs, old rifles) leaves the receiver right under
--- the eye, where it fills the view: the head goes back then, this far at most.
-local FAR_SIGHT, HEAD_BACK = 0.95, 0.22
-
 -- Irons one looks through a ring of, only 4 mm wide: from the usual place it is a
 -- few pixels, so the eye comes right up to it. Any closer and the sight hides the
 -- street. Roblox draws nothing nearer than 0.1. The AR-556 isn't in it: its aim is
@@ -165,10 +162,21 @@ local RINGS: { [string]: true } = {
 -- Irons are small, so the whole view comes a little closer than with a red dot. Not
 -- on a pistol, held far out, and not on the AR-556 (see above).
 local CLOSER = 0.88
+-- More of it where the rear sight is far down the gun (AKs, old rifles). Bringing the
+-- gun closer instead would only fill the view with its receiver.
+local FAR_SIGHT, CLOSER_YET = 0.6, 0.8 -- studs from the grip to the sight
 
 function GunPose.irons(gun: Guns.Gun): number
-	return if gun.optic or gun.hold == "pistol" or gun.id == "ar556_sentry" then 1 else CLOSER
+	if gun.optic or gun.hold == "pistol" or gun.id == "ar556_sentry" then
+		return 1
+	end
+	local points = gun.rig.points
+	return if points.PistolGrip.Z - points.RearAperture.Z > FAR_SIGHT then CLOSER_YET else CLOSER
 end
+
+-- A dot or holo sight comes closer than its place on the gun puts it: its glass was
+-- a twentieth of the screen, and the dot in it hard to find.
+local GLASS, GLASS_NEAR, GLASS_FAR = 0.58, 0.36, 0.6 -- share, and studs from the eye
 
 local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
 	local rig = gun.rig
@@ -177,10 +185,12 @@ local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
 	if hold.pull then
 		-- Never so close that the sight is in the eye.
 		eyeRelief = math.max(CLOSEST, rig.max.Z - hold.eyeRelief - rear.Z)
-		eyeRelief += math.clamp(eyeRelief - FAR_SIGHT, 0, HEAD_BACK)
 	end
 	if RINGS[gun.id] and not gun.optic then
 		eyeRelief = math.min(eyeRelief, RING)
+	end
+	if hold.pull and gun.sight and Scopes.get(gun.sight, gun.magnified) == nil then
+		eyeRelief = math.min(eyeRelief, math.clamp(eyeRelief * GLASS, GLASS_NEAR, GLASS_FAR))
 	end
 	local look = CFrame.lookAt(Vector3.zero, front - rear)
 	return CFrame.new(0, 0, -eyeRelief) * look:Inverse() * CFrame.new(-rear)

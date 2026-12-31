@@ -163,6 +163,9 @@ function GunController.drop()
 		if held.scope then
 			held.scope:destroy()
 		end
+		if held.glass then
+			held.glass:destroy()
+		end
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
 		-- They may have been aiming.
@@ -801,7 +804,7 @@ function GunController.step(dt: number)
 		if pose.magazine then world * pose.magazine else nil
 	)
 	if h.glass then
-		h.glass:step(pose.gun, world * pose.gun, wide)
+		h.glass:step(shown, pose.gun, camera.FieldOfView)
 	end
 	if h.scope then
 		h.scope:step(shown, h.bare / (h.gun.aimZoom * wide), pose.gun, camera.FieldOfView)

@@ -27,18 +27,18 @@ local Reticle = {}
 local RED = { 255, 20, 10 }
 
 local RING: Mark = {
-	dot = 0.28,
-	ring = 1.45,
+	dot = 0.32,
+	ring = 1.9,
 	thick = 0.17,
 	lines = {
-		{ x = 0, y = 0.86, w = 0.16, h = 0.24 },
-		{ x = 0, y = -0.86, w = 0.16, h = 0.24 },
-		{ x = 0.86, y = 0, w = 0.24, h = 0.16 },
-		{ x = -0.86, y = 0, w = 0.24, h = 0.16 },
+		{ x = 0, y = 1.1, w = 0.16, h = 0.28 },
+		{ x = 0, y = -1.1, w = 0.16, h = 0.28 },
+		{ x = 1.1, y = 0, w = 0.28, h = 0.16 },
+		{ x = -1.1, y = 0, w = 0.28, h = 0.16 },
 	},
 	colour = RED,
 }
-local DOT: Mark = { dot = 0.38, lines = {}, colour = RED }
+local DOT: Mark = { dot = 0.46, lines = {}, colour = RED }
 
 function Reticle.mark(id: string): Mark
 	return if string.find(id, "holo", 1, true) then RING else DOT
@@ -69,6 +69,14 @@ function Reticle.onScreen(gun: Guns.Gun, gunFrame: CFrame, field: number): (numb
 	local at = gunFrame * (rear + (front - rear).Unit * GunPose.ZERO)
 	local high = 2 * math.tan(math.rad(field / 2)) * math.max(-at.Z, 1e-3)
 	return at.X / high, -at.Y / high
+end
+
+-- The glass on the screen, from the middle of it: its middle right and down, and
+-- half its size, as shares of the screen's height.
+function Reticle.window(glass: Glass, gunFrame: CFrame, field: number): (number, number, number, number)
+	local at = gunFrame * glass.at
+	local high = 2 * math.tan(math.rad(field / 2)) * math.max(-at.Z, 1e-3)
+	return at.X / high, -at.Y / high, glass.wide / 2 / high, glass.high / 2 / high
 end
 
 -- The lens the sights look through, out of all on the gun: `boxes` are their
