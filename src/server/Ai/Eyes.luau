@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grenades = require("../Grenades")
+local Health = require("../Health")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
 
 local Eyes = {}
@@ -42,6 +43,9 @@ local function ignore(): { Instance }
 			if player.Character then
 				table.insert(ignored, player.Character)
 			end
+		end
+		for _, sleeper in Health.sleepers() do
+			table.insert(ignored, sleeper)
 		end
 	end
 	return ignored

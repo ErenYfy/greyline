@@ -8,6 +8,7 @@ type Item = Types.Item
 
 local WHY: { [string]: string } = {
 	space = "No room there",
+	grow = "The gun gets bigger with it, make room around it first",
 	clash = "Something you wear is in the way",
 	slot = "Doesn't go there",
 	kind = "This case is for other things",
@@ -23,7 +24,6 @@ local WHY: { [string]: string } = {
 	room = "No room left on that rail",
 	needs = "Needs another part first",
 	remedy = "Nothing you carry helps there",
-	tidy = "Too full to put in order",
 	bench = "Only at the workbench in the hideout",
 	worn = "Something is there already",
 	busy = "Your hands are busy",

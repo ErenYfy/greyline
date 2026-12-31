@@ -22,7 +22,8 @@ export type View = {
 	scale: number,
 	item: Item,
 	other: Compare.Other?, -- held next to it
-	needs: { string }, -- what it is needed for
+	needs: { string }, -- what it is needed for right now
+	uses: { string }?, -- what it is good for at any time
 	x: number?, -- where it was put; in the middle without
 	y: number?,
 	solid: boolean?, -- the thing itself is drawn, so no picture of it is needed
@@ -144,10 +145,12 @@ function InspectLayout.solve(view: View): Out
 		rowsH += size
 		table.insert(lines, { fact = fact, text = text, beside = beside, colour = colour, size = size })
 	end
-	local needs: { string } = {}
-	for _, need in view.needs do
-		for _, line in Look.lines(need, inner, Look.small, s) do
-			table.insert(needs, line)
+	local needs: { { text: string, colour: Style.Colour } } = {}
+	for i, list in { view.uses or {}, view.needs } do
+		for _, need in list do
+			for _, line in Look.lines(need, inner, Look.small, s) do
+				table.insert(needs, { text = line, colour = if i == 1 then Look.text else Look.amber })
+			end
 		end
 	end
 	local rest = px(STRIP) + px(12) + rowsH + px(14)
@@ -260,7 +263,7 @@ function InspectLayout.solve(view: View): Out
 	if #needs > 0 then
 		at += px(10)
 		for _, need in needs do
-			Look.words(sheet, left, at, inner, s, need, { size = Look.small, colour = Look.amber })
+			Look.words(sheet, left, at, inner, s, need.text, { size = Look.small, colour = need.colour })
 			at += px(26)
 		end
 	end

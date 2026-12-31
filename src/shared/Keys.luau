@@ -13,7 +13,7 @@ Keys.ACTIONS = {
 	{ id = "fire", name = "Fire", keys = { "MouseButton1" }, group = "gun" },
 	{ id = "aim", name = "Aim", keys = { "MouseButton2" }, group = "gun" },
 	{ id = "reload", name = "Reload", keys = { "R" }, group = "gun" },
-	{ id = "check", name = "Check the magazine", keys = { "X" }, group = "gun" },
+	{ id = "check", name = "Magazine (hold: chamber)", keys = { "X" }, group = "gun" },
 	{ id = "mode", name = "Fire mode", keys = { "B" }, group = "gun" },
 	{ id = "primary", name = "First gun", keys = { "One" }, group = "gun" },
 	{ id = "secondary", name = "Second gun", keys = { "Two" }, group = "gun" },
@@ -21,7 +21,7 @@ Keys.ACTIONS = {
 	{ id = "melee", name = "Melee", keys = { "V" }, group = "gun" },
 	{ id = "grenade", name = "Grenade", keys = { "G" }, group = "gun" },
 	{ id = "nextGrenade", name = "Next grenade", keys = { "T" }, group = "gun" },
-	{ id = "sprint", name = "Run", keys = { "LeftShift" }, group = "body" },
+	{ id = "sprint", name = "Run, hold breath aiming", keys = { "LeftShift" }, group = "body" },
 	{ id = "crouch", name = "Crouch", keys = { "C", "LeftControl" }, group = "body" },
 	{ id = "prone", name = "Lie down", keys = { "Z" }, group = "body" },
 	{ id = "leanLeft", name = "Lean left", keys = { "Q" }, group = "body" },
@@ -53,8 +53,10 @@ Keys.GROUPS = {
 -- Keys that stay as they are, for whoever looks for them on the settings page.
 Keys.FIXED = {
 	{ name = "Use a quick item", key = "4 to 9", group = "gun" },
+	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
 	{ name = "Walk", key = "W A S D", group = "body" },
-	{ name = "Jump", key = "Space", group = "body" },
+	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
+	{ name = "Jump, climb", key = "Space", group = "body" },
 }
 
 -- Every key an action can be on. Walking, jumping, the chat and the keys 4 to 9
@@ -90,6 +92,10 @@ for letter in string.gmatch("BCEFGHIJKLMNOPQRTUVXYZ", ".") do
 	NAMES[letter] = letter
 end
 
+-- Clicking is what menus are for, so what opens one can't be on a click.
+local OPENS: { [string]: boolean } = { inventory = true, map = true, settings = true }
+local CLICKS: { [string]: boolean } = { MouseButton1 = true, MouseButton2 = true }
+
 local byId: { [string]: Action } = {}
 local byLabel: { [string]: string } = {} -- "F" is "interact"
 for _, action in Keys.ACTIONS do
@@ -97,8 +103,8 @@ for _, action in Keys.ACTIONS do
 	byLabel[NAMES[action.keys[1]]] = action.id
 end
 
-function Keys.can(key: string): boolean
-	return NAMES[key] ~= nil
+function Keys.can(key: string, id: string?): boolean
+	return NAMES[key] ~= nil and not (id ~= nil and OPENS[id] and CLICKS[key])
 end
 
 -- Whether a line may name it, as in "[F]  Open".
@@ -131,13 +137,16 @@ end
 -- Puts an action on a key. Whatever was there gets the old key, so nothing is
 -- ever without one. Returns the new keys, or nil when the key can't be used.
 function Keys.set(custom: Custom, id: string, key: string): Custom?
-	if byId[id] == nil or not Keys.can(key) then
+	if byId[id] == nil or not Keys.can(key, id) then
 		return nil
 	end
 	local new = table.clone(custom)
 	local old = Keys.of(custom, id)
 	for _, action in Keys.ACTIONS do
 		if action.id ~= id and Keys.of(custom, action.id) == key then
+			if not Keys.can(old, action.id) then
+				return nil
+			end
 			new[action.id] = old
 		end
 	end
@@ -159,7 +168,7 @@ function Keys.clean(raw: unknown): Custom
 	end
 	for _, action in Keys.ACTIONS do
 		local key = (raw :: any)[action.id]
-		if type(key) == "string" and Keys.can(key) and key ~= action.keys[1] then
+		if type(key) == "string" and Keys.can(key, action.id) and key ~= action.keys[1] then
 			new[action.id] = key
 		end
 	end

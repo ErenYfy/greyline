@@ -20,6 +20,7 @@ local Containers = {}
 local SEES = 45 -- studs from which things in an open one are shown
 local FORGETS = 60
 local EVERY = 0.5
+local NEAR = 4 -- studs from a quest's spot to the furniture it means
 
 -- One thing in it, as a client draws it.
 export type Shown = { id: string, grid: number, x: number, y: number, w: number, h: number }
@@ -149,6 +150,18 @@ function Containers.fill(roll: () -> number, put: (root: Items.Item, at: CFrame,
 		end, kind.order)
 		put(box.root, CFrame.new(box.at), model)
 	end
+end
+
+-- Whether the furniture that stands at this place is open. True where there is none.
+function Containers.opened(at: Vector3): boolean
+	local best: Box?, least = nil, NEAR
+	for _, box in boxes do
+		local away = (box.at - at).Magnitude
+		if away < least then
+			best, least = box, away
+		end
+	end
+	return best == nil or anyOpen(best)
 end
 
 -- Called when a part of one gets opened: people nearby hear that.

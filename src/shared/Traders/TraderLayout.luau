@@ -7,13 +7,16 @@
 -- top left: the camera stands so that they fill it (Set.portrait).
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
+local Gunsmith = require("../Gunsmith")
 local Items = require("../Items")
+local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local LootRoll = require("../Inventory/LootRoll")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Quests = require("../Progress/Quests")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Style = require("../Menu/Style")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
@@ -37,7 +40,6 @@ export type View = {
 	mode: Mode,
 	trader: string,
 	filter: string?, -- only this kind of their goods
-	mine: string?, -- only this kind of yours stands out
 	pick: string?, -- offer id
 	count: number,
 	given: { string }, -- uids to sell
@@ -58,13 +60,14 @@ local TraderLayout = {}
 -- At 1920 x 1080. The stash is where the inventory page has it.
 local TOP, FOOT = 80, 74
 local CELL = 60
-local ACROSS = 10 -- cells of their goods next to each other
+local ACROSS = 10 -- cells of their goods next to each other; a wide screen has more
+local BIGGER, LITTLE = 84, 2 -- their cells when a thing fills fewer than this many of them
 local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
 local TABS = { x = 190, w = 250 } -- the traders, in the strip at the top
 local DEAL = { x = 680, w = 564 }
-local STASH = { x = 1284, y = 184 }
-local WIDE = ACROSS * CELL
+local STASH = { x = 1284, y = 120 }
+local STASHED = 10 -- cells of your stash next to each other
 local GIVEN = 9 -- cells of what you sell next to each other
 local ICON = 54 -- a button that shows only one kind of thing
 local HEAD = 34 -- over the goods of one level
@@ -83,7 +86,15 @@ local ICONS: { [string]: string } = {
 	bag = "daypack",
 	grenade = "grenade_frag",
 	melee = "melee_k4",
-	part = "optic_holo_box",
+	sight = "optic_holo_box",
+	mount = "mount_riser_q",
+	muzzle = "fh_cage",
+	barrel = "barrel_p9_std",
+	handguard = "hg_sentry_std",
+	grip = "grip_vert_post",
+	stock = "stock_sentry_std",
+	light = "tac_light",
+	piece = "ch_sentry_std",
 	tool = "pliers",
 	quest = "field_radio",
 	medical = "medkit_field",
@@ -104,7 +115,15 @@ local KINDS: { [string]: string } = {
 	bag = "Rigs and bags",
 	grenade = "Grenades",
 	melee = "Melee",
-	part = "Gun parts",
+	sight = "Sights",
+	mount = "Mounts and rails",
+	muzzle = "Muzzles",
+	barrel = "Barrels and receivers",
+	handguard = "Handguards",
+	grip = "Grips and bipods",
+	stock = "Stocks",
+	light = "Lights and lasers",
+	piece = "Small parts",
 	tool = "Tools",
 	quest = "For quests",
 	medical = "Medicine",
@@ -118,8 +137,37 @@ local KINDS: { [string]: string } = {
 	swap = "Swaps",
 }
 
-local ORDER =
-	{ "gun", "magazine", "ammo", "part", "armor", "worn", "bag", "medical", "food", "other", "money" }
+-- Gun parts by where they go: one trader has hundreds. What isn't here is a small part.
+local PARTS: { [string]: string } = {
+	optic = "sight",
+	magnifier = "sight",
+	irons = "sight",
+	frontsight = "sight",
+	leaf = "sight",
+	mount = "mount",
+	offset = "mount",
+	magbase = "mount",
+	rail_seg = "mount",
+	rail_ext = "mount",
+	muzzle = "muzzle",
+	barrel = "barrel",
+	gasblock = "barrel",
+	gastube = "barrel",
+	receiver = "barrel",
+	slide = "barrel",
+	dustcover = "barrel",
+	tube = "barrel",
+	handguard = "handguard",
+	foregrip = "grip",
+	pistolgrip = "grip",
+	bipod = "grip",
+	stock = "stock",
+	cheek = "stock",
+	buttpad = "stock",
+	tactical = "light",
+	switch = "light",
+}
+local ORDER = { "sight", "mount", "muzzle", "barrel", "handguard", "grip", "stock", "light", "piece" }
 
 local MONEY = { marks = "Marks", crowns = "Crowns" }
 
@@ -167,7 +215,12 @@ function TraderLayout.steps(offer: Traders.Offer): (number, number)
 end
 
 local function kindOf(offer: Traders.Offer): string
-	return if offer.wants then "swap" else Traders.kind(Items.get(offer.item) :: Types.Def)
+	if offer.wants then
+		return "swap"
+	end
+	local kind = Traders.kind(Items.get(offer.item) :: Types.Def)
+	local part = if kind == "part" then Gunsmith.part(offer.item) else nil
+	return if part then PARTS[part.kind] or "piece" else kind
 end
 
 type Size = { w: number, h: number }
@@ -211,21 +264,25 @@ local function pack(sizes: { Size }, across: number): ({ Spot }, number)
 end
 
 type Packed = { offer: Traders.Offer, x: number, y: number, w: number, h: number }
-type Shelf = { kinds: { string }, levels: { { places: { Packed }, rows: number } } }
+type Shelf = {
+	kinds: { string },
+	across: number, -- cells next to each other
+	levels: { { places: { Packed }, rows: number } },
+}
 
 -- What traders sell never changes, so each shelf is only filled once: the page
 -- is laid out in every frame.
 local filled: { [string]: Shelf } = {}
 
-local function shelfOf(trader: string, filter: string?): Shelf
-	local id = `{trader} {filter or ""}`
+local function shelfOf(trader: string, filter: string?, across: number): Shelf
+	local id = `{trader} {filter or ""} {across}`
 	if filled[id] then
 		return filled[id]
 	end
 	local kinds: { string } = {}
 	local swaps = false
 	local levels: { { Traders.Offer } } = {}
-	for l = 1, #Traders.LEVELS do
+	for l = 1, #Traders.PLAYER do
 		levels[l] = {}
 	end
 	for _, offer in Traders.offers(trader) do
@@ -241,13 +298,34 @@ local function shelfOf(trader: string, filter: string?): Shelf
 	if swaps then
 		table.insert(kinds, "swap")
 	end
-	local shelf: Shelf = { kinds = kinds, levels = {} }
+	-- Gun parts from the front to the back, before everything else.
+	local came = table.clone(kinds)
+	table.sort(kinds, function(a: string, b: string): boolean
+		local first, second = table.find(ORDER, a) or 99, table.find(ORDER, b) or 99
+		if first == second then
+			return (table.find(came, a) :: number) < (table.find(came, b) :: number)
+		end
+		return first < second
+	end)
+	-- Little things get bigger cells, or nobody would see what they are.
+	local many, filledCells = 0, 0
+	for _, offers in levels do
+		for _, offer in offers do
+			local size = (Items.get(offer.item) :: Types.Def).size
+			many += 1
+			filledCells += size.w * size.h
+		end
+	end
+	if filledCells < many * LITTLE then
+		across = across * CELL // BIGGER
+	end
+	local shelf: Shelf = { kinds = kinds, across = across, levels = {} }
 	for l, offers in levels do
 		local sizes: { Size } = {}
 		for _, offer in offers do
 			table.insert(sizes, (Items.get(offer.item) :: Types.Def).size)
 		end
-		local spots, rows = pack(sizes, ACROSS)
+		local spots, rows = pack(sizes, across)
 		local places: { Packed } = {}
 		for i, spot in spots do
 			table.insert(
@@ -261,6 +339,16 @@ local function shelfOf(trader: string, filter: string?): Shelf
 	return shelf
 end
 
+-- 1,234 in full, more as thousands or millions.
+local function short(value: number): string
+	if value < 10000 then
+		return Sheet.number(math.floor(value))
+	elseif value < 1e6 then
+		return `{math.floor(value / 1000)}k`
+	end
+	return `{math.floor(value / 1e5) / 10}m`
+end
+
 function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(view.width / 1920, view.height / 1080)
@@ -270,13 +358,15 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local function add(element: any)
 		table.insert(sheet, element :: Sheet.Element)
 	end
-	local left = math.floor((view.width - 1920 * s) / 2)
+	-- What a wide screen has more of goes to their goods.
+	local wider = Page.wider(view.width, view.height)
+	local left = math.floor((view.width - (1920 + wider) * s) / 2)
+	local across = ACROSS + wider // CELL
 	local top, bottom = px(TOP), view.height - px(FOOT)
 	local cell = px(CELL)
 	local trader = Traders.get(view.trader) or Traders.list[1]
 	local record = view.records[trader.id]
-	local rep = if record then record.rep else 0
-	local level = Traders.level(rep)
+	local level = Deals.level(record, view.progress, trader.id)
 	local selling = view.mode == "sell"
 	local picked = if view.pick and not selling then Traders.offer(trader.id, view.pick) else nil
 
@@ -324,7 +414,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	end
 
 	-- The empty cells of a list that starts at `y`, only those that can be seen.
-	local function cells(window: List, y: number, across: number, rows: number)
+	local function cells(window: List, y: number, across: number, rows: number, cell: number)
 		local skip = math.max(0, (window.y - y) // cell)
 		local count = math.min(rows - skip, window.h // cell + 2)
 		if count > 0 and y + skip * cell < window.y + window.h then
@@ -344,7 +434,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local function filters(x: number, y: number, kinds: { string }, chosen: string?, action: string)
 		local buttons = { "" }
 		table.move(kinds, 1, #kinds, 2, buttons)
-		local step = math.min(cell, (px(WIDE) + px(6)) // #buttons)
+		local step = math.min(cell, (across * cell + px(6)) // #buttons)
 		for i, kind in buttons do
 			local on = (chosen or "") == kind
 			local picture = ICONS[kind]
@@ -373,14 +463,16 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	end
 
 	-- Left: what they sell, level by level.
-	local shelf = shelfOf(trader.id, view.filter)
+	local shelf = shelfOf(trader.id, view.filter, across)
 	local goods: List = {
 		x = hole.x,
 		y = px(GOODS.y),
-		w = ACROSS * cell,
+		w = across * cell,
 		h = bottom - px(GOODS.y),
 		most = 0,
 	}
+	-- Theirs may be bigger than yours.
+	local shelfCell = if shelf.across == across then cell else goods.w // shelf.across
 	local first = #sheet + 1
 	local y = goods.y - view.scroll.goods
 	for l, part in shelf.levels do
@@ -388,7 +480,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			continue
 		end
 		if y + px(HEAD) > goods.y and y < bottom then
-			Look.words(sheet, goods.x, y + px(3), goods.w, s, `Level {l}`, {
+			local what = if view.filter then `   {KINDS[view.filter]}` else ""
+			Look.words(sheet, goods.x, y + px(3), goods.w, s, `Level {l}{what}`, {
 				size = Look.small,
 				bold = l <= level,
 				colour = if l <= level then Look.text else Look.dim,
@@ -402,9 +495,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			end
 		end
 		y += px(HEAD)
-		cells(goods, y, ACROSS, part.rows)
+		cells(goods, y, shelf.across, part.rows, shelfCell)
 		for _, place in part.places do
-			local tileY, h = y + place.y * cell, place.h * cell
+			local tileY, h = y + place.y * shelfCell, place.h * shelfCell
 			if tileY + h <= goods.y or tileY >= bottom then
 				continue
 			end
@@ -412,19 +505,20 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			local def = Items.get(offer.item) :: Types.Def
 			local out = Deals.left(record, offer, view.now) == 0
 			local open = Deals.open(record, view.progress, offer)
-			tile(goods.x + place.x * cell, tileY, place.w * cell, h, offer == picked, {
+			tile(goods.x + place.x * shelfCell, tileY, place.w * shelfCell, h, offer == picked, {
 				picture = def.id,
+				gun = Shown.new(def.id),
 				sort = LootRoll.sort(def),
 				name = def.short,
 				note = if l <= level and not open
 					then "Quest"
 					elseif out then "Sold out"
-					elseif offer.price then worthOn(offer.price, place.w)
+					elseif offer.price then worthOn(offer.price, place.w * shelfCell // cell)
 					else "Swap",
 				fade = if open and not out then nil else AWAY,
 			}, { name = "pick", arg = offer.id })
 		end
-		y += part.rows * cell + px(14)
+		y += part.rows * shelfCell + px(14)
 	end
 	close(goods, first, y + view.scroll.goods - goods.y, view.scroll.goods)
 
@@ -434,43 +528,64 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local _, wait = Traders.restock(trader.id, view.now)
 	Look.words(sheet, x, top - px(5), w, s, trader.name, { size = 32, bold = true })
 	Look.words(sheet, x, top + px(31), w, s, trader.role, { size = Look.small, colour = Look.dim })
-	local from, to = Traders.LEVELS[level], Traders.LEVELS[level + 1]
-	local meter = under - px(35)
-	Look.words(sheet, x, meter - px(32), w, s, `Level {level}`, { bold = true })
-	Look.words(sheet, x, meter - px(29), w, s, `{Sheet.number(rep)} trust`, {
-		size = Look.small,
-		align = "right",
-	})
-	local thick = math.max(2, px(5))
-	add({ x = x, y = meter, w = w, h = thick, fill = Look.line, fade = 0.3 })
-	add({
-		x = x,
-		y = meter,
-		w = w * (if to then math.clamp((rep - from) / (to - from), 0, 1) else 1),
-		h = thick,
-		fill = Look.bone,
-	})
-	Look.words(
-		sheet,
-		x,
-		meter + px(9),
-		w,
-		s,
-		if to then `{Sheet.number(math.ceil(to - rep))} more for level {level + 1}` else "Highest level",
-		{ size = Look.small, colour = Look.dim }
-	)
-	Look.words(sheet, x, meter + px(9), w, s, `New goods in {Page.time(wait)}`, {
+	Look.words(sheet, x, top + px(62), w, s, `Level {level}`, { bold = true })
+	Look.words(sheet, x, top + px(65), w, s, `New goods in {Page.time(wait)}`, {
 		size = Look.small,
 		colour = Look.dim,
 		align = "right",
 	})
+	-- The next level takes all three: what is reached is green.
+	local marks = trader.traded[level + 1]
+	if marks then
+		local bars = {
+			{
+				name = "Your level",
+				have = if view.progress then Quests.level(view.progress) else 1,
+				need = Traders.PLAYER[level + 1],
+			},
+			{
+				name = "Trust",
+				have = math.floor(if record then record.rep else 0),
+				need = Traders.TRUST[level + 1],
+			},
+			{ name = "Traded", have = if record then record.traded or 0 else 0, need = marks },
+		}
+		local gap = px(16)
+		local wide = (w + gap) // #bars - gap
+		for i, bar in bars do
+			local at = x + (i - 1) * (wide + gap)
+			local met = bar.have >= bar.need
+			local have, need = short(bar.have), short(bar.need)
+			local value = if met then "Done" else `{have} / {need}`
+			-- Too much to stand beside its name.
+			if Look.width(value, Look.body, s) + Look.width(bar.name, Look.small, s) > wide then
+				value = `{math.floor(bar.have / bar.need * 100)} %`
+			end
+			Look.meter(
+				sheet,
+				at,
+				top + px(98),
+				wide,
+				s,
+				bar.name,
+				value,
+				bar.have / bar.need,
+				if met then Look.good else Look.bone
+			)
+		end
+	else
+		Look.words(sheet, x, top + px(100), w, s, "They trust you with everything they have", {
+			size = Look.small,
+			colour = Look.dim,
+		})
+	end
 	filters(goods.x, goods.y - px(ICON + 10), shelf.kinds, view.filter, "filter")
 
 	-- Right: your stash, as the inventory page lays it out.
 	local stash: List = {
-		x = left + px(STASH.x),
+		x = left + px(STASH.x + wider),
 		y = px(STASH.y),
-		w = ACROSS * cell,
+		w = STASHED * cell,
 		h = bottom - px(STASH.y),
 		most = 0,
 	}
@@ -484,19 +599,15 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		scroll = { other = view.scroll.stash } :: any,
 	})
 	local given: { Item } = {}
-	local kinds: { string } = {}
 	first = #sheet + 1
 	for _, zone in layout.zones do
-		cells(stash, zone.y, zone.cols, zone.rows)
+		cells(stash, zone.y, zone.cols, zone.rows, cell)
 	end
 	for _, thing in layout.tiles do
 		local item = thing.item
 		local chosen = selling and table.find(view.given, item.uid) ~= nil
 		if chosen then
 			table.insert(given, item)
-		end
-		if table.find(kinds, thing.sort) == nil then
-			table.insert(kinds, thing.sort)
 		end
 		if thing.y + thing.h <= stash.y or thing.y >= bottom then
 			continue
@@ -505,6 +616,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local wanted = not selling or worth or trader.repairs and Traders.repair(item)
 		tile(thing.x, thing.y, thing.w, thing.h, chosen, {
 			picture = item.id,
+			gun = Shown.of(item),
 			sort = thing.sort,
 			name = thing.name,
 			-- When you sell it is what a thing brings, not how many there are.
@@ -514,18 +626,15 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				else thing.note,
 			turned = thing.turned,
 			found = thing.found,
-			fade = if wanted and (view.mine == nil or view.mine == thing.sort) then nil else AWAY,
+			fade = if wanted then nil else AWAY,
 		}, { name = "give", arg = item.uid })
 	end
 	close(stash, first, layout.content.other, view.scroll.stash)
-	table.sort(kinds, function(a: string, b: string): boolean
-		return (table.find(ORDER, a) or 0) < (table.find(ORDER, b) or 0)
-	end)
 	Look.heading(sheet, stash.x, top - px(2), stash.w, s, "Stash", InventoryLayout.used(view.stash))
-	filters(stash.x, stash.y - px(ICON + 10), kinds, view.mine, "mine")
 
 	-- The middle: the deal.
-	local dealX, dealW = left + px(DEAL.x), px(DEAL.w)
+	local dealX = goods.x + goods.w + px(DEAL.x - GOODS.x - ACROSS * CELL)
+	local dealW = stash.x - px(STASH.x - DEAL.x - DEAL.w) - dealX
 	local dealY = Page.tabs(sheet, dealX, top, dealW, s, {
 		{ text = "Buy", action = { name = "mode", arg = "buy" } },
 		{ text = "Sell", action = { name = "mode", arg = "sell" } },
@@ -664,6 +773,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local at = dealY + pad
 		Look.tile(sheet, x, at, w, pictureH, s, {
 			picture = def.id,
+			gun = Shown.new(def.id),
 			sort = LootRoll.sort(def),
 			name = "",
 		})
@@ -682,7 +792,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			at += lineH
 		end
 
-		local quest = if offer.quest then Quests.get(offer.quest) else nil
+		local waits = Deals.waits(view.progress, offer)
+		local quest = if waits then Quests.get(waits) else nil
 		local problem = Deals.check(view.stash, record, view.progress, offer, view.count, view.now)
 		finish(
 			if problem then nil else { name = "buy", arg = nil },
@@ -701,12 +812,13 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		window.h = (payY - px(20) - window.y) // cell * cell + 1 -- with the last line
 		local sizes: { Size } = {}
 		for _, item in given do
-			table.insert(sizes, (Items.get(item.id) :: Types.Def).size)
+			local w, h = Inventory.size(item, false)
+			table.insert(sizes, { w = w, h = h })
 		end
 		local spots, rows = pack(sizes, GIVEN)
 		first = #sheet + 1
 		local start = window.y - view.scroll.given
-		cells(window, start, GIVEN, math.max(rows, window.h // cell))
+		cells(window, start, GIVEN, math.max(rows, window.h // cell), cell)
 		for i, item in given do
 			local def = Items.get(item.id) :: Types.Def
 			local worth = Traders.worth(trader, item)
@@ -718,6 +830,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				false,
 				{
 					picture = def.id,
+					gun = Shown.of(item),
 					sort = LootRoll.sort(def),
 					name = def.short,
 					note = if worth
@@ -808,7 +921,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		`{TraderLayout.amount(Deals.has(view.stash, "crowns"), "crowns")}   ·   {TraderLayout.amount(
 			Deals.has(view.stash, "marks"),
 			"marks"
-		)}`
+		)}`,
+		left + px(GOODS.x)
 	)
 	-- All traders, on the strip.
 	for i, other in Traders.list do
@@ -827,7 +941,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local colour = if on then Look.ink else Look.text
 		local x, w = tab.x + px(14), tab.w - px(28)
 		Page.word(sheet, x, tab.y, w, tab.h, s, other.name, { bold = true, colour = colour })
-		Page.word(sheet, x, tab.y, w, tab.h, s, `Level {Traders.level(if theirs then theirs.rep else 0)}`, {
+		Page.word(sheet, x, tab.y, w, tab.h, s, `Level {Deals.level(theirs, view.progress, other.id)}`, {
 			size = Look.small,
 			colour = if on then Look.ink else Look.dim,
 			align = "right",

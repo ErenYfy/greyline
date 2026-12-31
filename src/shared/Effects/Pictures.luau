@@ -46,6 +46,11 @@ Pictures.marks = {
 Pictures.sheets = {
 	pane_drops = 3, -- drops standing on a window
 	pane_runs = 4, -- drops running down it
+	-- Light and shadow of cloth in the hands; the colour comes from below. Across
+	-- a strip they fit once, whatever its width.
+	cloth_weave = 0.45,
+	cloth_web = 0.3,
+	cloth_foam = 0.45,
 } :: { [string]: number }
 
 -- Every id there is.

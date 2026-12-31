@@ -3,12 +3,14 @@
 -- Drifters get their gear from every item in the game, by price: new items show up on them by
 -- themselves, better ones in more dangerous places. Bosses and their men wear
 -- what their Kind says.
+local Builds = require("./Builds")
 local Grenades = require("../Grenades")
 local GunLoad = require("../Inventory/GunLoad")
 local Gunsmith = require("../Gunsmith")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
+local Lamps = require("../Guns/Lamps")
 local LootRoll = require("../Inventory/LootRoll")
 local Pockets = require("./Pockets")
 local Rules = require("../Wear/Rules")
@@ -27,7 +29,7 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "rig", low = 0.75, high = 1 },
 	{ slot = "backpack", low = 0.35, high = 0.7 },
 	{ slot = "armor", low = 0.2, high = 0.9 },
-	{ slot = "helmet", low = 0.25, high = 0.9 },
+	{ slot = "helmet", low = 1, high = 1 },
 	{ slot = "headset", low = 0.05, high = 0.4 },
 	{ slot = "eyes", low = 0.15, high = 0.4 },
 	{ slot = "face", low = 0.3, high = 0.5 },
@@ -50,8 +52,8 @@ local function roundFor(caliber: string, good: number): Items.Def?
 	return rounds[1 + math.floor(good * (#rounds - 1) + 0.5)]
 end
 
-local function magazineFor(gun: string, good: number): (Items.Def?, Items.Def?)
-	local def = LootRoll.magazineFor(gun)
+local function magazineFor(gun: string, good: number, own: string?): (Items.Def?, Items.Def?)
+	local def = if own then Items.get(own) else LootRoll.magazineFor(gun)
 	local ammo = if def and def.magazine then roundFor(def.magazine.caliber, good) else nil
 	if ammo then
 		return def, ammo
@@ -78,7 +80,15 @@ for _, def in Items.list do
 	end
 end
 
-local function pickGun(kind: Kinds.Kind, price: number, random: () -> number): string?
+local function pickGun(kind: Kinds.Kind, look: Kinds.Look?, price: number, random: () -> number): string?
+	if look and look.guns then
+		local own: { Items.Def } = {}
+		for _, id in look.guns do
+			table.insert(own, (assert(Items.get(id), id)))
+		end
+		local def = Pockets.byPrice(own, price * GUN_SHARE, random)
+		return if def then def.id else nil
+	end
 	local guns = kind.guns
 	if guns then
 		return guns[math.floor(random() * #guns) + 1]
@@ -89,7 +99,8 @@ end
 
 -- Who is told what to wear also looks after it.
 local function condition(kind: Kinds.Kind): number
-	return if kind.wears then KEPT_UP else WORST
+	local look = kind.looks and kind.looks[1]
+	return if kind.wears or (look and look.chance >= 1) then KEPT_UP else WORST
 end
 
 -- Loads the gun and puts it, with spare rounds, on the person. Bosses keep
@@ -98,12 +109,13 @@ local function arm(
 	person: Items.Item,
 	kind: Kinds.Kind,
 	gunId: string,
+	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid
 ): (Items.Item, () -> Items.Item?)
 	local gun = Inventory.new(gunId, newUid())
 	local gunDef = assert(Items.get(gunId), gunId)
-	local magDef, ammoDef = magazineFor(gunId, kind.ammo)
+	local magDef, ammoDef = magazineFor(gunId, kind.ammo, kind.magazine)
 	local size = if magDef and magDef.magazine then magDef.magazine.size else 0
 	local ammo = if ammoDef then ammoDef.id else ""
 	local function magazine(share: number): Items.Item?
@@ -123,6 +135,14 @@ local function arm(
 		gun.parts = { magazine = first }
 	end
 	Gunsmith.factory(gun, newUid)
+	local builds = kind.builds
+	if builds then
+		local place = math.clamp(danger + (random() - 0.5) * 0.5, 0, 0.999)
+		Builds.fit(gun, builds[math.floor(place * #builds) + 1], random, newUid)
+	end
+	if kind.lights and #Lamps.of(gun, assert(Gunsmith.gun(gun))) == 0 then
+		Builds.one(gun, kind.lights, newUid)
+	end
 	local worst = condition(kind)
 	gun.durability = worst + math.floor((100 - worst) * random())
 	local parts = person.parts :: { [string]: Items.Item }
@@ -158,33 +178,83 @@ local function dress(
 	end
 end
 
--- Returns the person and the gun item they hold, nil for someone with a blade.
+local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+	local looks = kind.looks
+	if looks == nil then
+		return nil
+	end
+	local roll = random()
+	for _, look in looks do
+		roll -= look.chance
+		if roll < 0 then
+			return look
+		end
+	end
+	return nil
+end
+
+local function pickStyle(styles: { Kinds.Style }, danger: number, random: () -> number): Kinds.Style
+	local function weight(style: Kinds.Style): number
+		return style.chance[1] + (style.chance[2] - style.chance[1]) * danger
+	end
+	local total = 0
+	for _, style in styles do
+		total += weight(style)
+	end
+	local roll = random() * total
+	for _, style in styles do
+		roll -= weight(style)
+		if roll < 0 then
+			return style
+		end
+	end
+	return styles[1]
+end
+
+-- Returns the person, the gun item they hold (nil for someone with a blade),
+-- their clothes, and their face if they have one of their own.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid
-): (Items.Item, Items.Item?)
+): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
 	person.parts = parts
 
-	local gunId = pickGun(kind, price, random)
+	local look = pickLook(kind, random)
+	local gunId = pickGun(kind, look, price, random)
 	local gun: Items.Item?, spare: (() -> Items.Item?)? = nil, nil
 	if gunId then
-		gun, spare = arm(person, kind, gunId, random, newUid)
+		gun, spare = arm(person, kind, gunId, danger, random, newUid)
 	end
-	if kind.wears then
-		dress(person, kind.wears, random, newUid)
+	local style = if look == nil and kind.styles then pickStyle(kind.styles, danger, random) else nil
+	local clothes = if look then { look.uniform } else style and style.uniforms or kind.uniforms
+	if look and look.others then
+		clothes = table.move(look.others, 1, #look.others, 2, table.clone(clothes))
 	end
-	local picked: typeof(WORN) = if kind.wears then {} else WORN
+	local wears = if look then look.wears else kind.wears
+	if wears then
+		dress(person, wears, random, newUid)
+	end
+	local picked: typeof(WORN) = if kind.wears or (look and look.chance >= 1) then {} else WORN
 	for _, worn in picked do
+		if look and look.wears[worn.slot] then
+			continue
+		end
 		if random() < worn.low + (worn.high - worn.low) * danger then
 			local choices: { Items.Def } = {}
 			local on = Worn.list(person)
 			for _, def in Items.list do
-				if table.find(def.slots, worn.slot) and not def.trophy and Rules.clash(on, def.id) == nil then
+				local suits = style == nil or table.find(style.wears[worn.slot] or {}, def.id) ~= nil
+				if
+					suits
+					and table.find(def.slots, worn.slot)
+					and not def.trophy
+					and Rules.clash(on, def.id) == nil
+				then
 					table.insert(choices, def)
 				end
 			end
@@ -245,7 +315,10 @@ function Kit.make(
 		item.found = true
 		return false
 	end)
-	return person, gun
+	local uniform = clothes[math.floor(random() * #clothes) + 1]
+	local heads = if look then look.heads else kind.heads
+	local head = if heads then heads[math.floor(random() * #heads) + 1] else nil
+	return person, gun, uniform, head
 end
 
 -- Fills the gun's own magazine again, for enemies with nowhere to keep spares.
@@ -256,7 +329,7 @@ function Kit.refill(gun: Items.Item, kind: Kinds.Kind)
 		GunLoad.fill(gun, shell.id, 1)
 		return
 	end
-	local magDef, ammoDef = magazineFor(gun.id, kind.ammo)
+	local magDef, ammoDef = magazineFor(gun.id, kind.ammo, kind.magazine)
 	local mag = GunLoad.magazine(gun)
 	if mag and magDef and magDef.magazine and ammoDef then
 		mag.rounds = table.create(magDef.magazine.size, ammoDef.id)

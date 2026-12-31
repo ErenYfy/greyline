@@ -138,14 +138,48 @@ return {
 		assert(rounds(person) == before - shots)
 		shoot(world, player)
 		assert(rounds(person) == before - shots, "still stuck")
+		local jam = state().wear.jammed
 		world.ask(player, "GunReload", false)
 		assert(player.Character.attributes.Reloading == nil and state().wear.jammed)
 		world.ask(player, "GunReload", true)
-		world.pass(3)
+		world.pass(5)
 		assert(not state().wear.jammed or guns.held(player) == gun)
-		assert(rounds(person) == before - shots - 1, `{rounds(person)}`)
+		local lost = harness.shared("Guns/Wear").lost(jam)
+		assert(rounds(person) == before - shots - lost, `{jam}: {rounds(person)}`)
+		assert(#world.drops == lost, `{#world.drops} on the ground`)
 		shoot(world, player)
-		assert(rounds(person) == before - shots - 2, "shoots again")
+		assert(rounds(person) == before - shots - lost - 1, "shoots again")
+	end,
+	["a second press lets the old magazine fall, and it can be picked up"] = function()
+		local world, _, _, guns = start()
+		local player, person = spawnIn(world, 1, HERE)
+		rig(world, player, person, 2)
+		local gun = guns.held(player)
+		shoot(world, player)
+		local before, old = rounds(person), gun.parts.magazine
+		world.ask(player, "GunReload", "fast")
+		assert(player.Character.attributes.Reloading == nil, "nothing to hurry yet")
+		world.ask(player, "GunReload")
+		world.pass(0.2)
+		assert(player.Character.attributes.Reloading == "loaded")
+		local usual = player.Character.attributes.ReloadTime
+		world.ask(player, "GunReload", "fast")
+		world.pass(0.1)
+		assert(player.Character.attributes.Reloading == "fast")
+		assert(player.Character.attributes.ReloadTime < usual * 0.8)
+		assert(#world.drops == 0 and gun.parts.magazine == old, "nothing falls before it's done")
+		world.pass(1)
+		assert(player.Character.attributes.Reloading ~= nil, "not that fast")
+		world.pass(1)
+		assert(#world.drops == 1 and first(world.drops[1], old.id) == old and gun.parts.magazine ~= old)
+		assert(rounds(person) + rounds(world.drops[1]) == before)
+		-- Asked too late it's an ordinary one.
+		shoot(world, player)
+		world.ask(player, "GunReload")
+		world.pass(0.9)
+		world.ask(player, "GunReload", "fast")
+		world.pass(3)
+		assert(#world.drops == 1, "too late to let go")
 	end,
 	["only lamps that are on the gun can be switched on"] = function()
 		local world, inventory = start()
@@ -306,6 +340,8 @@ return {
 		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
 		assert(mine.parts.secondary == nil and world.last(thief, "InventoryNo")[2] == "gone")
 		world.stand(thief, Vector3.new(58, 3, 0))
+		world.ask(thief, "InventoryAsk", "look", "far")
+		world.pass(3)
 		world.ask(thief, "InventoryAsk", "pick", "far", "far_gun")
 		assert(mine.parts.secondary == rifle)
 	end,
@@ -361,6 +397,8 @@ return {
 			end
 		)
 		assert(person)
+		world.ask(player, "InventoryAsk", "look", "crate")
+		world.pass(4)
 		world.ask(player, "InventoryAsk", "load", "crate", "mag", "ammo", 30)
 		assert(#mag.rounds == 0)
 		world.pass(3.3)
@@ -608,6 +646,8 @@ return {
 		local gun = mine.parts.primary
 		world.quit(a)
 		assert(not Inventory.contains(world.saved.player_1.person, gun.uid))
+		world.ask(b, "InventoryAsk", "look", mine.uid)
+		world.pass(3)
 		world.ask(b, "InventoryAsk", "pick", mine.uid, gun.uid)
 		assert(inventory.person(b).parts.secondary == gun)
 		local again = world.join(1, HERE)
@@ -628,21 +668,21 @@ return {
 		assert(data.person.parts.primary == gun)
 		world.ask(player, "InventoryAsk", "drop", gun.uid)
 		assert(data.person.parts.primary == gun and #world.drops == 0, "nothing gets thrown away")
-		-- In order, but only one's own stash.
-		local far = data.stash.grids[1][1]
-		far.y = 27
-		world.ask(player, "InventoryAsk", "tidy", data.person.uid)
-		world.ask(player, "InventoryAsk", "tidy", {})
-		assert(far.y == 27)
-		world.ask(player, "InventoryAsk", "tidy", data.stash.uid)
-		assert(data.stash.grids[1][1].y == 0 and Inventory.contains(data.stash, far.item.uid))
+		-- A stash is packed by hand: turned, and onto cells it has itself.
+		local x = 2
+		for i, turned in { true, false, true, true } do
+			local from = if i == 1 then data.person.uid else data.stash.uid
+			local to = { holder = data.stash.uid, grid = 1, x = x, y = 20 + i, turned = turned }
+			world.ask(player, "InventoryAsk", "move", from, gun.uid, data.stash.uid, to)
+			local at = data.stash.grids[1][#data.stash.grids[1]]
+			assert(at.item == gun and at.y == 20 + i and at.turned == turned, i)
+			assert(#Inventory.repair(data.stash) == 0, "it lies on something")
+		end
+		world.ask(player, "InventoryAsk", "pick", data.stash.uid, gun.uid)
 		local thief = world.join(2, HERE)
 		inventory.lobby(thief)
 		world.ask(thief, "InventoryAsk", "pick", data.person.uid, gun.uid)
 		assert(data.person.parts.primary == gun)
-		local before = data.stash.grids
-		world.ask(thief, "InventoryAsk", "tidy", data.stash.uid)
-		assert(data.stash.grids == before)
 		world.quit(player)
 		assert(world.saved.player_1.person.parts.primary == gun)
 		-- And straight into a raid with it.

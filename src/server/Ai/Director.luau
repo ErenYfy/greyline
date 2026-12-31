@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bosses = require(ReplicatedStorage.Shared.Ai.Bosses)
 local Enemy = require("./Enemy")
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Eyes = require("./Eyes")
 local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
@@ -101,7 +102,7 @@ local function invite(places: { Waves.Point })
 	end
 	local coming = Bosses.roll(function(kind)
 		return kinds[kind] == true
-	end, Enemy.random)
+	end, Enemy.random, Marks.small())
 	for _, arrival in coming do
 		local party = arrival.party
 		local new = group(party.kinds, party.place)
@@ -120,11 +121,17 @@ local function invite(places: { Waves.Point })
 	end
 end
 
+-- No bosses and no lookouts: they had their turn in this raid.
+function Director.quiet()
+	invited = true
+end
+
 local function plan(time: number, players: number, alive: { Enemy.Enemy }, places: { Waves.Point })
 	if not invited then
 		invited = true
 		invite(places)
 	end
+	local small = Marks.small()
 	local all, there = 0, {} :: { [string]: number }
 	local function count(zone: string, more: number)
 		all += more
@@ -154,7 +161,14 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 			continue
 		end
 		area.next = Waves.again(time, Enemy.random)
-		local size = Waves.size(Waves.crowd(zone, players), first, there[zone] or 0, area.came, all)
+		local size = Waves.size(
+			Waves.crowd(zone, players),
+			first,
+			there[zone] or 0,
+			area.came,
+			all,
+			if small then Waves.SMALL.most else nil
+		)
 		area.came += size
 		count(zone, size)
 		for _, some in Waves.groups(size, Enemy.random) do
@@ -167,11 +181,12 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 end
 
 local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
-	local keep = {}
+	local keep, small = {}, Marks.small()
+	local clear = if not small then Waves.CLEAR elseif new.first then Waves.SMALL.start else Waves.SMALL.clear
 	for _, p in prey do
-		table.insert(keep, { position = p.root.Position, distance = Waves.CLEAR })
+		table.insert(keep, { position = p.root.Position, distance = clear })
 	end
-	if new.first then
+	if new.first and not small then
 		for _, part in CollectionService:GetTagged("PlayerSpawn") do
 			if part:IsA("BasePart") then
 				table.insert(keep, { position = part.Position, distance = Waves.QUIET_START })

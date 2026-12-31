@@ -3,7 +3,8 @@
 -- Leaf, which jumps to its new place; clients swing the model Look by themselves.
 --
 -- Every door is a model tagged "Door" with the attributes Material, Open,
--- Locked, Key, Turn (degrees from shut) and Hinge.
+-- Locked, Key, Turn (degrees from shut), Hinge, and Slow while somebody eases it
+-- open or shut. That way it can stand open a crack, or at any other angle.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,11 +16,22 @@ local Models = require(ReplicatedStorage.Shared.Models)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 
-type Door = { model: Model, leaf: BasePart, hinge: CFrame, middle: CFrame, swing: number?, usableAt: number }
+type Door = {
+	model: Model,
+	leaf: BasePart,
+	hinge: CFrame,
+	middle: CFrame,
+	swing: number?,
+	usableAt: number,
+	easing: Player?, -- who has their hand on it
+	eased: { way: number, at: number }?, -- where to, and when they let go
+}
 
 local Doors = {}
 
-local ASIDE = 60 -- degrees: opened less than this, a door is still in the way
+local ASIDE = Layout.ASIDE
+local TICK = 0.1 -- seconds between two steps of a door that is eased
+local AGAIN = 2.5 -- seconds in which taking hold of it again goes on the same way
 local CELL = 16 -- studs: the squares doors are looked up by
 local PUSH = 5 -- studs at which an enemy opens a door it walks towards
 
@@ -32,7 +44,7 @@ local function square(x: number, z: number): number
 	return math.floor(x / CELL) * 4096 + math.floor(z / CELL)
 end
 
-local listeners: { (position: Vector3, by: Model) -> () } = {}
+local listeners: { (position: Vector3, by: Model, eased: boolean) -> () } = {}
 
 local function turnTo(door: Door, turn: number)
 	door.leaf.CFrame = Layout.at(door.hinge, turn) * door.middle
@@ -104,6 +116,8 @@ local function build(point: BasePart, folder: Instance)
 		middle = CFrame.new(shape.middle[1], shape.middle[2], shape.middle[3]),
 		swing = if type(swing) == "number" then math.sign(swing) else nil,
 		usableAt = 0,
+		easing = nil,
+		eased = nil,
 	}
 	turnTo(door, if type(ajar) == "number" then ajar else 0)
 	model:AddTag("Door")
@@ -120,8 +134,46 @@ local function build(point: BasePart, folder: Instance)
 	end
 end
 
+-- Which way it opens for them: the way it already stands, or away.
+local function side(door: Door, from: Vector3): number
+	local turn = door.model:GetAttribute("Turn") :: number
+	return if turn ~= 0 then math.sign(turn) else door.swing or Layout.away(door.hinge, from)
+end
+
 local function open(door: Door, from: Vector3)
-	turnTo(door, Layout.WIDE * (door.swing or Layout.away(door.hinge, from)))
+	turnTo(door, Layout.WIDE * side(door, from))
+end
+
+local function within(door: Door, root: BasePart): boolean
+	return (root.Position - door.leaf.CFrame.Position).Magnitude <= Layout.REACH
+end
+
+local function heard(door: Door, by: Model, eased: boolean)
+	for _, listener in listeners do
+		task.spawn(listener, door.hinge.Position, by, eased)
+	end
+end
+
+-- Moves slowly for as long as they keep their hand on it.
+local function ease(door: Door, player: Player, root: BasePart)
+	local turn = door.model:GetAttribute("Turn") :: number
+	local now, last = os.clock(), door.eased
+	local opens = turn == 0 or (last ~= nil and last.way ~= 0 and now - last.at < AGAIN)
+	local goal = if opens then Layout.WIDE * side(door, root.Position) else 0
+	door.easing = player
+	door.model:SetAttribute("Slow", true)
+	while door.easing == player and turn ~= goal and root.Parent and within(door, root) do
+		local step = Layout.SLOW * TICK
+		turn += math.clamp(goal - turn, -step, step)
+		turnTo(door, turn)
+		task.wait(TICK)
+	end
+	if door.easing == player then
+		door.easing = nil
+	end
+	door.usableAt = os.clock()
+	door.eased = { way = goal, at = os.clock() }
+	door.model:SetAttribute("Slow", nil)
 end
 
 -- Unlocks it with a key they carry. False when they have none.
@@ -138,29 +190,35 @@ local function unlock(player: Player, door: Door): boolean
 	return true
 end
 
-local function onUse(player: Player, model: unknown)
+local function onUse(player: Player, model: unknown, how: unknown)
 	local door = if model ~= nil then doors[model :: any] else nil
+	if door and how == "stop" then
+		if door.easing == player then
+			door.easing = nil
+		end
+		return
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = humanoid and humanoid.Health > 0 and humanoid.RootPart
 	if door == nil or not root or not limit:allow(player, os.clock()) then
 		return
-	elseif
-		(root.Position - door.leaf.CFrame.Position).Magnitude > Layout.REACH or os.clock() < door.usableAt
-	then
+	elseif not within(door, root) or door.easing or os.clock() < door.usableAt then
 		return
 	end
 	if door.model:GetAttribute("Locked") and not unlock(player, door) then
 		Net.event("DoorNo"):FireClient(player, door.model)
-	elseif door.model:GetAttribute("Open") then
+	elseif how == "ease" then
+		heard(door, character :: Model, true)
+		ease(door, player, root)
+		return
+	elseif math.abs(door.model:GetAttribute("Turn") :: number) >= ASIDE then
 		turnTo(door, 0)
 	else
 		open(door, root.Position)
 	end
 	if not door.model:GetAttribute("Locked") and character then
-		for _, listener in listeners do
-			task.spawn(listener, door.hinge.Position, character)
-		end
+		heard(door, character, false)
 	end
 end
 
@@ -173,15 +231,16 @@ function Doors.push(position: Vector3, way: Vector3)
 			and offset:Dot(way) > 0
 			and math.abs(door.model:GetAttribute("Turn") :: number) < ASIDE
 			and not door.model:GetAttribute("Locked")
-			and os.clock() >= door.usableAt
+			and (door.easing or os.clock() >= door.usableAt)
 		then
+			door.easing = nil -- out of their hand
 			open(door, position)
 		end
 	end
 end
 
--- A player opened or closed one.
-function Doors.onUse(listener: (position: Vector3, by: Model) -> ())
+-- A player opened or closed one, `eased` when they did it slowly.
+function Doors.onUse(listener: (position: Vector3, by: Model, eased: boolean) -> ())
 	table.insert(listeners, listener)
 end
 

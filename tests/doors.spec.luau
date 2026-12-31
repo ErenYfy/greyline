@@ -83,6 +83,70 @@ return {
 		assert(doors[2]:GetAttribute("Turn") == one and one == Doors.WIDE)
 		assert(doors[3]:GetAttribute("Open") and doors[3]:GetAttribute("Turn") == 40)
 	end,
+	["a door can be eased open a crack, and shut again"] = function()
+		local world, player, doors = raid({ {}, {} })
+		local door = doors[1]
+		local noises = {}
+		world.load("Doors").onUse(function(_, _, eased)
+			table.insert(noises, eased)
+		end)
+		stand(world, player, 102, 4)
+		world.ask(player, "DoorUse", door, "ease")
+		assert(door:GetAttribute("Slow"))
+		world.pass(0.4)
+		world.ask(player, "DoorUse", door, "stop")
+		world.pass(0.5)
+		local crack = door:GetAttribute("Turn")
+		assert(math.abs(crack) > 8 and math.abs(crack) < 30, `stands at {crack}`)
+		assert(crack < 0 or leaf(door).Position.Z < 0, "it opened toward them")
+		assert(door:GetAttribute("Open") and not door:GetAttribute("Slow"))
+		world.pass(0.5)
+		assert(door:GetAttribute("Turn") == crack, "it moves by itself")
+		-- A bit further, right after.
+		world.ask(player, "DoorUse", door, "ease")
+		world.pass(0.2)
+		world.ask(player, "DoorUse", door, "stop")
+		world.pass(0.2)
+		assert(math.abs(door:GetAttribute("Turn")) > math.abs(crack))
+		-- Later, holding shuts it.
+		world.pass(4)
+		world.ask(player, "DoorUse", door, "ease")
+		world.pass(2)
+		assert(door:GetAttribute("Turn") == 0 and not door:GetAttribute("Open"))
+		assert(not door:GetAttribute("Slow"), "it's shut, nobody holds it")
+		-- A tap on a crack opens it all the way.
+		world.ask(player, "DoorUse", door, "ease")
+		world.pass(0.3)
+		world.ask(player, "DoorUse", door, "stop")
+		world.pass(1)
+		world.ask(player, "DoorUse", door)
+		assert(math.abs(door:GetAttribute("Turn")) == Doors.WIDE)
+		assert(#noises == 5 and noises[1] and not noises[5])
+	end,
+	["whoever walks away lets go of the door, and a stranger can't stop it"] = function()
+		local world, player, doors = raid({ {} })
+		local door = doors[1]
+		stand(world, player, 102, 4)
+		world.ask(player, "DoorUse", door, "ease")
+		world.pass(0.3)
+		world.ask(world.join(2), "DoorUse", door, "stop")
+		world.pass(0.2)
+		assert(door:GetAttribute("Slow"))
+		stand(world, player, 140, 4)
+		local turn = door:GetAttribute("Turn")
+		world.pass(1)
+		assert(door:GetAttribute("Turn") == turn and not door:GetAttribute("Slow"))
+	end,
+	["a door has weight: it swings past, and falls shut into its frame"] = function()
+		assert(Doors.swing(0, 94, 0) == 0 and Doors.swing(94, 0, 0) == 94)
+		local most = 0
+		for i = 0, 120 do
+			most = math.max(most, Doors.swing(0, 94, i / 60))
+		end
+		assert(most > 95 and most < 100, `it goes to {most}`)
+		assert(math.abs(Doors.swing(0, 94, 1.2) - 94) < 0.05)
+		assert(Doors.swing(94, 0, Doors.TIME) == 0 and Doors.swing(94, 0, Doors.TIME - 0.05) > 5)
+	end,
 	["a locked door takes its key, once"] = function()
 		local world, player, doors = raid({ { key = "key_yard_office" } })
 		stand(world, player, 102, 4)

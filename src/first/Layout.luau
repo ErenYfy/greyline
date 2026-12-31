@@ -44,7 +44,7 @@ Layout.COLOURS = {
 -- The big words and the ones under them. The raid is where Raid/Grounds sends
 -- people now (tests/loading.spec).
 Layout.PLACES = {
-	raid = { "STATION STREET", "Halvard" },
+	raid = { "LOWER TOWN", "Halvard" },
 	hideout = { "GREYLINE", "The hideout" },
 } :: { [string]: { string } }
 

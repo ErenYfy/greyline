@@ -40,6 +40,15 @@ function Post.start()
 				uids[uid] = true
 			end
 			Parcels.without(data.parcels, uids)
+			-- Still in the raid themselves: nothing is on its way yet. It has to be in
+			-- the save, because they may finish this raid on another server.
+			if Saves.carried(player) then
+				local taken: { string } = data.taken or {}
+				for uid in uids do
+					table.insert(taken, uid)
+				end
+				data.taken = taken
+			end
 		elseif message.kind == "parcel" then
 			-- The same note can only arrive twice after a crash.
 			for _, parcel in data.parcels do

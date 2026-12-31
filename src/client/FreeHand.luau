@@ -20,12 +20,17 @@ type Reach = {
 	held: CFrame?, -- puts the item's middle at 0 and its front ahead, once its model is here
 	sleeves: Sleeves.Sleeves?, -- when there's no gun whose arm could do it
 	done: (() -> ())?,
+	still: (() -> boolean)?, -- it stays where it is for as long as this says so
+	stays: number, -- seconds into the move, where it does that
 }
 
 local BIGGEST = 1.1 -- studs; more doesn't fit into one hand
 
+local OWN: { [string]: boolean } = { down = true, up = true, cap = true, switch = true }
+
 local reach: Reach? = nil
 
+-- `done` runs in here too, so what it asks for has to find the hand empty.
 local function clear()
 	local old = reach
 	reach = nil
@@ -55,7 +60,30 @@ function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), i
 		held = nil,
 		sleeves = nil,
 		done = done,
+		still = nil,
+		stays = 0,
 	}
+end
+
+-- To something they wear or hold: `at` says where it is, seen from the eyes.
+-- While a hand is on its way there already, nothing happens.
+function FreeHand.own(kind: ReachPose.Kind, at: () -> Vector3, done: () -> ())
+	local now = reach
+	if now and OWN[now.kind] then
+		return
+	end
+	FreeHand.reach(kind, function()
+		return workspace.CurrentCamera.CFrame * at()
+	end, nil, done)
+end
+
+-- The hand stays where it is right now, or where it is `at` seconds into its
+-- move, on something that may move, until `still` says no or something else
+-- needs it.
+function FreeHand.linger(still: () -> boolean, at: number?)
+	if reach then
+		reach.still, reach.stays = still, at or 0
+	end
 end
 
 -- How the hand holds it. The model may come after the hand has set off.
@@ -80,10 +108,19 @@ end
 -- Where the left hand goes this frame, in camera space. `from` is where the gun
 -- wants it, nil when no gun is up: then the arm is drawn here. `busy` hands
 -- don't reach for anything.
-function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean): Vector3?
+function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number): Vector3?
 	local now = reach
 	if now == nil then
 		return from
+	end
+	if now.still then
+		if now.still() then
+			if os.clock() - now.since > now.stays then
+				now.since += dt
+			end
+		else
+			now.still = nil
+		end
 	end
 	local t = os.clock() - now.since
 	if busy or t >= ReachPose.TIMES[now.kind] then

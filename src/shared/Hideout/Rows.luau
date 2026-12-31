@@ -89,6 +89,7 @@ end
 
 export type Tile = {
 	picture: string,
+	gun: string?, -- its parts, from Inventory/Shown
 	note: string?,
 	chosen: boolean?,
 	action: Sheet.Action?,
@@ -128,6 +129,7 @@ function Rows.tiles(
 		if tile and def then
 			Look.tile(sheet, tx, ty, tw, th, area.s, {
 				picture = tile.picture,
+				gun = tile.gun,
 				sort = LootRoll.sort(def),
 				name = def.short,
 				note = tile.note,

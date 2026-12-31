@@ -26,15 +26,15 @@ Grounds.DANGER = { "Low", "Medium", "High" }
 Grounds.list = {
 	{
 		id = "station_street",
-		name = "Station Street",
+		name = "Lower Town",
 		x = -92,
 		z = -90,
 		side = "left",
 		label = { x = -454, z = -68 },
-		about = "Miners' homes, a market and a garage. Number 9 is open on every floor, most other doors are locked.",
+		about = "From Station Street up to the railway, and out to the miners' flats. Shops, homes, the station and its goods yard.",
 		open = true,
 		danger = 2,
-		people = "Miners who stayed",
+		people = "Drifters, soldiers",
 	},
 	{
 		id = "old_town",
@@ -44,15 +44,6 @@ Grounds.list = {
 		side = "down",
 		label = { x = -168, z = 297 },
 		about = "The square with its church and the town hall.",
-	},
-	{
-		id = "station",
-		name = "Station",
-		x = 75,
-		z = -318,
-		side = "up",
-		label = { x = 75, z = -420 },
-		about = "The railway takes the ore out of the valley.",
 	},
 	{
 		id = "flats",

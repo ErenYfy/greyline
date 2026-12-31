@@ -26,7 +26,9 @@ local NEAR_FEET = 3.5 -- this close, looking at it isn't needed
 export type Offer = { text: string, use: () -> () }
 
 local offers: { () -> Offer? } = {}
+local first: { () -> Offer? } = {}
 local offered: Offer? = nil
+local leading: Offer? = nil -- comes before everything else here
 local current: BasePart? = nil
 local opening: BasePart? = nil -- furniture the hand is pulling open
 local searchListeners: { (part: BasePart) -> () } = {}
@@ -72,13 +74,15 @@ end
 
 -- Whether the interact key is for something to take or search right now.
 function Interact.busy(): boolean
-	return current ~= nil or offered ~= nil
+	return current ~= nil or offered ~= nil or leading ~= nil
 end
 
 -- What the interact key would do, such as "[F]  Open".
 function Interact.text(): string?
 	if opening then
 		return nil -- the hand is at it
+	elseif leading then
+		return leading.text
 	end
 	return if current then words(current) else offered and offered.text
 end
@@ -86,6 +90,11 @@ end
 -- Asked all the time while there is nothing to take.
 function Interact.onOffer(offer: () -> Offer?)
 	table.insert(offers, offer)
+end
+
+-- Asked all the time, and before what lies there to take or search.
+function Interact.onFirst(offer: () -> Offer?)
+	table.insert(first, offer)
 end
 
 -- Called when the player wants to open a container or a body: this one.
@@ -129,7 +138,22 @@ local function aimed(): BasePart?
 	return best
 end
 
+local function look()
+	current = if Input.inMenu() then nil else aimed()
+	offered, leading = nil, nil
+	for _, offer in first do
+		leading = leading or (if opening or Input.inMenu() then nil else offer())
+	end
+	for _, offer in offers do
+		offered = offered or (if current or leading or Input.inMenu() then nil else offer())
+	end
+end
+
 local function use()
+	if leading then
+		leading.use()
+		return
+	end
 	local part = current
 	local uid = part and part:GetAttribute("Root")
 	if part == nil and offered then
@@ -179,23 +203,18 @@ local function use()
 		InventoryClient.ask("look", uid)
 		task.delay(wait, function()
 			opening = nil
-			if part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu() then
+			look()
+			local there = part.Parent and table.find(Interact.nearby(), part) and not Input.inMenu()
+			if there and not leading then
 				for _, listener in searchListeners do
 					listener(part)
 				end
 			else
+				-- They left, or what they came for lies in there and the rest can wait.
 				InventoryClient.leave(uid)
 				Interact.stop()
 			end
 		end)
-	end
-end
-
-local function look()
-	current = if Input.inMenu() then nil else aimed()
-	offered = nil
-	for _, offer in offers do
-		offered = offered or (if current or Input.inMenu() then nil else offer())
 	end
 end
 

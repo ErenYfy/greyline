@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local CareDesk = require("./CareDesk")
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -17,7 +18,6 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
-local Traders = require(ReplicatedStorage.Shared.Traders)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local HideoutDesk = {}
@@ -31,8 +31,7 @@ local function who(ask: Ask): Hideout.Who
 	return {
 		skills = ask.data.progress.skills,
 		trust = function(trader)
-			local record = ask.data.traders[trader]
-			return Traders.level(if record then record.rep else 0)
+			return Deals.level(ask.data.traders[trader], ask.data.progress, trader)
 		end,
 	}
 end

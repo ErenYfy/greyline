@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|find|health|hurt|map] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|health|hurt|map] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -23,6 +23,7 @@ local Reasons = harness.shared("Menu/Reasons")
 local Split = harness.shared("Menu/SplitLayout")
 local Tip = harness.shared("Menu/TipLayout")
 local Search = harness.shared("Inventory/Search")
+local Uses = harness.shared("Items/Uses")
 local Zoom = harness.shared("Menu/Zoom")
 local draw = require("./sheet")
 
@@ -61,6 +62,27 @@ local function gun(id: string, rounds: number): any
 		magazine.rounds = table.create(rounds, round)
 		item.parts = item.parts or {}
 		item.parts.magazine, item.chamber = magazine, round
+	end
+	return item
+end
+-- One with these parts on it, "handguard/left" = "tac_light".
+local function build(id: string, magazine: string?, parts: { { string } }): any
+	local Gunsmith = harness.shared("Gunsmith")
+	local item = harness.shared("Traders").make(id, function()
+		made += 1
+		return `p{made}`
+	end)
+	if magazine then
+		item.parts.magazine = new(magazine)
+		item.parts.magazine.rounds = table.create(30, "ammo_556_fmj")
+	end
+	for _, part in parts do
+		local holder, way = item, string.split(part[1], "/")
+		for i = 1, #way - 1 do
+			holder = holder.parts[way[i]]
+		end
+		local _, problem = Gunsmith.swap(item, holder.uid, way[#way], new(part[2]))
+		assert(problem == nil, `{part[2]}: {problem}`)
 	end
 	return item
 end
@@ -107,7 +129,7 @@ if wounds then
 	fill(me, { new("tourniquet"), new("bandage") })
 	fill(me.parts.backpack, { kit, pills, splint, new("water_bottle"), new("stew_can") })
 end
-local OVER = { inspect = true, menu = true, split = true, why = true, find = true }
+local OVER = { inspect = true, menu = true, split = true, why = true }
 if scene == "stash" or scene == "hurt" or OVER[scene] then
 	local stash = new("@stash")
 	fill(stash, {
@@ -153,7 +175,45 @@ if scene == "stash" or scene == "hurt" or OVER[scene] then
 		found(new("wrench_adjust")),
 		new("case_ammo"),
 	})
-	assert(harness.shared("Inventory/Tidy")(stash) == nil)
+	others = { stash }
+elseif scene == "guns" then
+	-- The same gun bare, with a few parts, and with everything on it.
+	local stash = new("@stash")
+	local full = {
+		{ "optic", "optic_lpvo_8" },
+		{ "muzzle", "supp_556_long" },
+		{ "stock", "stock_sentry_mod" },
+		{ "handguard/bottom", "grip_vert_tread" },
+		{ "handguard/right", "tac_light" },
+		{ "pistolgrip", "pg_ar_ergo" },
+	}
+	fill(stash, {
+		build("ar556_sentry", nil, {}),
+		build(
+			"ar556_sentry",
+			"mag_ar556_30",
+			{ { "optic", "optic_holo_mini" }, { "handguard/bottom", "grip_vert_tread" } }
+		),
+		build("ar556_sentry", "mag_ar_drum", full),
+		build("vk47_bastion", nil, {}),
+		gun("vk47_bastion", 29),
+		build("vk47_bastion", "mag_vk47_30", { { "muzzle", "supp_762x39" } }),
+		mag(30),
+		mag(30),
+		new("ammo_556_fmj", 60),
+		new("ammo_556_fmj", 44),
+		found(new("supp_556")),
+		new("optic_holo_box"),
+		new("daypack"),
+		new("helmet_varrow_hc"),
+		new("water_bottle"),
+		new("bandage"),
+		new("bandage"),
+		new("duct_tape"),
+		new("grenade_frag"),
+		new("marks", 74370),
+	})
+	me.parts.primary = build("ar556_sentry", "mag_ar_drum", full)
 	others = { stash }
 elseif scene == "cases" then
 	local stash, case = new("@stash"), new("case_ammo")
@@ -231,6 +291,9 @@ local layout = Layout.solve({
 	needed = function(item)
 		return item.id == "car_battery" or item.id == "data_drive"
 	end,
+	wanted = function(item)
+		return item.id == "electric_motor" or item.id == "coffee_can"
+	end,
 })
 
 local weight = Inventory.weight(me)
@@ -291,22 +354,27 @@ end
 local map: any = nil
 if scene == "map" then
 	map = {
-		x = (width - 1920 * scale) / 2 + 36 * scale,
+		x = 36 * scale,
 		y = 84 * scale,
-		w = 1848 * scale,
+		w = width - 72 * scale,
 		h = height - 158 * scale,
 		s = scale,
 		chart = harness.shared("Map/Charts").get("station_street"),
-		ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+		ways = {
+			{ name = "Railway Line", x = -78, z = -93, open = true, note = "Open" },
+			{ name = "Freight Gate", x = -79, z = -43, open = true, note = "Needs a key" },
+			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
+			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
+		},
 		quests = {
 			{
 				text = "Find Dagmar's book on the counter of Dagmar's Market, and bring it back",
 				count = "0/1",
-				x = 66,
-				z = -8,
+				x = -12,
+				z = 303,
 			},
-			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 62, z = 48 },
-			{ text = "Kill 10 miners", count = "4/10" },
+			{ text = "Take a picture in the burnt house in Station Street", count = "0/1", x = 48, z = 311 },
+			{ text = "Kill 10 drifters", count = "4/10" },
 		},
 	}
 end
@@ -318,8 +386,6 @@ local sheets = InventorySheet.build(layout, {
 	height = height,
 	money = if lobby then 74370 else nil,
 	meters = meters,
-	stash = if lobby then others[1].uid else nil,
-	search = if scene == "find" then "5.56" else nil,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
 })
@@ -364,7 +430,8 @@ if scene == "inspect" then
 		scale = scale,
 		item = item,
 		other = Compare(me, item),
-		needs = {},
+		needs = { "For your hideout: 1 more", "On your wanted list" },
+		uses = Uses.lines(item.id),
 		x = 560 * scale,
 		device = "mouse",
 		solid = process.args[8] ~= nil,
@@ -433,21 +500,6 @@ elseif scene == "why" then
 			{ { text = Reasons("caliber", item, onto.item, me), colour = Look.bad, bold = true } }
 		)
 	)
-elseif scene == "find" then
-	local field = sheets.field
-	over({
-		{
-			x = field.x,
-			y = field.y,
-			w = field.w,
-			h = field.h,
-			text = "5.56",
-			look = true,
-			size = Look.body * scale,
-			colour = Look.text,
-			align = "left",
-		},
-	})
 end
 fs.writeFile(
 	process.args[1],

@@ -10,6 +10,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
+local dress = require("./sleeves")
 local shape = require("./shape")
 local ArmPose = harness.shared("View/ArmPose")
 local Grenades = harness.shared("Grenades")
@@ -24,9 +25,26 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local id, rigFile, out, acts, FPS =
 	process.args[1], process.args[2], process.args[3], process.args[4], tonumber(process.args[5]) :: number
+local uniform = process.args[6]
 local form = shape(serde.decode("json", fs.readFile(rigFile)))
 local frames: { any } = {}
+local sounds: { any } = {}
 local GONE = CFrame.new(0, -500, 0)
+
+-- Colours of what's drawn as plain blocks, as in client/ItemView.
+local CLOTH = {
+	gauze = 0xeeeae0,
+	olive = 0x757552,
+	elastic = 0xcb9a80,
+	foam = 0xe0752c,
+	black = 0x26262a,
+	tan = 0xa98a5c,
+	red = 0xd8362e,
+	thread = 0x1c1c22,
+	tablet = 0xf0f0ec,
+	coated = 0xd0506c,
+}
+local forms: { [string]: any } = {}
 
 local function numbers(cf: any): { number }
 	local list = { cf:GetComponents() }
@@ -37,10 +55,16 @@ local function numbers(cf: any): { number }
 end
 
 local function add(name: string, pose: any)
-	local blocks, parts = {}, {}
-	for _, side in { { pose.from or HandPose.LEFT, pose.left }, { HandPose.RIGHT, pose.right } } do
+	local blocks, parts, sleeves = {}, {}, {}
+	for i, side in
+		{
+			{ pose.from or HandPose.LEFT, pose.left },
+			{ pose.fromRight or HandPose.RIGHT, pose.right },
+		}
+	do
 		if side[2] then
 			local arm = ArmPose.solve(side[1].shoulder, side[2], side[1].pole)
+			dress(sleeves, uniform, if i == 1 then "Left" else "Right", arm)
 			for _, piece in { arm.upper, arm.fore } do
 				local size = { piece.size.X, piece.size.Y, piece.size.Z }
 				table.insert(blocks, { cframe = numbers(piece.cframe), size = size })
@@ -58,12 +82,39 @@ local function add(name: string, pose: any)
 		local middle = CFrame.new(form.pieces[piece].middle)
 		parts[piece] = numbers(if at then pose.item:Inverse() * at * middle:Inverse() else GONE)
 	end
+	local bits = {}
+	for _, bit in pose.bits or {} do
+		local size = { bit.size.X, bit.size.Y, bit.size.Z }
+		local color, shade = CLOTH[bit.kind], bit.shade or 1
+		color = math.floor(color / 65536) * shade // 1 * 65536
+			+ math.floor(color / 256) % 256 * shade // 1 * 256
+			+ color % 256 * shade // 1
+		table.insert(bits, { cframe = numbers(bit.at), size = size, color = color })
+	end
+	local given = nil
+	if pose.given then
+		local other = Using.get(id, true).gives[pose.given.which]
+		local file = string.gsub(rigFile, `{id}/rig.json`, `{other}/rig.json`)
+		forms[other] = forms[other] or shape(serde.decode("json", fs.readFile(file)))
+		local size, main = forms[other].size, forms[other].pieces
+		local core = Using.core(other)
+		local middle = if core then main[core].middle else Vector3.new(0, size.Y / 2, 0)
+		given = {
+			id = other,
+			core = core,
+			at = numbers(pose.given.at * CFrame.new(-middle)),
+		}
+	end
 	table.insert(frames, {
+		bits = if #bits > 0 then bits else nil,
+		given = given,
+		head = if pose.head then { pose.head.X, pose.head.Y, pose.head.Z } else nil,
 		name = name,
 		fov = 70,
 		gun = numbers(pose.item),
 		parts = parts,
 		blocks = blocks,
+		sleeves = sleeves,
 		brass = {},
 		climb = 0,
 		flash = false,
@@ -85,6 +136,11 @@ for _, act in string.split(acts, ",") do
 			elseif def.food then def.food.time
 			elseif use.move == "photo" then Spots.PHOTO
 			else Spots.TIME
+		for _, beat in UsePose.beats(use, seconds, form) do
+			if beat.sound then
+				table.insert(sounds, { at = beat.at, file = beat.sound })
+			end
+		end
 		play(act, seconds, function(now)
 			return UsePose.solve(use, now, seconds, form)
 		end)
@@ -122,7 +178,7 @@ fs.writeFile(
 		fps = FPS,
 		pivot = { 0, 0, 0 },
 		muzzle = { 0, 0, 0 },
-		sounds = {},
+		sounds = sounds,
 		frames = frames,
 	})
 )

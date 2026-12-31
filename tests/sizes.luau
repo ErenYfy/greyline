@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
 local Lying = harness.shared("View/Lying")
+local Size = harness.shared("Guns/Size")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local SHELVES = { "Items", "Wear", "GunPartsLite", "GunsLite" }
@@ -17,6 +18,7 @@ function sizes.of(def: any): { number }?
 		local path = `assets/{shelf}/{def.id}.rbxm`
 		if fs.isFile(path) then
 			local boxes: { any } = {}
+			local scale = if string.sub(shelf, 1, 3) == "Gun" then Size.SCALE else 1 -- as client/Lying draws it
 			for _, model in roblox.deserializeModel(fs.readFile(path)) do
 				local parts = model:GetDescendants()
 				table.insert(parts, model)
@@ -24,8 +26,8 @@ function sizes.of(def: any): { number }?
 					if part:IsA("BasePart") then
 						local size = part.Size
 						table.insert(boxes, {
-							at = CFrame.new(part.CFrame:GetComponents()),
-							size = Vector3.new(size.X, size.Y, size.Z),
+							at = Size.at(CFrame.new(part.CFrame:GetComponents()), scale),
+							size = Vector3.new(size.X, size.Y, size.Z) * scale,
 						})
 					end
 				end

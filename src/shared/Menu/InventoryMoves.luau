@@ -102,7 +102,15 @@ local function drop(
 				target = { holder = onto.uid, slot = "magazine" :: Types.Slot } :: Inventory.Target,
 			}
 		elseif ontoDef and ontoDef.gun and def.part and Gunsmith.moddable(onto.id) then
-			return InventoryMoves.fit(from, item, over.root, onto)
+			local ask = InventoryMoves.fit(from, item, over.root, onto)
+			if ask.problem == nil and roots[over.root] then
+				-- A gun can get bigger, and there has to be room for what comes off.
+				local args: { any } = ask.args
+				local fromCopy = Inventory.copy(roots[from])
+				local toCopy = if over.root == from then fromCopy else Inventory.copy(roots[over.root])
+				ask.problem = Inventory.fit(fromCopy, item.uid, toCopy, args[4], args[5])
+			end
+			return ask
 		elseif onto.id == item.id and def.stack > 1 then
 			return {
 				name = "merge",
@@ -291,7 +299,8 @@ function InventoryMoves.choices(
 	from: string,
 	item: Item,
 	hidden: boolean?, -- not examined yet
-	away: Ask? -- what a quick move would do, for something of mine
+	away: Ask?, -- what a quick move would do, for something of mine
+	wanted: boolean? -- on your wanted list
 ): { Choice }
 	local list: { Choice } = {}
 	local group = 1
@@ -417,6 +426,9 @@ function InventoryMoves.choices(
 	local grenade = def.grenade and Grenades.get(def.grenade)
 	if from == mine and grenade and grenade.frag and not home then
 		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
+	end
+	if not def.money then
+		add(if wanted then "Stop looking for it" else "Look for more", "want", { item.id }) -- by the screen
 	end
 
 	group = 3

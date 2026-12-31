@@ -154,7 +154,7 @@ return {
 		carry(inventory, player, "bandage")
 		world.ask(player, "HealthUse", "test_bandage")
 		assert(player.Character:GetAttribute("HandsBusy") == "health")
-		world.pass(1.5)
+		world.pass(2.5)
 		assert(body(world, player).parts.leftArm.light)
 		world.pass(1)
 		assert(not body(world, player).parts.leftArm.light)
@@ -245,6 +245,7 @@ return {
 		shoot(health, player.Character, "LeftLowerLeg")
 		local soldier = player.Character
 		assert(soldier:GetAttribute("HurtSpeed") < 1 and soldier:GetAttribute("HurtNoSprint"))
+		assert(math.abs(soldier:GetAttribute("Limp")) > 0.5 and soldier:GetAttribute("Wound"))
 		assert(soldier:GetAttribute("HurtShake") > 1)
 	end,
 	["falling off a roof hurts the legs"] = function()

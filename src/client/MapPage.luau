@@ -66,10 +66,14 @@ local function quests(chart: Charts.Chart): { MapSheet.Quest }
 		local taken = (progress :: Quests.Progress).quests[quest.id]
 		for i, task in quest.tasks do
 			local count, needed = taken.counts[i] or 0, Quests.needed(task)
-			local placed = task.kind == "place" or task.kind == "photo"
-			local at = if task.kind == "place" or task.kind == "photo" then spots[task.spot] else nil
+			local held = Quests.holds(progress :: Quests.Progress, quest.id, i)
+			local placed = not held and (task.kind == "place" or task.kind == "photo" or task.kind == "fetch")
+			local at = if not held
+					and (task.kind == "place" or task.kind == "photo" or task.kind == "fetch")
+				then spots[task.spot]
+				else nil
 			-- A place of another map stays off this one.
-			if count < needed and task.kind ~= "give" and (at or not placed) then
+			if count < needed and task.kind ~= "give" and task.kind ~= "build" and (at or not placed) then
 				local row: MapSheet.Quest = { text = Quests.words(task), count = `{count}/{needed}` }
 				if at then
 					row.x = math.clamp(at.X, chart.from.x, chart.to.x)
@@ -91,9 +95,9 @@ end
 
 function MapPage.input(chart: Charts.Chart, width: number, height: number, s: number): MapSheet.Input
 	return {
-		x = (width - 1920 * s) / 2 + EDGE * s,
+		x = EDGE * s,
 		y = TOP * s,
-		w = (1920 - EDGE * 2) * s,
+		w = width - EDGE * 2 * s,
 		h = height - (TOP + FOOT) * s,
 		s = s,
 		chart = chart,

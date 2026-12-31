@@ -3,10 +3,12 @@
 local GunLoad = require("../Inventory/GunLoad")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Shown = require("../Inventory/Shown")
 
 type Item = Items.Item
 
-export type Row = { name: string, value: string, item: string? } -- the item is for its picture
+-- The item is for its picture, and `look` for the parts of a gun on it (Inventory/Shown).
+export type Row = { name: string, value: string, item: string?, look: string? }
 export type Lack = { text: string, bad: boolean } -- bad: nobody should go like this
 
 local Packed = {}
@@ -83,7 +85,7 @@ function Packed.of(person: Item): { rows: { Row }, lacks: { Lack } }
 					and inside <= 1
 				then "No magazine"
 				else `{inside} rounds, {spare} spare`
-			table.insert(rows, { name = name(gun), value = value, item = gun.id })
+			table.insert(rows, { name = name(gun), value = value, item = gun.id, look = Shown.of(gun) })
 		end
 	end
 	if not armed then

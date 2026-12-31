@@ -13,7 +13,8 @@ type Item = Types.Item
 
 -- What one trader remembers about one player. Saved.
 export type Record = {
-	rep: number,
+	rep: number, -- trust, from quests
+	traded: number?, -- Marks that went over the table, both ways
 	restock: number, -- the restock that `bought` belongs to
 	bought: { [string]: number }, -- offer id, times
 }
@@ -45,8 +46,9 @@ Deals.MOST_SOLD = 60 -- things in one go
 function Deals.record(account: Account, trader: string, now: number): Record
 	local record = account.traders[trader]
 	if record == nil then
-		record = { rep = 0, restock = 0, bought = {} }
-		account.traders[trader] = record
+		local first: Record = { rep = 0, traded = 0, restock = 0, bought = {} }
+		record = first
+		account.traders[trader] = first
 	end
 	local restock = Traders.restock(trader, now)
 	if record.restock ~= restock then
@@ -54,6 +56,16 @@ function Deals.record(account: Account, trader: string, now: number): Record
 		record.bought = {}
 	end
 	return record
+end
+
+-- How well this trader knows them, 1 to 4.
+function Deals.level(record: Record?, progress: Quests.Progress?, trader: string): number
+	return Traders.level(
+		trader,
+		if progress then Quests.level(progress) else 1,
+		if record then record.rep else 0,
+		if record then record.traded or 0 else 0
+	)
 end
 
 -- How often it can still be bought. Doesn't change anything, so a screen can ask.
@@ -77,6 +89,7 @@ local function swappable(item: Item): boolean
 	return true
 end
 
+-- The ones worth least come first: tags of high soldiers are worth more.
 local function stacks(stash: Item, id: string): { Item }
 	local list: { Item } = {}
 	Inventory.walk(stash, function(item)
@@ -85,6 +98,12 @@ local function stacks(stash: Item, id: string): { Item }
 		end
 		return false
 	end)
+	local def = Items.get(id)
+	if def and def.trophy then
+		table.sort(list, function(a, b)
+			return Traders.value(a) < Traders.value(b)
+		end)
+	end
 	return list
 end
 
@@ -153,10 +172,23 @@ function Deals.receive(stash: Item, id: string, amount: number, newUid: Inventor
 	return true
 end
 
+-- The quest that has to be finished before they sell it, or nil. Of several, the
+-- first that the map has. When it has none of them, nobody has to wait.
+function Deals.waits(progress: Quests.Progress?, offer: Traders.Offer): string?
+	local first: string? = nil
+	for _, id in offer.quests or {} do
+		if progress and Quests.done(progress, id) then
+			return nil
+		elseif first == nil and Quests.possible(id) then
+			first = id
+		end
+	end
+	return first
+end
+
 -- Whether the trader sells it to you at all, however much money you have.
 function Deals.open(record: Record?, progress: Quests.Progress?, offer: Traders.Offer): boolean
-	return Traders.level(if record then record.rep else 0) >= offer.level
-		and (offer.quest == nil or (progress ~= nil and Quests.done(progress, offer.quest)))
+	return Deals.level(record, progress, offer.trader) >= offer.level and Deals.waits(progress, offer) == nil
 end
 
 -- Why this can't be bought now, not looking at space. Also used by the screen.
@@ -171,7 +203,7 @@ function Deals.check(
 	if count ~= count or count % 1 ~= 0 or count < 1 or count > offer.most then
 		return "count"
 	elseif not Deals.open(record, progress, offer) then
-		return if Traders.level(if record then record.rep else 0) < offer.level then "level" else "quest"
+		return if Deals.level(record, progress, offer.trader) < offer.level then "level" else "quest"
 	elseif count > Deals.left(record, offer, now) then
 		return "stock"
 	end
@@ -217,7 +249,7 @@ function Deals.buy(
 	record.bought[offer.id] = (record.bought[offer.id] or 0) + count
 	local def = assert(Items.get(offer.item))
 	if not def.money then
-		record.rep += Traders.repFor(trader, offer.worth * offer.count * count)
+		record.traded = (record.traded or 0) + offer.worth * offer.count * count
 	end
 	return nil
 end
@@ -292,7 +324,7 @@ function Deals.sell(
 			marks += Traders.worth(person, item) or 0
 		end
 		local record = Deals.record(account, trader, now)
-		record.rep += Traders.repFor(trader, marks)
+		record.traded = (record.traded or 0) + marks
 	end
 	return nil
 end

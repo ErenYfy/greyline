@@ -100,6 +100,8 @@ return {
 		assert(#marks == 1 and marks[1]:GetAttribute("Root") == uid, "a marker takes over")
 		local other = world.join(2, HERE)
 		world.pass(0.3)
+		world.ask(other, "InventoryAsk", "look", uid)
+		world.pass(5)
 		world.ask(other, "InventoryAsk", "pick", uid, gun.uid)
 		assert(inventory.person(other).parts.secondary == gun)
 	end,

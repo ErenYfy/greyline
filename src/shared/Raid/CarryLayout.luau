@@ -152,6 +152,7 @@ function CarryLayout.draw(
 		if row.item and def then
 			Look.tile(sheet, x + px(6), y + px(5), wide, h - px(10), s, {
 				picture = row.item,
+				gun = row.look,
 				sort = LootRoll.sort(def),
 				name = "",
 			})

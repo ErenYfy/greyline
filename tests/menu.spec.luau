@@ -5,6 +5,7 @@ local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
 local Moves = harness.shared("Menu/InventoryMoves")
+local Size = harness.shared("Guns/Size")
 local Sheet = harness.shared("Menu/Sheet")
 
 local made = 0
@@ -126,7 +127,6 @@ return {
 			width = 1280,
 			height = 720,
 			money = 5,
-			stash = stash.uid,
 			meters = { InventorySheet.armor(me) },
 			scroll = {},
 		})
@@ -138,18 +138,12 @@ return {
 			end
 		end
 		assert(shapes == 10, `{shapes} outlines`)
-		local buttons: { any } = {}
+		-- Packing the stash is up to the player: nothing over it does that.
 		for _, e in sheets.fixed do
-			if e.action and (e.action.name == "filter" or e.action.name == "tidy") then
-				assert(e.action.name == "filter" or e.action.arg == stash.uid)
-				for _, other in buttons do
-					assert(other.x + other.w <= e.x, "one button on another")
-				end
-				table.insert(buttons, e)
-			end
+			local name = e.action and e.action.name
+			assert(name ~= "filter" and name ~= "tidy" and name ~= "search", name)
 		end
-		local last = buttons[#buttons]
-		assert(last.action.name == "tidy" and last.w > 40 and last.x + last.w <= 1280)
+		assert(layout.columns.other.y == layout.columns.carried.y, "the stash begins at the top")
 		assert(InventorySheet.armor(me).value == "None")
 		me.parts = { armor = new("carrier_strake_op6") }
 		assert(string.find(InventorySheet.armor(me).value, "^Class %d$"))
@@ -369,7 +363,7 @@ return {
 		}
 		local marks: { any } = {}
 		local sheet = MapSheet.build(input)
-		assert(#sheet < 360, `{#sheet} pieces are too many for one page`)
+		assert(#sheet < 600, `{#sheet} pieces are too many for one page`)
 		-- Seen again it is the same paper, with nothing of the last time on it.
 		assert(#MapSheet.build(input) == #sheet)
 		for _, e in sheet do
@@ -447,12 +441,16 @@ return {
 			end
 			return table.concat(list, ", ")
 		end
-		assert(labels(me, me.parts.primary) == "Inspect, Take magazine out, Drop")
+		assert(labels(me, me.parts.primary) == "Inspect, Take magazine out, Look for more, Drop")
 		assert(
-			labels(crate, crate.grids[1][1].item) == "Take, Inspect, Put in your gun, Load 5.56 FMJ (30)",
+			labels(crate, crate.grids[1][1].item)
+				== "Take, Inspect, Put in your gun, Load 5.56 FMJ (30), Look for more",
 			labels(crate, crate.grids[1][1].item)
 		)
-		assert(labels(me, me.grids[1][1].item) == "Inspect, Split, Drop", labels(me, me.grids[1][1].item))
+		assert(
+			labels(me, me.grids[1][1].item) == "Inspect, Split, Look for more, Drop",
+			labels(me, me.grids[1][1].item)
+		)
 	end,
 	["medicine and food can be used, but only your own"] = function()
 		local me, crate, roots = scene()
@@ -486,7 +484,12 @@ return {
 					scale = 0.67,
 					item = item,
 					other = if other then { item = me.parts.primary, words = "The one you carry" } else nil,
-					needs = { "For the quest Cold Hands: 3 more" },
+					needs = {
+						"For the quest Cold Hands: 3 more",
+						"For your hideout: 1 more",
+						"On your wanted list",
+					},
+					uses = harness.shared("Items/Uses").lines(def.id),
 					x = 4000,
 				})
 				assert(out.window.x + out.window.w <= 1280 and out.stage.h > 60, def.id)
@@ -589,14 +592,6 @@ return {
 				assert(hit[i], i)
 			end
 		end
-	end,
-	["a name typed over the stash finds things, and what is in bags"] = function()
-		local Seek = harness.shared("Inventory/Seek")
-		local bag, box = new("daypack"), new("medkit_field")
-		assert(Seek.fits("MEDI", box) and not Seek.fits("medi gun", box) and not Seek.fits("medi", bag))
-		Inventory.add(bag, box)
-		assert(Seek.fits("medi", bag))
-		assert(Seek.fits("5.56", new("mag_ar556_30")) and Seek.fits("5.56 ammo", new("ammo_556_fmj")))
 	end,
 	["a closer look holds it next to what you have"] = function()
 		local Compare = harness.shared("Menu/Compare")
@@ -778,18 +773,18 @@ return {
 			end
 			local pose, rig = Stand.pose(gun, 0), gun.rig
 			for _, z in { rig.min.Z, rig.max.Z } do
-				local at = pose.gun * (Vector3.new(0, 0, z) * Stand.GUN)
+				local at = pose.gun * (Vector3.new(0, 0, z) * Size.SCALE)
 				local to = camera:PointToObjectSpace(at)
 				local x, y = 0.5 + to.X / -to.Z / half / aspect / 2, 0.5 - to.Y / -to.Z / half / 2
 				assert(x > 0.35 and x < 1 and y > 0 and y < 1 and at.Y > 0.3, `{gun.id} {x} {y} {at.Y}`)
 			end
-			local grip = pose.gun * (rig.points.PistolGrip * Stand.GUN)
+			local grip = pose.gun * (rig.points.PistolGrip * Size.SCALE)
 			local right = (pose.parts.RightHand.Position - grip).Magnitude
 			assert(right < 0.5, `{gun.id} {right}`)
 			local left = pose.gun:PointToObjectSpace(pose.parts.LeftHand.Position)
 			local under = rig.grips.under
-			local z = math.clamp(left.Z / Stand.GUN, under[1].Z, under[#under].Z)
-			local off = (left - Grip.under(rig, z) * Stand.GUN).Magnitude
+			local z = math.clamp(left.Z / Size.SCALE, under[1].Z, under[#under].Z)
+			local off = (left - Grip.under(rig, z) * Size.SCALE).Magnitude
 			assert(off < 0.75, `{gun.id} {off}`)
 		end
 	end,

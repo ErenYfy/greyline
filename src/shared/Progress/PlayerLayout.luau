@@ -253,6 +253,32 @@ end
 
 type Near = { award: Awards.Award, now: number, place: number }
 
+-- How far it is, with thousands and millions kept short.
+local function far(award: Awards.Award, now: number): string
+	local goal = award.goal
+	if goal < 100000 then
+		return `{Sheet.number(now)} / {Sheet.number(goal)}`
+	end
+	return `{now // 1000}k / {if goal >= 1e6 then `{goal / 1e6}m` else `{goal // 1000}k`}`
+end
+
+-- The picture of an award, square, at the left of its row.
+local function sign(sheet: Sheet.Sheet, award: Awards.Award, x: number, y: number, h: number, bright: boolean)
+	Sheet.box(sheet, x + 1, y + 1, h - 2, h - 2, Look.cell, 0.1)
+	table.insert(
+		sheet,
+		{
+			x = x,
+			y = y,
+			w = h,
+			h = h,
+			picture = Awards.pictures[award.id],
+			pad = 0.12,
+			fade = if bright then nil else 0.3,
+		} :: Sheet.Element
+	)
+end
+
 -- The awards you are closest to, and the way to all of them.
 local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	local s = at.s
@@ -272,14 +298,17 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	end)
 	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.list}`)
 	local button, gap = math.floor(48 * s), math.floor(6 * s)
-	local rows = 4
+	-- A taller screen shows more of them, not bigger ones.
+	local rows = math.max(4, math.floor((at.bottom - button - y) / (100 * s + gap)))
 	local h = (at.bottom - button - y) // rows - gap
 	for i = 1, math.min(rows, #open) do
 		local award, now = open[i].award, open[i].now
 		Look.surface(sheet, at.x, y, at.w, h)
-		local x, w = at.x + 16 * s, at.w - 32 * s
+		local square = math.floor(math.min(h, 96 * s))
+		sign(sheet, award, at.x, y + (h - square) // 2, square, true)
+		local x, w = at.x + square + 14 * s, at.w - square - 28 * s
 		local top = y + (h - 72 * s) / 2
-		local count = `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		local count = far(award, now)
 		local countW = Look.width(count, Look.small, s)
 		Page.fit(sheet, x, top, w - countW, 30 * s, s, award.name, { bold = true })
 		Page.word(
@@ -477,22 +506,32 @@ local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 		local y = top + (i - 1) // ACROSS * (h + gap)
 		local now, done = Awards.at(award, progress)
 		Look.surface(sheet, x, y, w, h)
+		sign(sheet, award, x, y, h, done)
 		if done then
 			Sheet.box(sheet, x, y, math.max(3, math.floor(5 * s)), h, Look.good)
 		end
-		local left, inner = x + 22 * s, w - 40 * s
+		local left, inner = x + h + 16 * s, w - h - 34 * s
 		local middle = y + (h - 10 * s) / 2
 		Look.words(sheet, left, middle - 30 * s, inner, s, award.name, {
 			bold = true,
 			colour = if now > 0 then Look.text else Look.dim,
 		})
-		local count = if done then "Done" else `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		local count = if done then "Done" else far(award, now)
 		Look.words(sheet, left, middle - 30 * s, inner, s, count, {
 			bold = done,
 			colour = if done then Look.good else Look.dim,
 			align = "right",
 		})
-		Look.words(sheet, left, middle, inner, s, award.words, { size = Look.small, colour = Look.dim })
+		Page.fit(
+			sheet,
+			left,
+			middle - 2 * s,
+			inner,
+			28 * s,
+			s,
+			award.words,
+			{ size = Look.small, colour = Look.dim }
+		)
 		if not done then
 			bar(sheet, left, y + h - 10 * s, inner, s, now / award.goal)
 		end
@@ -542,21 +581,20 @@ local function board(sheet: Sheet.Sheet, one: Boards.Board, rows: { Boards.Row }
 	Page.word(sheet, inner.x, top, inner.w, foot, s, Sheet.number(mine), { bold = true, align = "right" })
 end
 
-local WIDER = 420 -- as much as the gear page gets on a wide screen
-local TABS, GAP = 54, 36 -- the row of tabs, and free beside your soldier
+local GAP = 36 -- free beside your soldier
 local PLATE = 124 -- your name under them
 
 -- How much wider than usual the page is, and how wide its left side with your soldier.
-local function sides(width: number, s: number): (number, number)
-	local wider = math.clamp(width / s - 1920, 0, WIDER)
+local function sides(width: number, height: number): (number, number)
+	local wider = Page.wider(width, height)
 	return wider, 620 + wider * 0.3
 end
 
--- Where on the screen your soldier stands: under the tabs, over your name.
+-- Where on the screen your soldier stands: over your name.
 function PlayerLayout.soldier(width: number, height: number): Set.Shot
 	local s = math.min(width / 1920, height / 1080)
-	local wider, mine = sides(width, s)
-	local top, bottom = (Look.NAV + 24 + TABS + 24) * s, height - (Look.NAV + 20 + PLATE + 26) * s
+	local wider, mine = sides(width, height)
+	local top, bottom = (Look.NAV + 40) * s, height - (Look.NAV + 20 + PLATE + 26) * s
 	-- No wider than their side: with a gun they are three quarters as wide as they are high.
 	local tall = math.min(bottom - top, mine * s / 0.8)
 	return {
@@ -572,29 +610,17 @@ end
 function PlayerLayout.solve(view: View): Sheet.Sheet
 	local progress, tab = view.progress, view.tab or "raids"
 	local s = math.min(view.width / 1920, view.height / 1080)
-	local wider, mine = sides(view.width, s)
+	local wider, mine = sides(view.width, view.height)
 	local sheet, area = Page.start(
 		view.width,
 		view.height,
-		if progress and tab == "raids"
-			then { -wider / 2 - Look.EDGE, Look.EDGE - wider / 2 + mine + 110 }
-			else nil,
+		if progress and tab == "raids" then { 0, Look.EDGE + mine + 110 } else nil,
 		Page.VEIL
 	)
 	local px = area.px
-	area.x -= px(wider / 2)
-	area.w += px(wider)
 	local whole = Page.WIDTH + wider
 	if progress then
-		local tabs, on = {}, 1
-		for i, one in PlayerLayout.tabs do
-			table.insert(
-				tabs,
-				{ text = one.name, action = { name = "playerTab", arg = one.id } :: Sheet.Action }
-			)
-			on = if one.id == tab then i else on
-		end
-		local y = Page.tabs(sheet, area.x, area.y, px(mine), s, tabs, on) + px(24)
+		local y = area.y
 		local function column(from: number, w: number, top: number?, bottom: number?): Column
 			return { x = area.x + px(from), y = top or y, w = px(w), bottom = bottom or area.bottom, s = s }
 		end
@@ -628,8 +654,15 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 		marks = view.marks,
 		notes = view.notes,
 		news = view.news,
-		side = area.x,
 	})
+	local tabs, on = {}, 1
+	for i, one in PlayerLayout.tabs do
+		table.insert(tabs, { text = one.name, action = { name = "playerTab", arg = one.id } :: Sheet.Action })
+		on = if one.id == tab then i else on
+	end
+	if progress then
+		Page.chips(sheet, area.x, s, "Profile", tabs, on)
+	end
 	return sheet
 end
 

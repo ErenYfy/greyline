@@ -143,6 +143,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		return input.mouse
 	end
 	input.GetFocusedTextBox = function() end
+	input.IsMouseButtonPressed = function()
+		return false
+	end
 	input.IsKeyDown = function(_, key)
 		return input.down[key.Name] == true
 	end
@@ -262,6 +265,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return if raid then world.tagged(tag) else {}
 			end,
 		},
+		ContentProvider = { PreloadAsync = function() end },
 		HttpService = {
 			GenerateGUID = function()
 				return "guid"
@@ -353,7 +357,15 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return { pictures = 3 }
 			end,
 		},
-		Interact = { nearby = empty, stop = nothing, onSearch = nothing, onOffer = nothing, busy = no },
+		Interact = {
+			nearby = empty,
+			onSearch = nothing,
+			onOffer = nothing,
+			onFirst = nothing,
+			busy = no,
+			stop = nothing,
+			rummage = nothing,
+		},
 		Tripwires = { set = nothing },
 		Effects = { barrel = nothing, start = nothing },
 		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
@@ -381,6 +393,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			stance = function()
 				return "stand"
 			end,
+			pace = function()
+				return 1
+			end,
 		}
 		stubs.Grenades = {
 			label = function()
@@ -388,7 +403,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		}
 		stubs["Health/Treating"] = { start = nothing, begin = nothing, stop = nothing }
-		stubs.FreeHand = { reach = nothing, kind = nothing }
+		stubs.FreeHand = { reach = nothing, stop = nothing, linger = nothing, kind = nothing }
 		stubs.Figure = { held = nothing }
 		stubs.Ride = { leave = no, film = nothing, clear = nothing }
 	end
@@ -418,6 +433,18 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		task = fakeTask,
+		Random = {
+			new = function()
+				return {
+					NextInteger = function(_, from, to)
+						return math.random(from, to)
+					end,
+					NextNumber = function(_, from, to)
+						return (from or 0) + math.random() * ((to or 1) - (from or 0))
+					end,
+				}
+			end,
+		},
 		Enum = Enum,
 		UDim = roblox.UDim,
 		UDim2 = UDim2,
@@ -550,6 +577,19 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		return found
 	end
 
+	-- The picture of an item, the last one drawn: where it is on the screen.
+	function me.picture(id: string): any
+		local found: any = nil
+		for _, view in visible() do
+			for _, e in view.sheet do
+				if e.picture == id then
+					found = { x = view.at.X + e.x, y = view.at.Y + e.y, w = e.w, h = e.h, gun = e.gun }
+				end
+			end
+		end
+		return found
+	end
+
 	-- Every word on the screen.
 	function me.words(): string
 		local list = {}
@@ -579,7 +619,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 	end
 
 	-- Presses here, takes it there and lets go.
-	function me.drag(from: any, to: any, key: string?)
+	function me.drag(from: any, to: any, key: string?, wait: number?)
 		local button = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = "Unknown" }
 		input.mouse = from
 		me.pass(1 / 60)
@@ -590,6 +630,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end
 		if key then
 			me.key(key)
+		end
+		if wait then
+			me.pass(wait)
 		end
 		input.InputEnded.fire(button)
 		me.pass(1 / 60)

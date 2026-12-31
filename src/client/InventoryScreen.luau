@@ -29,7 +29,6 @@ local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local InventoryMoves = require(ReplicatedStorage.Shared.Menu.InventoryMoves)
 local InventorySheet = require(ReplicatedStorage.Shared.Menu.InventorySheet)
 local Items = require(ReplicatedStorage.Shared.Items)
-local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local MapPage = require("./MapPage")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
@@ -37,16 +36,16 @@ local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
-local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Uses = require(ReplicatedStorage.Shared.Items.Uses)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
-local Seek = require(ReplicatedStorage.Shared.Inventory.Seek)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
 local SplitLayout = require(ReplicatedStorage.Shared.Menu.SplitLayout)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
@@ -78,6 +77,7 @@ local START_DRAG = 5 -- pixels before a press becomes a drag
 local TWICE = 0.6 -- seconds between two presses that count as one
 local GLINT = 0.55 -- seconds a thing just found stays lit
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
+local ROLLS = 0.35 -- seconds something is held at the end of a column until it scrolls
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
 local DOUBLE = 0.32 -- seconds between two clicks that count as one
 local REST = 0.4 -- seconds the mouse stays on something before its name shows
@@ -102,10 +102,10 @@ local over: number? = nil -- what the mouse is on, of the fixed things
 local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
 local mirror: Mirror.Mirror
 local goTo: ((page: string, uid: string?) -> ())? = nil
-local filter: LootRoll.Sort? = nil
 local hover: Frame
 local seeker: Seeker
 local ghost: Frame
+local ghostView: SheetView.SheetView
 local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
@@ -155,10 +155,9 @@ local splitView: SheetView.SheetView
 type Words = TipLayout.Line
 local tipView: SheetView.SheetView
 local rested: { uid: string, since: number }? = nil -- what the mouse is on, and since when
+local waits = 0 -- how long something has been held at the end of a column
 local clicked: { uid: string, at: number }? = nil
 
-local search: string? = nil -- a name that is looked for in the stash
-local field: TextBox
 local rounds: { [string]: { count: number, at: number } } = {} -- magazines, and when that changed
 local lookedAt = 0
 local noticeUntil = 0
@@ -180,23 +179,6 @@ local function box(parent: Instance, x: number, y: number, w: number, h: number,
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
 	return frame
-end
-
-local function picture(parent: Instance, item: Items.Item, w: number, h: number, turned: boolean)
-	local id = Pictures[item.id]
-	if id == nil then
-		return
-	end
-	local image = Instance.new("ImageLabel")
-	image.BackgroundTransparency = 1
-	image.Image = id
-	image.ScaleType = Enum.ScaleType.Fit
-	image.AnchorPoint = Vector2.new(0.5, 0.5)
-	image.Position = UDim2.fromScale(0.5, 0.5)
-	-- A turned item shows its picture turned.
-	image.Size = if turned then UDim2.fromOffset(h - 12, w - 12) else UDim2.fromOffset(w - 12, h - 12)
-	image.Rotation = if turned then -90 else 0
-	image.Parent = parent
 end
 
 -- What the third column shows.
@@ -368,6 +350,10 @@ local function drawCloser()
 	end
 	local item = place.item
 	local progress, person = ProgressClient.get(), InventoryClient.person()
+	local needs = if progress then Needs.lines(progress, item) else {}
+	for _, line in Habits.wantedLines(item.id) do
+		table.insert(needs, line)
+	end
 	table3d:show(item)
 	local out = InspectLayout.solve({
 		width = size.X,
@@ -375,7 +361,8 @@ local function drawCloser()
 		scale = Zoom.scale(size.X, size.Y),
 		item = item,
 		other = Compare(person, item),
-		needs = if progress then Needs.lines(progress, item) else {},
+		needs = needs,
+		uses = Uses.lines(item.id),
 		x = now.x,
 		y = now.y,
 		solid = table3d:ready(),
@@ -509,6 +496,7 @@ local function draw()
 		hidden = Habits.hidden,
 		keyOf = Habits.keyOf,
 		needed = Needs.marker(ProgressClient.get()),
+		wanted = Habits.marker(),
 	})
 	layout = made
 	for _, root in { person, table.unpack(around) } do
@@ -548,23 +536,13 @@ local function draw()
 		height = size.Y,
 		money = cash,
 		meters = meters(person, cash ~= nil),
-		filter = if cash then filter else nil,
-		search = if cash then search else nil,
 		busy = filling,
-		stash = if cash then around[1].uid else nil,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
 		scroll = scroll,
 		device = Pointer.kind(),
 	})
 	ill = if health then { input = health, sheets = sheets.columns } else nil
 	fixed = sheets.fixed
-	local typed = sheets.field
-	field.Visible = typed ~= nil
-	if typed then
-		field.Position = UDim2.fromOffset(typed.x, typed.y)
-		field.Size = UDim2.fromOffset(typed.w, typed.h)
-		field.TextSize = math.floor(Look.body * scale)
-	end
 	backView:draw(sheets.back)
 	fixedView:draw(fixed, over)
 	for name, column in made.columns do
@@ -631,6 +609,8 @@ local function send(ask: InventoryMoves.Ask?)
 		end
 		scroll.other = 0
 		draw()
+	elseif ask.name == "want" then
+		Habits.want(ask.args[1])
 	elseif ask.name == "inspect" then
 		inspect(ask.args[1], ask.args[2])
 	elseif ask.name == "split" then
@@ -712,8 +692,18 @@ local function showDrag(d: Drag)
 	ghost.Visible = true
 	ghost.Position = UDim2.fromOffset(x - w / 2, y - h / 2)
 	ghost.Size = UDim2.fromOffset(w, h)
-	ghost:ClearAllChildren()
-	picture(ghost, d.item, w, h, d.turned)
+	ghostView:draw({
+		{
+			x = 0,
+			y = 0,
+			w = w,
+			h = h,
+			picture = d.item.id,
+			gun = Shown.of(d.item),
+			pad = 12 / math.min(w, h),
+			turned = d.turned,
+		},
+	})
 	local now = part(d)
 	if now ~= aimed then
 		aimed = now
@@ -735,9 +725,42 @@ local function showDrag(d: Drag)
 	drawTip(if ask and ask.problem then { { text = reason(ask), colour = Look.bad, bold = true } } else {})
 end
 
+-- Scrolls the column at `x`. Says whether there is one, and whether it moved.
+local function roll(x: number, pixels: number): (boolean, boolean)
+	local made = layout
+	for name, column in if made then made.columns else {} :: never do
+		if made and x >= column.x and x < column.x + column.w then
+			local before = scroll[name]
+			scroll[name] = math.clamp(before + pixels, 0, math.max(0, made.content[name] - column.h))
+			return true, scroll[name] ~= before
+		end
+	end
+	return false, false
+end
+
+-- Something carried to the upper or lower end of a column scrolls it, once it
+-- stays there for a moment: not when it is only picked up there.
+local function edge(x: number, y: number, dt: number): boolean
+	local made = layout
+	for _, column in if made then made.columns else {} :: never do
+		if x >= column.x and x < column.x + column.w then
+			local pull = Zoom.pull(y - column.y, column.h)
+			waits = if pull == 0 then 0 else waits + dt
+			if waits > ROLLS then
+				local _, moved = roll(x, pull * PULL * dt)
+				return moved
+			end
+			return false
+		end
+	end
+	waits = 0
+	return false
+end
+
 local function stopDrag()
-	drag, aimed = nil, nil
+	drag, aimed, waits = nil, nil, 0
 	ghost.Visible = false
+	ghostView:draw({})
 	hover.Visible = false
 	drawTip({})
 end
@@ -767,8 +790,15 @@ local function openMenu(tile: InventoryLayout.Tile)
 	end
 	-- Without a ctrl key this is the way to put something away.
 	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
-	local list =
-		InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item, tile.hidden, away)
+	local list = InventoryMoves.choices(
+		InventoryClient.roots(),
+		person.uid,
+		tile.root,
+		tile.item,
+		tile.hidden,
+		away,
+		Habits.wants(tile.item.id)
+	)
 	local why: { string? } = {}
 	for i, choice in list do
 		why[i] = if choice.ask.problem then reason(choice.ask) else nil
@@ -928,21 +958,7 @@ local function press(more: boolean, how: Pointer.Press)
 				end
 			end
 		end
-		if action.name == "filter" then
-			filter = action.arg
-			draw()
-		elseif action.name == "search" or action.name == "searchNo" then
-			search = if action.name == "search" then "" else nil
-			field.Text = ""
-			draw()
-			if search then
-				field:CaptureFocus()
-			else
-				field:ReleaseFocus()
-			end
-		elseif action.name == "tidy" then
-			InventoryClient.ask("tidy", action.arg)
-		elseif action.name == "go" and goTo then
+		if action.name == "go" and goTo then
 			InventoryScreen.close()
 			goTo(action.arg)
 		end
@@ -1077,7 +1093,7 @@ end
 
 -- `at` is what they want to look into, if anything.
 function InventoryScreen.open(at: BasePart?)
-	if open or InventoryClient.person() == nil then
+	if open or Input.over() or InventoryClient.person() == nil then
 		return
 	end
 	local uid = at and at:GetAttribute("Root")
@@ -1088,7 +1104,6 @@ function InventoryScreen.open(at: BasePart?)
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
-	filter, search = nil, nil
 	table.clear(opened)
 	table.clear(known)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
@@ -1112,36 +1127,12 @@ function InventoryScreen.close()
 	over, closer, splitter, held, rested = nil, nil, nil, nil, nil
 	drawCloser()
 	drawSplitter()
-	field:ReleaseFocus()
 	fixedView:draw(fixed) -- the mouse is on nothing any more
 	InventoryClient.ask("stop")
 	for _, uid in looking do
 		InventoryClient.leave(uid)
 	end
 	looking = {}
-end
-
--- Scrolls to the first thing that was found, when none of them can be seen.
-local function showFound()
-	local made, text = layout, search
-	if made == nil or text == nil or text == "" then
-		return
-	end
-	local column = made.columns.other
-	local first: number? = nil
-	for _, tile in made.tiles do
-		if tile.column == "other" and not tile.hidden and Seek.fits(text, tile.item) then
-			if tile.y >= column.y and tile.y + tile.h <= column.y + column.h then
-				return
-			end
-			first = math.min(first or math.huge, tile.y)
-		end
-	end
-	if first then
-		local most = math.max(0, made.content.other - column.h)
-		scroll.other = math.clamp(scroll.other + first - column.y - made.cell, 0, most)
-		draw()
-	end
 end
 
 local function build()
@@ -1205,26 +1196,8 @@ local function build()
 	ghost = box(page, 0, 0, 0, 0, Look.bone)
 	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
+	ghostView = SheetView.new(ghost)
 	ghost.Visible = false
-	field = Instance.new("TextBox")
-	field.BackgroundTransparency = 1
-	field.FontFace = FONT
-	field.TextColor3 = colour(Look.text)
-	field.PlaceholderColor3 = colour(Look.dim)
-	field.PlaceholderText = "Name, caliber or kind"
-	field.Text = ""
-	field.TextXAlignment = Enum.TextXAlignment.Left
-	field.ClearTextOnFocus = false
-	field.Visible = false
-	field.ZIndex = 4
-	field.Parent = page
-	field:GetPropertyChangedSignal("Text"):Connect(function()
-		if search then
-			search = string.sub(field.Text, 1, 40)
-			draw()
-			showFound()
-		end
-	end)
 	local function layer(z: number): Frame
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
@@ -1334,6 +1307,8 @@ function InventoryScreen.start()
 	Input.onPressed("inventory", function()
 		if open then
 			InventoryScreen.close()
+		elseif goTo then
+			goTo("stash") -- closes the page it would lie over
 		else
 			InventoryScreen.open()
 		end
@@ -1462,14 +1437,10 @@ function InventoryScreen.start()
 			return false -- a finger or a stick turns it
 		end
 		local x = mouse()
-		for name, column in made.columns do
-			if x >= column.x and x < column.x + column.w then
-				local most = math.max(0, made.content[name] - column.h)
-				scroll[name] = math.clamp(scroll[name] + pixels, 0, most)
-				closeMenu()
-				draw()
-				return true
-			end
+		if roll(x, pixels) then
+			closeMenu()
+			draw()
+			return true
 		end
 		return false
 	end)
@@ -1501,6 +1472,17 @@ function InventoryScreen.start()
 			over = now
 			fixedView:draw(fixed, over)
 		end
+		-- To the edge with something, or with nothing but the mouse.
+		local still = menu == nil and splitter == nil and held == nil
+		if still and (if d then d.moving else Pointer.kind() == "mouse") then
+			local size = gui.AbsoluteSize
+			local pull = Zoom.pull(Pointer.at().X, size.X)
+			local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
+			if to ~= pan then
+				pan = to
+				draw()
+			end
+		end
 		if ill then
 			local _, column, index = pressable(mouse())
 			column = if above then nil else column
@@ -1519,11 +1501,7 @@ function InventoryScreen.start()
 				draw()
 			end
 			if d.moving then
-				local size = gui.AbsoluteSize
-				local pull = Zoom.pull(Pointer.at().X, size.X)
-				local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
-				if to ~= pan then
-					pan = to
+				if edge(x, y, dt) then
 					draw()
 				end
 				showDrag(d)

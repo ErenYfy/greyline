@@ -11,10 +11,18 @@ export type Squad = {
 	pusher: any?, -- goes straight in
 	pushTill: number,
 	radio: boolean, -- everyone hears everyone, however far away
+	runner: any?, -- whose turn it is to run while the others cover
+	runTill: number,
+	sent: { mind: any, at: number }?, -- who was just told to go round, and when
 	nextFlank: number,
 	nextThrow: number,
 	calls: { Call },
 	holds: boolean, -- stays in its building instead of walking about
+	shield: any?, -- the guard who stays right in front of whoever they guard
+	alarmAt: number, -- when they last came to know of someone
+	alarmTill: number,
+	dead: { Vector3 }, -- friends nobody has found yet
+	most: number, -- how many they were
 }
 
 local Squad = {}
@@ -22,21 +30,35 @@ local Squad = {}
 Squad.EARSHOT = 95 -- studs a shout carries between friends
 local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
+local WAVES = 2 -- seconds in which a friend still waves at someone who set off
 local THROW_AGAIN = 13
+local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
 local LANE = 13
+local ROUND = 9 -- studs guards keep from whoever they guard
+local COVERED = 1.5 -- seconds a friend's shots keep heads down
+local PAIR = 70 -- studs to a friend it joins for a search
+local ALARM = 6 -- seconds without a word before the lamps come on again
 
 function Squad.new(radio: boolean?): Squad
 	return {
 		members = {},
 		flanker = nil,
+		sent = nil,
 		pusher = nil,
 		pushTill = 0,
+		runner = nil,
+		runTill = 0,
 		radio = radio == true,
 		nextFlank = 0,
 		nextThrow = 0,
 		calls = {},
 		holds = false,
+		shield = nil,
+		alarmAt = -math.huge,
+		alarmTill = -math.huge,
+		dead = {},
+		most = 0,
 	}
 end
 
@@ -51,6 +73,7 @@ end
 
 function Squad.join(squad: Squad, mind: any)
 	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis })
+	squad.most = math.max(squad.most, #squad.members)
 end
 
 -- When the leader dies the next one takes over.
@@ -64,6 +87,12 @@ function Squad.leave(squad: Squad, mind: any)
 	end
 	if squad.pusher == mind then
 		squad.pusher = nil
+	end
+	if squad.runner == mind then
+		squad.runner = nil
+	end
+	if squad.shield == mind then
+		squad.shield = nil
 	end
 end
 
@@ -126,7 +155,65 @@ function Squad.place(squad: Squad, mind: any): Vector3?
 	end
 	local loose = LOOSE[(index - 2) % #LOOSE + 1]
 	local side = leader.facing:Cross(Vector3.yAxis)
-	return leader.position - leader.facing * SPACING * loose[1] + side * SPACING * loose[2]
+	local apart = SPACING * mind.character.apart
+	return leader.position - leader.facing * apart * loose[1] + side * apart * loose[2]
+end
+
+-- Round the leader instead: the first two ahead of him to both sides, the third
+-- behind him.
+local RING = { math.rad(50), math.rad(-50), math.rad(180), math.rad(110), math.rad(-110) }
+
+function Squad.round(squad: Squad, mind: any): Vector3?
+	local _, index = find(squad, mind)
+	local leader = squad.members[1]
+	if index <= 1 or leader == nil then
+		return nil
+	end
+	local angle = RING[(index - 2) % #RING + 1]
+	return leader.position + CFrame.Angles(0, angle, 0):VectorToWorldSpace(leader.facing) * ROUND
+end
+
+-- The one of this kind, if he lives.
+function Squad.one(squad: Squad, kind: string): any?
+	for _, member in squad.members do
+		if member.mind.kind.id == kind then
+			return member.mind
+		end
+	end
+	return nil
+end
+
+-- Who of the guards is in front of him: the same one until that one is dead or
+-- has to look after himself, then whoever is closest.
+function Squad.shieldOf(squad: Squad, ward: any): any?
+	local now = squad.shield
+	if now and now.running == nil and now.broken == nil then
+		return now
+	end
+	local at, best, nearest = Squad.where(squad, ward), nil, math.huge
+	for _, member in squad.members do
+		local mind = member.mind
+		if at and mind.kind.ward == ward.kind.id and mind.running == nil and mind.broken == nil then
+			local distance = (member.position - at).Magnitude
+			if distance < nearest then
+				best, nearest = mind, distance
+			end
+		end
+	end
+	squad.shield = best or now
+	return squad.shield
+end
+
+-- They know of someone, all of them at once.
+function Squad.alarm(squad: Squad, now: number)
+	if now >= squad.alarmTill then
+		squad.alarmAt = now
+	end
+	squad.alarmTill = now + ALARM
+end
+
+function Squad.alarmed(squad: Squad, now: number): boolean
+	return now < squad.alarmTill
 end
 
 -- One at a time, and only if somebody stays behind to keep them busy.
@@ -139,7 +226,18 @@ end
 
 function Squad.flank(squad: Squad, mind: any, now: number)
 	squad.flanker = mind
+	squad.sent = { mind = mind, at = now }
 	squad.nextFlank = now + FLANK_AGAIN
+end
+
+-- Whether this one waves the friend on who just set off. Only the first who asks.
+function Squad.waves(squad: Squad, mind: any, now: number): boolean
+	local sent = squad.sent
+	if sent == nil or sent.mind == mind then
+		return false
+	end
+	squad.sent = nil
+	return now - sent.at < WAVES
 end
 
 function Squad.stopFlanking(squad: Squad, mind: any)
@@ -155,8 +253,105 @@ end
 
 -- Whether a friend is out there and needs their heads kept down.
 function Squad.busy(squad: Squad, mind: any, now: number): boolean
-	return (squad.flanker ~= nil and squad.flanker ~= mind)
-		or (squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill)
+	if squad.flanker ~= nil and squad.flanker ~= mind then
+		return true
+	elseif squad.pusher ~= nil and squad.pusher ~= mind and now < squad.pushTill then
+		return true
+	end
+	for _, member in squad.members do
+		if member.mind ~= mind and now < member.mind.needs then
+			return true -- loading, or patching itself up
+		end
+	end
+	return false
+end
+
+-- Whether a friend is shooting at them, or just did.
+function Squad.covered(squad: Squad, mind: any, now: number): boolean
+	for _, member in squad.members do
+		if member.mind ~= mind and now - member.mind.firedAt < COVERED then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a friend is putting in a new magazine. Two at once is a bad moment.
+function Squad.loading(squad: Squad, mind: any): boolean
+	for _, member in squad.members do
+		if member.mind ~= mind and member.mind.loads then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a friend is between two places of cover. One at a time.
+function Squad.moving(squad: Squad, mind: any): boolean
+	for _, member in squad.members do
+		local fight = member.mind.fight
+		if member.mind ~= mind and fight and fight.spot and fight.phase == "go" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Somebody died. The others see it, or find them later.
+function Squad.lost(squad: Squad, at: Vector3)
+	table.insert(squad.dead, at)
+	for _, member in squad.members do
+		member.mind.fallen = at
+	end
+end
+
+-- Nobody has to find that one any more.
+function Squad.found(squad: Squad, at: Vector3)
+	local index = table.find(squad.dead, at)
+	if index then
+		table.remove(squad.dead, index)
+	end
+end
+
+-- A friend who searches and has nobody to watch their back.
+function Squad.partner(squad: Squad, mind: any, near: Vector3): any?
+	for _, member in squad.members do
+		local search = member.mind.search
+		if member.mind ~= mind and search and search.with == nil and #search.places > 0 then
+			local alone = (member.position - near).Magnitude < PAIR
+			for _, other in squad.members do
+				local own = other.mind.search
+				alone = alone and not (own and own.with == member.mind)
+			end
+			if alone then
+				return member.mind
+			end
+		end
+	end
+	return nil
+end
+
+-- Whether it is this one's turn to run at `goal`. Whoever is furthest back goes
+-- next, never the same one twice in a row.
+function Squad.runs(squad: Squad, mind: any, goal: Vector3, now: number): boolean
+	if squad.runner == nil or now >= squad.runTill then
+		local last, best, furthest = squad.runner, nil, -1
+		for _, member in squad.members do
+			local distance = ((member.position - goal) * Vector3.new(1, 0, 1)).Magnitude
+			if member.mind ~= last and distance > furthest then
+				best, furthest = member.mind, distance
+			end
+		end
+		squad.runner, squad.runTill = best, now + RUN
+	end
+	return squad.runner == mind
+end
+
+-- It is there, or can't go on. After a breath the next one runs.
+function Squad.ran(squad: Squad, mind: any, now: number)
+	if squad.runner == mind then
+		squad.runTill = math.min(squad.runTill, now + BREATH)
+	end
 end
 
 -- One grenade at a time.

@@ -97,13 +97,15 @@ return {
 			end
 		end
 	end,
-	["quests open the second level of every trader, the last one takes trading too"] = function()
+	["quests give enough trust for every level, but it takes trading too"] = function()
 		for _, trader in Traders.list do
 			local trust = 0
 			for _, quest in Quests.list do
 				trust += if quest.trader == trader.id then quest.reward.trust else 0
 			end
-			assert(Traders.level(trust) >= 2 and Traders.level(trust) < 4, `{trader.id}: {trust}`)
+			assert(trust >= Traders.TRUST[4], `{trader.id}: {trust}`)
+			assert(Traders.level(trader.id, 60, trust, 0) == 1, "without trading too")
+			assert(Traders.level(trader.id, 60, 0, 1e9) == 1, "trust can be bought")
 		end
 	end,
 	["everything quests ask for can be found or bought"] = function()

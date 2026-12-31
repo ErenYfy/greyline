@@ -78,7 +78,11 @@ return {
 	end,
 	["every piece of worn gear has a colour for far away"] = function()
 		local Far = harness.shared("Wear/Far")
+		local Looks: { [string]: boolean } = { head = true, hair = true, beard = true }
 		for id, shape in harness.shared("Wear/Shapes").all do
+			if Looks[shape.kind] then
+				continue -- heads and hair take the colour the player picked
+			end
 			for _, piece in shape.pieces do
 				local hex = Far[id] and Far[id][piece.name]
 				assert(hex and #hex == 6, `{id} {piece.name}: run tools/wear/far.py`)

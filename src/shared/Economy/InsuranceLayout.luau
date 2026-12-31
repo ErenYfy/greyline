@@ -9,6 +9,7 @@ local Money = require("./Money")
 local Page = require("../Menu/Page")
 local Parcels = require("./Parcels")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 
 export type View = {
 	width: number,
@@ -34,7 +35,7 @@ local FROM: { [string]: string } = {
 }
 
 local LEFT, RIGHT_W = 840, 504 -- how wide both sides are
-local CLEAR = { 880, 1376 } -- where the soldier is seen, on the whole screen
+local CLEAR = { 880, -544 } -- where the soldier is seen, from the left and the right side
 local TITLES, ROW, FOOT = 40, 58, 206 -- how high: the strip over the table, a row, what is under it
 local SHOWN = 5 -- pictures on a parcel
 
@@ -117,7 +118,7 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		end
 		local count = each.open + each.insured
 		local pictureW = px(96)
-		Page.thing(sheet, area, x + px(62), top + px(4), pictureW, h - px(8) - 1, each.id)
+		Page.thing(sheet, area, x + px(62), top + px(4), pictureW, h - px(8) - 1, each.id, nil, each.look)
 		local text = if count > 1 then `{count} × {name(each.id)}` else name(each.id)
 		Page.fit(sheet, x + px(174), top, px(330), h, s, text, { bold = true })
 		Page.word(sheet, x + px(510), top, px(120), h, s, Sheet.number(each.worth), {
@@ -233,7 +234,7 @@ local function parcels(sheet: Sheet.Sheet, area: Page.Area, view: View)
 			end
 			local count = item.count or 1
 			local note = if count > 1 then Sheet.number(count) else nil
-			Page.thing(sheet, area, at, top, size, size, item.id, note)
+			Page.thing(sheet, area, at, top, size, size, item.id, note, Shown.of(item))
 			at += size + px(6)
 		end
 		if here then

@@ -185,7 +185,7 @@ function Set.workshop(): Sketch.Sketch
 	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
 	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
 	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
-	s:light(0.8, 1.4, z + 6.5, 13, 0.3, { 255, 240, 222 })
+	s:light(0.8, 1.4, z + 6.5, 13, 0.38, { 236, 243, 244 })
 	return s
 end
 
@@ -203,6 +203,9 @@ export type Shot = { x: number, top: number, bottom: number, field: number, turn
 
 -- The main menu: right of the middle, whole, with the tunnel behind them.
 Set.MENU = { x = 0.61, top = 0.19, bottom = 0.965, field = 32, turn = 3, tip = -4 } :: Shot
+
+-- Making a soldier: close to the head, right of the middle.
+Set.FACE = { x = 0.66, top = 0.2, bottom = 2.12, field = 22, turn = 9, tip = -3 } :: Shot
 
 -- A page of the lobby with something on both sides of the soldier.
 Set.BESIDE = { x = 0.538, top = 0.2, bottom = 0.9, field = 32, turn = 3, tip = -4 } :: Shot

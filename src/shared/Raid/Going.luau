@@ -9,7 +9,15 @@ local Sky = require("../Sky")
 local Standing = require("./Standing")
 
 export type Person = { id: number, name: string, level: number? }
-export type Member = { id: number, name: string, ready: boolean, away: boolean, level: number? }
+-- `soldier` is what their soldier is called, once they have one.
+export type Member = {
+	id: number,
+	name: string,
+	soldier: string?,
+	ready: boolean,
+	away: boolean,
+	level: number?,
+}
 
 -- What the server tells each player.
 export type View = {

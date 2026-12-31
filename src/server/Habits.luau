@@ -1,7 +1,7 @@
 --!strict
 -- What a player remembers from raid to raid: the kinds of things they have
--- examined and what is on their keys 4 to 9. The rules are in
--- Shared/Inventory/Examine and Quick.
+-- examined, what is on their keys 4 to 9 and what they are looking for. The
+-- rules are in Shared/Inventory/Examine and Quick and in Shared/Progress/Wanted.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +12,7 @@ local Progress = require("./Progress")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require("./Saves")
+local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
 local Habits = {}
 
@@ -32,7 +33,24 @@ local function onKey(player: Player, key: unknown, id: unknown)
 	Net.event("QuickKeys"):FireClient(player, data.keys)
 end
 
+-- In a raid nobody can look at the hideout, so it comes along.
+local function tellWanted(player: Player, data: Saves.Data)
+	local missing = if data.stash then Wanted.missing(data.hideout, data.stash) else {}
+	Net.event("Wanted"):FireClient(player, data.wanted, missing)
+end
+
+local function onWanted(player: Player, id: unknown)
+	local data = Saves.data(player)
+	if data == nil or type(id) ~= "string" or not limit:allow(player, os.clock()) then
+		return
+	end
+	if Wanted.toggle(data.wanted, id) then
+		tellWanted(player, data)
+	end
+end
+
 function Habits.start()
+	Net.event("Wanted").OnServerEvent:Connect(onWanted)
 	Net.event("QuickKeys").OnServerEvent:Connect(onKey)
 	InventoryServer.onExamined(function(player, item)
 		local data = Saves.data(player)
@@ -47,6 +65,7 @@ function Habits.start()
 		end
 		Net.event("KnownItems"):FireClient(player, data.known)
 		Net.event("QuickKeys"):FireClient(player, data.keys)
+		tellWanted(player, data)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limit:forget(player)

@@ -6,6 +6,7 @@ local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
+local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
 local Items = harness.shared("Items")
 local WearRules = harness.shared("Wear/Rules")
@@ -35,6 +36,7 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
 type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
 
@@ -194,12 +196,18 @@ function arena.add(self: any, spec: any): any
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
+	local character = Kinds.character(kind, spec.uniform)
+	person.skill = Kinds.tuned(person.skill, character)
 	local loadout = spec.loadout
 	if loadout then
 		-- Real things: the gun and round, armor that wears out, a body with zones.
 		person.flesh = Flesh.new(kind.tough)
 		person.ammo = loadout.ammo and Items.get(loadout.ammo)
 		person.gun = if loadout.gun then Gunsmith.gun(loadout.gun) else person.gun
+		local plain = loadout.gun and Guns.get(person.gun.id)
+		if plain and spec.side ~= "player" then
+			person.skill = Builds.used(person.skill, person.gun, plain)
+		end
 		person.armor = {}
 		for _, item in loadout.person.parts do
 			local def = Items.get(item.id)
@@ -212,7 +220,7 @@ function arena.add(self: any, spec: any): any
 	person.state = GunState.new(person.gun, 4)
 	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
 	if spec.brain ~= false then
-		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
+		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new(), character)
 		person.gunner = Gunner.new(person.look, self.random() * 1000)
 		person.route = Routes.new(spec.patrol or {})
 	end
@@ -363,11 +371,22 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 			end
 		end
 	end
+	-- Everybody it cracked past hears it, like on the server.
+	local reach = if nearest then best else BULLET
+	for _, other in self.people do
+		if other ~= nearest and other.alive and other.mind and other.side ~= p.side then
+			local miss = Senses.passing(origin, direction, reach, eyeOf(other))
+			if miss and miss < CRACK and arena.clear(self, origin, eyeOf(other)) then
+				Mind.nearMiss(other.mind, arena.world(self, other), p, origin, other.position)
+			end
+		end
+	end
 	if nearest then
 		if nearest.side == p.side then
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
+		p.firstHit = p.firstHit or self.now
 		if nearest.flesh and p.ammo then
 			wound(self, p, nearest, struck.zone, struck.area, best)
 			condition(nearest)
@@ -430,6 +449,9 @@ local function sense(self: any, p: any, dt: number)
 				crouched = other.crouched,
 				light = 1,
 			}) * Mind.sharpness(p.mind, self.now)
+		end
+		if rate > 0 then
+			p.spotted = p.spotted or self.now
 		end
 		if rate > 0 then
 			if Memory.see(p.mind.memory, other, other.position, other.velocity, rate, dt, self.now) then
@@ -669,6 +691,7 @@ function arena.step(self: any)
 			speed = p.velocity.Magnitude,
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
+			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0
@@ -678,6 +701,7 @@ function arena.step(self: any)
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
+				p.firstShot = p.firstShot or self.now
 				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
 				local ammo = p.ammo and p.ammo.ammo
 				local pellets = if ammo then ammo.pellets or 1 else 1
@@ -688,6 +712,9 @@ function arena.step(self: any)
 					else
 						bullet(self, p, eye, p.gunner.direction)
 					end
+				end
+				if p.mind then
+					p.mind.shotAt = self.now
 				end
 				Gunner.fired(p.gunner, p.skill, reach, self.random)
 			end

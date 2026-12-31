@@ -143,9 +143,16 @@ function MenuPlace.hide()
 end
 
 -- One frame. `shot` says where on the screen the soldier has to be; `alone` is
--- the place without them. `side` moves them that many studs, and with `drifter`
--- one of those stands there too, beside the middle by as much.
-function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?, side: number?, drifter: number?)
+-- the place without them. `side` moves them that many studs, `turn` turns them on
+-- the spot, and with `drifter` one of those stands there too, beside the middle by as much.
+function MenuPlace.frame(
+	dt: number,
+	shot: Set.Shot,
+	alone: boolean?,
+	side: number?,
+	drifter: number?,
+	turn: number?
+)
 	if shot.x ~= goal.x or shot.top ~= goal.top or shot.bottom ~= goal.bottom then
 		from, goal, flown = now, shot, 0
 	end
@@ -178,7 +185,7 @@ function MenuPlace.frame(dt: number, shot: Set.Shot, alone: boolean?, side: numb
 	end
 	if place.figure then
 		place.figure.side = side or 0
-		place.figure:frame(os.clock())
+		place.figure:frame(os.clock(), turn)
 		place.figure:show(not alone)
 	end
 	if drifter and place.root and place.drifter == nil then

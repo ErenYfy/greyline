@@ -10,6 +10,7 @@ local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Standing = require("./Standing")
 local StatusLayout = require("./StatusLayout")
 local Story = require("./Story")
@@ -445,6 +446,7 @@ local function thing(
 	local def, strip = Items.get(find.id), px(WORTH, s)
 	Look.tile(sheet, x, y, size, size, s, {
 		picture = find.id,
+		gun = Shown.text(find.id, find.look),
 		sort = if def then LootRoll.sort(def) else "other",
 		name = if def then def.name else find.id,
 		apart = true,
