@@ -55,7 +55,7 @@ local list: { Def } = {
 		call = { item = "field_radio", arrives = 60, waits = 45 },
 	},
 	{ id = "bus_stop", name = "Bus Stop", part = "station_street", stay = 7 },
-	{ id = "west_line", name = "Railway Line", part = "station", stay = 7 },
+	{ id = "west_line", name = "Cut Fence", part = "station", stay = 7 },
 	{ id = "army_train", name = "Army Train", part = "station", stay = 0, train = true },
 	{ id = "roadblock", name = "Roadblock", part = "station", stay = 7, pay = 3000 },
 }

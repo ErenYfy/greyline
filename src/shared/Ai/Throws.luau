@@ -19,21 +19,17 @@ local PIECE = 0.15 -- seconds of flight per checked line
 local NEAR: { [string]: number } = { frag = 9, flash = 24, smoke = 12 }
 
 type Way = { velocity: Vector3, toss: boolean, bang: Vector3, points: { Vector3 }, off: number }
+type Guess = { velocity: Vector3, toss: boolean, least: number }
 
--- Whether a throw could end within `near` of a place `far` studs ahead, over open ground.
+-- The least studs beside a place `far` ahead at which a throw could end, over open ground.
 -- A quick sum, hop by hop: flying all of them step by step makes a frame long.
-local function may(
-	from: Vector3,
-	velocity: Vector3,
-	floor: number,
-	fuse: number,
-	far: number,
-	near: number
-): boolean
+local function least(from: Vector3, velocity: Vector3, floor: number, fuse: number, far: number): number
 	local along = (velocity * FLAT).Magnitude
 	local under = velocity.Y * velocity.Y + 2 * Flight.PULL * (from.Y - floor)
 	if under < 0 then
-		return true -- never gets as high as the target
+		-- Never gets as high as the target, so nothing stops it.
+		local drop = from.Y + velocity.Y * fuse - Flight.PULL / 2 * fuse * fuse - floor
+		return math.max(0, math.max(math.abs(drop), math.abs(along * fuse - far)) - MARGIN)
 	end
 	local down = math.sqrt(under)
 	local hop, time, gone = (velocity.Y + down) / Flight.PULL, 0, 0
@@ -44,7 +40,7 @@ local function may(
 		down *= Flight.SPRING
 		hop = 2 * down / Flight.PULL
 	end
-	return gone - MARGIN <= far + near and gone + along * SKIDS + MARGIN >= far - near
+	return math.max(0, gone - far - MARGIN, far - gone - along * SKIDS - MARGIN)
 end
 
 -- Where it flies over open ground at the height of the target. `points` go up
@@ -82,30 +78,47 @@ function Throws.plan(
 		return nil
 	end
 	local ahead = flat.Unit
-	local ways: { Way } = {}
+	local near = NEAR[kind.kind]
+	local guesses: { Guess } = {}
 	for _, toss in { false, true } do
 		for degrees = LOWEST, HIGHEST, STEP do
 			local angle = math.rad(degrees)
 			local direction = ahead * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)
 			local velocity = Grenades.velocity(direction, toss)
-			if not may(from, velocity, target.Y, kind.fuse, flat.Magnitude, NEAR[kind.kind]) then
-				continue
-			end
-			local bang, points = fly(from, velocity, target.Y, kind.fuse)
-			local off = (bang - target).Magnitude
-			if off <= NEAR[kind.kind] then
-				table.insert(
-					ways,
-					{ velocity = velocity, toss = toss, bang = bang, points = points, off = off }
-				)
+			local off = least(from, velocity, target.Y, kind.fuse, flat.Magnitude)
+			if off <= near then
+				table.insert(guesses, { velocity = velocity, toss = toss, least = off })
 			end
 		end
 	end
-	table.sort(ways, function(a: Way, b: Way): boolean
-		return a.off < b.off
+	table.sort(guesses, function(a: Guess, b: Guess): boolean
+		return a.least < b.least
 	end)
-	for i = 1, math.min(TRIES, #ways) do
-		local way, open = ways[i], true
+	-- Flies them until none of the others can be better than the best so far.
+	local flown: { Way } = {}
+	local next = 1
+	for _ = 1, TRIES do
+		local best: number? = nil
+		for i, way in flown do
+			best = if best == nil or way.off < flown[best].off then i else best
+		end
+		while guesses[next] and (best == nil or guesses[next].least < flown[best].off) do
+			local guess = guesses[next]
+			next += 1
+			local bang, points = fly(from, guess.velocity, target.Y, kind.fuse)
+			table.insert(flown, {
+				velocity = guess.velocity,
+				toss = guess.toss,
+				bang = bang,
+				points = points,
+				off = (bang - target).Magnitude,
+			})
+			best = if best == nil or flown[#flown].off < flown[best].off then #flown else best
+		end
+		if best == nil or flown[best].off > near then
+			return nil
+		end
+		local way, open = table.remove(flown, best) :: Way, true
 		for p = 2, #way.points do
 			-- The last bit goes into the ground.
 			if p < #way.points and not clear(way.points[p - 1], way.points[p]) then
