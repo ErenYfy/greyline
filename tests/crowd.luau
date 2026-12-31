@@ -923,6 +923,27 @@ function crowd.check(self: any)
 	for uid, root in self.roots do
 		look(root, `{root.id} {uid}`)
 	end
+	-- A gun beside a dead one is on them, or was a moment ago.
+	local ghosts: { [any]: number } = {}
+	for _, spot in world.tagged("Loot") do
+		local root = self.roots[spot:GetAttribute("Root")]
+		local gun = spot.Parent and spot.Parent:FindFirstChild("HeldGun")
+		local text = gun and gun:GetAttribute("Build")
+		if root and gun and text then
+			crowd.note(self, "guns seen beside a body")
+			local id = string.split(text, ";")[1]
+			local held = false
+			Inventory.walk(root, function(item)
+				held = held or item.id == id
+				return held
+			end)
+			if not held then
+				ghosts[gun] = (self.ghosts or {})[gun] or world.now
+				assert(world.now - ghosts[gun] < 1, `{id} still lies beside a body, but was taken`)
+			end
+		end
+	end
+	self.ghosts = ghosts
 	-- The save of somebody in the raid still has what they carried in, also what
 	-- others took from them. That is only for when the server goes down.
 	local inside: { [string]: boolean } = {}
@@ -960,13 +981,20 @@ function crowd.check(self: any)
 			end
 		end
 	end
-	-- What the insurance sends back isn't also with whoever carried it out.
+	-- What the insurance sends back isn't also with whoever carried it out. Somebody who
+	-- left hears of it when they log in, long before the parcel is there.
 	for key, data in world.saved do
+		local told: { [string]: boolean } = {}
+		for _, message in world.messages[key] or {} do
+			for _, uid in if message.kind == "taken" then message.uids else {} do
+				told[uid] = true
+			end
+		end
 		for _, parcel in data.parcels do
 			for _, sent in if parcel.from == "insurance" then parcel.items else {} do
 				Inventory.walk(sent, function(item)
 					assert(
-						not home[item.uid],
+						not home[item.uid] or told[item.uid],
 						`{item.id} {item.uid} comes back to {key}, and {home[item.uid]} has it`
 					)
 					self.done.insured = math.max(self.done.insured or 0, #parcel.items)

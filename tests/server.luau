@@ -72,6 +72,7 @@ function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
 	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
 	world.saved = shares.saved
+	world.messages = shares.messages
 	-- Nobody can travel until a spec fills these in.
 	world.places = shares.places or { lobby = 0, raid = 0 }
 	servers += 1
