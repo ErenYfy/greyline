@@ -112,6 +112,27 @@ return {
 		end
 	end,
 
+	["a drifter is only seen once all of them is there"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(4)
+		local seen = 0
+		local figure = c.m.client("Figure")
+		local frame = figure.frame
+		figure.frame = function(self: any, ...)
+			frame(self, ...)
+			if self.trader == "drifter" then
+				seen += 1
+				for _, part in if self.patient and self.model then self.model:GetChildren() else {} do
+					assert(not part:IsA("BasePart") or part.LocalTransparencyModifier > 0.9, "half done")
+				end
+			end
+		end
+		press(c, "step", "who")
+		c:wait(12)
+		assert(seen > 0, "no drifter stands there")
+	end,
+
 	["a part is bought at the gun and goes right on it"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
