@@ -40,8 +40,8 @@ type Soldier = {
 	held: Held?,
 }
 
--- A gun beside a dead one. `body` is what is on them, once it can be searched.
-type Fallen = { mount: Part, gun: string, item: Items.Item, look: string, body: Items.Item? }
+-- A gun beside a dead one.
+type Fallen = { mount: Part, gun: string, item: Items.Item, look: string }
 
 local Carry = {}
 
@@ -52,6 +52,7 @@ local CHECK_EVERY = 0.25 -- seconds between looks whether a dead one's gun was t
 local soldiers: { [Model]: Soldier } = {}
 -- The gun as an item, with its parts. Set before Holding.
 local arms: { [Model]: Items.Item } = setmetatable({}, { __mode = "k" }) :: any
+local bodies: { [Model]: Items.Item } = {} -- what is on the dead ones that can be searched
 local fallen: { [Model]: Fallen } = {}
 local limiter = RateLimiter.new(12, 6)
 
@@ -108,16 +109,17 @@ local function letGo(s: Soldier)
 	local item = arms[s.character]
 	if item then
 		fallen[s.character] =
-			{ mount = held.mount, gun = held.gun.id, item = item, look = Written.write(item), body = nil }
+			{ mount = held.mount, gun = held.gun.id, item = item, look = Written.write(item) }
 	end
 end
 
 -- The gun on the ground is the one on the body: whoever takes that one takes this one away, and
 -- a scope unscrewed from it is gone here too.
 local function check(character: Model, one: Fallen)
-	if one.body == nil then
+	local body = bodies[character]
+	if body == nil then
 		return
-	elseif Inventory.find(one.body, one.item.uid) == nil then
+	elseif Inventory.find(body, one.item.uid) == nil then
 		fallen[character] = nil
 		one.mount:Destroy()
 		return
@@ -203,12 +205,9 @@ function Carry.arm(character: Model, item: Items.Item)
 	end
 end
 
--- What is on somebody dead can be searched now: `body`.
+-- What is on somebody dead can be searched now: `body`. This can come before their hands let go.
 function Carry.lay(character: Model, body: Items.Item)
-	local one = fallen[character]
-	if one then
-		one.body = body
-	end
+	bodies[character] = body
 end
 
 -- Where a bullet leaves this soldier's gun, or nil with empty hands. Whoever stands
@@ -255,7 +254,7 @@ function Carry.add(character: Model)
 		end)
 	end
 	character.Destroying:Connect(function()
-		soldiers[character], fallen[character] = nil, nil
+		soldiers[character], fallen[character], bodies[character] = nil, nil, nil
 	end)
 	s.humanoid.Died:Once(function()
 		letGo(s)
