@@ -521,8 +521,8 @@ return {
 		local function dot(e: any): boolean
 			return e.fill ~= nil
 				and table.concat(e.fill, " ") == table.concat(amber, " ")
-				and e.y < 60
-				and e.w < 12
+				and e.y < 40
+				and e.w == e.h
 		end
 		local function hurt(share: number?)
 			local parts = if share then { head = { share = share } } else {}
@@ -538,7 +538,7 @@ return {
 		assert(count(dot) > 0, "no dot on the tab")
 		press(c, "tab", "Health")
 		c:wait(0.3)
-		assert(count(dot) == 0)
+		assert(count(dot) == 0, "the open tab still has its dot")
 	end,
 
 	["traders open with all of them, and back leads there again"] = function()
