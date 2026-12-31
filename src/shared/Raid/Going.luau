@@ -28,6 +28,7 @@ export type View = {
 	others: { { id: number, name: string, asked: boolean, level: number? } }, -- people here to invite
 	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
 	drifter: Standing.State?, -- once your save is there
+	late: boolean?, -- the leader picked the other time of day
 }
 
 export type Step = "who" | "where" | "ready"
@@ -35,9 +36,11 @@ export type Step = "who" | "where" | "ready"
 export type Screen = {
 	width: number,
 	height: number,
+	whole: boolean?, -- false: the page is bigger than what is seen of it
 	now: number, -- Unix time
 	loaded: boolean, -- your gear is there
 	notice: string?,
+	news: boolean?, -- the notice is nothing that went wrong
 	name: string?, -- yours
 	money: number?,
 	xp: number?, -- your experience, once it's loaded
@@ -98,19 +101,36 @@ function Going.back(view: View, screen: Screen): Step?
 end
 
 -- What stands in the tunnel behind a page: who, and how many studs beside the middle.
-export type Stage = { shot: Set.Shot, soldier: number?, drifter: number? }
+-- The squad stands around them.
+export type Mate = { member: Member, side: number, back: number }
+export type Stage = { shot: Set.Shot, soldier: number?, drifter: number?, mates: { Mate }? }
+
+function Going.mates(view: View): { Mate }
+	local mates: { Mate } = {}
+	for _, member in view.squad do
+		local place = Set.MATES[#mates + 1]
+		if place and member.id ~= view.me and not member.away then
+			table.insert(mates, { member = member, side = place.side, back = place.back })
+		end
+	end
+	return mates
+end
 
 function Going.stage(view: View, screen: Screen): Stage
 	local step, drifts = Going.step(view, screen), Going.drifts(view, screen)
-	if step == "who" then
+	if step == nil then
+		return { shot = Set.MENU, soldier = 0, mates = Going.mates(view) }
+	elseif step == "who" then
 		return { shot = Set.WHO, soldier = -Set.APART, drifter = Set.APART }
 	elseif step == "where" then
 		return { shot = Set.WHO }
 	end
+	local mates = Going.mates(view)
 	return {
-		shot = if view.queue then Set.MENU else Set.BESIDE,
+		shot = if view.queue then Set.MENU elseif #mates > 0 then Set.SQUAD else Set.BESIDE,
 		soldier = if drifts then nil else 0,
 		drifter = if drifts then 0 else nil,
+		mates = mates,
 	}
 end
 

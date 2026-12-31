@@ -141,10 +141,10 @@ Awards.list = {
 	count("heads_50", "Steady hand", "Kill 50 with a shot to the head", 50, function(record)
 		return record.heads
 	end),
-	count("far_30", "Long look", "Kill from 30 metres away", 30, function(record)
+	count("far_30", "Long look", "Kill from 30 meters away", 30, function(record)
 		return record.farthest
 	end),
-	count("far_45", "Through the mist", "Kill from 45 metres away", 45, function(record)
+	count("far_45", "Through the mist", "Kill from 45 meters away", 45, function(record)
 		return record.farthest
 	end),
 	count("raid_10", "Busy evening", "Kill 10 in one raid", 10, function(record)

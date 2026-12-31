@@ -444,7 +444,10 @@ local function upgrade(
 	local pad, inner = px(PAD), w - px(PAD) * 2
 	local askRow = px(38)
 	local ready = state.work[id]
-	local h = px(if ready then 132 else 216) + math.ceil(#asks / 2) * askRow
+	-- What you notice of it, in a raid or here.
+	local does = Hideout.words(id, level + 1)
+	local more = if #does > 0 then px(26) else 0
+	local h = px(if ready then 132 else 216) + more + math.ceil(#asks / 2) * askRow
 	Look.surface(sheet, x, y, w, h)
 	local title = if level == 0 then "Build it" else `Level {level + 1}`
 	local titleW = Look.width(title, Look.head, s) + px(18)
@@ -453,11 +456,17 @@ local function upgrade(
 		size = if string.len(step.gives) > 48 then Look.small else Look.body,
 		colour = Look.dim,
 	})
+	if #does > 0 then
+		Page.fit(sheet, x + pad, y + px(44), inner, px(26), s, table.concat(does, "  ·  "), {
+			size = Look.small,
+			colour = Look.good,
+		})
+	end
 	-- What has to be there first. A click on a station goes there.
 	local each = (inner + px(10)) // 2
 	for i, ask in asks do
 		local ax = x + pad + (i - 1) % 2 * each
-		local ay = y + px(54) + (i - 1) // 2 * askRow
+		local ay = y + px(54) + more + (i - 1) // 2 * askRow
 		local text = string.upper(string.sub(ask.text, 1, 1)) .. string.sub(ask.text, 2)
 		Look.button(sheet, ax, ay, each - px(10), askRow - px(6), s, {
 			text = text,
@@ -695,6 +704,13 @@ local function panel(
 		y += px(8)
 		Look.words(sheet, x, y, px(60), s, "Now", { bold = true })
 		y = Look.words(sheet, x + px(60), y, w - px(60), s, room.steps[level].gives)
+		local does = Hideout.words(id, level)
+		if #does > 0 then
+			y = Look.words(sheet, x + px(60), y, w - px(60), s, table.concat(does, "  ·  "), {
+				size = Look.small,
+				colour = Look.good,
+			})
+		end
 	end
 	y = upgrade(sheet, area, view, id, state, stash, x, y + px(10), w) + px(GAP)
 	local look: ExtrasLayout.State = {

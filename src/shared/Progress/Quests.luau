@@ -669,10 +669,10 @@ function Quests.words(task: Task): string
 			text ..= ` with a {Sorts.words[task.gun][1]}`
 		end
 		if task.far then
-			text ..= ` from {task.far} metres or more`
+			text ..= ` from {task.far} meters or more`
 		end
 		if task.near then
-			text ..= ` from {task.near} metres or less`
+			text ..= ` from {task.near} meters or less`
 		end
 		if task.quiet then
 			text ..= " with a suppressor"

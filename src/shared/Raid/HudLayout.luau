@@ -29,7 +29,7 @@ export type View = {
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	showing: boolean, -- the clock and the ways out
-	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number? }?,
+	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number?, early: boolean? }?,
 	has: boolean, -- carrying what this extract asks for
 	result: EndLayout.Result?,
 	since: number?, -- seconds since the result
@@ -75,6 +75,13 @@ HudLayout.KEYS = {
 	"[O]  Time and ways out",
 	"[P]  Settings and all keys",
 }
+-- And with others in the squad.
+HudLayout.SQUAD_KEYS = {
+	"[Middle mouse]  Point at something",
+	"[Y]  Ask your squad for help",
+	"[U]  Call your squad over",
+}
+
 local function itemName(id: string): string
 	local def = Items.get(id)
 	return if def then def.name else id
@@ -133,6 +140,11 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	end
 	-- What a new player has to know, while there is time to read it.
 	local w, row, pad = px(400, s), px(41, s), px(26, s)
+	local lines = table.clone(HudLayout.KEYS)
+	if #view.mates > 1 then
+		table.move(HudLayout.SQUAD_KEYS, 1, #HudLayout.SQUAD_KEYS, #lines, lines)
+		table.insert(lines, HudLayout.KEYS[#HudLayout.KEYS]) -- the settings stay the last
+	end
 	local x, ky = width - edge - pad - w, top + px(22, s)
 	table.insert(
 		sheet,
@@ -140,16 +152,16 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 			x = x - pad,
 			y = ky - pad,
 			w = w + pad * 2,
-			h = #HudLayout.KEYS * row + px(50, s) + pad * 2,
+			h = #lines * row + px(50, s) + pad * 2,
 			fill = Look.back,
 			fade = 0.35,
 		} :: Sheet.Element
 	)
 	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
-	for i, line in HudLayout.KEYS do
+	for i, line in lines do
 		local shown = if view.keys then view.keys(line) else line
 		local key, does = string.match(shown, "^%[(.-)%]%s*(.*)$")
-		local keyW = px(140, s)
+		local keyW = px(150, s)
 		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
 		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
 	end
@@ -304,6 +316,8 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	return "", Look.text
 end
 
+local EARLY = "Too early: you couldn't sell your finds on the market"
+
 -- Under the compass: which way out this is, and what it wants or how long to stay.
 local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local exit = view.exit :: any
@@ -314,9 +328,11 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	local text, colour = says(view, def)
 	local leaving = exit.status == "open" and exit.leaveAt ~= nil
 	local y = math.max(TOP, px(76, s))
-	local high = px(44 + (if leaving then 100 else Look.PROMPT), s)
+	local early = exit.early and exit.status ~= "closed"
+	local high = px(44 + (if leaving then 100 else Look.PROMPT) + (if early then 70 else 0), s)
 	local wide = math.max(
 		Look.width(def.name, 34, s),
+		if early then Look.width(EARLY, Look.body, s) + px(40, s) else 0,
 		if leaving then px(300, s) else Look.width(text, Look.body, s) + px(40, s)
 	)
 	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle")
@@ -335,6 +351,10 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 	if text ~= "" then
 		text = if view.keys then view.keys(text) else text
 		Look.prompt(sheet, view.width / 2, y + px(4, s), s, text, colour, true)
+		y += px(4 + Look.PROMPT, s)
+	end
+	if early then
+		Look.words(sheet, 0, y + px(6, s), view.width, s, EARLY, { align = "middle", bold = true })
 	end
 end
 
@@ -349,7 +369,7 @@ local function watching(sheet: Sheet.Sheet, view: View, s: number)
 		align = "middle",
 	})
 	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
-	for i, key in { { "[R]  Next squad mate", "watch" }, { "[F]  Back to the lobby", "next" } } do
+	for i, key in { { "[R]  Next squad mate", "watch" }, { "[F]  Main menu", "next" } } do
 		local text = key[1]
 		local x = middle + px(if i == 1 then -170 else 170, s)
 		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true, { name = key[2] })

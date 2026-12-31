@@ -502,12 +502,13 @@ local function draw()
 	if wounds then
 		local best = if cash then nil else Health.remedy()
 		local def = best and Items.get(best.id)
+		local goes = best and HealthSheet.goes(Health.body(), best)
 		health = {
 			w = made.columns.worn.w,
 			h = made.columns.worn.h,
 			s = scale,
 			body = if cash then nil else Health.body(),
-			best = if def then def.short else nil,
+			best = if def then def.short .. (if goes then `, {string.lower(goes)}` else "") else nil,
 			injuries = injuries,
 			now = workspace:GetServerTimeNow(),
 			money = cash,
@@ -868,7 +869,6 @@ local function pressOver(how: Pointer.Press): boolean
 			split.count = math.clamp(split.count + action.arg, 1, split.most)
 			drawSplitter()
 		else
-			MenuSounds.play("menu/click")
 			endSplit(action.name == "splitYes")
 		end
 		return true
@@ -892,7 +892,6 @@ local function pressOver(how: Pointer.Press): boolean
 	if out and inside(out.window, at) then
 		action = Sheet.at(out.sheet, at.X, at.Y)
 		if action then
-			MenuSounds.play("menu/click")
 			closer = nil
 			drawCloser()
 		elseif inside(out.strip, at) then
@@ -925,7 +924,9 @@ local function press(more: boolean, how: Pointer.Press)
 				goTo("sets")
 			end
 		elseif action.name == "tab" then
-			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
+			if action.arg == "Map" then
+				MenuSounds.play("loot/bag_open", 0.3)
+			end
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
 			draw()

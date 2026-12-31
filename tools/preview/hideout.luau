@@ -28,7 +28,7 @@ end
 local stash = new("@stash")
 for id, count in
 	{
-		marks = 301500,
+		marks = 184500,
 		bolts_box = 6,
 		wrench_adjust = 2,
 		pliers = 1,

@@ -117,7 +117,6 @@ end
 function SetsScreen.click(action: Sheet.Action)
 	local name, arg = action.name, action.arg
 	if name == "tab" then
-		MenuSounds.play("menu/click", 0.3)
 		if goTo then
 			goTo("stash", arg)
 		end

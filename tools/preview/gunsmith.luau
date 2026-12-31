@@ -62,7 +62,7 @@ end
 -- More guns to pick from: one bare, one with parts, and some from the shop.
 local stash = Inventory.new("@stash", uid())
 stash.grids = { { { x = 0, y = 0, turned = false, item = Inventory.new("marks", uid()) } } } :: any
-stash.grids[1][1].item.count = 60000
+stash.grids[1][1].item.count = 184500
 local guns: { any } = { { item = gun, worn = true } }
 for i, id in { "k45p_thorn", "vk47_bastion", "vd54", "pdw57_gale", "mp9_cicada", "m590_warden", "l115" } do
 	if Items.get(id) and Gunsmith.moddable(id) then
@@ -138,19 +138,9 @@ local out = GunsmithLayout.solve({
 	sureBuild = nil,
 	sure = if state == "4" then "mount_riser_q" else nil,
 	scroll = 0,
-	money = 60000,
+	money = 184500,
 	keys = true,
-	orders = {
-		{
-			name = "For a Bad Shoulder",
-			task = {
-				kind = "build",
-				sort = "rifle",
-				has = { "scope", "suppressor" },
-				most = { recoil = 60, weight = 4.5 },
-			},
-		},
-	},
+	orders = {},
 	look = { yaw = 8, pitch = -5, near = 1 },
 })
 

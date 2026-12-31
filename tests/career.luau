@@ -17,6 +17,8 @@ local Items = harness.shared("Items")
 local Kinds = harness.shared("Ai/Kinds")
 local AiKit = harness.shared("Ai/Kit")
 local Kit = harness.shared("Inventory/Kit")
+local Market = harness.shared("Economy/Market")
+local Mastery = harness.shared("Progress/Mastery")
 local Levels = harness.shared("Progress/Levels")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local Quests = harness.shared("Progress/Quests")
@@ -86,6 +88,13 @@ export type Hour = {
 	open: number, -- quests taken or waiting to be taken
 	rooms: number, -- hideout levels built or being built
 }
+-- Something new to look at or to use. `at` is minutes played.
+export type News = {
+	at: number,
+	kind: "level" | "market" | "trader" | "room" | "gun",
+	what: string,
+	level: number,
+}
 export type Life = {
 	hours: { Hour },
 	raids: number,
@@ -97,6 +106,7 @@ export type Life = {
 	xp: { quests: number, raids: number },
 	spent: number,
 	built: number, -- Marks for the hideout, and for things it needs
+	news: { News }, -- everything that opened, in order
 	slow: { [string]: number }, -- quests that took more than ten raids
 	took: { [string]: number }, -- raids for each finished quest
 	stuck: { [string]: number }, -- and for those still open at the end
@@ -234,25 +244,52 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		spent = 0,
 		built = 0,
 		slow = {},
+		news = {},
 		took = {},
 		stuck = {},
 	}
+	local shot: { [string]: number } = {} -- kills by gun
 	local taken: { [string]: number } = {} -- raid in which a quest was taken
 	local freshAt = 0
 	local function fresh()
 		life.dry = math.max(life.dry, played - freshAt)
 		freshAt = played
 	end
+	local function note(kind: any, what: string, level: number)
+		table.insert(life.news, { at = played / 60, kind = kind, what = what, level = level })
+	end
 	local function trustOf(id: string): number
 		return Deals.level(account.traders[id], progress, id)
+	end
+	local known: { [string]: number } = {}
+	for _, trader in TRADERS do
+		known[trader] = 1
+	end
+	local function traded(trader: string)
+		if trustOf(trader) > known[trader] then
+			known[trader] = trustOf(trader)
+			fresh()
+			note("trader", trader, known[trader])
+		end
 	end
 	local function gain(amount: number, from: "quests" | "raids")
 		local before = Quests.level(progress)
 		local more = if from == "raids" then amount * Hideout.help(hideout, "xp") else amount
 		progress.xp += more
 		life.xp[from] += more
-		if Quests.level(progress) > before then
+		local now = Quests.level(progress)
+		if now > before then
 			fresh()
+			note("level", "you", now)
+			if before < Market.LEVEL and now >= Market.LEVEL then
+				note("market", "market", 1)
+			end
+			for _, trader in TRADERS do
+				if trustOf(trader) > known[trader] then
+					known[trader] = trustOf(trader)
+					note("trader", trader, known[trader])
+				end
+			end
 		end
 	end
 	local function marks(): number
@@ -276,12 +313,9 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 							continue
 						end
 					end
-					local before = trustOf(trader)
 					if Deals.buy(account, trader, offer.id, 1, unix, uid) == nil then
 						life.spent += offer.worth
-						if trustOf(trader) > before then
-							fresh()
-						end
+						traded(trader)
 						return true
 					end
 				end
@@ -321,6 +355,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			if ready <= unix and Hideout.finish(hideout, stash, id, unix) == nil then
 				stash.id = "@stash_4"
 				fresh()
+				note("room", id, Hideout.level(hideout, id))
 			end
 		end
 		for _, plan in plans() do
@@ -415,7 +450,6 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		for _, list in { "quartermaster", "ilse", "tinker", "broker", "crowns" } do
 			local uids = sorted[list] or {}
 			local trader = if list == "crowns" then "broker" else list
-			local before = trustOf(trader)
 			for from = 1, #uids, Deals.MOST_SOLD do
 				Deals.sell(
 					account,
@@ -425,9 +459,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					uid
 				)
 			end
-			if trustOf(trader) > before then
-				fresh()
-			end
+			traded(trader)
 		end
 		-- Crowns from this sale.
 		local crowns = {}
@@ -637,8 +669,20 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		local share = minutes / 20
 
 		local killed = {}
+		local gun = person.parts.primary and person.parts.primary.id
+		local function learn()
+			if gun then
+				local had = shot[gun] or 0
+				shot[gun] = had + 1
+				if Mastery.levelOf(had + 1) > Mastery.levelOf(had) then
+					fresh()
+					note("gun", gun, Mastery.levelOf(had + 1))
+				end
+			end
+		end
 		for _ = 1, some(sort.kills * share) do
 			table.insert(killed, "drifter")
+			learn()
 			local head = random() < sort.heads
 			gain(Levels.kill("drifter", head), "raids")
 			local at = way[if random() < 0.65 then 1 else 2].at
@@ -655,6 +699,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 		for _ = 1, some(sort.players * share) do
 			table.insert(killed, "player")
+			learn()
 			gain(Levels.kill("player", false), "raids")
 			Quests.count(progress, {
 				kind = "kill",
@@ -870,6 +915,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 	end
 	life.dry = math.max(life.dry, played - freshAt) / 60
+	(life :: any).at = { hideout = hideout, stash = stash, who = who(), marks = marks() }
 	for _, quest in Quests.running(progress) do
 		life.stuck[quest.id] = life.raids - (taken[quest.id] or 0)
 	end

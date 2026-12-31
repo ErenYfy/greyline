@@ -85,6 +85,45 @@ local function has(sheet: any, action: string, arg: any?): boolean
 end
 
 return {
+	["every level of every room does something, and says so"] = function()
+		local own = { stash = true, server = true, hatch = true, runner = true, gym = true }
+		for _, id in { "range", "trophies", "guns", "gear" } do
+			own[id] = true -- more room, or something to do there
+		end
+		for _, room in Hideout.list do
+			local before = ""
+			for level, step in room.steps do
+				local words = table.concat(Hideout.words(room.id, level), ", ")
+				local makes = false
+				for _, recipe in Hideout.recipes do
+					makes = makes or (recipe.room == room.id and recipe.level == level)
+				end
+				assert(step.gives ~= "" and (own[room.id] or makes or words ~= before), `{room.id} {level}`)
+				before = words
+			end
+		end
+		assert(Hideout.words("door", 1)[1] == "Drifter runs 5% sooner")
+		assert(table.find(Hideout.words("wall", 6), "Fuel lasts 25% longer"))
+		-- And what it says is so.
+		local state, recipe = Hideout.new(), Hideout.recipes[1]
+		local slow = Hideout.time(state, recipe)
+		state.rooms.light = 3
+		assert(math.abs(Hideout.time(state, recipe) - slow * 0.85) <= 1)
+	end,
+	["something opens every few levels, and never everything at once"] = function()
+		local Ahead = harness.shared("Progress/Ahead")
+		local level, times = 1, 0
+		while true do
+			local next = Ahead.after(level)
+			if next == nil then
+				break
+			end
+			assert(next.level > level and next.level - level <= 4, next.text)
+			assert(not string.find(next.text, ","), next.text)
+			level, times = next.level, times + 1
+		end
+		assert(times == 13 and level == 24)
+	end,
 	["every room, level and recipe asks for things that exist"] = function()
 		for _, room in Hideout.list do
 			for level, step in room.steps do
@@ -178,7 +217,7 @@ return {
 		assert(Hideout.blocked(state, "stash") == "Needs Air shafts level 1")
 		state.rooms.vents = 1
 		Deals.receive(stash, "bandage", 5, uid)
-		Deals.receive(stash, "marks", 90000, uid)
+		Deals.receive(stash, "marks", Hideout.room("stash").steps[2].marks, uid)
 		Deals.receive(stash, "bolts_box", 3, uid)
 		Deals.receive(stash, "wrench_adjust", 1, uid)
 		assert(Hideout.build(state, stash, "stash", NOW) == nil and stash.id == "@stash")
@@ -202,7 +241,7 @@ return {
 		who.skills.strength.points = Skills.start(2)
 		assert(Hideout.build(state, stash, "vents", NOW, who) == nil)
 		state.rooms = { wall = 6, light = 2 }
-		assert(Hideout.blocked(state, "gear", who) == "Needs trust level 2 with Quartermaster")
+		assert(Hideout.blocked(state, "gear", who) == "Needs level 2 with Quartermaster")
 		level = 2
 		assert(Hideout.blocked(state, "gear", who) == nil)
 	end,

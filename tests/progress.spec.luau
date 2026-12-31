@@ -775,7 +775,7 @@ return {
 			Quests.count(progress, { kind = "kill", who = "drifter", with = "shot" } :: any)
 		end
 		local new = Growth.since(mark, progress)
-		assert(#new.skills == 2 and new.skills[1].name == "Recoil Control" and new.skills[1].up)
+		assert(#new.skills == 2 and new.skills[1].name == "Recoil control" and new.skills[1].up)
 		assert(new.skills[1].value == "Level 3" and new.skills[1].from == 0 and new.skills[1].to > 0)
 		assert(new.skills[2].value == "Level 6" and not new.skills[2].up)
 		assert(new.skills[2].from > 0 and new.skills[2].to > new.skills[2].from)

@@ -319,13 +319,11 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 	local found = view.found
 	if found == nil or #found.rows == 0 then
 		local why = if found == nil
-			then "Looking"
+			then "Loading"
 			elseif view.afford and next(found.kinds) then "There is nothing here that you can afford"
 			elseif view.only then "Nobody sells this right now"
 			else "Nobody sells any of these right now"
-		-- On a row of its own, so no line goes through it.
-		local middle = y + (Market.ROWS // 2 - 1) * h
-		Page.word(sheet, x, middle, w, h, s, why, { size = Look.head, colour = Look.dim, align = "middle" })
+		Page.word(sheet, x + px(16), y, w - px(32), h, s, why, { colour = Look.dim })
 		return kinds
 	end
 	for i, each in found.rows do
@@ -381,10 +379,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			Page.word(sheet, left, top, buttonW, h, s, "Your offer", { colour = Look.dim, align = "middle" })
 		else
 			Look.button(sheet, left, top + (h - buttonH) // 2, buttonW, buttonH, s, {
-				text = if locked(view)
-					then `Level {Market.LEVEL}`
-					elseif sure then "Yes, buy it"
-					else "Purchase",
+				text = if locked(view) then `Level {Market.LEVEL}` elseif sure then "Yes, buy it" else "Buy",
 				main = sure,
 				middle = true,
 				action = if can and not locked(view)

@@ -66,7 +66,7 @@ local function status(plan: OutfitShop.Plan?): (string, Style.Colour)
 	if plan == nil then
 		return "", Look.dim
 	elseif plan.worn then
-		return "You have it on", Look.good
+		return "On you", Look.good
 	elseif #plan.lacking == 0 then
 		return "All here", Look.text
 	end
@@ -252,7 +252,7 @@ function SetsLayout.solve(view: View): Out
 			local problem = if lacks then plan.full else plan.problem
 			Look.button(sheet, x, foot, w, px(BUTTON), s, {
 				text = if plan.worn
-					then "You have it on"
+					then "On you"
 					elseif not lacks then "Put it on"
 					elseif #plan.never > 0 then "Buy what there is and put it on"
 					else "Buy the rest and put it on",
@@ -303,7 +303,7 @@ function SetsLayout.solve(view: View): Out
 					name = "",
 				})
 				local room = Look.width(row.text, Look.small, s) + px(12)
-				local name = if row.count > 1 then `{def.short} x{row.count}` else def.short
+				local name = if row.count > 1 then `{def.short} × {row.count}` else def.short
 				Look.words(sheet, x + side + px(12), y + px(6), w - side - px(16) - room, s, name)
 				Look.words(sheet, x + w - room, y + px(8), room, s, row.text, {
 					size = Look.small,

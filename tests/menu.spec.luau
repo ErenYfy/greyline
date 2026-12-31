@@ -336,6 +336,11 @@ return {
 		layout, can = show(true, { stash })
 		assert(#layout.remedies == 4 and can[`passItem {kit.uid}`] and can[`passItem {worn.uid}`])
 		assert(HealthSheet.treats(kit) == "300 health, bleeding")
+		local Body = harness.shared("Health/Body")
+		local hurt = Body.new()
+		assert(HealthSheet.goes(hurt, kit) == nil and HealthSheet.goes(nil, kit) == nil)
+		hurt.parts.leftLeg.light = true
+		assert(HealthSheet.goes(hurt, kit) == "Left leg")
 	end,
 	["the map shows ways out and quests on its paper, not where you are"] = harness.story(function()
 		local Charts = harness.shared("Map/Charts")

@@ -163,7 +163,7 @@ if scene == "stash" or scene == "hurt" or scene == "sets" or OVER[scene] then
 		new("tourniquet"),
 		new("chocolate_bar"),
 		new("car_battery"),
-		new("marks", 74370),
+		new("marks", 184500),
 		new("crowns", 640),
 		found(new("optic_4x_tube")),
 		new("grip_vert_post"),
@@ -211,7 +211,7 @@ elseif scene == "guns" then
 		new("bandage"),
 		new("duct_tape"),
 		new("grenade_frag"),
-		new("marks", 74370),
+		new("marks", 184500),
 	})
 	me.parts.primary = build("ar556_sentry", "mag_ar_drum", full)
 	others = { stash }
@@ -332,7 +332,7 @@ if wounds then
 		h = layout.columns.worn.h,
 		s = scale,
 		now = 1000,
-		money = 60000,
+		money = 184500,
 	}
 	if lobby then
 		meters[1].value, meters[1].share = "354", 354 / 450
@@ -348,7 +348,7 @@ if wounds then
 			},
 		}
 	else
-		health.body, health.best = body, "Tourniquet"
+		health.body, health.best = body, "Tourniquet, left leg"
 		local hp, most = Body.total(body)
 		meters[1].value, meters[1].share = tostring(hp), hp / most
 		meters[2].value, meters[2].share = "46", 0.46
@@ -395,7 +395,7 @@ local sheets = InventorySheet.build(layout, {
 	health = health,
 	width = width,
 	height = height,
-	money = if lobby then 74370 else nil,
+	money = if lobby then 184500 else nil,
 	meters = meters,
 	scroll = {},
 	device = if screen < 1200 then "touch" else "mouse",
@@ -561,7 +561,7 @@ if scene == "sets" then
 		height = height,
 		scale = scale,
 		person = me,
-		money = 74370,
+		money = 184500,
 		chart = true,
 		sets = sets,
 		plans = plans,

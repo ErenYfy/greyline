@@ -9,8 +9,11 @@ export type Level = { kills: number, time: number } -- from this many on, the sh
 
 Mastery.LEVELS = {
 	{ kills = 0, time = 1 },
-	{ kills = 10, time = 0.93 },
-	{ kills = 40, time = 0.85 },
+	{ kills = 10, time = 0.95 },
+	{ kills = 25, time = 0.92 },
+	{ kills = 50, time = 0.89 },
+	{ kills = 100, time = 0.86 },
+	{ kills = 200, time = 0.83 },
 } :: { Level }
 
 function Mastery.kills(record: Record.State, gun: string): number

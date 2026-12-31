@@ -29,7 +29,8 @@ function Wanted.toggle(list: List, id: string): boolean
 	return true
 end
 
-function Wanted.missing(state: Hideout.State, stash: Item): Missing
+-- What those levels take in all.
+function Wanted.takes(state: Hideout.State): Missing
 	local missing: Missing = {}
 	for _, room in Hideout.list do
 		-- What is being built is paid for.
@@ -38,6 +39,12 @@ function Wanted.missing(state: Hideout.State, stash: Item): Missing
 			missing[need.id] = (missing[need.id] or 0) + need.count
 		end
 	end
+	return missing
+end
+
+-- And without what is in the stash already.
+function Wanted.missing(state: Hideout.State, stash: Item): Missing
+	local missing = Wanted.takes(state)
 	for id, count in missing do
 		local left = count - Deals.has(stash, id)
 		missing[id] = if left > 0 then left else nil

@@ -131,7 +131,7 @@ return {
 		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
 		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
 		assert(at(30, 3):find("+30,000", 1, true) and at(30, 3):find("Hits to the head"))
-		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("BACK TO THE LOBBY"))
+		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("MAIN MENU"))
 		view.turned = 0
 		assert(at(30, 4):find("| 0 MARKS"), "nothing is there yet")
 		assert(at(30, 3):find("+0", 1, true))
@@ -273,12 +273,12 @@ return {
 				now = 60,
 				death = { reason = "Shot", shown = 1 },
 				open = 1,
-				mark = { x = x, y = 500, text = "A miner, 11 metres" },
+				mark = { x = x, y = 500, text = "A miner, 11 meters" },
 				gained = 0,
 				xp = 0,
 			}, 1)
 			for _, element in sheet do
-				if element.text == "A miner, 11 metres" then
+				if element.text == "A miner, 11 meters" then
 					assert(element.x >= 644 and element.x + element.w <= 1920)
 				end
 			end
@@ -313,12 +313,12 @@ return {
 				assert(not text[0]:find("Level") and text[0]:find("Back by itself in 20"))
 				assert(text[1]:find("Rail yard") and text[1]:find(if told then "KILLED" else "DIED"))
 				for page = 0, 1 do
-					assert((text[page]:find("100 metres") ~= nil) == (told ~= false))
+					assert((text[page]:find("100 meters") ~= nil) == (told ~= false))
 				end
 				assert(text[2]:find("KILLS") and text[3]:find("+100", 1, true))
-				assert(not text[3]:find("Got out"))
+				assert(not text[3]:find("Survived"))
 				assert(text[4]:find("183,000 MARKS") and text[4]:find("Insured") and text[4]:find("Kept"))
-				assert(text[4]:find("BACK TO THE LOBBY"))
+				assert(text[4]:find("MAIN MENU"))
 			end
 		end
 	end,
@@ -355,7 +355,7 @@ return {
 		EndLayout.draw(sheet, view, 1)
 		assert(words(sheet):find("MISSING"))
 		result.loss, result.standing = nil, 1
-		assert(kinds() == "you" and last():find("Safe at home") and last():find("BACK TO THE LOBBY"))
+		assert(kinds() == "you" and last():find("Safe at home") and last():find("MAIN MENU"))
 		assert(not EndLayout.ready(result, 1) and EndLayout.ready(result, 3), "still pressing keys")
 	end,
 	["dying: every gun's name has room beside the killer"] = function()

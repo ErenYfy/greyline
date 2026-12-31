@@ -186,7 +186,7 @@ local function about(plot: Paper.Plot, chart: Charts.Chart)
 		y += px(33)
 	end
 	local metres = if small(plot) < 1 then 30 else 10
-	Paper.scale(plot, x + px(2), plot.bottom - px(34), metres * Story.METRE, `{metres} metres`)
+	Paper.scale(plot, x + px(2), plot.bottom - px(34), metres * Story.METRE, `{metres} meters`)
 	Paper.north(plot, x + w - px(16), plot.bottom - px(130))
 end
 
