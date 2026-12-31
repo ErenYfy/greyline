@@ -542,7 +542,7 @@ local function board(sheet: Sheet.Sheet, one: Boards.Board, rows: { Boards.Row }
 	Page.word(sheet, inner.x, top, inner.w, foot, s, Sheet.number(mine), { bold = true, align = "right" })
 end
 
-local TABS, GAP = 54, 36 -- the row of tabs, and free beside your soldier
+local GAP = 36 -- free beside your soldier
 local PLATE = 124 -- your name under them
 
 -- How much wider than usual the page is, and how wide its left side with your soldier.
@@ -551,11 +551,11 @@ local function sides(width: number, height: number): (number, number)
 	return wider, 620 + wider * 0.3
 end
 
--- Where on the screen your soldier stands: under the tabs, over your name.
+-- Where on the screen your soldier stands: over your name.
 function PlayerLayout.soldier(width: number, height: number): Set.Shot
 	local s = math.min(width / 1920, height / 1080)
 	local wider, mine = sides(width, height)
-	local top, bottom = (Look.NAV + 24 + TABS + 24) * s, height - (Look.NAV + 20 + PLATE + 26) * s
+	local top, bottom = (Look.NAV + 40) * s, height - (Look.NAV + 20 + PLATE + 26) * s
 	-- No wider than their side: with a gun they are three quarters as wide as they are high.
 	local tall = math.min(bottom - top, mine * s / 0.8)
 	return {
@@ -581,15 +581,7 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 	local px = area.px
 	local whole = Page.WIDTH + wider
 	if progress then
-		local tabs, on = {}, 1
-		for i, one in PlayerLayout.tabs do
-			table.insert(
-				tabs,
-				{ text = one.name, action = { name = "playerTab", arg = one.id } :: Sheet.Action }
-			)
-			on = if one.id == tab then i else on
-		end
-		local y = Page.tabs(sheet, area.x, area.y, px(mine), s, tabs, on) + px(24)
+		local y = area.y
 		local function column(from: number, w: number, top: number?, bottom: number?): Column
 			return { x = area.x + px(from), y = top or y, w = px(w), bottom = bottom or area.bottom, s = s }
 		end
@@ -624,6 +616,14 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 		notes = view.notes,
 		news = view.news,
 	})
+	local tabs, on = {}, 1
+	for i, one in PlayerLayout.tabs do
+		table.insert(tabs, { text = one.name, action = { name = "playerTab", arg = one.id } :: Sheet.Action })
+		on = if one.id == tab then i else on
+	end
+	if progress then
+		Page.chips(sheet, area.x, s, "Profile", tabs, on)
+	end
 	return sheet
 end
 

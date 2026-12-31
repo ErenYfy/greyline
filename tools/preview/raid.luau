@@ -52,7 +52,7 @@ local function hud(name: string, more: { [string]: any }, back: string?)
 		phase = "running",
 		here = 11,
 		expected = 16,
-		place = "Station Street",
+		place = "Lower Town",
 		when = "Day, 15:20",
 		waited = 24,
 		mates = {},
@@ -216,7 +216,7 @@ for page = 0, 4 do
 			kills = kills,
 			found = 0,
 			haul = {},
-			place = "Station Street",
+			place = "Lower Town",
 			loss = {
 				gone = things({
 					{ "gold_chain" },
@@ -279,7 +279,7 @@ hud("hud-died-drifter", {
 		enemies = 1,
 		found = 0,
 		haul = {},
-		place = "Station Street",
+		place = "Lower Town",
 		standing = 1.4,
 		backAt = 25,
 		mates = 0,
@@ -372,7 +372,7 @@ save(
 		left = 1127,
 		sure = false,
 		going = false,
-		place = "Station Street",
+		place = "Lower Town",
 	}),
 	TUNNEL
 )
