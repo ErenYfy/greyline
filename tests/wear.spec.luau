@@ -2,6 +2,7 @@
 local Server = require("./server")
 local harness = require("./harness")
 local Check = harness.shared("Wear/Check")
+local Cloth = harness.shared("Wear/Cloth")
 local Fit = harness.shared("Wear/Fit")
 local Items = harness.shared("Items")
 local Rules = harness.shared("Wear/Rules")
@@ -52,6 +53,13 @@ local function moved(worn: { string }, id: string): (number, number, number)
 end
 
 return {
+	["cloth is told from what shines"] = function()
+		assert(Cloth.is("uniform_miner_br", "LeftUpperLeg") and Cloth.is("daypack", "UpperTorso_Fabric_Back"))
+		assert(
+			not Cloth.is("helmet_miner", "Head_Shell") and not Cloth.is("armor_pi4", "UpperTorso_Hardware")
+		)
+		assert(not Cloth.is("uniform_cordon_coat", "UpperTorso"), "that one is rubber")
+	end,
 	["on a bare body every item sits exactly where its model was made"] = function()
 		for id, shape in Shapes.all do
 			if shape.fits then

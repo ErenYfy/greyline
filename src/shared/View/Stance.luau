@@ -38,7 +38,7 @@ local HANG: Carry = {
 	up = Vector3.new(-0.3, 0.6, -0.75),
 	grip = Vector3.new(1.05, -1.32, -0.78),
 	hand = Vector3.new(-0.05, 0.02, 0.32),
-	left = Vector3.new(-1.52, -1.6, -0.12),
+	left = Vector3.new(-1.22, -1.42, -0.55),
 	pistol = true,
 }
 -- Over the right shoulder, the way they carried their tools to work.
@@ -47,7 +47,7 @@ local SHOULDER: Carry = {
 	up = Vector3.new(0, -0.36, 0.92),
 	grip = Vector3.new(1.05, -0.85, -1.4),
 	hand = Vector3.new(0.05, 0.72, 0.15),
-	left = Vector3.new(-1.52, -1.58, -0.2),
+	left = Vector3.new(-1.18, -1.38, -0.62),
 }
 -- Upright in front of the chest, by the book.
 local PORT: Carry = {
@@ -59,8 +59,8 @@ local PORT: Carry = {
 }
 -- The butt on the hip and the muzzle in the air. The other hand has nothing to do.
 local HIP: Carry = {
-	way = Vector3.new(0.12, 0.84, -0.5),
-	up = Vector3.new(0.05, 0.5, 0.86),
+	way = Vector3.new(0.52, 0.72, -0.46), -- away from the face
+	up = Vector3.new(-0.3, 0.6, 0.74),
 	grip = Vector3.new(1.42, -1.02, -1),
 	hand = Vector3.new(0, 0.15, 0.3),
 	left = Vector3.new(-0.72, -1.38, -0.72),

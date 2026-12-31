@@ -507,6 +507,23 @@ return {
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
 		assert(coats.uniform_miner_br and coats.uniform_miner_or, "all in the same colour")
 	end,
+	["who comes from behind is noticed, and nobody lets them stand on their boots"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.new(0, 0, 5), brain = false })
+			local e = a:add({ side = "a", at = Vector3.zero, look = -Vector3.zAxis })
+			local seen: number? = nil
+			for i = 1, 30 do
+				target.health = 1
+				a:run(0.1)
+				local order = e.order
+				seen = seen or if order and order.target then i / 10 else nil
+			end
+			assert(seen and seen <= 1.5, `{seed}: {seen}`)
+			local far = (e.position - target.position).Magnitude
+			assert(far > 6, `{seed}: stays {far} studs away`)
+		end
+	end,
 	["who has no round left gets away instead of waiting in cover for ever"] = function()
 		for seed = 1, 6 do
 			local wall = { x0 = -3, x1 = 3, z0 = 48, z1 = 50, height = 4 }
