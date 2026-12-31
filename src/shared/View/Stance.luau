@@ -62,6 +62,15 @@ local HIP: Carry = {
 	hand = Vector3.new(0, 0.15, 0.3),
 	left = Vector3.new(-0.72, -1.38, -0.72),
 }
+-- Kept close to the body, the other hand ahead of them, feeling the way as they
+-- did in the dark.
+local FEEL: Carry = {
+	way = Vector3.new(-0.52, 0.08, -0.85),
+	up = Vector3.new(-0.1, 0.98, -0.1),
+	grip = Vector3.new(0.85, -1.25, -0.8),
+	hand = Vector3.new(0, -0.1, 0.3),
+	left = Vector3.new(-1.05, -0.45, -1.7),
+}
 
 local PLAIN: Stance = { slouch = 0.03, square = 0, wide = 0, sink = 0, heavy = 1, ready = 0, restless = 0.6 }
 
@@ -96,6 +105,16 @@ local all: { [string]: Stance } = {
 		heavy = 0.4,
 		ready = 0.16,
 		restless = 0.2,
+	},
+	bent = {
+		carry = FEEL,
+		slouch = 0.26, -- no more: the pose that is shot at stands upright
+		square = 0.7,
+		wide = 0.1,
+		sink = 0.2,
+		heavy = 0.2,
+		ready = 0,
+		restless = 0,
 	},
 	guard = { slouch = 0.02, square = 0.6, wide = 0.15, sink = 0.05, heavy = 0.6, ready = 0, restless = 0.3 },
 	boss = {

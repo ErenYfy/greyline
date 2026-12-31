@@ -114,6 +114,60 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 	},
 	hat_boonie_tn = "hat_boonie",
+	hat_mole_hood = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0.008, 0.0523, -0.005),
+				size = Vector3.new(1.5669, 1.615, 1.96),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(-0.336, -0.0563, 0.0346),
+				size = Vector3.new(0.8999, 1.8504, 1.8756),
+			},
+		},
+		clashes = { "headset" },
+	},
+	face_mole_wrap = {
+		kind = "face",
+		pieces = {
+			{
+				name = "Head_Cloth",
+				body = "Head",
+				centre = Vector3.new(-0.0017, -0.0084, -0.0383),
+				size = Vector3.new(1.3128, 1.1332, 1.3758),
+			},
+			{
+				name = "Head_Frame",
+				body = "Head",
+				centre = Vector3.new(0, 0.0117, -0.7024),
+				size = Vector3.new(0.804, 0.3447, 0.1981),
+			},
+			{
+				name = "Head_Glass",
+				body = "Head",
+				centre = Vector3.new(0, 0.012, -0.7541),
+				size = Vector3.new(0.7023, 0.264, 0.0286),
+			},
+			{
+				name = "Head_Knot",
+				body = "Head",
+				centre = Vector3.new(-0.0007, -0.1452, 0.6796),
+				size = Vector3.new(0.4741, 0.6409, 0.0852),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(0, 0.0435, 0.0111),
+				size = Vector3.new(1.324, 0.138, 1.3018),
+			},
+		},
+		clashes = { "eyes" },
+	},
 	hat_cordon_hood_gy = "hat_cordon_hood",
 	head_drifter_1 = "head_soldier",
 	head_drifter_2 = "head_soldier",

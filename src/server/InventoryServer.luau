@@ -70,6 +70,10 @@ local function show(player: Player, root: Root)
 		return
 	end
 	root.searching[player] = true
+	local searcher = player.Character
+	if searcher then
+		searcher:SetAttribute("Searching", true) -- some come up from behind just then (Ai/Stalk)
+	end
 	task.spawn(function()
 		while true do
 			local character = player.Character
@@ -86,6 +90,9 @@ local function show(player: Player, root: Root)
 			Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
 		end
 		root.searching[player] = nil
+		if searcher then
+			searcher:SetAttribute("Searching", nil)
+		end
 	end)
 end
 
