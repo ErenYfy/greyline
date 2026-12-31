@@ -290,6 +290,12 @@ export type No =
 	| "issued"
 	| "filled" -- there is something in it
 
+-- Quests paid for more than half of what a player owns. While there are none the
+-- traders give this much more of the price (tools/career). More than that, or for
+-- medicine too, and buying, swapping and crafting in circles pays.
+Traders.ALONE = 0.08
+local AS_EVER: { [string]: boolean } = { money = true, medical = true }
+
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.
 function Traders.worth(trader: Trader, item: Item): (number?, No?)
@@ -297,7 +303,8 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 	if def == nil or def.id == "marks" or table.find(def.slots, "secure" :: Types.Slot) then
 		return nil, "unwanted"
 	end
-	local share = trader.buys[Traders.kind(def)] or trader.buys.any
+	local kind = Traders.kind(def)
+	local share = trader.buys[kind] or trader.buys.any
 	if share == nil then
 		return nil, "unwanted"
 	elseif item.issued then
@@ -308,6 +315,7 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 			return nil, "filled"
 		end
 	end
+	share += if Features.quests or AS_EVER[kind] then 0 else Traders.ALONE
 	return Traders.value(item) * share, nil
 end
 

@@ -35,8 +35,14 @@ local CARDS: { Card } = {
 	},
 }
 
--- `key` is what this player has "[O]" on, written the same way.
-function Intro.solve(width: number, height: number, key: string?): Sheet.Sheet
+Intro.PICTURES = {} :: { string }
+for _, card in CARDS do
+	table.insert(Intro.PICTURES, card.picture)
+end
+
+-- `key` is what this player has "[O]" on, written the same way. While it `waits`
+-- for its pictures there are only the first words.
+function Intro.solve(width: number, height: number, key: string?, waits: boolean?): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(value: number): number
@@ -72,6 +78,9 @@ function Intro.solve(width: number, height: number, key: string?): Sheet.Sheet
 			colour = Look.dim,
 		}
 	) + px(34)
+	if waits then
+		return sheet
+	end
 	local column = (w - gap) // 2
 	local picture, pad = px(236), px(20)
 	local wide = column - picture - pad * 2

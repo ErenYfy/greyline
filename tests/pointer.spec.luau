@@ -125,7 +125,7 @@ local function client(width: number, height: number): any
 		Containers = { shut = nothing },
 		Mirror = {
 			new = function()
-				return { frame = {}, refresh = nothing }
+				return { frame = {}, refresh = nothing, rest = nothing }
 			end,
 		},
 		MapPage = { chart = nothing },
@@ -141,6 +141,9 @@ local function client(width: number, height: number): any
 		InventoryClient = {
 			person = function()
 				return person
+			end,
+			stash = function()
+				return stash
 			end,
 			roots = function()
 				return { me = person, ["@stash"] = stash }
