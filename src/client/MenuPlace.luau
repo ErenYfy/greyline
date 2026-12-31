@@ -55,6 +55,7 @@ local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
 local shown: Place? = nil
 local air = Air.new(Set.AIR)
+local inside = false
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
@@ -107,7 +108,8 @@ local function build(place: Place, trader: string?): Place
 end
 
 local function enter()
-	if air.before == nil then
+	if not inside then
+		inside = true
 		now, from, flown = goal, goal, 1
 	end
 	air:put()
@@ -152,9 +154,10 @@ end
 
 -- Another part of the world is shown: all of it goes, and the light is as it was.
 function MenuPlace.hide()
-	if air.before == nil then
+	if not inside then
 		return
 	end
+	inside = false
 	air:away()
 	Stand.place = CFrame.identity
 	local all = { lobby, back }

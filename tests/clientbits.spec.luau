@@ -350,4 +350,19 @@ return {
 		assert(light.ClockTime == 1, "day at one in the night")
 		assert(light.Brightness == 3 and light.FogEnd == 300)
 	end,
+
+	["the light of one place is never taken for that of the game"] = function()
+		local light: { [string]: any } = { ClockTime = 14, Brightness = 2, FogEnd = 300 }
+		local Air = load("Air", { Lighting = light }, {})
+		local menu, hideout =
+			Air.new({ ClockTime = 9, Brightness = 1 }), Air.new({ Brightness = 0.1, FogEnd = 50 })
+		menu:put()
+		hideout:put()
+		assert(light.ClockTime == 14 and light.Brightness == 0.1 and light.FogEnd == 50)
+		menu:put() -- the menu is there before the hideout has gone
+		hideout:away()
+		assert(light.ClockTime == 9 and light.Brightness == 1 and light.FogEnd == 300)
+		menu:away()
+		assert(light.ClockTime == 14 and light.Brightness == 2, "the hideout's light in the raid")
+	end,
 }
