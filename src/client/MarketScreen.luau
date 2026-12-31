@@ -28,7 +28,7 @@ local found: Market.Found? = nil
 local page = 1
 local only: string? = nil
 local sort: Market.Sort = "price"
-local down, afford = false, false
+local down, afford, people = false, false, false
 local kindsFrom = 0
 local kinds: MarketLayout.Kinds? = nil
 local rolled = 0 -- pixels of the wheel that aren't a whole line yet
@@ -54,7 +54,7 @@ local function look()
 	if tab == "browse" then
 		local stash = InventoryClient.stash()
 		local most = if afford and stash then Money.has(stash) else nil
-		ask(shelf, only, page, { sort = sort, down = down, most = most })
+		ask(shelf, only, page, { sort = sort, down = down, most = most, people = people })
 	elseif tab == "add" and kind then
 		ask(Market.shelf(kind) :: string, kind, 1, { sort = "worth" })
 	end
@@ -98,6 +98,7 @@ function MarketScreen.solve(width: number, height: number, notes: { [string]: st
 		sort = sort,
 		down = down,
 		afford = afford,
+		people = people,
 		kindsFrom = kindsFrom,
 		sure = sure,
 		mine = mine,
@@ -138,6 +139,10 @@ local actions: { [string]: (arg: any) -> () } = {
 	end,
 	afford = function(on: boolean)
 		afford = on
+		open(1, true)
+	end,
+	people = function(on: boolean)
+		people = on
 		open(1, true)
 	end,
 	page = function(at: number)

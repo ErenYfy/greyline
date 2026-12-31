@@ -164,6 +164,7 @@ local function market(name: string, more: { [string]: any })
 		sort = "price",
 		down = false,
 		afford = false,
+		people = false,
 		kindsFrom = 0,
 		mine = {
 			{ id = "m1", price = 29800, fee = 1490, till = NOW + 71000, item = new("tg55_alder", nil, 58) },
@@ -182,6 +183,18 @@ end
 
 market("market-locked", { level = 4 })
 market("market-browse", { sure = "o3" })
+-- As somebody at level 12 sees it: the traders' goods between those of players.
+local both = harness.shared("Economy/TraderShelf").offers(
+	"ammo",
+	{
+		stash = stash,
+		traders = { quartermaster = { rep = 150, traded = 2_000_000, restock = 0, bought = {} } },
+		progress = { xp = harness.shared("Progress/Levels").start(12), done = {}, quests = {}, open = {} },
+	} :: any,
+	NOW
+)
+table.move(rounds, 1, #rounds, #both + 1, both)
+market("market-traders", { shelf = "ammo", found = Market.page(both, nil, 1, NOW), counts = {} })
 market("market-afford", { found = Market.page({}, nil, 1, NOW), counts = {} })
 market("market-mine", { tab = "mine" })
 market("market-add", {

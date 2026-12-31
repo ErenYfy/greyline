@@ -21,6 +21,7 @@ export type State = {
 	spares: { number }, -- rounds in each spare magazine, clip or speedloader
 	hefts: { number }, -- how much longer each of them takes than the usual one
 	heft: number, -- and the one in the gun
+	skill: number, -- the share of the usual time the hands take, see Progress/Mastery
 	loose: number, -- loose rounds in reach, for guns loaded round by round
 	nextShotAt: number,
 	reload: Reload?,
@@ -45,6 +46,7 @@ function GunState.new(gun: Types.Gun, spareMags: number): State
 		spares = table.create(spareMags, gun.magSize),
 		hefts = table.create(spareMags, 1),
 		heft = 1,
+		skill = 1,
 		loose = 0,
 		nextShotAt = 0,
 		reload = nil,
@@ -161,7 +163,7 @@ function GunState.startReload(gun: Types.Gun, state: State, now: number): Reload
 		then state.heft
 		elseif kind == "loaded" or kind == "empty" then GunState.nextHeft(state)
 		else 1
-	local length = Loading.length(gun.reloadTime, kind, heft)
+	local length = Loading.length(gun.reloadTime, kind, heft) * state.skill
 	local reload: Reload = { kind = kind, startedAt = now, endsAt = now + length, heft = heft }
 	state.reload = reload
 	return reload
@@ -179,7 +181,7 @@ function GunState.hurry(gun: Types.Gun, state: State, now: number, late: number?
 	state.reload = {
 		kind = "fast",
 		startedAt = reload.startedAt,
-		endsAt = reload.startedAt + Loading.length(gun.reloadTime, "fast", reload.heft or 1),
+		endsAt = reload.startedAt + Loading.length(gun.reloadTime, "fast", reload.heft or 1) * state.skill,
 		heft = reload.heft,
 	}
 	return true
@@ -195,7 +197,7 @@ function GunState.stop(gun: Types.Gun, state: State, now: number): boolean
 	if reload == nil or gun.inside == nil or not STOPS[reload.kind] then
 		return false
 	end
-	state.reload = { kind = "close", startedAt = now, endsAt = now + gun.reloadTime.close }
+	state.reload = { kind = "close", startedAt = now, endsAt = now + gun.reloadTime.close * state.skill }
 	return true
 end
 
@@ -220,7 +222,8 @@ local function nextStep(gun: Types.Gun, state: State, done: Reload)
 	end
 	local kind = step(gun, state)
 	-- Counted from the planned time, so a slow frame doesn't make it longer.
-	state.reload = { kind = kind, startedAt = done.endsAt, endsAt = done.endsAt + gun.reloadTime[kind] }
+	state.reload =
+		{ kind = kind, startedAt = done.endsAt, endsAt = done.endsAt + gun.reloadTime[kind] * state.skill }
 end
 
 -- Brings up the next round, if there is one.

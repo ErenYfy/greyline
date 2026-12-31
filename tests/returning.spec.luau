@@ -44,7 +44,7 @@ local function server(game: any, place: string?, now: number?): any
 end
 
 -- Two strangers in one raid that runs.
-local function start(): any
+local function start(blind: boolean?): any
 	local game = Server.shared()
 	local lobby = server(game, "hideout")
 	local a, b = lobby.join(1), lobby.join(2)
@@ -58,6 +58,7 @@ local function start(): any
 	local raid = server(game, nil, lobby.now)
 	local t: any = { game = game, lobby = lobby, raid = raid, ticket = ticket }
 	t.a, t.b = raid.join(1, nil, ticket), raid.join(2, nil, ticket)
+	t.a.blind = blind
 	raid.pass(2)
 	assert(t.a.Character and t.b.Character, "they are in")
 	t.inventory, t.health = raid.load("InventoryServer"), raid.load("Health")
@@ -282,6 +283,14 @@ return {
 			local place = back.Character:FindFirstChild("HumanoidRootPart").Position
 			assert((place - from).Magnitude < 3, `{place}, not {from}`)
 		end
+	end,
+	["leaving while the screen is still black keeps nobody safe"] = function()
+		local t = start(true)
+		local raid, body = t.raid, t.a.Character
+		assert(t.health.sheltered(body))
+		raid.quit(t.a)
+		raid.pass(1)
+		assert(not t.health.sheltered(body), "nobody can ever hurt them")
 	end,
 	["the soldier can't be hidden by leaving again at once"] = function()
 		local t = start()

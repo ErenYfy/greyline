@@ -137,7 +137,9 @@ local function start(): any
 			Enum = Enum,
 			warn = function() end,
 			require = function(what: any)
-				if type(what) == "string" then
+				if what == "./Air" then
+					return load("src/client/Air.luau")
+				elseif type(what) == "string" then
 					return assert(stubs[what], what)
 				elseif what.path == "Map/Builder" then
 					return load("src/shared/Map/Builder.luau")

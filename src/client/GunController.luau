@@ -29,7 +29,9 @@ local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Kickback = require(ReplicatedStorage.Shared.View.Kickback)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Mover = require("./Mover")
+local ProgressClient = require("./ProgressClient")
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
@@ -260,7 +262,9 @@ function GunController.practise(item: Items.Item?)
 	practice = item
 	local gun = item and Gunsmith.gun(item)
 	if item and gun then
-		GunController.equip(item.id, GunState.new(gun, 0))
+		local state, progress = GunState.new(gun, 0), ProgressClient.get()
+		state.skill = Mastery.time(progress and progress.record, item.id)
+		GunController.equip(item.id, state)
 	end
 	Settings.look(1, 0)
 end

@@ -106,6 +106,7 @@ export type Input = {
 	wanted: ((item: Item) -> boolean)?, -- for the hideout or your own list: a paler one
 	keyOf: ((id: string) -> string?)?, -- the quick key it's on
 	alone: Box?, -- only what is in the first of `others`, here
+	set: boolean?, -- a gear set (Menu/SetsLayout): nothing in the third column, nor what is never lost
 }
 
 local InventoryLayout = {}
@@ -668,7 +669,7 @@ function InventoryLayout.solve(input: Input): Layout
 			y = holder(column, root, "rig", "Rig", nil, y)
 		end
 		local below = headed(column, root, root, x, y, px(240), "Pockets")
-		if own then
+		if own and not input.set then
 			local at = x + px(280)
 			heading(column, at, y, px(294), "Special", "Kept when you die")
 			for i, name in Inventory.SPECIAL do
@@ -685,7 +686,7 @@ function InventoryLayout.solve(input: Input): Layout
 		if own or worn.backpack then
 			y = holder(column, root, "backpack", "Backpack", nil, y)
 		end
-		if own then
+		if own and not input.set then
 			y = holder(column, root, "secure", "Secure box", "Kept when you die", y)
 		end
 		return y
@@ -718,6 +719,11 @@ function InventoryLayout.solve(input: Input): Layout
 	-- Column two: carried.
 	local start = top - (input.scroll.carried or 0)
 	layout.content.carried = carried("carried", input.person, start, true) - px(SPACE) - start
+
+	if input.set then
+		layout.content.other = 0
+		return layout
+	end
 
 	-- Column three: what is being searched.
 	box = layout.columns.other

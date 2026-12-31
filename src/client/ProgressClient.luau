@@ -3,6 +3,7 @@
 -- short news lines that go with it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Growth = require(ReplicatedStorage.Shared.Progress.Growth)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
@@ -13,19 +14,26 @@ local MOST = 4 -- lines at once
 
 local progress: Quests.Progress? = nil
 local markedAt = 0
+local marked: Growth.Mark? = nil
 local news: { { text: string, till: number } } = {}
 
 function ProgressClient.get(): Quests.Progress?
 	return progress
 end
 
--- Counts experience from here on, for the result of a raid.
+-- Counts from here on, for the result of a raid.
 function ProgressClient.mark()
 	markedAt = if progress then progress.xp else 0
+	marked = if progress then Growth.mark(progress) else nil
 end
 
 function ProgressClient.gained(): number
 	return if progress then math.max(0, progress.xp - markedAt) else 0
+end
+
+-- What got better since then.
+function ProgressClient.grown(): Growth.Growth?
+	return if progress and marked then Growth.since(marked, progress) else nil
 end
 
 function ProgressClient.news(): { string }

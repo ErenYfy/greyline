@@ -3,10 +3,10 @@
 -- they are built (Hideout/Place), lamps that go out with the generator, and the
 -- three ways to look at it: from above, into a room, or walking through it.
 -- HideoutScreen says which.
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Cellar = require(ReplicatedStorage.Shared.Hideout.Cellar)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
@@ -101,7 +101,8 @@ local lit: boolean? = nil
 local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
 local lamps: { { light: Light, at: Vector3 } } = {}
 local shadedAt = -SHADE
-local before: { [string]: any }? = nil -- the Lighting from outside
+local air = Air.new(table.clone(AIR))
+local inside = false
 
 local way: Way = "above"
 local target = "" -- which view the camera is at or flying to
@@ -309,13 +310,9 @@ local function burn(on: boolean)
 end
 
 local function enter()
-	if before == nil then
-		local old = {}
-		for name, value in AIR do
-			old[name] = (Lighting :: any)[name];
-			(Lighting :: any)[name] = value
-		end
-		before = old
+	air:put()
+	if not inside then
+		inside = true
 		lit = nil
 		target = ""
 	end
@@ -326,15 +323,12 @@ end
 
 -- Another page is open: the place rests, and the light is as it was.
 function HideoutPlace.hide()
-	local old = before
-	if old == nil then
+	if not inside then
 		return
 	end
-	before = nil
+	inside = false
 	HideoutRange.putDown()
-	for name, value in old do
-		(Lighting :: any)[name] = value
-	end
+	air:away()
 	if root then
 		root.Parent = nil
 	end
@@ -482,10 +476,9 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.TOP
 	local high = if lit then HIGH_UP.on else HIGH_UP.off
 	local ambient = if open then high.ambient elseif lit then AIR.Ambient else DARK
-	if Lighting.Ambient ~= ambient then
-		Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
-		Lighting.ExposureCompensation = if open then high.exposure else AIR.ExposureCompensation
-	end
+	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
+	air.wants.ExposureCompensation = if open then high.exposure else AIR.ExposureCompensation
+	air:put()
 	for _, each in built do
 		for name, folder in each.layers do
 			if string.sub(name, 1, 3) == "lid" or string.sub(name, 1, 4) == "near" then

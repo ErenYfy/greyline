@@ -543,6 +543,17 @@ return {
 		world.pass(10)
 		assert(hit(slow), "safe for ever")
 	end,
+	["whoever hurts somebody can be hurt, whatever their screen says"] = function()
+		local world, player = studio()
+		local cheat = world.join(2)
+		cheat.blind = true
+		world.pass(0.5)
+		local health = world.load("Health")
+		local shot = { damage = 1, penetration = 0, armorDamage = 0, by = cheat.Character }
+		assert(health.sheltered(cheat.Character))
+		health.damage(player.Character, "head", shot)
+		assert(not health.sheltered(cheat.Character), "shoots, and nobody can shoot back")
+	end,
 	["the result counts kills"] = function()
 		local world, player = studio()
 		local health = world.load("Health")

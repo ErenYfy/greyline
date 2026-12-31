@@ -114,6 +114,7 @@ function GunLoad.state(
 		state.mode = before.mode
 		state.nextShotAt = before.nextShotAt
 		state.wear = before.wear
+		state.skill = before.skill
 	end
 	-- A magazine put in from the inventory screen: rack it as well.
 	if before == nil or before.reload == nil then

@@ -39,6 +39,9 @@ local function send(player: Player)
 	end
 end
 
+-- Something was bought outside of the traders page.
+TraderServer.tell = send
+
 -- The arguments come from a client: check the type of each before using it.
 type Action = (mine: Deals.Account, args: { unknown }) -> string?
 

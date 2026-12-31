@@ -62,6 +62,23 @@ local function alike(a: { [string]: string }, b: { [string]: string })
 end
 
 return {
+	["what comes off goes into the stash in one certain order"] = function()
+		-- A copy goes through its slots in another order. In a nearly full stash the
+		-- try would find room for all of it, and then a part is lost.
+		local gun, stash, person = rifle(), new("@stash"), new("@person")
+		fit(gun, "optic", "optic_holo_mini")
+		person.parts = { primary = gun }
+		local bare = Builds.of(gun)
+		for _, slot in { "optic", "muzzle", "stock", "irons" } do
+			bare.parts[slot] = nil
+		end
+		assert(Builds.put(stash, person, gun.uid, bare) == nil)
+		local list = stash.grids[1]
+		assert(#list >= 4)
+		for i = 2, #list do
+			assert(list[i - 1].item.id <= list[i].item.id)
+		end
+	end,
 	["a build goes back on, and what was on lies in the stash"] = function()
 		for _, worn in { false, true } do
 			local gun = rifle()

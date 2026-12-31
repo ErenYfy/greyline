@@ -439,6 +439,7 @@ function RaidHud.start()
 			news = ProgressClient.news(),
 			spot = if Input.inMenu() then nil else questSpot(),
 			gained = ProgressClient.gained(),
+			grown = if result then ProgressClient.grown() else nil,
 			xp = if progress then progress.xp else 0,
 			death = death(),
 			open = Ending.open(),

@@ -36,6 +36,7 @@ local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Returning = require("./Returning")
+local SetsScreen = require("./SetsScreen")
 local SettingsScreen = require("./SettingsScreen")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -83,6 +84,7 @@ local PAGES: { [string]: Page } = {
 	messages = MailScreen,
 	player = PlayerScreen,
 	quests = QuestScreen,
+	sets = SetsScreen,
 	settings = SettingsScreen,
 	traders = TraderScreen,
 	uniform = UniformScreen,
@@ -110,6 +112,7 @@ local function notes(): { [string]: string }
 		quests = if done > 0 then `{done} done` else nil,
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
+		raid = if step then "Back to the raid" else nil,
 	} :: any
 end
 
@@ -136,9 +139,8 @@ local function go(to: string, uid: string?)
 		then "Loading your gear"
 		elseif next and next.open then next.open(uid)
 		else nil
-	if to == "raid" then
-		forward(nil) -- the main menu itself
-	end
+	-- "raid" is no page: with none open one is back in the main menu, or at the step
+	-- before a raid from where one went to look at the gear.
 	if why then -- the lobby shows it
 		notice, noticeUntil = why, os.clock() + NOTICE
 		return
@@ -146,7 +148,7 @@ local function go(to: string, uid: string?)
 	if next then
 		page, fresh = to, true
 	elseif to == "stash" then
-		InventoryScreen.open()
+		InventoryScreen.open(nil, uid)
 	end
 end
 
@@ -221,7 +223,8 @@ local function asked(width: number, height: number): Going.Screen
 end
 
 function LobbyScreen.start()
-	InventoryScreen.pages(go)
+	InventoryScreen.pages(go, notes)
+	SetsScreen.pages(go)
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
 	local paper = Instance.new("Frame")

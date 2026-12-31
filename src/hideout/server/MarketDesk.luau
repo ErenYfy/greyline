@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Home = require(ServerScriptService.Common.Home)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
@@ -20,6 +21,10 @@ local Post = require(ServerScriptService.Common.Post)
 local Progress = require(ServerScriptService.Common.Progress)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
+local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
+local TraderServer = require(ServerScriptService.Common.TraderServer)
+local TraderShelf = require(ReplicatedStorage.Shared.Economy.TraderShelf)
+local Traders = require(ReplicatedStorage.Shared.Traders)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local MarketDesk = {}
@@ -34,6 +39,12 @@ type Look = { shelf: string, only: string?, page: number, how: Market.How? }
 local looking: { [Player]: Look } = {}
 local counts: { [string]: number } = {} -- offers on each shelf
 local countedAt = -math.huge
+
+-- For the traders, whose goods stand on the market too.
+local function account(data: Saves.Data): Deals.Account?
+	local stash = data.stash
+	return if stash then { stash = stash, traders = data.traders, progress = data.progress } else nil
+end
 
 local function send(player: Player)
 	local data = Saves.data(player)
@@ -201,6 +212,20 @@ end
 
 local function buy(player: Player, data: Saves.Data, shelfId: string, id: string, price: number): string?
 	local userId = player.UserId
+	local trader, offer = TraderShelf.read(id)
+	if trader and offer then
+		local known, mine = Traders.offer(trader, offer), account(data)
+		local one = known and known.price
+		if mine == nil or one == nil or price % one ~= 0 then
+			return "It isn't for sale any more"
+		end
+		local why = Deals.buy(mine, trader, offer, price // one, os.time(), Saves.newUid)
+		if why == nil then
+			Progress.say(player, `You bought {name({ id = (known :: Traders.Offer).item, uid = "" })}`)
+			TraderServer.tell(player)
+		end
+		return if why then TraderLayout.why(why) else nil
+	end
 	if data.stash == nil or not Money.take(data.stash, price) then
 		return "You don't have enough Marks in your stash"
 	end
@@ -229,6 +254,16 @@ local function buy(player: Player, data: Saves.Data, shelfId: string, id: string
 	return if item then nil else "Somebody was quicker, or it isn't for sale any more"
 end
 
+local function tellCounts(player: Player)
+	local data = Saves.data(player)
+	local mine = data and account(data)
+	local all = if mine then TraderShelf.counts(mine, os.time()) else {}
+	for shelf, count in counts do
+		all[shelf] = (all[shelf] or 0) + count
+	end
+	Net.event("MarketCounts"):FireClient(player, all)
+end
+
 -- How much lies on every shelf, for all who look at the market. Reads the
 -- shelves one by one, so only now and then.
 local function count()
@@ -240,7 +275,7 @@ local function count()
 		end
 	end
 	for player in looking do
-		Net.event("MarketCounts"):FireClient(player, counts)
+		tellCounts(player)
 	end
 end
 
@@ -257,7 +292,13 @@ local function look(player: Player)
 		Progress.say(player, "The market can't be reached now")
 		return
 	end
-	local found = Market.page(shelf, at.only, at.page, os.time(), at.how)
+	local data = Saves.data(player)
+	local mine = data and account(data)
+	local all = if mine and not (at.how and at.how.people)
+		then TraderShelf.offers(shelfId, mine, os.time())
+		else {}
+	table.move(shelf, 1, #shelf, #all + 1, all)
+	local found = Market.page(all, at.only, at.page, os.time(), at.how)
 	Net.event("MarketRows"):FireClient(player, shelfId, at.only, found)
 end
 
@@ -346,6 +387,7 @@ local function how(asked: any): Market.How?
 	return {
 		sort = if Market.isSort(asked.sort) then asked.sort else nil,
 		down = asked.down == true,
+		people = asked.people == true,
 		most = if Validate.number(asked.most, 0, math.huge) then asked.most else nil,
 	}
 end
@@ -359,7 +401,7 @@ local function ask(player: Player, what: unknown, a: any, b: any, c: any, d: any
 	if what == "look" then
 		if isShelf(a) and (b == nil or Validate.string(b, 64)) and Validate.number(c, 1, 1000) then
 			if looking[player] == nil then
-				Net.event("MarketCounts"):FireClient(player, counts)
+				tellCounts(player)
 			end
 			looking[player] = { shelf = a, only = b, page = math.floor(c), how = how(d) }
 			look(player)
