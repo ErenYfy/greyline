@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Containers = require("./Containers")
+local Dim = require("./Dim")
 local FreeHand = require("./FreeHand")
 local GunController = require("./GunController")
 local Input = require("./Input")
@@ -141,6 +142,9 @@ end
 
 local function look()
 	current = if Input.inMenu() then nil else aimed()
+	if current and not Dim.shows(current) then
+		current = nil
+	end
 	offered, leading = nil, nil
 	if Input.shut() then
 		current = nil -- nothing can be seen yet (Curtain)

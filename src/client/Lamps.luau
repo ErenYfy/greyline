@@ -51,6 +51,9 @@ local FOLLOW = 9 -- how quickly it comes round to where they look
 -- What your own light hits throws some of it back, or all around the spot is black.
 local BACK, BACK_RANGE, BACK_AWAY = 0.55, 16, 1.6 -- brightness right in front of it, studs, studs from the wall
 local THROWN = 60 -- studs
+-- The same light on the own gun and hands, or they'd be a black paper cutout.
+local GLIMMER, GLIMMER_RANGE = 0.5, 5
+local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
 
@@ -172,6 +175,7 @@ local function room(owner: Instance, at: CFrame): number
 end
 
 local back: PointLight -- there is only one
+local glimmer: PointLight
 local backAt = 0 -- how bright it is this frame
 
 local function throwBack(owner: Instance?, at: CFrame, strength: number)
@@ -420,6 +424,10 @@ local function step(dt: number)
 		drawOthers(camera.CFrame.Position, dt)
 	end
 	back.Enabled, back.Brightness = backAt > 0.01, backAt
+	glimmer.Enabled, glimmer.Brightness = backAt > 0.01, backAt / BACK * GLIMMER
+	if camera then
+		(glimmer.Parent :: Part).CFrame = CFrame.new(camera.CFrame * GLIMMER_AT)
+	end
 	for i = used + 1, #beams do
 		local beam = beams[i]
 		beam.wide.Enabled, beam.narrow.Enabled, beam.glare.Enabled = false, false, false
@@ -434,6 +442,9 @@ function Lamps.start()
 	back = Instance.new("PointLight")
 	back.Range, back.Color, back.Enabled = BACK_RANGE, WARM, false
 	back.Parent = bare(Vector3.one * 0.05)
+	glimmer = Instance.new("PointLight")
+	glimmer.Range, glimmer.Color, glimmer.Enabled = GLIMMER_RANGE, WARM, false
+	glimmer.Parent = bare(Vector3.one * 0.05)
 	folder.Parent = workspace
 	Input.onPressed("lamps", function()
 		local held = GunController.view()

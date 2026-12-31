@@ -29,7 +29,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | | `Space` | loose things only: a spot on a table, a bed or a shelf. Long, high and wide in studs, the part stands exactly there (middle of the underside, long side along X); only what fits turns up |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
-| `Fire` | `Size` | a fire that burns and lights its surroundings; `Sketch:fire(x, y, z)` also puts the drum there |
+| `Fire` | `Size` | a fire that burns and lights its surroundings, and that enemies warm up at (up to size 1.4); with `Lit` it adds no light of its own; `Sketch:fire(x, y, z)` also puts the drum there |
 
 ## Areas that are laid out but not built
 

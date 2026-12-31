@@ -142,7 +142,7 @@ return {
 				for _, p in a.people do
 					local least = if a.now < 2.5 then 3.5 elseif p.name == "p2" then 7.5 else 11
 					local away = (p.position - you.position).Magnitude
-					assert(p == you or away > least, `{p.name} {away} away after {a.now} s, {p.order.state}`)
+					assert(p == you or away > least, `{p.name} {away} away after {a.now} s, {p.lastState}`)
 				end
 				return false
 			end)

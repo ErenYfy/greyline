@@ -17,6 +17,7 @@ local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm'
 -- How far from the middle of the hand: 1 is flush with its side. Seen from
 -- outside a gun lies on top of the hand.
 local MIDDLE = { ["first person"] = 0.65, soldier = 0.92 }
+local LIES = 1.25 -- on top of the forearm
 local BESIDE = 0.95 -- the other hand on a pistol, beside the one that fires
 
 local function cframe(numbers: { number }): any
@@ -134,9 +135,9 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 end
 
 -- The same as measure() in tools/holds/touch.py: air, and how far off the middle.
-local function measure(points: { any }, hand: any, view: string): (number, number)
+local function measure(points: { any }, hand: any, view: string, whole: boolean): (number, number)
 	local at, half = cframe(hand.cframe), Vector3.new(table.unpack(hand.size)) / 2
-	local long = math.min(HAND[view], hand.size[3]) / 2
+	local long = (if whole then hand.size[3] else math.min(HAND[view], hand.size[3])) / 2
 	local gap, middle = math.huge, math.huge
 	for _, point in points do
 		local p = at:PointToObjectSpace(point)
@@ -148,7 +149,12 @@ local function measure(points: { any }, hand: any, view: string): (number, numbe
 	return gap, middle
 end
 
-local function check(frames: { any }, pointsOf: (frame: any, side: string, on: string?) -> { any }?)
+-- `lies` when it lies anywhere on the forearm instead of being held.
+local function check(
+	frames: { any },
+	pointsOf: (frame: any, side: string, on: string?) -> { any }?,
+	lies: boolean?
+)
 	local problems, count = {}, 0
 	for _, frame in frames do
 		for _, hand in frame.hands do
@@ -159,13 +165,16 @@ local function check(frames: { any }, pointsOf: (frame: any, side: string, on: s
 					table.insert(world, cframe(frame.item) * point)
 				end
 				count += 1
-				local gap, middle = measure(world, hand, frame.view)
+				local gap, middle = measure(world, hand, frame.view, lies == true)
 				local gun = Guns.get(frame.id)
 				local beside = gun
 					and gun.hold == "pistol"
 					and frame.view == "first person"
 					and hand.side == "left"
-				if gap > GAP or middle > (if beside then BESIDE else MIDDLE[frame.view]) then
+				if
+					gap > GAP
+					or middle > (if lies then LIES elseif beside then BESIDE else MIDDLE[frame.view])
+				then
 					table.insert(
 						problems,
 						string.format(
@@ -232,19 +241,14 @@ return {
 			return box(points.front - half, points.grip + half)
 		end)
 	end,
-	["one holds a kit by its near left edge, a soldier from below"] = function()
+	["a bag lies on the forearm"] = function()
 		for _, size in SHAPES do
 			check(only("item", { size = size, pieces = {} }), function(frame, side)
 				if side == "right" or string.sub(frame.name, 1, 4) ~= "kit " then
 					return nil
 				end
-				if frame.view == "soldier" then -- it stands on his hand
-					return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
-				end
-				-- It faces the eyes, so its right side is on the left.
-				local x, z = size[1] / 2, -size[3] / 2
-				return line(Vector3.new(x, 0, z), Vector3.new(x, size[2], z))
-			end)
+				return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
+			end, true)
 		end
 	end,
 }

@@ -263,6 +263,17 @@ function arena.world(self: any, p: any): any
 		body = function()
 			return if p.crates then p.crates[1] else self.body
 		end,
+		haunts = if self.haunts
+			then function(near, reach)
+				local list = {}
+				for _, haunt in self.haunts do
+					if (haunt.at - near).Magnitude <= reach then
+						table.insert(list, haunt)
+					end
+				end
+				return list
+			end
+			else nil,
 		sight = function(who)
 			return {
 				look = who.look,
