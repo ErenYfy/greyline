@@ -1,6 +1,7 @@
 --!strict
 -- What traders sell, what they pay, and how a trader gets to know you. Pure, so
 -- the client shows exactly the prices the server will use.
+local Features = require("./Features")
 local GunWear = require("./Guns/Wear")
 local Gunsmith = require("./Gunsmith")
 local Inventory = require("./Inventory")
@@ -54,7 +55,7 @@ end
 
 -- A little finer than the sort on an inventory tile.
 function Traders.kind(def: Types.Def): string
-	if def.special and def.goods then
+	if def.special and def.goods and Features.quests then
 		return "quest"
 	elseif def.goods then
 		return def.goods
@@ -90,8 +91,9 @@ end
 
 function Traders.level(id: string, player: number, trust: number, traded: number): number
 	local level = 1
+	local trusted = not Features.quests -- nothing else earns trust
 	for i, marks in (byId[id] :: Trader).traded do
-		if player >= Traders.PLAYER[i] and trust >= Traders.TRUST[i] and traded >= marks then
+		if player >= Traders.PLAYER[i] and (trusted or trust >= Traders.TRUST[i]) and traded >= marks then
 			level = i
 		end
 	end
@@ -132,15 +134,21 @@ local function most(def: Types.Def, marks: number): number
 	return if marks <= 50000 then 3 else 1
 end
 
-local shelves: { [string]: { Offer } } = {}
+local shelves: { [string]: { Offer } } = {} -- by trader, with and without quests
 
 -- Everything a trader has, for every level, cheapest level first.
 function Traders.offers(id: string): { Offer }
-	if shelves[id] then
-		return shelves[id]
+	local key = if Features.quests then `{id} quests` else id
+	if shelves[key] then
+		return shelves[key]
 	end
 	local trader = assert(byId[id], `no trader {id}`)
-	local quests = People.quests[id] or {}
+	local waits: { [string]: { string } } = People.quests[id] or {}
+	local quests: { [string]: { string } } = if Features.quests then waits else {}
+	-- Without quests, what waited for one comes a level later instead.
+	local function from(level: number, item: string): number
+		return if Features.quests or waits[item] == nil then level else math.min(level + 1, #Traders.TRUST)
+	end
 	local list: { Offer } = {}
 	for _, def in Items.list do
 		local steps: { number } = trader.sells[Traders.kind(def)] or {}
@@ -160,7 +168,7 @@ function Traders.offers(id: string): { Offer }
 				{
 					id = def.id,
 					trader = id,
-					level = level,
+					level = from(level, def.id),
 					quests = quests[def.id],
 					worth = marks,
 					item = def.id,
@@ -179,7 +187,7 @@ function Traders.offers(id: string): { Offer }
 				{
 					id = `swap_{swap.gives.id}`,
 					trader = id,
-					level = swap.level,
+					level = from(swap.level, swap.gives.id),
 					quests = quests[swap.gives.id],
 					worth = Traders.value(Traders.make(swap.gives.id, function()
 						return ""
@@ -205,7 +213,7 @@ function Traders.offers(id: string): { Offer }
 		end
 		return place[a] < place[b]
 	end)
-	shelves[id] = list
+	shelves[key] = list
 	return list
 end
 

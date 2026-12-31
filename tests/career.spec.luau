@@ -3,10 +3,21 @@
 -- are wide: they are there to notice when a new price, item or quest turns the
 -- start into a wall or a gift. See what it looks like with tools/career.
 local career = require("./career")
+local harness = require("./harness")
 
 local LIVES = 36 -- with 12 the middle still swings by ten minutes
 local HOURS = 10
 
+-- As the game is now, without quests.
+local alone: { [string]: { career.Life } } = {}
+for name, sort in career.sorts do
+	alone[name] = {}
+	for seed = 1, LIVES // 2 do
+		table.insert(alone[name], career.play(sort, HOURS, seed))
+	end
+end
+
+harness.shared("Features").quests = true
 local lives: { [string]: { career.Life } } = {}
 for name, sort in career.sorts do
 	lives[name] = {}
@@ -24,6 +35,46 @@ local function within(what: string, value: number, low: number, high: number)
 end
 
 return {
+	["without quests levels and traders come about as fast"] = function()
+		for name, bounds in { new = { 11, 20 }, usual = { 14, 24 }, good = { 16, 27 } } do
+			local function at(hour: number, get: (hour: career.Hour) -> number): number
+				return career.middle(alone[name], function(life)
+					return get(life.hours[hour])
+				end)
+			end
+			local function level(hour: career.Hour): number
+				return hour.level
+			end
+			within(`{name}, level after two hours`, at(2, level), 4, 11)
+			within(`{name}, level after ten`, at(HOURS, level), bounds[1], bounds[2])
+			within(
+				`{name}, everything owned`,
+				at(HOURS, function(hour)
+					return hour.worth
+				end),
+				60000, -- a good evening more or less
+				900000
+			)
+			within(
+				`{name}, hideout`,
+				at(HOURS, function(hour)
+					return hour.rooms
+				end),
+				8,
+				28
+			)
+			for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
+				within(
+					`{name}, {trader}`,
+					at(HOURS, function(hour)
+						return hour.trust[trader]
+					end),
+					2,
+					4
+				)
+			end
+		end
+	end,
 	["nobody is stuck, and nobody is through after ten hours"] = function()
 		for name, bounds in { new = { 11, 20 }, usual = { 14, 24 }, good = { 16, 27 } } do
 			within(

@@ -188,6 +188,9 @@ function MenuPlace.hide()
 		if place.root then
 			place.root.Parent = nil
 		end
+		for _, figure in { place.figure, place.drifter } :: { Figure.Figure } do
+			figure:away()
+		end
 		place.since = nil
 	end
 	shown = nil

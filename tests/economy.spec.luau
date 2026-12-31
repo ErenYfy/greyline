@@ -97,7 +97,7 @@ return {
 			end
 		end
 	end,
-	["quests give enough trust for every level, but it takes trading too"] = function()
+	["quests give enough trust for every level, but it takes trading too"] = harness.story(function()
 		for _, trader in Traders.list do
 			local trust = 0
 			for _, quest in Quests.list do
@@ -107,8 +107,8 @@ return {
 			assert(Traders.level(trader.id, 60, trust, 0) == 1, "without trading too")
 			assert(Traders.level(trader.id, 60, 0, 1e9) == 1, "trust can be bought")
 		end
-	end,
-	["everything quests ask for can be found or bought"] = function()
+	end),
+	["everything quests ask for can be found or bought"] = harness.story(function()
 		for _, trader in Traders.list do
 			for _, quest in Quests.offered(trader.id) do
 				for _, task in quest.tasks do
@@ -117,5 +117,5 @@ return {
 				end
 			end
 		end
-	end,
+	end),
 }

@@ -2,6 +2,7 @@
 -- What the handbook knows: every item on its shelf, where to get one and what it
 -- is good for. All of it comes from the item itself, the traders, the quests and
 -- the hideout, so a new item is in it by itself.
+local Features = require("../Features")
 local Guns = require("../Guns")
 local Hideout = require("../Hideout")
 local Items = require("../Items")
@@ -107,7 +108,7 @@ local function groupOf(def: Types.Def, kind: string, place: number): (string, nu
 	return Kinds.names[kind], place + 10
 end
 
-local shelves: { Shelf }? = nil
+local shelves: { [boolean]: { Shelf } } = {} -- with and without quests
 
 local function caliberOf(def: Types.Def): string
 	local rounds: { caliber: string }? = def.magazine or def.ammo
@@ -116,8 +117,9 @@ end
 
 -- Cheap things first in every group, rounds of one caliber next to each other.
 function Handbook.shelves(): { Shelf }
-	if shelves then
-		return shelves
+	local known = shelves[Features.quests]
+	if known then
+		return known
 	end
 	local made: { Shelf } = {}
 	local home: { [string]: { at: number, place: number } } = {}
@@ -165,7 +167,7 @@ function Handbook.shelves(): { Shelf }
 			end)
 		end
 	end
-	shelves = made
+	shelves[Features.quests] = made
 	return made
 end
 
@@ -289,7 +291,7 @@ function Handbook.needed(id: string, progress: Quests.Progress?, home: Hideout.S
 		return "book"
 	end)
 	one.found = true
-	for _, quest in Quests.list do
+	for _, quest in if Features.quests then Quests.list else {} do
 		for i, task in quest.tasks do
 			if not Quests.wants(task, one) or not Quests.possible(quest.id) then
 				continue

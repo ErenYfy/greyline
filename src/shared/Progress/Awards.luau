@@ -2,6 +2,7 @@
 -- Awards for what somebody has done over time. Nothing extra is saved: each one
 -- is read off the record, the level and the quests, so a new one also counts
 -- what happened before it existed.
+local Features = require("../Features")
 local Quests = require("./Quests")
 local Record = require("./Record")
 local Skills = require("./Skills")
@@ -37,7 +38,9 @@ Awards.pictures = {
 	boss_1 = "helmet_foreman",
 	boss_all = "grey_star_medal",
 	runs_10 = "hat_watchcap",
+	runs_50 = "hat_shemagh_wrap",
 	level_15 = "hat_boonie",
+	level_25 = "pack_grimwald_trizip",
 	level_40 = "hat_beret",
 	quests_20 = "field_radio",
 	quests_60 = "dispatcher_log",
@@ -152,7 +155,11 @@ Awards.list = {
 	count("runs_10", "One of them", "Finish 10 drifter runs", 10, function(record)
 		return record.runs
 	end),
+	count("runs_50", "Nobody asks any more", "Finish 50 drifter runs", 50, function(record)
+		return record.runs
+	end),
 	level(15, "Finding your feet"),
+	level(25, "At home here"),
 	level(40, "Old hand"),
 	quests(20, "Somebody to rely on"),
 	quests(60, "The whole story"),
@@ -171,6 +178,17 @@ Awards.list = {
 	},
 } :: { Award }
 
+-- Those that can be earned now.
+function Awards.all(): { Award }
+	local all: { Award } = {}
+	for _, award in Awards.list do
+		if Features.quests or string.sub(award.id, 1, 7) ~= "quests_" then
+			table.insert(all, award)
+		end
+	end
+	return all
+end
+
 -- How far, never over the goal, and whether it's there.
 function Awards.at(award: Award, progress: Quests.Progress): (number, boolean)
 	local now = award.now(progress)
@@ -179,7 +197,7 @@ end
 
 function Awards.reached(progress: Quests.Progress): { [string]: boolean }
 	local got = {}
-	for _, award in Awards.list do
+	for _, award in Awards.all() do
 		local _, done = Awards.at(award, progress)
 		got[award.id] = done or nil
 	end

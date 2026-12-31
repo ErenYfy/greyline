@@ -37,7 +37,7 @@ function Progress.awards(player: Player)
 		return
 	end
 	local now = Awards.reached(progress)
-	for _, award in Awards.list do
+	for _, award in Awards.all() do
 		if had and now[award.id] and not had[award.id] then
 			Progress.say(player, `Award  ·  {award.name}`)
 		end

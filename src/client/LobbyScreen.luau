@@ -9,6 +9,7 @@ local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local CreateScreen = require("./CreateScreen")
+local Features = require(ReplicatedStorage.Shared.Features)
 local Fetch = require("./Fetch")
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
@@ -139,6 +140,9 @@ local function go(to: string, uid: string?)
 		return
 	end
 	leave() -- first: it may be the same page again
+	if to == "quests" and not Features.quests then
+		return
+	end
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"

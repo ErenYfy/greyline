@@ -120,7 +120,9 @@ local function save(name: string, more: any)
 end
 
 local quests = Quests.offered("ilse")
-Quests.take(known, quests[1].id, NOW)
+if quests[1] then
+	Quests.take(known, quests[1].id, NOW)
+end
 fs.writeFile(
 	`{folder}/traders-all.html`,
 	draw(

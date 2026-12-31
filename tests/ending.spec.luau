@@ -117,7 +117,8 @@ return {
 		local result: any =
 			{ outcome = "extracted", exit = "Bus Stop", time = 900, players = 0, enemies = 40 }
 		result.found, result.haul, result.kills, result.backAt, result.mates = 600, haul, kills, 70, 1
-		local view: any = { width = 1920, height = 941, now = 60, result = result, gained = 9000, xp = 9400 }
+		local view: any =
+			{ width = 1920, height = 941, now = 60, result = result, gained = 30000, xp = 32000 }
 		view.open, view.name = 1, "Viktor Hale"
 		local function at(since: number?, page: number?): string
 			local sheet: any = {}
@@ -129,7 +130,7 @@ return {
 		assert(not at(EndLayout.LEAVE):find("NEXT"))
 		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
 		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
-		assert(at(30, 3):find("+9,000", 1, true) and at(30, 3):find("Hits to the head"))
+		assert(at(30, 3):find("+30,000", 1, true) and at(30, 3):find("Hits to the head"))
 		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("BACK TO THE LOBBY"))
 		view.turned = 0
 		assert(at(30, 4):find("| 0 MARKS"), "nothing is there yet")
@@ -167,15 +168,16 @@ return {
 			)
 		end
 		table.insert(list, { zone = "head", xp = 0 }) -- a squad mate
-		local gained = 3 * 100 + 40 + Levels.out(900, 40000) + 25
+		local head = Levels.head()
+		local gained = 3 * Levels.kill("drifter", false) + head + Levels.out(900, 40000) + 25
 		local sum, names = 0, {}
 		for _, gain in Kills.gains(list, 900, 40000, gained) do
 			sum += gain.xp
 			names[gain.text] = gain.xp
 		end
-		assert(sum == gained and names["Hits to the head"] == 40 and names["Quests and bonuses"] == 25)
-		assert(#Kills.gains({}, 60, 0, 80) == 1)
-		assert(Kills.gains({}, nil, 0, 80)[1].text == "Quests and bonuses", "died")
+		assert(sum == gained and names["Hits to the head"] == head and names["Bonuses"] == 25)
+		assert(#Kills.gains({}, 60, 0, Levels.out(60, 0)) == 1)
+		assert(Kills.gains({}, nil, 0, 80)[1].text == "Bonuses", "died")
 		assert(Kills.short("An outcast") == "Outcast" and Kills.short("The Foreman") == "The Foreman")
 	end,
 	["the bus: comes on time, never backwards, and brakes softly"] = function()

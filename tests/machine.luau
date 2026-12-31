@@ -3,6 +3,7 @@
 -- Roblox's own classes, so a wrong property or a wrong kind of value is an error
 -- here too. Nothing is drawn; `drawn` tells what would be on the screen.
 local fs = require("@lune/fs")
+local harness = require("./harness")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 
@@ -1122,6 +1123,10 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			return load(table.concat(at, "/"))
 		end
 		setmetatable(environment, { __index = getfenv() })
+		if file == "src/shared/Features.luau" then
+			loaded[base] = harness.shared("Features") -- one switch for everybody
+			return loaded[base]
+		end
 		local chunk = luau.load(fs.readFile(file), { debugName = file, environment = environment :: any })
 		local result = chunk()
 		loaded[base] = if result == nil then false else result

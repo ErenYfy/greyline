@@ -4,6 +4,7 @@
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
+local Features = require("../Features")
 local Letters = require("./Letters")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
@@ -607,6 +608,31 @@ function Look.grid(sheet: Sheet.Sheet, x: number, y: number, columns: number, ro
 	end
 end
 
+-- A magnifying glass, `size` wide and high.
+function Look.glass(sheet: Sheet.Sheet, x: number, y: number, size: number)
+	local round = math.floor(size * 0.62)
+	local thick = math.max(2, math.floor(size * 0.12))
+	add(sheet, { x = x + thick, y = y + thick, w = round, h = round, round = round / 2, fill = Look.bone })
+	local hole = round - thick * 2
+	add(sheet, {
+		x = x + thick * 2,
+		y = y + thick * 2,
+		w = hole,
+		h = hole,
+		round = hole / 2,
+		fill = Look.cell,
+	})
+	local long = size * 0.42
+	add(sheet, {
+		x = x + size * 0.79 - long / 2,
+		y = y + size * 0.79 - thick / 2,
+		w = long,
+		h = thick * 1.2,
+		turn = 45,
+		fill = Look.bone,
+	})
+end
+
 -- How far a list is scrolled. Nothing when it all fits.
 function Look.scroll(
 	sheet: Sheet.Sheet,
@@ -812,6 +838,16 @@ Look.pages = {
 	{ page = "quests", text = "Quests" },
 	{ page = "market", text = "Market" },
 } :: { Page }
+-- The big ones there are now.
+function Look.big(): { Page }
+	local pages: { Page } = {}
+	for _, page in Look.pages do
+		if page.page ~= "quests" or Features.quests then
+			table.insert(pages, page)
+		end
+	end
+	return pages
+end
 Look.more = {
 	{ page = "messages", text = "Messages" },
 	{ page = "player", text = "Profile" },
@@ -875,7 +911,8 @@ function Look.nav(
 	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Look.line })
 	local tabs: { Page } = { { page = "raid", text = notes and notes.raid or "Main menu" } }
-	table.move(Look.pages, 1, #Look.pages, 2, tabs)
+	local big = Look.big()
+	table.move(big, 1, #big, 2, tabs)
 	table.move(Look.more, 1, #Look.more, #tabs + 1, tabs)
 	local edge, gap = px(36, s), px(40, s)
 	local main = #tabs - #Look.more

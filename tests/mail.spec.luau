@@ -47,7 +47,7 @@ local function view(state: any, w: any, from: string?, width: number, height: nu
 end
 
 return {
-	["a new player hears from whoever has work, and once"] = function()
+	["a new player hears from whoever has work, and once"] = harness.story(function()
 		local state, w = Mail.new(), world()
 		assert(Mail.sync(state, w) > 0, "nobody says hello")
 		for _, letter in state.list do
@@ -60,9 +60,9 @@ return {
 		assert(Mail.unread(state) == #state.list and Mail.unread(state, "quartermaster") == 1)
 		assert(Mail.read(state, "quartermaster") and not Mail.read(state, "quartermaster"))
 		assert(Mail.unread(state, "quartermaster") == 0 and Mail.unread(state) == #state.list - 1)
-	end,
+	end),
 
-	["a finished quest brings thanks and the next work"] = function()
+	["a finished quest brings thanks and the next work"] = harness.story(function()
 		local state, w = Mail.new(), world()
 		Mail.sync(state, w)
 		w.progress.quests.qm_first = { counts = { 3 }, done = true }
@@ -71,9 +71,9 @@ return {
 		local got = kinds(state, "quartermaster")
 		assert(table.concat(got, " ") == "hello thanks work", table.concat(got, " "))
 		assert(Mail.sync(state, w) == 0)
-	end,
+	end),
 
-	["an old save isn't flooded with what was long ago"] = function()
+	["an old save isn't flooded with what was long ago"] = harness.story(function()
 		local state, w = Mail.new(), world()
 		for _, id in { "qm_first", "qm_return", "ilse_bandages" } do
 			w.progress.quests[id] = { counts = {}, done = true }
@@ -84,7 +84,7 @@ return {
 			assert(letter.kind == "work", letter.kind)
 		end
 		assert(#state.list <= #People.list)
-	end,
+	end),
 
 	["a trader who trusts you more says so"] = function()
 		local state, w = Mail.new(), world()

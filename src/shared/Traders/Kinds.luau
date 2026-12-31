@@ -110,17 +110,18 @@ Kinds.icons = {
 	valuable = "gold_chain",
 } :: { [string]: string }
 
-local sold: { [string]: { string } } = {} -- it never changes
+local sold: { [any]: { string } } = {} -- by what they offer, it never changes
 
 -- The kinds of things a trader sells, gun parts from the front to the back before
 -- everything else, and "swap" when they swap.
 function Kinds.sold(trader: string): { string }
-	if sold[trader] then
-		return sold[trader]
+	local offers = Traders.offers(trader)
+	if sold[offers] then
+		return sold[offers]
 	end
 	local kinds: { string } = {}
 	local swaps = false
-	for _, offer in Traders.offers(trader) do
+	for _, offer in offers do
 		if offer.wants then
 			swaps = true
 		elseif table.find(kinds, Kinds.of(offer.item)) == nil then
@@ -138,7 +139,7 @@ function Kinds.sold(trader: string): { string }
 	if swaps then
 		table.insert(kinds, "swap")
 	end
-	sold[trader] = kinds
+	sold[offers] = kinds
 	return kinds
 end
 

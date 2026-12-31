@@ -4,6 +4,7 @@
 -- keeps what it is about; Progress/MailLayout finds the words for it. So a save
 -- stays small, and a better text shows in old letters too.
 local Deals = require("../Traders/Deals")
+local Features = require("../Features")
 local Items = require("../Items")
 local Parcels = require("../Economy/Parcels")
 local People = require("../Traders/People")
@@ -109,6 +110,17 @@ function Mail.add(state: State, letter: any)
 	end
 end
 
+-- Without those about quests, while there are none: an older save has some.
+function Mail.shown(list: { Letter }): { Letter }
+	local shown: { Letter } = {}
+	for _, letter in list do
+		if Features.quests or (letter.kind ~= "work" and letter.kind ~= "thanks") then
+			table.insert(shown, letter)
+		end
+	end
+	return shown
+end
+
 -- Writes about what is new since the last time. Returns how many letters there are more.
 function Mail.sync(state: State, world: World): number
 	local before, progress = state.n, world.progress
@@ -134,7 +146,9 @@ function Mail.sync(state: State, world: World): number
 			Mail.add(state, { from = trader.id, kind = "shelf", at = world.now, count = level })
 		end
 		state.levels[trader.id] = math.max(level, state.levels[trader.id] or 0)
-		if #fresh > 0 then
+		if not Features.quests and first and progress.xp == 0 then
+			Mail.add(state, { from = trader.id, kind = "hello", at = world.now })
+		elseif #fresh > 0 then
 			Mail.add(state, {
 				from = trader.id,
 				kind = if first and progress.xp == 0 then "hello" else "work",

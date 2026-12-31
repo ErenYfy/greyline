@@ -187,7 +187,7 @@ return {
 		end
 	end,
 	["what opens nothing here and what only quests need turns up nowhere"] = function()
-		local Here, There = harness.shared("Map/Here"), harness.shared("Items/There")
+		local Here, Features = harness.shared("Map/Here"), harness.shared("Features")
 		local function found(): { [string]: boolean }
 			local all = {}
 			for _, place in LootRoll.places do
@@ -203,10 +203,12 @@ return {
 			end)
 		end
 		map("station_street,miners_flats,station")
+		local before = Features.quests
+		Features.quests = false
 		local town = found()
-		There.STORY = true
+		Features.quests = true
 		local story = found()
-		There.STORY = false
+		Features.quests = before
 		map(nil)
 		local old = found()
 		assert(town.key_n9_workroom and town.key_flat_1_right and town.key_freight_gate)

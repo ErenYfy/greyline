@@ -29,6 +29,7 @@ export type Figure = {
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
 	whole: (self: Figure) -> boolean, -- everything on them is there, with its pictures
+	away: (self: Figure) -> (), -- was out of the world: its pictures may be gone
 	destroy: (self: Figure) -> (),
 }
 
@@ -82,7 +83,8 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 	local self = setmetatable({
 		parent = parent,
 		trader = trader,
-		patient = patient == true,
+		waits = patient == true,
+		patient = patient == true, -- still waiting
 		asking = nil :: Model?, -- whose pictures are being fetched
 		armed = nil :: string?, -- and with which gun
 		came = nil :: number?, -- when they were all here
@@ -278,6 +280,10 @@ end
 
 function Figure.whole(self: any): boolean
 	return self.model ~= nil and not self.patient
+end
+
+function Figure.away(self: any)
+	self.patient, self.asking, self.came, self.began = self.waits, nil, nil, nil
 end
 
 function Figure.frame(self: any, seconds: number, turn: number?)

@@ -337,7 +337,7 @@ return {
 		assert(#layout.remedies == 4 and can[`passItem {kit.uid}`] and can[`passItem {worn.uid}`])
 		assert(HealthSheet.treats(kit) == "300 health, bleeding")
 	end,
-	["the map shows ways out and quests on its paper, not where you are"] = function()
+	["the map shows ways out and quests on its paper, not where you are"] = harness.story(function()
 		local Charts = harness.shared("Map/Charts")
 		local MapSheet = harness.shared("Menu/MapSheet")
 		local chart = Charts.get("station_street")
@@ -376,7 +376,7 @@ return {
 		-- and once in the notes, never on top of each other.
 		assert(#marks == 5 and math.abs(marks[2].x - marks[3].x) >= marks[2].w)
 		assert(Charts.get(nil) == nil and Charts.get("nowhere") == nil)
-	end,
+	end),
 	["a drop says in advance what the server will say"] = function()
 		local me, crate, roots = scene()
 		local layout = solve(me, { crate })
@@ -647,6 +647,9 @@ return {
 		assert(Inventory.move(body, tag.uid, me, spot, nil, uid) == nil)
 		assert(harness.shared("Menu/InspectLayout").facts(tag)[1].value == "Somebody, level 12")
 	end,
+	["a shut box of rounds says how many are in it"] = function()
+		assert(Layout.note(new("ammobox_545")) == "30" and Layout.note(new("ammo_545_fmj", 7)) == "7")
+	end,
 	["pockets and bags that weren't gone through say so, and a click there picks one"] = function()
 		local Search = harness.shared("Inventory/Search")
 		local body, me = new("@person"), new("@person")
@@ -670,11 +673,22 @@ return {
 		end
 		local layout, notes, view = look()
 		assert(notes.Rig == "Searching" and notes.Backpack == "Search" and notes.Pockets == "")
-		assert(notes.Body == "" and #layout.seekers == 2 and layout.finding.column == "other")
+		assert(notes.Body == "" and #layout.seekers == 3 and layout.finding.column == "other")
 		local seeker = layout.seekers[2]
 		local hit = Layout.seekerAt(layout, seeker.x + 5, seeker.y + 5)
 		assert(hit and hit.uid == bag.uid and hit.root == body.uid)
 		assert(Layout.seekerAt(layout, seeker.x + 5, seeker.y - 5) == nil)
+		-- The cells of what waits do the same, and those being searched are covered.
+		local cells = layout.seekers[3]
+		hit = Layout.seekerAt(layout, cells.x + cells.w / 2, cells.y + cells.h / 2)
+		assert(cells.h > seeker.h * 2 and hit and hit.uid == bag.uid)
+		for _, zone in layout.zones do
+			local how = if zone.holder == rig.uid
+				then "now"
+				elseif zone.holder == bag.uid then "later"
+				else nil
+			assert(zone.unseen == how, zone.holder)
+		end
 		local names = {}
 		for _, choice in
 			Moves.choices({ [me.uid] = me, [body.uid] = view }, me.uid, body.uid, view.parts.backpack)
