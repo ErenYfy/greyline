@@ -141,6 +141,10 @@ end
 local function look()
 	current = if Input.inMenu() then nil else aimed()
 	offered, leading = nil, nil
+	if Input.shut() then
+		current = nil -- nothing can be seen yet (Curtain)
+		return
+	end
 	for _, offer in first do
 		leading = leading or (if opening or Input.inMenu() then nil else offer())
 	end

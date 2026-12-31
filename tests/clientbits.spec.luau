@@ -276,4 +276,22 @@ return {
 		assert(Curtain.share(8, 5, 10) == 0, "it stayed shut")
 		assert(Curtain.share(12, nil, 10) == 0, "it waits for ever")
 	end,
+
+	["a night that comes as the menu closes isn't put back to day"] = function()
+		local light: { [string]: any } = { ClockTime = 14, Brightness = 2, FogEnd = 300 }
+		local Air = load("Air", { Lighting = light }, {})
+		local air = Air.new({ ClockTime = 9, Brightness = 1 })
+		air:put()
+		assert(light.ClockTime == 9 and light.Brightness == 1)
+		light.Brightness = 3 -- the weather goes on behind the menu
+		air:put()
+		assert(light.Brightness == 1)
+		air.wants.Brightness = 0.5 -- another view of the same place
+		air:put()
+		assert(light.Brightness == 0.5)
+		light.ClockTime = 1 -- night, in the moment the raid starts
+		air:away()
+		assert(light.ClockTime == 1, "day at one in the night")
+		assert(light.Brightness == 3 and light.FogEnd == 300)
+	end,
 }
