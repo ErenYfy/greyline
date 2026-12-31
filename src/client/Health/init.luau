@@ -73,13 +73,13 @@ function Health.start()
 				task.spawn(listener, new)
 			end
 		end)
-	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
+	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?, zone: Items.Zone?)
 		local def = id and Items.get(id)
 		using = if id
 			then { name = if def then def.name else "", from = os.clock(), seconds = seconds or 1 }
 			else nil
 		if id then
-			Treating.begin(id, seconds or 1)
+			Treating.begin(id, seconds or 1, false, zone)
 		else
 			Treating.stop()
 		end

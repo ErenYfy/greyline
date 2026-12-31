@@ -35,12 +35,14 @@ local GONE = CFrame.new(0, -500, 0)
 local CLOTH = {
 	gauze = 0xeeeae0,
 	olive = 0x757552,
-	elastic = 0xcb9a80,
+	elastic = 0xb68c70,
 	foam = 0xe0752c,
 	black = 0x26262a,
 	tan = 0xa98a5c,
 	red = 0xd8362e,
 	thread = 0x1c1c22,
+	steel = 0x9a9da0,
+	stew = 0x543220,
 	tablet = 0xf0f0ec,
 	coated = 0xd0506c,
 }
@@ -64,12 +66,15 @@ local function add(name: string, pose: any)
 	do
 		if side[2] then
 			local arm = ArmPose.solve(side[1].shoulder, side[2], side[1].pole)
-			dress(sleeves, uniform, if i == 1 then "Left" else "Right", arm)
+			dress.arm(sleeves, uniform, if i == 1 then "Left" else "Right", arm)
 			for _, piece in { arm.upper, arm.fore } do
 				local size = { piece.size.X, piece.size.Y, piece.size.Z }
 				table.insert(blocks, { cframe = numbers(piece.cframe), size = size })
 			end
 		end
+	end
+	if pose.leg then
+		dress.leg(sleeves, uniform, pose.leg)
 	end
 	while #blocks < 4 do
 		table.insert(blocks, { cframe = numbers(GONE), size = { 1, 1, 1 } })
@@ -89,7 +94,7 @@ local function add(name: string, pose: any)
 		color = math.floor(color / 65536) * shade // 1 * 65536
 			+ math.floor(color / 256) % 256 * shade // 1 * 256
 			+ color % 256 * shade // 1
-		table.insert(bits, { cframe = numbers(bit.at), size = size, color = color })
+		table.insert(bits, { cframe = numbers(bit.at), size = size, color = color, round = bit.round })
 	end
 	local given = nil
 	if pose.given then
@@ -129,7 +134,8 @@ end
 
 local def, grenade, weapon = Items.get(id), Grenades.get(id), Melee.get(id)
 for _, act in string.split(acts, ",") do
-	if act == "use" then
+	local zone = string.match(act, "^use_(.+)$") -- the wound, as in use_leftLeg
+	if act == "use" or zone then
 		local use = Using.get(id, true)
 		local seconds = if def.medical
 			then def.medical.time
@@ -142,7 +148,7 @@ for _, act in string.split(acts, ",") do
 			end
 		end
 		play(act, seconds, function(now)
-			return UsePose.solve(use, now, seconds, form)
+			return UsePose.solve(use, now, seconds, form, zone)
 		end)
 	elseif ReachPose.TIMES[act] then
 		play(act, ReachPose.TIMES[act], function(now)

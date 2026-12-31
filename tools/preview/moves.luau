@@ -206,8 +206,8 @@ local function step()
 		)
 	end
 	local sleeves = {}
-	dress(sleeves, uniform, "Left", left)
-	dress(sleeves, uniform, "Right", right)
+	dress.arm(sleeves, uniform, "Left", left)
+	dress.arm(sleeves, uniform, "Right", right)
 	for _, case in cases do
 		local t = now - case.born
 		if t < 0.7 then
