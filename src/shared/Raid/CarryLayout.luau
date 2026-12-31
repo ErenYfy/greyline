@@ -68,6 +68,17 @@ function CarryLayout.draw(
 		end
 		return
 	end
+	-- At the foot: where that can be changed. The pages lead back here.
+	local half = (w - px(GAP)) // 2
+	bottom -= px(54)
+	for i, place in { { "Your gear", "stash" }, { "Gear sets", "sets" } } do
+		Look.button(sheet, x + (i - 1) * (half + px(GAP)), bottom, half, px(54), s, {
+			text = place[1],
+			middle = true,
+			action = { name = "go", arg = place[2] },
+		})
+	end
+	bottom -= px(GAP)
 	local person = screen.person
 	if person == nil then
 		Look.heading(sheet, x, y, w, s, "You carry", "Loading")

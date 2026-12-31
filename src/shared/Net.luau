@@ -79,6 +79,7 @@ export type Name =
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 	| "Mail" -- client: whose letters I read · server to owner: all letters, and what was read by who wrote
+	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy · server to owner: all sets, and what was in the way
 	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
@@ -152,6 +153,7 @@ local NAMES: { Name } = {
 	"QuickKeys",
 	"Wanted",
 	"GunBuilds",
+	"Outfits",
 	"Mail",
 	"DoorUse",
 	"MainsThrow",
@@ -198,6 +200,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	QuickKeys = true,
 	Wanted = true,
 	GunBuilds = true,
+	Outfits = true,
 	Mail = true,
 	DoorUse = true,
 	MainsThrow = true,

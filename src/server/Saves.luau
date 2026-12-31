@@ -23,6 +23,7 @@ local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
+local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
@@ -71,6 +72,7 @@ export type Data = {
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	builds: { Builds.Build }, -- how they had their guns, see server/Builds
+	outfits: { Outfits.Thing }, -- gear sets, see server/Outfits
 	mail: Mail.State, -- letters, see hideout/server/MailDesk
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
@@ -100,6 +102,7 @@ local TEMPLATE: Data = {
 	keys = {},
 	wanted = {},
 	builds = {},
+	outfits = {},
 	mail = Mail.new(),
 	blame = Blame.new(),
 	drifter = Standing.new(),

@@ -399,6 +399,64 @@ return {
 		assert(lies("trail_camera") == nil, "it is still here")
 	end,
 
+	["from the last page before a raid one gets to the gear and back there"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "stash")
+		assert(button(c, "go", "raid").text == "Main menu")
+		press(c, "go", "raid")
+		press(c, "step", "who")
+		press(c, "step", "where")
+		press(c, "step", "ready")
+		for _, page in { "stash", "sets" } do
+			press(c, "go", page)
+			c:wait(0.2)
+			assert(button(c, "go", "raid").text == "Back to the raid", page)
+			press(c, "go", "traders")
+			press(c, "go", "raid")
+			assert(button(c, "start") and button(c, "go", "sets"), "another page than before")
+		end
+	end,
+
+	["what is worn is kept as a set and goes on again from its page"] = function()
+		local c = lobby(1920, 1080)
+		local mine = c.m.client("InventoryClient")
+		press(c, "back")
+		press(c, "go", "stash")
+		press(c, "tab", "Sets")
+		c:wait(0.5)
+		assert(c:where() == "sets", c:where())
+		press(c, "save")
+		c:wait(1)
+		assert(button(c, "set", 1) and button(c, "wear", 1) == nil, "they have it on")
+		-- Something off, over the page with the gear.
+		press(c, "tab", "Gear")
+		c:wait(0.5)
+		local slot, item = next(mine.person().parts)
+		for name, worn in mine.person().parts do
+			if name == "backpack" or name == "rig" then
+				slot, item = name, worn
+			end
+		end
+		local moves = c.m.shared("Menu/InventoryMoves")
+		local ask = moves.quick(mine.roots(), mine.person().uid, mine.person().uid, item, mine.stash().uid)
+		assert(ask and ask.problem == nil, "it can't go into the stash")
+		mine.ask(ask.name, table.unpack(ask.args, 1, 5))
+		c:wait(1)
+		assert(mine.person().parts[slot] == nil, `{slot} is still on`)
+		press(c, "tab", "Sets")
+		c:wait(1)
+		press(c, "wear", 1)
+		c:wait(1)
+		assert(mine.person().parts[slot].id == item.id, `{slot} isn't on again`)
+		press(c, "forget", 1)
+		c:wait(0.2)
+		assert(button(c, "set", 1), "gone with one click")
+		press(c, "forget", 1)
+		c:wait(3)
+		assert(button(c, "set", 1) == nil)
+	end,
+
 	["a trader writes, and the letter leads to the quest"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
@@ -442,6 +500,28 @@ return {
 		c:click(shop)
 		c:wait(0.5)
 		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
+	end,
+
+	["traders open with all of them, and back leads there again"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "traders")
+		for _, id in { "quartermaster", "ilse", "tinker", "broker" } do
+			assert(button(c, "trader", id) and button(c, "quest", id), id)
+		end
+		press(c, "trader", "tinker")
+		assert(button(c, "mode") and button(c, "trader", "ilse"), "not at the table")
+		press(c, "all")
+		assert(button(c, "quest", "tinker") and button(c, "mode") == nil)
+		press(c, "quest", "ilse")
+		assert(c.at == "quests")
+		local screen = c.m.client("TraderScreen")
+		screen.open(nil)
+		assert(not screen.back(), "from there it goes to the menu")
+		screen.click({ name = "trader", arg = "ilse" })
+		assert(screen.keeper() == "ilse" and screen.back() and screen.keeper() == nil)
+		screen.open("ilse/")
+		assert(not screen.back(), "one never saw them all")
 	end,
 
 	["a finger on a key in the settings doesn't lock the page"] = function()

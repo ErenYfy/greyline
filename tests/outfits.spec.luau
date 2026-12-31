@@ -1,0 +1,336 @@
+--!strict
+-- Gear sets: Shared/Inventory/Outfits, Shared/Traders/OutfitShop and server/Outfits.
+local harness = require("./harness")
+local Deals = harness.shared("Traders/Deals")
+local Gunsmith = harness.shared("Gunsmith")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
+local OutfitShop = harness.shared("Traders/OutfitShop")
+local Outfits = harness.shared("Inventory/Outfits")
+local Quests = harness.shared("Progress/Quests")
+local Server = require("./server")
+local Vector3 = harness.Vector3
+
+local made = 0
+local function uid(): string
+	made += 1
+	return `o{made}`
+end
+
+local function new(id: string, count: number?): any
+	local item = Inventory.new(id, uid())
+	item.count = count or item.count
+	return item
+end
+
+local function magazine(rounds: number): any
+	local mag = new("mag_ar556_30")
+	mag.rounds = table.create(rounds, "ammo_556_fmj")
+	return mag
+end
+
+local function put(person: any, item: any)
+	local spot = assert(Inventory.quickSpot(person, item), `no place for {item.id}`)
+	assert(Inventory.put(person, item, spot) == nil)
+end
+
+-- Somebody ready to go: a gun with a sight and a suppressor, rig, bag, medicine.
+local function ready(): any
+	local person = new("@person")
+	local gun = new("ar556_sentry")
+	Gunsmith.factory(gun, uid)
+	for slot, id in { optic = "optic_holo_mini", muzzle = "supp_556" } do
+		local _, problem = Gunsmith.swap(gun, gun.uid, slot, new(id))
+		assert(problem == nil, problem)
+	end
+	gun.parts.magazine = magazine(30)
+	for _, item in
+		{
+			gun,
+			new("rig_grimwald_t56"),
+			new("vest_soft"),
+			new("daypack"),
+			new("melee_k4"),
+			magazine(30),
+			magazine(30),
+			new("ammo_556_fmj", 60),
+			new("bandage"),
+			new("medkit_pocket"),
+		}
+	do
+		put(person, item)
+	end
+	return person
+end
+
+-- Every thing with how many of it there are, rounds too.
+local function census(...: any): { [string]: number }
+	local list: { [string]: number } = {}
+	local seen = {}
+	for _, root in { ... } do
+		Inventory.walk(root, function(item: any)
+			assert(seen[item.uid] == nil, "twice")
+			seen[item.uid] = true
+			list[item.id] = (list[item.id] or 0) + Inventory.count(item)
+			for _, id in item.rounds or {} do
+				list[id] = (list[id] or 0) + 1
+			end
+			return false
+		end)
+	end
+	return list
+end
+
+local function alike(a: { [string]: number }, b: { [string]: number })
+	for id, count in a do
+		assert(b[id] == count, `{id}: {count} before, {b[id]} now`)
+	end
+	for id in b do
+		assert(a[id], `{id} is new`)
+	end
+end
+
+local function account(stash: any): any
+	return { stash = stash, traders = {}, progress = Quests.new() }
+end
+
+return {
+	["a set comes back from the stash just as it was"] = function()
+		local person, stash = ready(), new("@stash")
+		local set = assert(Outfits.of(person))
+		assert(set.parts.melee == nil, "what is never lost is in it")
+		assert(Outfits.worn(set, person))
+		assert(Outfits.size(set) == 9, `{Outfits.size(set)} things`)
+		-- All of it off, the parts too, and half the rounds out.
+		local off = {}
+		for slot, item in table.clone(person.parts) do
+			if slot ~= "melee" then
+				person.parts[slot] = nil
+				table.insert(off, item)
+				for _, grid in item.grids or {} do
+					for _, placed in grid do
+						table.insert(off, placed.item)
+					end
+					table.clear(grid)
+				end
+			end
+		end
+		for _, grid in person.grids do
+			for _, placed in grid do
+				table.insert(off, placed.item)
+			end
+			table.clear(grid)
+		end
+		for _, item in off do
+			if item.id == "ar556_sentry" then
+				local mag = item.parts.magazine
+				item.parts.magazine = nil
+				local sight = Gunsmith.swap(item, item.uid, "optic", nil)
+				assert(Inventory.add(stash, mag) == nil and Inventory.add(stash, sight) == nil)
+				local loose = new("ammo_556_fmj", 20)
+				for _ = 1, 20 do
+					table.remove(mag.rounds)
+				end
+				assert(Inventory.add(stash, loose) == nil)
+			end
+			assert(Inventory.add(stash, item) == nil)
+		end
+		-- Something else on, that has to go.
+		put(person, new("vest_soft"))
+		local before = census(person, stash)
+		assert(not Outfits.worn(set, person))
+		local result = Outfits.wear(person, stash, Outfits.make(set), uid)
+		assert(result.problem == nil and #result.lacking == 0, result.problem or result.lacking[1])
+		alike(before, census(person, stash))
+		assert(Outfits.worn(set, person), "it isn't on")
+		assert(person.parts.melee, "the blade is gone")
+		assert(
+			#Inventory.repair(Inventory.copy(person)) == 0 and #Inventory.repair(Inventory.copy(stash)) == 0
+		)
+	end,
+
+	["what is missing is said and marked, and the rest goes on"] = function()
+		local person, stash = ready(), new("@stash")
+		local set = assert(Outfits.of(person))
+		local gun = person.parts.primary
+		person.parts.primary = nil
+		person.parts.rig = nil
+		local plain = new("ar556_sentry")
+		Gunsmith.factory(plain, uid)
+		assert(Inventory.add(stash, plain) == nil)
+		local like = Outfits.make(set)
+		local before = census(person, stash)
+		local result = Outfits.wear(person, stash, like, uid)
+		assert(result.problem == nil, result.problem)
+		alike(before, census(person, stash))
+		local lacks = {}
+		for _, one in result.lacking do
+			lacks[one.id] = one.count
+		end
+		assert(lacks.optic_holo_mini == 1 and lacks.supp_556 == 1 and lacks.rig_grimwald_t56 == 1)
+		assert(result.marks[like.parts.rig.uid] == 1)
+		assert(person.parts.primary == plain, "the plain gun isn't on")
+		assert(plain.parts.optic == nil, "half a gun")
+		assert(gun ~= plain)
+	end,
+
+	["free things and things from a raid keep what they are"] = function()
+		local person, stash = new("@person"), new("@stash")
+		put(person, new("ammo_556_fmj", 60))
+		local set = assert(Outfits.of(person))
+		person.grids[1][1].item.issued = true
+		person.grids[1][1].item.count = 25
+		local found = new("ammo_556_fmj", 60)
+		found.found = true
+		assert(Inventory.add(stash, found) == nil)
+		Outfits.wear(person, stash, Outfits.make(set), uid)
+		local on = person.grids[1][1].item
+		assert(on.count == 60 and on.found and not on.issued)
+		assert(stash.grids[1][1].item.issued and stash.grids[1][1].item.count == 25)
+	end,
+
+	["with a full stash nothing changes"] = function()
+		local person, stash = ready(), new("@stash")
+		local set = assert(Outfits.of(person))
+		person.parts.backpack = nil
+		put(person, new("pack_miner_sack"))
+		while Inventory.add(stash, new("daypack")) == nil do
+		end
+		while Inventory.add(stash, new("bandage")) == nil do
+		end
+		Inventory.walk(stash, function(item: any)
+			item.found = true
+			return false
+		end)
+		local before = census(person, stash)
+		local problem = OutfitShop.wear(person, account(stash), set, false, 1000, uid)
+		assert(problem == nil or problem == "space")
+		alike(before, census(person, stash))
+	end,
+
+	["whatever is saved and put on, nothing is lost and all of it still fits"] = function()
+		math.randomseed(7)
+		local function any(): any
+			local def = Items.list[math.random(1, #Items.list)]
+			local item = harness.shared("Traders").make(def.id, uid)
+			if def.stack > 1 then
+				item.count = math.random(1, def.stack)
+			end
+			local takes = def.magazine or def.holds
+			if takes then
+				local rounds = {}
+				for _, round in Items.list do
+					if round.ammo and round.ammo.caliber == takes.caliber and #rounds < 3 then
+						for _ = 1, math.random(0, takes.size // 3) do
+							table.insert(rounds, round.id)
+						end
+					end
+				end
+				item.rounds = rounds
+			end
+			item.issued = if math.random() < 0.1 then true else nil
+			return item
+		end
+		for round = 1, 40 do
+			local person, stash, other = new("@person"), new("@stash"), new("@person")
+			for _ = 1, 150 do
+				for _, root in { person, other } do
+					local item = any()
+					local spot = Inventory.quickSpot(root, item)
+					if spot then
+						Inventory.put(root, item, spot)
+					end
+				end
+			end
+			local set = assert(Outfits.of(person))
+			-- Half of it goes into the stash, the rest is gone.
+			local parts: { [string]: any } = person.parts
+			for slot, item in table.clone(parts) do
+				if math.random() < 0.7 and Inventory.add(stash, item) == nil then
+					parts[slot] = nil
+				end
+			end
+			for _ = 1, 15 do
+				Inventory.add(stash, any())
+			end
+			for _, who in { person, other } do
+				local before = census(who, stash)
+				local plan = OutfitShop.plan(who, account(stash), set, 1000)
+				local problem = OutfitShop.wear(who, account(stash), set, false, 1000, uid)
+				if problem == nil and #plan.lacking == 0 then
+					assert(Outfits.worn(set, who), `{round}: all was there, but it isn't on`)
+				end
+				alike(before, census(who, stash))
+				for _, root in { who, stash } do
+					local loose = Inventory.repair(Inventory.copy(root))
+					assert(#loose == 0, `{round}: {loose[1] and loose[1].id} doesn't fit there`)
+				end
+				assert(problem == nil or problem == "space", `{round}: {problem}`)
+			end
+		end
+	end,
+
+	["missing things are bought for the price that was shown"] = function()
+		local person, stash = ready(), new("@stash")
+		local set = assert(Outfits.of(person))
+		local bare = new("@person")
+		assert(Inventory.add(stash, new("marks", 5000)) == nil)
+		local mine = account(stash)
+		local plan = OutfitShop.plan(bare, mine, set, 1000)
+		assert(#plan.lacking > 5 and not plan.worn)
+		assert(plan.price > 5000 and #plan.buys > 0, `{plan.price} Marks`)
+		assert(OutfitShop.wear(bare, mine, set, true, 1000, uid) == "money")
+		assert(next(bare.parts or {}) == nil and next(mine.traders) == nil)
+		for _ = 1, 40 do
+			assert(Inventory.add(stash, new("marks", 5000)) == nil)
+		end
+		local had = Deals.has(stash, "marks")
+		assert(OutfitShop.wear(bare, mine, set, true, 1000, uid) == nil)
+		assert(had - Deals.has(stash, "marks") == plan.price, "another price")
+		assert(next(mine.traders), "the trader forgot it")
+		local after = OutfitShop.plan(bare, mine, set, 1000)
+		assert(#after.lacking == #plan.never, `{#after.lacking} still missing`)
+		assert(after.worn == (#plan.never == 0))
+		for _, one in plan.never do
+			assert(Items.get(one.id) and #one.why > 3)
+		end
+	end,
+
+	["a player saves what they wear, puts it on again and forgets it"] = function()
+		local world = Server.new()
+		for _, name in { "InventoryServer", "Saves", "Outfits" } do
+			world.load(name).start()
+		end
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.load("InventoryServer").lobby(player)
+		local data = world.load("Saves").data(player)
+		local function ask(...: any): (any, any)
+			world.pass(3)
+			world.ask(player, "Outfits", ...)
+			local sent = world.last(player, "Outfits")
+			return sent[1], sent[2]
+		end
+		local grown = ready()
+		data.person.parts, data.person.grids = grown.parts, grown.grids
+		assert(#(ask("save")) == 1)
+		local before = census(data.person, data.stash)
+		local rig = Inventory.remove(data.person, data.person.parts.rig.uid)
+		assert(Inventory.add(data.stash, rig) == nil)
+		local _, why = ask("wear", 1)
+		assert(why == nil and data.person.parts.rig == rig, why)
+		alike(before, census(data.person, data.stash))
+		-- Nonsense from a cheat does nothing.
+		for _, bad in { { "wear", 1.5 }, { "wear", 99 }, { "over", {} }, { "forget", "x" }, { 5 } } do
+			world.pass(3)
+			world.ask(player, "Outfits", table.unpack(bad :: any))
+		end
+		alike(before, census(data.person, data.stash))
+		for _ = 1, 12 do
+			_, why = ask("save")
+		end
+		assert(#data.outfits == Outfits.MOST and why == "full")
+		data.person.parts.rig = nil
+		assert(ask("over", 2)[2].parts.rig == nil)
+		assert(#(ask("forget", 1)) == Outfits.MOST - 1)
+	end,
+}

@@ -119,6 +119,25 @@ local function save(name: string, more: any)
 	fs.writeFile(`{folder}/{name}.html`, draw(sheet, width, height, back, icons))
 end
 
+local quests = Quests.offered("ilse")
+Quests.take(known, quests[1].id, NOW)
+fs.writeFile(
+	`{folder}/traders-all.html`,
+	draw(
+		harness.shared("Traders/PeopleLayout").solve({
+			width = width,
+			height = height,
+			now = NOW,
+			money = Layout.money(stash),
+			records = records,
+			progress = known,
+		}),
+		width,
+		height,
+		"#000",
+		icons
+	)
+)
 save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
 save("traders-swap", { trader = "ilse", pick = "swap_medkit_field" })
 save("traders-sell", { trader = "broker", given = { battery.uid, motor.uid, chain.uid } })

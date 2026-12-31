@@ -88,7 +88,9 @@ return {
 		ask("InsuranceAsk", "collect", "p2")
 		assert(count(data.stash, "tea_tin") == had + 1, "the good things in a parcel come once")
 		ask("MarketAsk", "look", "medical", nil, 1)
-		assert(#world.last(player, "MarketRows")[3].rows == 0, "it is still for sale")
+		for _, row in world.last(player, "MarketRows")[3].rows do
+			assert(row.seller == 0, "it is still for sale")
+		end
 		ask("MarketAsk", "buy", "medical", "x2", 5)
 		ask("HideoutAsk", "unrack", "g")
 		ask("HideoutAsk", "swap", "1")

@@ -5,6 +5,7 @@ local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Market = harness.shared("Economy/Market")
+local TraderShelf = harness.shared("Economy/TraderShelf")
 local MarketLayout = harness.shared("Economy/MarketLayout")
 local Money = harness.shared("Economy/Money")
 local Sheet = harness.shared("Menu/Sheet")
@@ -57,7 +58,58 @@ local function count(stash: any, id: string): number
 	return total
 end
 
+local function account(data: any): any
+	return { stash = data.stash, traders = data.traders, progress = data.progress }
+end
+
+-- Without what the traders have.
+local function players(rows: { any }): { any }
+	local list = {}
+	for _, row in rows do
+		if row.seller ~= TraderShelf.SELLER then
+			table.insert(list, row)
+		end
+	end
+	return list
+end
+
 return {
+	["what traders sell stands there too, and costs the same as at their table"] = function()
+		local world = lobby()
+		local player, saved = trader(world, 1, 50000)
+		world.ask(player, "MarketAsk", "look", "medical", "bandage", 1)
+		world.pass(1)
+		local rows = world.last(player, "MarketRows")[3].rows
+		assert(#rows > 0 and #players(rows) == 0)
+		world.ask(player, "MarketAsk", "look", "medical", "bandage", 1, { people = true })
+		world.pass(1)
+		assert(#world.last(player, "MarketRows")[3].rows == 0)
+		local row = rows[1]
+		local had, money = count(saved.stash, "bandage"), Money.has(saved.stash)
+		world.ask(player, "MarketAsk", "buy", "medical", row.id, row.price - 1)
+		world.pass(1)
+		assert(Money.has(saved.stash) == money, "bought for another price")
+		world.ask(player, "MarketAsk", "buy", "medical", "trader/doc/nothing", 5)
+		world.pass(1)
+		world.ask(player, "MarketAsk", "buy", "medical", row.id, row.price)
+		world.pass(1)
+		assert(count(saved.stash, "bandage") == had + 1, "no bandage")
+		assert(Money.has(saved.stash) == money - row.price)
+		assert(#saved.deals == 0 and #saved.offers == 0)
+		local offer = select(2, TraderShelf.read(row.id))
+		local seen = false
+		for _, record in saved.traders do
+			seen = seen or record.bought[offer] == 1
+		end
+		assert(seen, "the trader forgot it")
+		-- A stack costs as much as so many single ones, and only what is open is there.
+		for _, shelf in Market.SHELVES do
+			for _, each in TraderShelf.offers(shelf.id, account(saved), os.time()) do
+				assert(Market.shelf(each.item.id) == shelf.id and each.price > 0)
+				assert(each.price % 1 == 0 and each.till > os.time())
+			end
+		end
+	end,
 	["only found, empty things can be sold"] = function()
 		assert(Market.refuses(found("bandage")) == nil)
 		assert(Market.refuses(Inventory.new("bandage", "a")) ~= nil)
@@ -159,7 +211,10 @@ return {
 		assert(count(saved.stash, "ammo_556_fmj") == had - 20 and Inventory.count(item) == 30)
 		world.ask(player, "MarketAsk", "look", "ammo", nil, 1)
 		world.pass(1)
-		assert(world.last(player, "MarketCounts")[1].ammo == 1)
+		assert(
+			world.last(player, "MarketCounts")[1].ammo
+				== 1 + #TraderShelf.offers("ammo", account(saved), os.time())
+		)
 		world.ask(player, "MarketAsk", "close", own.id)
 		world.pass(1)
 		assert(count(saved.stash, "ammo_556_fmj") == had and #saved.offers == 0)
@@ -179,7 +234,7 @@ return {
 		assert(after < 5000)
 
 		two.ask(buyer, "MarketAsk", "look", "medical", nil, 1)
-		local rows = two.last(buyer, "MarketRows")[3].rows
+		local rows = players(two.last(buyer, "MarketRows")[3].rows)
 		assert(#rows == 1 and rows[1].price == 900 and rows[1].item.found == nil)
 		two.ask(buyer, "MarketAsk", "buy", "medical", rows[1].id, 1)
 		two.pass(1)
@@ -188,7 +243,7 @@ return {
 		two.pass(1)
 		one.pass(1)
 		assert(Money.has(theirs.stash) == 4100 and count(theirs.stash, "bandage") == theyHad + 1)
-		assert(#two.last(buyer, "MarketRows")[3].rows == 0)
+		assert(#players(two.last(buyer, "MarketRows")[3].rows) == 0)
 		assert(Money.has(mine.stash) == after + 900 and #mine.offers == 0)
 		two.pass(70)
 		one.pass(70)
