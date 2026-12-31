@@ -12,6 +12,7 @@ local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
 local Style = require("../Menu/Style")
+local Train = require("./Train")
 
 export type View = {
 	width: number,
@@ -88,6 +89,8 @@ function HudLayout.asks(def: Extracts.Def): string
 		return "Whole squad"
 	elseif def.call then
 		return "Needs a radio"
+	elseif def.train then
+		return "Some raids, any time"
 	end
 	return ""
 end
@@ -274,6 +277,8 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	local status: Extracts.Status = exit.status
 	if status == "open" and exit.leaveAt then
 		return "", Look.text -- the seconds say it
+	elseif status == "open" and def.train then
+		return "On board. Stay until it leaves", Look.text
 	elseif status == "coming" then
 		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.text
 	elseif status == "closed" then
@@ -327,7 +332,8 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 			align = "middle",
 			colour = Look.good,
 		})
-		bar(sheet, (view.width - w) / 2, y, w, s, 1 - left / def.stay)
+		local whole = if def.train then Train.WHISTLE else def.stay
+		bar(sheet, (view.width - w) / 2, y, w, s, 1 - left / whole)
 		y += px(12, s)
 	end
 	if text ~= "" then

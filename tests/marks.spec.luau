@@ -95,7 +95,7 @@ return {
 		for _, start in Marks.now() do
 			for _, way in if start.tag == "PlayerSpawn" then Marks.now() else {} do
 				local def = way.tag == "Extract" and Extracts.get(way.attributes.Id)
-				if def and def.pay == nil and def.key == nil then
+				if def and def.pay == nil and def.key == nil and not def.train then
 					assert((way.at - start.at).Magnitude > 100, `{start.attributes.Group}, {def.id}`)
 				end
 			end
