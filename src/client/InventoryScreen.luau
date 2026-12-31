@@ -50,7 +50,6 @@ local SplitLayout = require(ReplicatedStorage.Shared.Menu.SplitLayout)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local TipLayout = require(ReplicatedStorage.Shared.Menu.TipLayout)
-local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Tripwires = require("./Tripwires")
 local Turntable = require("./Turntable")
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
@@ -245,24 +244,6 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 		colour = if weight > Stamina.LIGHT then Look.amber else Look.weight,
 	})
 	return list
-end
-
--- What you carry that helps most, or helps this part of the body.
-local function remedy(zone: Zones.Zone?): Items.Item?
-	local person, body = InventoryClient.person(), Health.body()
-	if person == nil or body == nil then
-		return nil
-	end
-	local list: { Treat.Choice } = {}
-	Inventory.walk(person, function(item)
-		local def = Items.get(item.id)
-		if def and def.medical then
-			table.insert(list, { medical = def.medical, item = item })
-		end
-		return false
-	end)
-	local choice = Treat.pick(body, list, zone)
-	return if choice then choice.item else nil
 end
 
 -- Those that are still there.
@@ -514,7 +495,7 @@ local function draw()
 	end
 	local health: HealthSheet.Input? = nil
 	if wounds then
-		local best = if cash then nil else remedy()
+		local best = if cash then nil else Health.remedy()
 		local def = best and Items.get(best.id)
 		health = {
 			w = made.columns.worn.w,
@@ -946,7 +927,7 @@ local function press(more: boolean, how: Pointer.Press)
 		elseif action.name == "treat" then
 			Net.event("Injuries"):FireServer(action.arg)
 		elseif action.name == "treatBest" or action.name == "treatZone" then
-			local best = remedy(action.arg)
+			local best = Health.remedy(action.arg)
 			if best then
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()

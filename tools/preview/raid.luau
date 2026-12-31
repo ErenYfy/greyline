@@ -90,6 +90,23 @@ hud("hud-treating", {
 		using = { name = "Medrow field trauma kit", share = 0.6 },
 	},
 })
+do
+	local arm = Body.new()
+	arm.parts.leftArm.hp, arm.parts.leftArm.light = 31, true
+	for _, hint in harness.shared("Raid/Reminders").LIST do
+		local wounds = hint.id == "wounds"
+		hud(`hud-hint-{hint.id}`, {
+			status = {
+				body = if wounds then arm else Body.new(),
+				bodyFade = if wounds then 0 else 1,
+				stance = "stand",
+				legs = 100,
+				arms = 100,
+				hint = hint.text,
+			},
+		})
+	end
+end
 local haul = {}
 for i, id in
 	{
@@ -445,6 +462,17 @@ do
 	new.squad = { lobby.squad[1] }
 	shown.xp, shown.notes, shown.money = 0, {}, 60000
 	save("lobby-new", LobbyLayout.solve(new, shown), MAIN)
+	shown.xp, shown.brought, shown.notes = 320, 6, { messages = "1 new" }
+	save("lobby-drifter", LobbyLayout.solve(new, shown), MAIN)
+	local Inventory, count = harness.shared("Inventory"), 0
+	local function uid(): string
+		count += 1
+		return `kit{count}`
+	end
+	shown.person, shown.brought, shown.fell = Inventory.new("@person", uid()), 0, true
+	harness.shared("Inventory/Kit").give(shown.person, Inventory.new("@stash", uid()), uid)
+	shown.notes = {}
+	save("lobby-fell", LobbyLayout.solve(new, shown), MAIN)
 end
 
 -- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.

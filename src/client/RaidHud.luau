@@ -16,6 +16,7 @@ local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grenades = require("./Grenades")
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunController = require("./GunController")
+local GunState = require(ReplicatedStorage.Shared.Guns.GunState)
 local Health = require("./Health")
 local Hud = require("./Hud")
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
@@ -35,6 +36,7 @@ local Outlook = require("./Outlook")
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Reminders = require(ReplicatedStorage.Shared.Raid.Reminders)
 local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -74,6 +76,8 @@ local arrivedAt: number? = nil -- when you stood there and could see it
 local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
+local reminded: Reminders.State = {} -- in this raid
+local hint: string? = nil -- the one on the screen
 local resultAt = 0
 local page, turnedAt = 1, 0 -- of the result (Raid/EndLayout)
 local hurtAt = -math.huge
@@ -232,7 +236,34 @@ local function showFor(seconds: number)
 	showUntil = math.max(showUntil, os.clock() + seconds)
 end
 
+-- What the first raids are reminded of (Raid/Reminders).
+local function remind(): string?
+	local progress, person = ProgressClient.get(), InventoryClient.person()
+	hint = nil
+	if progress == nil or person == nil or not Reminders.wanted(progress.record) then
+		return nil
+	end
+	local gun, held = GunController.current()
+	local view, character = GunController.view(), player.Character
+	local body = Health.body()
+	local free = gun ~= nil and held ~= nil and held.reload == nil
+	local found = Reminders.pick(reminded, {
+		jammed = free and (held :: GunState.State).wear.jammed ~= nil,
+		empty = free and GunState.rounds(held :: any) == 0 and GunState.canReload(gun :: any, held :: any),
+		wounds = body ~= nil and not body.dead and Reminders.wounded(body) and Health.remedy() ~= nil,
+		lamp = view ~= nil
+			and #view.lamps > 0
+			and Night.dark(Lighting.ClockTime)
+			and character ~= nil
+			and character:GetAttribute("Lamps") == nil,
+		unknown = arrivedAt ~= nil and os.clock() - arrivedAt > START_SHOW and os.clock() > showUntil,
+	})
+	hint = found and found.id
+	return if found then Input.show(found.text) else nil
+end
+
 local function status(): StatusLayout.Status
+	hint = nil
 	-- An open inventory shows the body itself, and this would lie over it.
 	if Input.inMenu() then
 		return { bodyFade = 1, stance = "stand", legs = 100, arms = 100 }
@@ -242,6 +273,7 @@ local function status(): StatusLayout.Status
 		hurtAt = os.clock()
 	end
 	local breath = Mover.stamina()
+	local using = Health.using() or Tripwires.using()
 	return {
 		body = body,
 		bodyFade = math.clamp((os.clock() - hurtAt - HURT_SHOW) / 0.8, 0, 1),
@@ -253,7 +285,8 @@ local function status(): StatusLayout.Status
 		grenade = Grenades.label(),
 		-- Nothing stands under the sight.
 		prompt = if GunController.aimShare() > 0.5 then nil else Interact.text(),
-		using = Health.using() or Tripwires.using(),
+		hint = if using or state.phase ~= "running" then nil else remind(),
+		using = using,
 	}
 end
 
@@ -336,6 +369,7 @@ function RaidHud.start()
 		end
 		if new.phase == "waiting" and (state.phase ~= "waiting" or not told) then
 			waitedSince = os.clock()
+			table.clear(reminded)
 		end
 		state, result, told = new, nil, true
 		MapPage.exits(if new.phase == "running" then new.exits else {})
@@ -359,6 +393,7 @@ function RaidHud.start()
 	end)
 
 	Input.onPressed("raid", function()
+		Reminders.saw(reminded, "ways", math.huge) -- they know
 		if os.clock() < showUntil then
 			showUntil = 0
 		else
@@ -449,6 +484,9 @@ function RaidHud.start()
 			night = Night.depth(Lighting.ClockTime),
 			frames = if Settings.get().speedShown then Speed.frames() else nil,
 		})
+		if hint then
+			Reminders.saw(reminded, hint, dt)
+		end
 		local at = Pointer.at()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		view:draw(sheet, if result then hover else nil)

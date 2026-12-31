@@ -41,7 +41,7 @@ local PHONE = 500 -- a screen lower than this is touched
 local EDGE = 1 -- pixel that rounding may cost
 
 -- How much somebody owns.
-export type Save = "new" | "some" | "full" | "poor" | "hurt" -- just back from a raid
+export type Save = "new" | "first" | "some" | "full" | "poor" | "hurt" -- just back from a raid
 
 local function fill(data: any, save: Save, random: () -> number, now: number)
 	local ids = {}
@@ -117,7 +117,9 @@ function clicker.new(seed: number, width: number, height: number, save: Save, mo
 			name = "Wolfram Maximilian",
 			look = harness.shared("Wear/Looks").write(harness.shared("Wear/Looks").DEFAULT),
 		}
-		fill(data, save, random, world.workspace:GetServerTimeNow())
+		if save ~= "first" then -- who has only just made their soldier
+			fill(data, save, random, world.workspace:GetServerTimeNow())
+		end
 	end
 	world.quit(player)
 	world.pass(1)

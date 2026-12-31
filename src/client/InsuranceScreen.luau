@@ -28,6 +28,15 @@ function InsuranceScreen.waiting(): number
 	return count
 end
 
+-- How many things drifters brought that nobody took yet.
+function InsuranceScreen.brought(): number
+	local now, count = workspace:GetServerTimeNow(), 0
+	for _, parcel in parcels do
+		count += if parcel.from == "drifter" and now < parcel.till then #parcel.items else 0
+	end
+	return count
+end
+
 function InsuranceScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	return InsuranceLayout.solve({
 		width = width,
