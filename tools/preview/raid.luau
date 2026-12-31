@@ -463,6 +463,9 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-where-dark", two, { step = "where", late = true })
+go("go-ready-dark", two, { step = "ready", late = true })
+go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })
 local bare = Inventory.new("@person", newUid())
 local pain = Body.new()
 pain.parts.leftLeg.hp, pain.parts.leftLeg.broken = 21, true
@@ -676,6 +679,11 @@ for tab, view in { skills = me, awards = me, boards = me } do
 		end
 	end
 	save(`player-{tab}`, PlayerLayout.solve(shown), "#000")
+end
+do
+	local none: any = table.clone(me)
+	none.tab, none.boards = "boards", {}
+	save("player-nobody", PlayerLayout.solve(none), "#000")
 end
 save(
 	"uniform",

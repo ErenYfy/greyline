@@ -25,6 +25,7 @@ export type View = {
 	tab: Tab?,
 	day: number?, -- days since 1970
 	boards: { [string]: { Boards.Row } }?, -- nil until the server answered
+	slow: boolean?, -- it should have by now
 }
 
 export type Tab = "raids" | "skills" | "awards" | "boards"
@@ -554,14 +555,39 @@ local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	end
 end
 
-local function board(sheet: Sheet.Sheet, one: Boards.Board, rows: { Boards.Row }?, mine: number, at: Column)
+local function board(
+	sheet: Sheet.Sheet,
+	one: Boards.Board,
+	rows: { Boards.Row }?,
+	slow: boolean,
+	mine: number,
+	at: Column
+)
 	local s = at.s
 	local y = Look.heading(sheet, at.x, at.y, at.w, s, one.name, one.words)
 	local foot = math.floor(56 * s)
 	local h = math.min(math.floor(48 * s), (at.bottom - y - foot - 8 * s) // Boards.ROWS)
 	if rows == nil or #rows == 0 then
-		local words = if rows then "Nobody is on this board yet" else "Loading"
-		Look.words(sheet, at.x, y + 8 * s, at.w, s, words, { colour = Look.dim })
+		local words = if rows
+			then "Nobody is on this board yet"
+			elseif slow then "It can't be reached right now"
+			else "Loading"
+		for i = 1, Boards.ROWS do -- the places are there, only empty
+			local top = y + (i - 1) * h
+			Page.row(sheet, at.x, top, at.w, h, i % 2 == 1)
+			Page.word(
+				sheet,
+				at.x + math.floor(12 * s),
+				top,
+				at.w,
+				h,
+				s,
+				if i == 1 then words else tostring(i),
+				{
+					colour = Look.dim,
+				}
+			)
+		end
 	end
 	for i, row in rows or {} do
 		if i > Boards.ROWS then
@@ -630,7 +656,7 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 	local sheet, area = Page.start(
 		view.width,
 		view.height,
-		if progress and tab == "raids" then { 0, Look.EDGE + mine + 110 } else nil,
+		if progress and tab == "raids" then { 0, Look.EDGE + mine + 30 } else nil,
 		Page.VEIL
 	)
 	local px = area.px
@@ -648,8 +674,15 @@ function PlayerLayout.solve(view: View): Sheet.Sheet
 			local gap = 40
 			local w = (whole - gap * (#Boards.list - 1)) / #Boards.list
 			for i, one in Boards.list do
-				local rows = if view.boards then view.boards[one.id] else nil
-				board(sheet, one, rows, one.value(progress), column((i - 1) * (w + gap), w))
+				local rows = if view.boards then view.boards[one.id] or {} else nil
+				board(
+					sheet,
+					one,
+					rows,
+					view.slow == true,
+					one.value(progress),
+					column((i - 1) * (w + gap), w)
+				)
 			end
 		else
 			who(sheet, view, progress, column(0, mine, area.bottom - px(PLATE)))

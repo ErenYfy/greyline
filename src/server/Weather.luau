@@ -44,6 +44,7 @@ local function show()
 	clouds.Color = colour(look.cloud)
 	grade.TintColor = colour(look.tint)
 	workspace.GlobalWind = GUST * weather.wind
+	workspace:SetAttribute("Sky", weather.kind)
 	workspace:SetAttribute("Rain", weather.rain)
 	workspace:SetAttribute("Fog", weather.fog)
 	workspace:SetAttribute("Wind", weather.wind)

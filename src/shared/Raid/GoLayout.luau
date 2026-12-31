@@ -8,6 +8,7 @@ local Going = require("./Going")
 local Grounds = require("./Grounds")
 local Look = require("../Menu/Look")
 local Packed = require("./Packed")
+local Night = require("./Night")
 local Page = require("../Menu/Page")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
@@ -29,6 +30,8 @@ local STEPS: { { id: Step, text: string } } = {
 }
 GoLayout.FOOT = 108 -- how high the strip with the buttons is
 local LEFT, RIGHT = 500, 520 -- the two columns beside your soldier
+local TIMES, BLIND = 152, 76 -- how high a time of day is, and the warning over it
+local SHADES = 60 -- steps in the strip of the sky
 
 -- The strip along the bottom: back, what went wrong, and the one bright button.
 type Main = { text: string, action: Sheet.Action?, main: boolean? }
@@ -203,10 +206,43 @@ local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scre
 	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "where" } })
 end
 
+-- The sky from the first minute of a raid to the last, as a strip.
+local function sky(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, hour: number, fade: number)
+	for i = 0, SHADES - 1 do
+		local from, to = w * i // SHADES, w * (i + 1) // SHADES
+		Sheet.box(sheet, x + from, y, to - from, h, Night.sky(Night.at(hour, (i + 0.5) / SHADES)), fade)
+	end
+end
+
+local function warning(view: View, screen: Screen): string?
+	-- A drifter's things are borrowed, nobody knows yet what they are.
+	if Going.drifts(view, screen) then
+		return nil
+	end
+	return Night.blind(screen.person, Sky.hour(screen.now + Rules.GATHER, screen.late))
+end
+
+-- A line that warns who would walk into the dark and see nothing.
+local function blind(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, w: number, text: string)
+	local s, px = area.s, area.px
+	local h = px(BLIND)
+	Look.surface(sheet, x, y, w, h)
+	Sheet.box(sheet, x, y, px(7), h, Look.amber)
+	local room = w - px(40)
+	Page.fit(sheet, x + px(24), y + px(8), room, px(32), s, text, {
+		bold = true,
+		colour = Look.amber,
+	})
+	Page.fit(sheet, x + px(24), y + px(40), room, px(28), s, Night.advice(), {
+		size = Look.small,
+		colour = Look.dim,
+	})
+end
+
 -- The two times of day.
 local function times(sheet: Sheet.Sheet, area: Page.Area, screen: Screen, x: number, y: number, w: number)
 	local s, px = area.s, area.px
-	local gap, h = px(12), px(132)
+	local gap, h = px(12), px(TIMES)
 	local half = (w - gap) // 2
 	local leaves = screen.now + Rules.GATHER
 	for i, late in { false, true } do
@@ -215,13 +251,29 @@ local function times(sheet: Sheet.Sheet, area: Page.Area, screen: Screen, x: num
 		local hour = Sky.hour(leaves, late)
 		local colour = if on then Look.text else Look.dim
 		Look.choice(sheet, tx, y, half, h, s, on, { name = "late", arg = late })
-		Look.words(sheet, tx + px(26), y + px(12), half - px(40), s, Sky.clock(hour), {
+		Look.words(sheet, tx + px(26), y + px(8), half - px(40), s, Sky.clock(hour), {
 			size = 56,
 			bold = true,
 			colour = colour,
 		})
-		local words = `{Going.daytime(hour)}, {string.lower(Going.sky(leaves))}`
-		Look.words(sheet, tx + px(26), y + px(84), half - px(36), s, words, { size = 24, colour = colour })
+		local words = `{Night.word(hour)}, {string.lower(Going.sky(leaves))}`
+		Page.fit(
+			sheet,
+			tx + px(26),
+			y + px(74),
+			half - px(36),
+			px(30),
+			s,
+			words,
+			{ size = 24, colour = colour }
+		)
+		local turns = Night.turns(hour) or if Night.dark(hour) then "Stays dark" else "Stays light"
+		Look.words(sheet, tx + px(26), y + px(106), half - px(36), s, turns, {
+			size = Look.small,
+			colour = Look.dim,
+		})
+		local edge = px(if on then 7 else 0)
+		sky(sheet, tx + edge + 1, y + h - px(10), half - edge - 2, px(9), hour, if on then 0 else 0.4)
 	end
 	return y + h
 end
@@ -316,8 +368,15 @@ local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		end
 		y += row
 	end
-	local under = bottom - px(132 + 44) - (if Going.drifts(view, screen) then px(36) else 0)
+	local dark = warning(view, screen)
+	local under = bottom
+		- px(TIMES + 44 + (if dark then BLIND + 16 else 0))
+		- (if Going.drifts(view, screen) then px(36) else 0)
 	y = math.max(y + px(24), under)
+	if dark then
+		blind(sheet, area, x, y, w, dark)
+		y += px(BLIND + 16)
+	end
 	y = Look.heading(sheet, x, y, w, s, "When")
 	y = times(sheet, area, screen, x, y, w)
 	if Going.drifts(view, screen) then
@@ -407,7 +466,14 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 			colour = Look.dim,
 		})
 	end
-	CarryLayout.draw(sheet, area, view, screen, x, top + h + px(22), w, bottom)
+	local under = top + h
+	local dark = if view.leader == view.me then warning(view, screen) else nil
+	if dark then
+		under += px(8)
+		blind(sheet, area, x, under, w, dark)
+		under += px(BLIND)
+	end
+	CarryLayout.draw(sheet, area, view, screen, x, under + px(22), w, bottom)
 	foot(sheet, area, view, screen, start(view, screen))
 end
 
