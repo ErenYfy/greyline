@@ -200,6 +200,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 	setmetatable(self, {
 		__index = function(_, key)
 			local value = values[key]
+			if key == "WorldPosition" and values.Parent and values.Parent.CFrame then
+				return values.Parent.CFrame * (values.Position or harness.Vector3.zero)
+			end
 			return if value ~= nil then value else methods[key]
 		end,
 		__newindex = function(me, key, value)
