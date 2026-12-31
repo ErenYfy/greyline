@@ -21,6 +21,7 @@ type Wait = { names: { string }, act: () -> () }
 local asked: { [string]: number } = {}
 local missing: { [string]: boolean } = {}
 local waits: { Wait } = {}
+local ways: { [string]: { string } } = {} -- shelf and id of a name, asked for many times a second
 local looked = 0
 local running = false
 
@@ -31,7 +32,11 @@ local function here(name: string): boolean
 	if missing[name] then
 		return true
 	end
-	local way = string.split(name, "/")
+	local way = ways[name]
+	if way == nil then
+		way = string.split(name, "/")
+		ways[name] = way
+	end
 	return Shared.find(way[1], way[2]) ~= nil
 end
 

@@ -5,8 +5,8 @@
 -- muzzle to the right. The engine only draws such a picture again when something
 -- in it changes, so a stash full of guns costs next to nothing once it is there.
 -- It also forgets one when its page was closed, and then doesn't draw it again by
--- itself: the slot stays empty (seen in Studio). So one of them after the other is
--- moved a hair, one in each frame.
+-- itself: the slot stays empty (seen in Studio). So when its page comes back it is
+-- moved a hair, and once in a while after that; one of them in each frame.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -23,6 +23,7 @@ local FULL = 230 -- pixels high; smaller ones are made from the light models
 local SPARE = 24 -- pictures nobody shows now, kept for when they come back
 local BUILDS = 2 -- new ones in one frame
 local HAIR = 0.002 -- studs, away from the camera
+local AGAIN = 2 -- seconds
 local FRAME = 0.008 -- seconds, less than one frame takes
 
 export type Shot = {
@@ -37,6 +38,8 @@ export type Shot = {
 	told: (() -> ())?, -- runs once it is there
 	at: CFrame?, -- of the camera, once it is fitted
 	nudged: boolean,
+	seen: boolean, -- when it was last looked at
+	drawnAt: number,
 }
 
 local shown: { Shot } = {}
@@ -139,6 +142,8 @@ local function make(text: string, light: boolean): Shot
 		told = nil,
 		at = nil,
 		nudged = false,
+		seen = false,
+		drawnAt = 0,
 	}
 	local function here()
 		if shot.dead then
@@ -165,7 +170,14 @@ local function wake()
 	turn = if turn >= #shown then 1 else turn + 1
 	local shot = shown[turn]
 	local at = shot and shot.at
-	if at then
+	if at == nil then
+		return
+	end
+	local screen = shot.frame:FindFirstAncestorOfClass("ScreenGui")
+	local before = shot.seen
+	shot.seen = screen ~= nil and screen.Enabled
+	if shot.seen and (not before or os.clock() - shot.drawnAt > AGAIN) then
+		shot.drawnAt = os.clock()
 		shot.nudged = not shot.nudged
 		shot.camera.CFrame = if shot.nudged then at * CFrame.new(0, 0, HAIR) else at
 	end

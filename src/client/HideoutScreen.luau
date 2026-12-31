@@ -94,6 +94,11 @@ local function frame(now: Hideout.State)
 		else Enum.MouseBehavior.Default
 end
 
+-- While another page is open.
+function HideoutScreen.early()
+	HideoutPlace.early(HomeClient.state)
+end
+
 function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	local now = HomeClient.state()
 	if now then
