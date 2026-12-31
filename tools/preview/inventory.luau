@@ -290,6 +290,9 @@ local layout = Layout.solve({
 	opened = opened,
 	scroll = {},
 	needed = function(item)
+		if not harness.shared("Features").quests then
+			return false
+		end
 		return item.id == "car_battery" or item.id == "data_drive"
 	end,
 	wanted = function(item)
