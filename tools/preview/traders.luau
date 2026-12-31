@@ -142,7 +142,11 @@ fs.writeFile(
 )
 save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
 save("traders-swap", { trader = "ilse", pick = "swap_medkit_field" })
-save("traders-sell", { trader = "broker", given = { battery.uid, motor.uid, chain.uid } })
+save("traders-sell", {
+	trader = "broker",
+	given = { battery.uid, motor.uid, chain.uid },
+	takes = { electric_motor = 1, duct_tape = 2 },
+})
 save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
 save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })

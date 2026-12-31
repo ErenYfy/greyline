@@ -18,6 +18,7 @@ local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
 local Traders = require(ReplicatedStorage.Shared.Traders)
 local Types = require(ReplicatedStorage.Shared.Items.Types)
+local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
 local TraderScreen = {}
 
@@ -209,6 +210,7 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 			progress = ProgressClient.get(),
 		})
 	end
+	local home = HomeClient.state()
 	local sheet, now = TraderLayout.solve({
 		width = width,
 		height = height,
@@ -224,6 +226,7 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		pick = pick,
 		count = count,
 		given = given,
+		takes = if mode == "sell" and home then Wanted.takes(home) else nil,
 		scroll = scroll,
 		notice = if os.clock() < noticeUntil then notice else nil,
 	})
