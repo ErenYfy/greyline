@@ -213,6 +213,14 @@ return {
 		ok(Inventory.loadMagazine(stash, mag.uid, tracer.uid, 5))
 		local out = Inventory.unloadMagazine(stash, mag.uid, uid)
 		assert(out.id == "ammo_556_t" and out.count == 5 and #mag.rounds == 25)
+		-- The rounds may lie somewhere else than the magazine.
+		local crate, more = new("@crate"), new("ammo_556_fmj", 3)
+		ok(Inventory.put(crate, more, at(crate, 0, 0)))
+		refused(Inventory.loadMagazine(stash, mag.uid, more.uid, 1), "gone")
+		ok(Inventory.loadMagazine(stash, mag.uid, more.uid, 1, crate))
+		assert(more.count == 2 and #mag.rounds == 26)
+		ok(Inventory.loadMagazine(stash, mag.uid, more.uid, 2, crate))
+		assert(Inventory.find(crate, more.uid) == nil and #mag.rounds == 28)
 	end,
 	["parts swap places with the ones on the gun"] = function()
 		local stash, gun = new("@stash"), new("ar556_sentry")

@@ -121,6 +121,7 @@ def check(args):
             steps = stands(frame, piece)
             if steps is None:
                 continue
+            points = points * frame.get("scale", 1)
             for cframe in steps:
                 points = moved(cframe, points)
             placed[piece] = points

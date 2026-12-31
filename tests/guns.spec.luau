@@ -144,7 +144,7 @@ return {
 		assert(GunState.blocked(gun, state, 5) == "jam" and not GunState.fire(gun, state, 5))
 		local mag, spares = state.mag, #state.spares
 		local reload = GunState.startReload(gun, state, 5)
-		assert(reload.kind == "jam" and GunState.finishReload(gun, state, reload.endsAt) == "jam")
+		assert(reload.kind == "dud" and GunState.finishReload(gun, state, reload.endsAt) == "dud")
 		assert(state.mag == mag - 1 and state.chambered and #state.spares == spares)
 		assert(GunState.fire(gun, state, 9))
 	end,
@@ -167,6 +167,146 @@ return {
 			GunState.fire(gun, client, now + 500 + (now * 1000 % 7) / 1000, 0.12)
 			assert(server.wear.jammed == client.wear.jammed, `{now}`)
 		until server.wear.jammed
+	end,
+	["each kind of jam costs its own rounds and its own time"] = function()
+		for kind, lost in { dud = 1, case = 0, feed = 2, stuck = 0 } do
+			local state = auto()
+			state.wear.jammed = kind
+			local before = GunState.rounds(state)
+			local reload = GunState.startReload(gun, state, 5)
+			assert(reload.kind == kind and not GunState.hurry(gun, state, 5))
+			assert(GunState.finishReload(gun, state, reload.endsAt) == kind)
+			assert(GunState.rounds(state) == before - lost and state.wear.jammed == nil, kind)
+			assert(state.chambered and not state.boltOpen)
+		end
+		local times = gun.reloadTime
+		assert(times.dud < times.case and times.case < times.stuck and times.stuck < times.feed)
+		-- Two rounds and no more: the gun is empty, and says so.
+		local state = auto()
+		state.mag, state.wear.jammed = 1, "feed"
+		GunState.finishReload(gun, state, GunState.startReload(gun, state, 5).endsAt)
+		assert(GunState.rounds(state) == 0 and state.boltOpen and GunState.blocked(gun, state, 20) == "empty")
+	end,
+	["what jams a gun follows from its cause"] = function()
+		local function share(any: any, kind: string, condition: number, heat: number, heft: number?): number
+			local total, found = 0, 0
+			for _, one in Wear.kinds(any, condition, heat, heft or 1) do
+				total += one.share
+				found += if one.kind == kind then one.share else 0
+			end
+			return found / total
+		end
+		assert(share(gun, "stuck", 80, 0) == 0, "a cold gun in fair shape never sticks")
+		assert(share(gun, "stuck", 80, 1) > 0.4 and share(gun, "stuck", 5, 0) > 0.2)
+		assert(share(gun, "case", 20, 0) > share(gun, "case", 90, 0))
+		assert(share(gun, "feed", 60, 0, 1.3) > 2 * share(gun, "feed", 60, 0, 1), "a drum feeds badly")
+		-- The draw is the share: a thousand of them come out as they should.
+		local counted, wear = 0, Wear.new(60)
+		for i = 0, 999 do
+			wear.draw = i / 1000
+			counted += if Wear.kind(wear, gun, 1) == "case" then 1 else 0
+		end
+		harness.near(counted / 1000, share(gun, "case", 60, 0), 0.01)
+	end,
+	["guns only jam in ways they can, and some never do"] = function()
+		for _, any in Guns.list do
+			local ways = {}
+			for _, one in Wear.kinds(any, 0, 1, 1) do
+				table.insert(ways, one.kind)
+				assert(any.reloadTime[one.kind], any.id)
+			end
+			local expected = if any.reload == "cylinder" or any.reload == "breakOpen"
+				then ""
+				elseif any.action ~= "self" then "dud stuck"
+				elseif any.inside then "dud case stuck"
+				else "dud case feed stuck"
+			assert(table.concat(ways, " ") == expected, `{any.id}: {table.concat(ways, " ")}`)
+			if expected == "" then
+				local state = GunState.new(any, 0)
+				state.wear.condition = 0
+				Wear.roll(state.wear, 0)
+				assert(GunState.fire(any, state, 1) and state.wear.jammed == nil, any.id)
+			end
+		end
+	end,
+	["pressed twice the old magazine is gone and the new one in a quarter sooner"] = function()
+		for _, any in Guns.list do
+			local function begun(): any
+				local state = GunState.new(any, 2)
+				state.mag, state.loose = math.max(0, (any.inside or any.magSize) - 3), 5
+				assert(GunState.startReload(any, state, 10), any.id)
+				return state
+			end
+			local slow, state = begun(), begun()
+			if any.inside or any.reload == "beltBox" then
+				assert(not GunState.hurry(any, state, 10.1), `{any.id} can't be hurried`)
+				continue
+			end
+			assert(GunState.hurry(any, state, 10 + GunState.HURRY))
+			local share = (state.reload.endsAt - 10) / (slow.reload.endsAt - 10)
+			harness.near(share, 0.75, 0.01, any.id)
+			assert(not GunState.hurry(any, state, 10.1), "not twice")
+			assert(GunState.finishReload(any, state, state.reload.endsAt) == "fast")
+			assert(#state.spares == 1 and #state.hefts == 1 and state.mag == any.magSize, any.id)
+			assert(not GunState.hurry(any, slow, 10 + GunState.HURRY + 0.01), "too late")
+		end
+	end,
+	["an empty gun has nothing to hurry"] = function()
+		local state = auto()
+		state.mag, state.chambered = 0, false
+		assert(GunState.startReload(gun, state, 1).kind == "empty" and not GunState.hurry(gun, state, 1.1))
+	end,
+	["the magazine that goes in decides how long it takes"] = function()
+		local state = auto()
+		state.mag, state.spares, state.hefts = 3, { 10, 60 }, { 0.8, 1.2 }
+		local reload = GunState.startReload(gun, state, 0)
+		harness.near(reload.endsAt, gun.reloadTime.loaded * 1.2, 1e-6)
+		GunState.finishReload(gun, state, reload.endsAt)
+		assert(state.heft == 1.2 and state.hefts[1] == 0.8 and state.hefts[2] == 1)
+		reload = GunState.startReload(gun, state, 10) -- 60 in it: nothing better
+		assert(reload == nil)
+		-- Working the action takes as long with a heavy one.
+		state = auto()
+		state.mag, state.chambered, state.spares, state.hefts = 0, false, { 60 }, { 1.2 }
+		reload = GunState.startReload(gun, state, 0)
+		harness.near(reload.endsAt, gun.reloadTime.empty + gun.reloadTime.loaded * 0.2, 1e-6)
+	end,
+	["reload times follow from the gun and stay near what they were"] = function()
+		local Drills = harness.shared("Guns/Drills")
+		local GunLoad = harness.shared("Inventory/GunLoad")
+		local loaded, count = 0, 0
+		for _, any in Guns.list do
+			local last, sizes = 0, {}
+			for _, def in Items.list do
+				if def.magazine and table.find(def.magazine.fits, any.id) and not any.inside then
+					table.insert(sizes, def)
+				end
+			end
+			table.sort(sizes, function(a: any, b: any)
+				return a.magazine.size < b.magazine.size
+			end)
+			for i, def in sizes do
+				local heft = GunLoad.heft(any, { id = def.id, uid = "" })
+				assert(heft >= 0.8 and heft <= 1.4, `{def.id}: {heft}`)
+				-- More rounds never go in sooner, but for a few grams of tin or plastic.
+				local before = sizes[i - 1]
+				local bigger = before and before.magazine.size < def.magazine.size
+				assert(not bigger or heft > last - 0.03, `{def.id} in {any.id}: {heft} after {last}`)
+				last = heft
+				if
+					def.magazine.size == any.magSize and (i == 1 or sizes[i - 1].magazine.size ~= any.magSize)
+				then
+					loaded += any.reloadTime.loaded * heft
+					count += 1
+				end
+			end
+		end
+		harness.near(loaded / count, 2.26, 0.1, "the usual reload")
+		local bullpup, plain = Guns.get("cm85_rampart"), Guns.get("ar556_sentry")
+		assert(bullpup.reloadTime.loaded > plain.reloadTime.loaded * 1.1, "behind the grip")
+		assert(Guns.get("bh9_cicada").reloadTime.loaded < plain.reloadTime.loaded, "in the grip")
+		assert(Guns.get("tg55_alder").reloadTime.loaded > plain.reloadTime.loaded, "hooked in")
+		assert(Drills.tg55_alder.reload == "rockCatch")
 	end,
 	["a gun has the lights and lasers its parts have"] = function()
 		local Gunsmith = harness.shared("Gunsmith")

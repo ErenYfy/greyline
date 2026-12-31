@@ -455,6 +455,60 @@ return {
 			end
 		end
 	end,
+	["a tile for every room somebody knows, and all there is to make can be reached"] = function()
+		local Place = harness.shared("Hideout/Place")
+		for _, room in Hideout.list do
+			local tile = HideoutLayout.TILES[room.id]
+			assert(tile and Items.get(tile.like), room.id)
+		end
+		local start, full = Hideout.new(), Hideout.new()
+		for _, room in Hideout.list do
+			full.rooms[room.id] = #room.steps
+		end
+		for _, state in { start, full } do
+			for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1190, 893 }, { 2560, 1080 } } do
+				local view: any = {
+					width = size[1],
+					height = size[2],
+					now = NOW,
+					state = state,
+					stash = rich(),
+					spots = { stash = { x = 600, y = 300 } },
+					pointed = "stash",
+					news = {},
+				}
+				local seen: { [string]: any } = {}
+				local last: any = nil
+				for _, e in HideoutLayout.solve(view) do
+					if e.action and e.action.name == "room" and e.line and e.h > 60 then -- not the marks
+						assert(seen[e.action.arg] == nil, "twice")
+						assert(last == nil or last.x + last.w <= e.x, "one tile on another")
+						assert(e.x >= 0 and e.x + e.w <= size[1] and e.w >= 38, `{e.w} wide`)
+						seen[e.action.arg], last = e, e
+					end
+				end
+				for _, room in Hideout.list do
+					assert((seen[room.id] ~= nil) == Place.known(room.id, state.rooms), room.id)
+				end
+				view.room = "workbench"
+				local made: { [string]: boolean } = {}
+				for page = 0, 8 do
+					view.page = page
+					for _, e in HideoutLayout.solve(view) do
+						if e.action and e.action.name == "make" then
+							made[e.action.arg] = true
+						end
+					end
+				end
+				for _, recipe in Hideout.recipes do
+					assert(
+						state == start or recipe.room ~= "workbench" or made[recipe.id],
+						`{recipe.id} is on no page`
+					)
+				end
+			end
+		end
+	end,
 	["in the lobby: build, wait, open, and it is saved"] = function()
 		local world = Server.new()
 		world.boot({}, "hideout")

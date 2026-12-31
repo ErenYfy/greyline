@@ -17,13 +17,30 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local InsuranceDesk = {}
 
+local KINDS = 100 -- of things insured at once, as many as server/Guard lets through
+
 local limit = RateLimiter.new(4, 8)
 
-local function insure(player: Player, data: Saves.Data, id: string?): string?
-	if data.person == nil or data.stash == nil then
+-- Item ids, as a client sends them.
+local function isList(ids: any): boolean
+	if type(ids) ~= "table" or #ids > KINDS then
+		return false
+	end
+	for _, id in ids do
+		if not Validate.string(id, 64) then
+			return false
+		end
+	end
+	return true
+end
+
+local function insure(player: Player, data: Saves.Data, ids: any): string?
+	if not (ids == nil or isList(ids)) then
+		return nil
+	elseif data.person == nil or data.stash == nil then
 		return "Your gear is still loading"
 	end
-	local list, price = Insurance.open(data.person, player.UserId, id)
+	local list, price = Insurance.open(data.person, player.UserId, ids)
 	if #list == 0 then
 		return "There is nothing to insure"
 	elseif not Money.take(data.stash, price) then
@@ -35,8 +52,8 @@ local function insure(player: Player, data: Saves.Data, id: string?): string?
 	return nil
 end
 
-local function collect(_: Player, data: Saves.Data, id: string?): string?
-	if data.stash == nil or id == nil then
+local function collect(_: Player, data: Saves.Data, id: any): string?
+	if data.stash == nil or not Validate.string(id, 64) then
 		return "This parcel isn't here"
 	end
 	local left = Parcels.collect(data.parcels, id, data.stash, os.time(), Saves.newUid)
@@ -46,20 +63,20 @@ local function collect(_: Player, data: Saves.Data, id: string?): string?
 	return if left > 0 then `Make room in your stash, {left} more to collect` else nil
 end
 
-type Action = (player: Player, data: Saves.Data, id: string?) -> string?
+type Action = (player: Player, data: Saves.Data, what: any) -> string?
 
 local actions: { [string]: Action } = { insure = insure, collect = collect }
 
 function InsuranceDesk.start()
-	Net.event("InsuranceAsk").OnServerEvent:Connect(function(player: Player, name: unknown, id: unknown)
+	Net.event("InsuranceAsk").OnServerEvent:Connect(function(player: Player, name: unknown, what: any)
 		local action = if type(name) == "string" then actions[name] else nil
 		local data = Saves.data(player)
-		if action == nil or data == nil or not (id == nil or Validate.string(id, 64)) then
+		if action == nil or data == nil then
 			return
 		elseif not limit:allow(player, os.clock()) then
 			return
 		end
-		local why = action(player, data, id :: string?)
+		local why = action(player, data, what)
 		if why then
 			Progress.say(player, why)
 		end

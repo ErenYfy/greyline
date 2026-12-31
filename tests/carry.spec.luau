@@ -203,7 +203,7 @@ return {
 		body:SetAttribute("Act", nil)
 		body:SetAttribute("Voice", "charge 1")
 		pass(0.5)
-		for _, kind in { "loaded", "empty", "jam" } do
+		for _, kind in { "loaded", "fast", "empty", "dud", "case", "feed", "stuck" } do
 			body:SetAttribute("Reloading", kind)
 			pass(1)
 		end

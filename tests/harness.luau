@@ -58,6 +58,7 @@ function harness.shared(path: string): any
 end
 
 harness.CFrame = roblox.CFrame
+harness.Vector2 = roblox.Vector2
 harness.Vector3 = roblox.Vector3
 
 function harness.near(actual: number, expected: number, tolerance: number, what: string?)

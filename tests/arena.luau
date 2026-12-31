@@ -4,8 +4,10 @@
 -- checked in a second without Roblox.
 local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
+local Beam = harness.shared("Ai/Beam")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
+local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
 local Items = harness.shared("Items")
 local WearRules = harness.shared("Wear/Rules")
@@ -24,6 +26,7 @@ local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
+local Sweep = harness.shared("Ai/Sweep")
 local Throws = harness.shared("Ai/Throws")
 local Vector3 = harness.Vector3
 
@@ -35,6 +38,8 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local SEARCH = 9 -- seconds with the head in a crate
+local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
 type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
 
@@ -191,15 +196,23 @@ function arena.add(self: any, spec: any): any
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
+		crates = spec.crates,
+		lamp = spec.lamp,
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
+	local character = Kinds.character(kind, spec.uniform)
+	person.skill = Kinds.tuned(person.skill, character)
 	local loadout = spec.loadout
 	if loadout then
 		-- Real things: the gun and round, armor that wears out, a body with zones.
 		person.flesh = Flesh.new(kind.tough)
 		person.ammo = loadout.ammo and Items.get(loadout.ammo)
 		person.gun = if loadout.gun then Gunsmith.gun(loadout.gun) else person.gun
+		local plain = loadout.gun and Guns.get(person.gun.id)
+		if plain and spec.side ~= "player" then
+			person.skill = Builds.used(person.skill, person.gun, plain)
+		end
 		person.armor = {}
 		for _, item in loadout.person.parts do
 			local def = Items.get(item.id)
@@ -212,7 +225,7 @@ function arena.add(self: any, spec: any): any
 	person.state = GunState.new(person.gun, 4)
 	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
 	if spec.brain ~= false then
-		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
+		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new(), character)
 		person.gunner = Gunner.new(person.look, self.random() * 1000)
 		person.route = Routes.new(spec.patrol or {})
 	end
@@ -221,17 +234,22 @@ function arena.add(self: any, spec: any): any
 end
 
 local function eyeOf(p: any): any
-	return p.position + (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+	return p.position
+		+ (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+		+ (p.lean or Vector3.zero) * Cover.LEAN
 end
 
 local function chestOf(p: any): any
-	return p.position + (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+	return p.position
+		+ (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+		+ (p.lean or Vector3.zero) * Cover.LEAN_GUN
 end
 
 function arena.world(self: any, p: any): any
 	return {
 		now = self.now,
 		random = self.random,
+		dark = self.dark,
 		clear = function(a, b)
 			return arena.clear(self, a, b)
 		end,
@@ -243,7 +261,14 @@ function arena.world(self: any, p: any): any
 			return Routes.next(p.route, p.position, self.random)
 		end,
 		body = function()
-			return self.body
+			return if p.crates then p.crates[1] else self.body
+		end,
+		sight = function(who)
+			return {
+				look = who.look,
+				busy = who.healTill ~= nil or who.state.reload ~= nil or who.searching ~= nil,
+				lamp = who.lamp == true,
+			}
 		end,
 	}
 end
@@ -363,11 +388,22 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 			end
 		end
 	end
+	-- Everybody it cracked past hears it, like on the server.
+	local reach = if nearest then best else BULLET
+	for _, other in self.people do
+		if other ~= nearest and other.alive and other.mind and other.side ~= p.side then
+			local miss = Senses.passing(origin, direction, reach, eyeOf(other))
+			if miss and miss < CRACK and arena.clear(self, origin, eyeOf(other)) then
+				Mind.nearMiss(other.mind, arena.world(self, other), p, origin, other.position)
+			end
+		end
+	end
 	if nearest then
 		if nearest.side == p.side then
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
+		p.firstHit = p.firstHit or self.now
 		if nearest.flesh and p.ammo then
 			wound(self, p, nearest, struck.zone, struck.area, best)
 			condition(nearest)
@@ -411,6 +447,20 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 	p.velocity = (p.position - before) / dt
 end
 
+-- With `dark` it's night: only who stands in somebody's light is seen well.
+function arena.lit(self: any, who: any): number
+	local most = if who.lamp then 0.9 else 0.02
+	for _, other in self.people do
+		if other.alive and other.lamp and other ~= who then
+			local offset = chestOf(who) - eyeOf(other)
+			if arena.clear(self, eyeOf(other), chestOf(who)) then
+				most = math.max(most, Beam.lights(offset, other.look, Beam.GUN))
+			end
+		end
+	end
+	return most
+end
+
 local function sense(self: any, p: any, dt: number)
 	for _, other in self.people do
 		if other.side == p.side then
@@ -428,8 +478,12 @@ local function sense(self: any, p: any, dt: number)
 				position = chestOf(other),
 				speed = other.velocity.Magnitude,
 				crouched = other.crouched,
-				light = 1,
+				light = if self.dark then arena.lit(self, other) else self.light or 1,
+				reach = self.reach,
 			}) * Mind.sharpness(p.mind, self.now)
+		end
+		if rate > 0 then
+			p.spotted = p.spotted or self.now
 		end
 		if rate > 0 then
 			if Memory.see(p.mind.memory, other, other.position, other.velocity, rate, dt, self.now) then
@@ -623,14 +677,33 @@ function arena.step(self: any)
 		end
 		local hurt = if p.flesh then Flesh.effects(p.flesh) else { speed = 1, shake = 1 }
 		throwing(self, p, order)
-		p.crouched = order.crouch and order.move == nil
+		-- Things to search, one after the other (`spec.crates`).
+		if p.crates and order.loot and (order.loot - p.position).Magnitude < 5 then
+			p.searching = p.searching or self.now
+			if self.now - p.searching > SEARCH then
+				table.remove(p.crates, 1)
+				p.searching = nil
+				p.searched = (p.searched or 0) + 1
+				Mind.searched(p.mind, self.now)
+			end
+		else
+			p.searching = nil
+		end
+		p.lean = order.lean
+		p.crouched = order.crouch and (order.move == nil or order.state == "creep")
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
 		end
 		if order.reload then
 			GunState.startReload(p.gun, p.state, self.now)
 		end
-		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace] * hurt.speed, dt)
+		walkTo(
+			self,
+			p,
+			if p.healTill then nil else order.move,
+			(if p.crouched then 5 else SPEED[order.pace]) * hurt.speed,
+			dt
+		)
 
 		if order.strike and self.now >= p.swingAt then
 			p.swingAt = self.now + 1
@@ -669,6 +742,8 @@ function arena.step(self: any)
 			speed = p.velocity.Magnitude,
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
+			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
+			slow = if order.sweep then Sweep.SPEED else nil,
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0
@@ -678,6 +753,7 @@ function arena.step(self: any)
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
+				p.firstShot = p.firstShot or self.now
 				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
 				local ammo = p.ammo and p.ammo.ammo
 				local pellets = if ammo then ammo.pellets or 1 else 1
@@ -688,6 +764,9 @@ function arena.step(self: any)
 					else
 						bullet(self, p, eye, p.gunner.direction)
 					end
+				end
+				if p.mind then
+					p.mind.shotAt = self.now
 				end
 				Gunner.fired(p.gunner, p.skill, reach, self.random)
 			end

@@ -36,6 +36,17 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 	},
+	head_soldier = {
+		kind = "head",
+		pieces = {
+			{
+				name = "Head_Face",
+				body = "Head",
+				centre = Vector3.new(0, 0, 0),
+				size = Vector3.new(1.2, 1.2, 1.2),
+			},
+		},
+	},
 	hat_ballcap = {
 		kind = "hat",
 		pieces = {
@@ -103,7 +114,86 @@ local shapes: { [string]: Types.Shape | string } = {
 		},
 	},
 	hat_boonie_tn = "hat_boonie",
+	hat_mole_hood = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0.008, 0.0523, -0.005),
+				size = Vector3.new(1.5669, 1.615, 1.96),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(-0.336, -0.0563, 0.0346),
+				size = Vector3.new(0.8999, 1.8504, 1.8756),
+			},
+		},
+		clashes = { "headset" },
+	},
+	face_mole_wrap = {
+		kind = "face",
+		pieces = {
+			{
+				name = "Head_Cloth",
+				body = "Head",
+				centre = Vector3.new(-0.0017, -0.0084, -0.0383),
+				size = Vector3.new(1.3128, 1.1332, 1.3758),
+			},
+			{
+				name = "Head_Frame",
+				body = "Head",
+				centre = Vector3.new(0, 0.0117, -0.7024),
+				size = Vector3.new(0.804, 0.3447, 0.1981),
+			},
+			{
+				name = "Head_Glass",
+				body = "Head",
+				centre = Vector3.new(0, 0.012, -0.7541),
+				size = Vector3.new(0.7023, 0.264, 0.0286),
+			},
+			{
+				name = "Head_Knot",
+				body = "Head",
+				centre = Vector3.new(-0.0007, -0.1452, 0.6796),
+				size = Vector3.new(0.4741, 0.6409, 0.0852),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(0, 0.0435, 0.0111),
+				size = Vector3.new(1.324, 0.138, 1.3018),
+			},
+		},
+		clashes = { "eyes" },
+	},
+	hat_cordon_hood_gy = "hat_cordon_hood",
+	head_drifter_1 = "head_soldier",
+	head_drifter_2 = "head_soldier",
+	head_drifter_3 = "head_soldier",
+	head_foreman = "head_soldier",
+	head_miner_1 = "head_soldier",
+	head_miner_2 = "head_soldier",
+	head_miner_3 = "head_soldier",
 	hat_boonie_wd = "hat_boonie",
+	face_miner_rag = {
+		kind = "face",
+		pieces = {
+			{
+				name = "Head_Cloth",
+				body = "Head",
+				centre = Vector3.new(-0.0001, -0.4148, -0.0497),
+				size = Vector3.new(1.2695, 0.8685, 1.3662),
+			},
+			{
+				name = "Head_Knot",
+				body = "Head",
+				centre = Vector3.new(0.0009, -0.3968, 0.676),
+				size = Vector3.new(0.491, 0.4135, 0.1321),
+			},
+		},
+	},
 	face_strake_m50 = {
 		kind = "face",
 		pieces = {
@@ -141,6 +231,24 @@ local shapes: { [string]: Types.Shape | string } = {
 		sticksOut = true,
 		clashes = { "eyes" },
 		lens = { name = "Head_Lens", alpha = 0.18 },
+	},
+	hat_cordon_hood = {
+		kind = "hat",
+		pieces = {
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0.0059, 0.0653, 0.05),
+				size = Vector3.new(1.5299, 1.5264, 1.624),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(-0.0351, -0.0318, 0.0415),
+				size = Vector3.new(0.3719, 1.8015, 1.6531),
+			},
+		},
+		clashes = { "headset" },
 	},
 	face_strake_mesh = {
 		kind = "face",
@@ -181,6 +289,29 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 		lens = { name = "Head_Lens", alpha = 0.18 },
+	},
+	eyes_mine_goggles = {
+		kind = "eyes",
+		pieces = {
+			{
+				name = "Head_Frame",
+				body = "Head",
+				centre = Vector3.new(0, 0.006, -0.6781),
+				size = Vector3.new(0.82, 0.2632, 0.1657),
+			},
+			{
+				name = "Head_Glass",
+				body = "Head",
+				centre = Vector3.new(0, 0.0061, -0.7077),
+				size = Vector3.new(0.6167, 0.208, 0.0363),
+			},
+			{
+				name = "Head_Strap",
+				body = "Head",
+				centre = Vector3.new(0, 0.0271, 0.005),
+				size = Vector3.new(1.236, 0.1358, 1.226),
+			},
+		},
 	},
 	face_grimwald_gp5 = {
 		kind = "face",
@@ -600,6 +731,36 @@ local shapes: { [string]: Types.Shape | string } = {
 			},
 		},
 		lens = { name = "Head_Lens", alpha = 0.72 },
+	},
+	face_grimwald_gp5_smoke = {
+		kind = "face",
+		pieces = {
+			{
+				name = "Head_Canister",
+				body = "Head",
+				centre = Vector3.new(0, -0.4666, -1.0756),
+				size = Vector3.new(0.5049, 0.5181, 0.4623),
+			},
+			{
+				name = "Head_Glass",
+				body = "Head",
+				centre = Vector3.new(0, 0.0468, -0.716),
+				size = Vector3.new(0.8358, 0.2978, 0.0856),
+			},
+			{
+				name = "Head_Hood",
+				body = "Head",
+				centre = Vector3.new(0, 0.0245, -0.2076),
+				size = Vector3.new(1.276, 1.227, 1.7064),
+			},
+			{
+				name = "Head_Metal",
+				body = "Head",
+				centre = Vector3.new(-0.0002, -0.1528, -0.8382),
+				size = Vector3.new(0.9307, 0.7969, 0.4153),
+			},
+		},
+		sticksOut = true,
 	},
 	face_hollowmere_kv_open = {
 		kind = "face",

@@ -176,6 +176,11 @@ function Sky.daylight(hour: number): number
 	return math.clamp(1 - (math.abs(hour - 12) - 5.5) / 2, 0.25, 1)
 end
 
+-- What anyone would call night: some light may be left at its edges.
+function Sky.night(hour: number): boolean
+	return Sky.daylight(hour) < 0.5
+end
+
 -- Whether the lamps outside are on: at night, and in thick fog.
 function Sky.dark(hour: number, weather: Weather): boolean
 	return hour < 6.6 or hour > 17.6 or weather.fog > 0.7

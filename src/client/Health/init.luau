@@ -11,13 +11,16 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Screen = require("@self/Screen")
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Treating = require("@self/Treating")
 
 local Health = {}
 
+local GONE = 1.2 -- seconds until the screen is dark after dying or getting out
+
 local body: Body.Body? = nil
 local using: { name: string, from: number, seconds: number }? = nil
-local death: { reason: string, at: number }? = nil
+local death: { reason: string, zone: Items.Zone?, tale: Story.Tale?, at: number }? = nil
 local listeners: { (body: Body.Body) -> () } = {}
 
 function Health.body(): Body.Body?
@@ -34,7 +37,7 @@ function Health.using(): { name: string, share: number }?
 end
 
 -- How it ended, and when.
-function Health.death(): { reason: string, at: number }?
+function Health.death(): { reason: string, zone: Items.Zone?, tale: Story.Tale?, at: number }?
 	return death
 end
 
@@ -58,13 +61,13 @@ function Health.start()
 	Screen.start(gui)
 	Treating.start()
 
-	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?)
+	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?, way: Vector3?)
 		if body == nil or (body.dead and not new.dead) then
 			Screen.reset()
 			death = nil
 		end
 		body = new
-		Screen.show(new, hit)
+		Screen.show(new, hit, way)
 		if hit and hit > 0 then
 			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
 		end
@@ -83,8 +86,23 @@ function Health.start()
 			Treating.stop()
 		end
 	end)
-	Net.event("HealthDied").OnClientEvent:Connect(function(cause: string, zone: Items.Zone?, weapon: string?)
-		death = { reason = Cause.words(cause, zone, weapon), at = os.clock() }
+	Net.event("HealthDied").OnClientEvent
+		:Connect(function(cause: string, zone: Items.Zone?, weapon: string?, tale: Story.Tale?)
+			-- The story names the gun already.
+			local hits = if tale then tale.others else 0
+			for _, count in if tale then tale.you else {} do
+				hits += count
+			end
+			local reason = Cause.words(cause, zone, if tale then nil else weapon, hits)
+			death = { reason = reason, zone = zone, tale = tale, at = os.clock() }
+		end)
+	-- It's over: what comes now is not seen through those eyes any more.
+	Net.event("RaidResult").OnClientEvent:Connect(function()
+		task.delay(GONE, function()
+			if body == nil or body.dead or death == nil then
+				Screen.reset()
+			end
+		end)
 	end)
 
 	Input.onPressed("heal", function()

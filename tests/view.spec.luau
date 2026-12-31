@@ -8,6 +8,7 @@ local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Holds = harness.shared("View/Holds")
 local Reloads = harness.shared("View/Reloads")
+local Size = harness.shared("Guns/Size")
 local Sounds = harness.shared("Guns/Sounds")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -16,7 +17,7 @@ local STILL = { aim = 0, sprint = 0, wall = 0 }
 local function each(run: (gun: any) -> ())
 	local problems = {}
 	for _, gun in Guns.list do
-		local ok, problem = pcall(run, gun)
+		local ok, problem = pcall(run, (Size.own(gun)))
 		if not ok then
 			table.insert(problems, `{gun.id}: {problem}`)
 		end
@@ -79,7 +80,6 @@ return {
 	end,
 	["both arms reach the gun in every pose"] = function()
 		each(function(gun)
-			local hold = Holds[gun.hold]
 			local inputs: { any } = {
 				STILL,
 				{ aim = 1, sprint = 0, wall = 0 },
@@ -94,14 +94,24 @@ return {
 					)
 				end
 			end
+			for p = 0, 1, 0.02 do
+				for looks in
+					{ check = true, look = gun.reloadTime.dud, chamber = Reloads[gun.reload].chamber } :: any
+				do
+					table.insert(
+						inputs,
+						{ aim = 0, sprint = 0, wall = 0, check = 1, checked = p, looks = looks } :: any
+					)
+				end
+			end
 			for _, input in inputs do
 				local pose = GunPose.solve(gun, input)
-				local shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, input.aim)
-				local left = ArmPose.solve(shoulder, pose.support, hold.left.pole)
-				local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+				local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back)
+				local right =
+					ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 				assert(
 					left.stretched < 0.25 and right.stretched < 0.25,
-					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.progress}`
+					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.kind} {input.reload and input.reload.progress}, looks {input.looks} {input.checked}`
 				)
 				for _, arm in { { left, pose.support }, { right, pose.trigger } } do
 					local fore = arm[1].fore
@@ -138,8 +148,8 @@ return {
 				for p = 0, 0.999, 0.01 do
 					local pose = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, cycle = p })
 					most = math.max(most, pose.charge)
-					local hold = Holds[gun.hold]
-					local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+					local right =
+						ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 					assert(right.stretched < 0.25, "the bolt is out of reach")
 				end
 				assert(most > 0.95 and rest.charge == 0 and rest.lift == 0)
@@ -149,8 +159,16 @@ return {
 	["the support hand touches the handguard"] = function()
 		each(function(gun)
 			local pose = GunPose.solve(gun, STILL)
-			local gap = (pose.support - pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold])).Magnitude
-			assert(gap < ArmPose.WIDTH / 2, `{gap} studs away`)
+			-- From the surface of the hand, which may lie beside a small grip.
+			local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back).fore
+			local at = left.cframe:PointToObjectSpace(pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold]))
+			local half = left.size / 2
+			local gap = Vector3.new(
+				math.max(math.abs(at.X) - half.X, 0),
+				math.max(math.abs(at.Y) - half.Y, 0),
+				math.max(math.abs(at.Z) - half.Z, 0)
+			).Magnitude
+			assert(gap < 0.08, `{gap} studs away`)
 		end)
 	end,
 	["a reload has no jumps"] = function()
@@ -185,6 +203,26 @@ return {
 			end
 		end)
 	end,
+	["a second press turns one reload into the other without a jump"] = function()
+		local GunState = harness.shared("Guns/GunState")
+		each(function(gun)
+			local fast = gun.reloadTime.fast
+			if fast then
+				for seconds = 0, GunState.HURRY, 0.04 do
+					local function pose(kind: string): any
+						local progress = seconds / gun.reloadTime[kind]
+						return GunPose.solve(
+							gun,
+							{ aim = 0, sprint = 0, wall = 0, reload = { kind = kind, progress = progress } }
+						)
+					end
+					local a, b = pose("loaded"), pose("fast")
+					harness.near((a.gun.Position - b.gun.Position).Magnitude, 0, 0.01, "gun")
+					harness.near((a.support - b.support).Magnitude, 0, 0.01, "hand")
+				end
+			end
+		end)
+	end,
 	["a reload starts and ends exactly in the normal hold"] = function()
 		each(function(gun)
 			local rest = GunPose.solve(gun, STILL)
@@ -212,15 +250,18 @@ return {
 		for id, drill in Drills do
 			assert(Guns.get(id), `{id} is no gun`)
 			assert(Reloads[drill.reload], `{id}: no reload {drill.reload}`)
-			for _, kind in { "jam", "check" } do
-				assert(Reloads[drill.reload][kind], `{drill.reload} has no {kind}`)
-			end
+			assert(Reloads[drill.reload].check, `{drill.reload} has no check`)
 		end
 		each(function(gun)
 			assert(gun.drill, gun.id)
 			for kind in gun.reloadTime do
 				assert(Reloads[gun.reload][kind], `{gun.id}: no moves for {kind}`)
 			end
+			assert(gun.reloadTime.dud == nil or Reloads[gun.reload].look, "no look at the port")
+			assert(
+				(gun.reloadTime.stuck == nil) == (Reloads[gun.reload].chamber == nil),
+				"no look into the chamber"
+			)
 		end)
 	end,
 	["the magazine is on the screen while it is changed"] = function()

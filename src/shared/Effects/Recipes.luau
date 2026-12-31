@@ -336,6 +336,10 @@ recipes.blood = {
 		},
 	},
 }
+-- What a bullet knocks out of a jacket. This is what shows from across a street.
+recipes.cloth = {
+	puffs = { dust({ 172, 164, 148 }, 4, 0.6, 0.2) },
+}
 -- A plate or a helmet takes the bullet: dust out of the cloth, no blood.
 recipes.armor = {
 	puffs = { dust({ 134, 128, 114 }, 4, 0.65, 0.3), bits("chips", { 96, 92, 82 }, 3, 0.05, 0.3) },
@@ -671,6 +675,66 @@ recipes.raindrop = {
 			clear = { { 0, 0.55 }, { 1, 1 } },
 			colour = { { 214, 222, 230 } },
 			along = "ground",
+		},
+	},
+}
+
+-- The end of a burning flare: a short white-hot jet, sparks, thin smoke in its light.
+recipes.flare = {
+	puffs = {
+		{
+			picture = "glow",
+			count = 40,
+			life = { 0.06, 0.14 },
+			speed = { 3, 6 },
+			spread = 16,
+			size = { { 0, 0.34 }, { 1, 0.1 } },
+			clear = { { 0, 0 }, { 1, 0.9 } },
+			colour = { { 255, 214, 196 }, { 255, 70, 44 } },
+			light = 1,
+			bright = 6,
+			vital = true,
+		},
+		{ -- seen from the other end of the street
+			picture = "glow",
+			count = 12,
+			life = { 0.12, 0.2 },
+			speed = { 0, 0.1 },
+			spread = 0,
+			size = { { 0, 2.6 }, { 1, 2.1 } },
+			clear = { { 0, 0.72 }, { 1, 0.86 } },
+			colour = { { 255, 58, 36 } },
+			light = 1,
+			bright = 3,
+			vital = true,
+		},
+		{
+			picture = "glow",
+			count = 9,
+			life = { 0.25, 0.6 },
+			speed = { 5, 9 },
+			spread = 32,
+			size = { { 0, 0.07 }, { 1, 0.03 } },
+			clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
+			colour = { { 255, 200, 160 }, { 255, 96, 48 } },
+			light = 1,
+			bright = 4,
+			drag = 1,
+			rise = -9,
+		},
+		{
+			picture = "smoke",
+			count = 5,
+			life = { 2.5, 4 },
+			speed = { 1.4, 2.4 },
+			spread = 12,
+			size = { { 0, 0.25 }, { 0.4, 1.3 }, { 1, 3 } },
+			clear = { { 0, 1 }, { 0.1, 0.72 }, { 0.5, 0.86 }, { 1, 1 } },
+			colour = { { 214, 204, 200 } },
+			rise = 1.2,
+			drag = 0.5,
+			spin = { -25, 25 },
+			wind = true,
 		},
 	},
 }

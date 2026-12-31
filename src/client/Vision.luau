@@ -8,10 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local FreeHand = require("./FreeHand")
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Wear.Vision)
+local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Vision = {}
@@ -19,9 +22,10 @@ local Vision = {}
 local BLACK = Color3.new(0, 0, 0)
 local HEAT_EVERY = 0.25 -- seconds between looks at who is near
 local SPECK_TIME = 1 / 24
+local HINGE = 0.45 -- volume of something swinging on the helmet
 
 type Near = { model: Model, far: number }
-type Light = { ambient: Color3, outdoor: Color3, exposure: number }
+type Light = { ambient: Color3, outdoor: Color3, exposure: number, fog: Color3, black: number }
 
 local dice = Random.new()
 local colours: ColorCorrectionEffect
@@ -88,11 +92,20 @@ local function brighter(colour: Color3, least: number): Color3
 	return Color3.new(math.max(colour.R, low), math.max(colour.G, low), math.max(colour.B, low))
 end
 
+-- The server's effect that hides what is too dark to see.
+local function grade(): ColorCorrectionEffect?
+	local found = Lighting:FindFirstChild("Grade")
+	return if found and found:IsA("ColorCorrectionEffect") then found else nil
+end
+
 local function readLight(): Light
+	local dark = grade()
 	return {
 		ambient = Lighting.Ambient,
 		outdoor = Lighting.OutdoorAmbient,
 		exposure = Lighting.ExposureCompensation,
+		fog = Lighting.FogColor,
+		black = if dark then dark.Brightness else 0,
 	}
 end
 
@@ -105,12 +118,20 @@ local function light(device: Rules.Device)
 		ambient = if now.ambient == was.ambient then base.ambient else now.ambient,
 		outdoor = if now.outdoor == was.outdoor then base.outdoor else now.outdoor,
 		exposure = if now.exposure == was.exposure then base.exposure else now.exposure,
+		fog = if now.fog == was.fog then base.fog else now.fog,
+		black = if now.black == was.black then base.black else now.black,
 	}
 	usual = base
-	local look = Rules.look(device, Rules.daylight(Lighting.ClockTime))
+	local look =
+		Rules.look(device, Rules.daylight(Lighting.ClockTime), workspace:GetAttribute("Mist") == true)
 	Lighting.Ambient = brighter(base.ambient, look.lift)
 	Lighting.OutdoorAmbient = brighter(base.outdoor, look.lift)
 	Lighting.ExposureCompensation = base.exposure + look.exposure
+	Lighting.FogColor = brighter(base.fog, look.mist)
+	local dark = grade()
+	if dark then
+		dark.Brightness = 0 -- a tube shows what eyes can't see
+	end
 	lit = readLight()
 	colours.Brightness = look.brightness
 	colours.Contrast = look.contrast
@@ -131,6 +152,11 @@ local function switchOff()
 	if usual then
 		Lighting.Ambient, Lighting.OutdoorAmbient = usual.ambient, usual.outdoor
 		Lighting.ExposureCompensation = usual.exposure
+		Lighting.FogColor = usual.fog
+		local dark = grade()
+		if dark then
+			dark.Brightness = usual.black
+		end
 		usual, lit = nil, nil
 	end
 	colours.Enabled = false
@@ -300,13 +326,31 @@ local function step(gui: ScreenGui, dt: number)
 	end
 end
 
+-- The hand goes to the helmet, and once it has hold of it the server swings it.
+local function swing(what: "nightVision" | "visor", attribute: string, sound: string)
+	local character = Players.LocalPlayer.Character
+	local text = character and character:GetAttribute("Worn")
+	local worn = if type(text) == "string" then Worn.read(text) else {}
+	local has = if what == "visor" then Rules.visor(worn) else Rules.device(worn)
+	if character == nil or has == nil then
+		return
+	end
+	local way: "down" | "up" = if character:GetAttribute(attribute) then "up" else "down"
+	FreeHand.own(way, function()
+		return Vector3.zero
+	end, function()
+		Net.event("WearSwing"):FireServer(what)
+		Sfx.at(Sounds.takes(`gear/{sound}_{way}`), workspace.CurrentCamera.CFrame.Position, HINGE, 20)
+	end)
+end
+
 function Vision.start()
 	local gui = build()
 	Input.onPressed("nightVision", function()
-		Net.event("WearSwing"):FireServer("nightVision")
+		swing("nightVision", "NightVisionDown", "optic")
 	end)
 	Input.onPressed("visor", function()
-		Net.event("WearSwing"):FireServer("visor")
+		swing("visor", "VisorDown", "visor")
 	end)
 	CollectionService:GetInstanceAddedSignal("Soldier"):Connect(watchLife)
 	for _, thing in CollectionService:GetTagged("Soldier") do

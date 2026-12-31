@@ -13,7 +13,7 @@ Boards.ROWS = 15 -- places shown
 Boards.list = {
 	{
 		id = "level",
-		name = "HIGHEST LEVEL",
+		name = "Highest level",
 		words = "Experience",
 		value = function(progress)
 			return math.floor(progress.xp)
@@ -21,7 +21,7 @@ Boards.list = {
 	},
 	{
 		id = "outs",
-		name = "MOST RAIDS SURVIVED",
+		name = "Most raids survived",
 		words = "Raids",
 		value = function(progress)
 			return progress.record.outs
@@ -29,7 +29,7 @@ Boards.list = {
 	},
 	{
 		id = "players",
-		name = "MOST PLAYERS KILLED",
+		name = "Most players killed",
 		words = "Kills",
 		value = function(progress)
 			local _, players = Record.killed(progress.record)

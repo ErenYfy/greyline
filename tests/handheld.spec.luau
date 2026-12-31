@@ -135,6 +135,31 @@ return {
 			end
 		end
 	end,
+	["a blow and a throw go on through, and the head comes back"] = function()
+		local function speed(pose: (number) -> any, at: number): number
+			return (pose(at + 0.004).right - pose(at - 0.004).right).Magnitude / 0.008
+		end
+		local function check(what: string, at: number, pose: (number) -> any)
+			assert(speed(pose, at) > 2, `{what} stops dead: {speed(pose, at)} studs in its whole time`)
+			assert(pose(0).head.Magnitude < 1e-6 and pose(1).head.Magnitude < 1e-6, what)
+			local most = 0
+			for i = 0, 100 do
+				most = math.max(most, math.deg(pose(i / 100).head.Magnitude))
+			end
+			assert(most > 0.8 and most < 6, `{what} turns the view by {most}`)
+		end
+		local weapon = Melee.get("melee_k4")
+		for _, move in { "slash", "back", "chop" } do
+			check(move, Melee.IMPACT, function(at)
+				return HandPose.swing(move, at, weapon.points, false)
+			end)
+		end
+		for _, toss in { false, true } do
+			check(if toss then "toss" else "throw", HandPose.RELEASE, function(at)
+				return HandPose.throw(at, 0.11, toss)
+			end)
+		end
+	end,
 	["at the moment it lands the tip points ahead, near the middle"] = function()
 		for _, weapon in Melee.list do
 			for _, attack in { weapon.quick, weapon.heavy } do
@@ -148,6 +173,9 @@ return {
 	end,
 	["the pin comes out with the other hand, and the throw follows on"] = function()
 		for _, kind in Grenades.list do
+			if kind.light then
+				continue
+			end
 			local function pull(progress: number): any
 				return HandPose.pull(progress, kind.middle)
 			end
@@ -173,6 +201,35 @@ return {
 				assert(HandPose.throw(0.4, kind.middle, toss).loose.Item_Lever, "the lever stays on")
 				assert(HandPose.throw(1, kind.middle, toss).right.Y < -1.5, "stays in view")
 			end
+		end
+	end,
+	["a flare is struck and a light stick bent, smoothly and in reach"] = function()
+		for _, id in { "light_flare", "light_stick" } do
+			local kind = Grenades.get(id)
+			local before: any = nil
+			for i = 0, 300 do
+				local pose = HandPose.ready(kind, i / 300)
+				for side, at in { Right = pose.right, Left = pose.left } do
+					local from = if side == "Left" then HandPose.LEFT else HandPose.RIGHT
+					local arm = ArmPose.solve(from.shoulder, at, from.pole)
+					assert(arm.stretched < 1, `{id}: {side} arm {arm.stretched} at {i / 300}`)
+				end
+				if before then
+					assert((pose.right - before.right).Magnitude < 0.05, `{id}: jumps at {i / 300}`)
+					if pose.left and before.left then
+						local far = (pose.left - before.left).Magnitude
+						assert(far < 0.07, `{id}: the left hand jumps {far} at {i / 300}`)
+					end
+				end
+				before = pose
+			end
+			assert(before.left == nil)
+			local throw = HandPose.throw(0, kind.middle, false)
+			assert((throw.right - before.right).Magnitude < 0.01 and throw.loose.Item_Cap == false)
+			-- Lit only once the cap has gone over it.
+			local light = kind.light
+			assert(light.lit < 1 and light.range <= 60)
+			assert(Grenades.glow(kind, light.seconds) == 1 and Grenades.glow(kind, 0) == 0)
 		end
 	end,
 }

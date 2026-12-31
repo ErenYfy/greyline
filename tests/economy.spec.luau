@@ -3,6 +3,7 @@
 -- new item or price may shift things a bit, but not turn the game around.
 -- Traders and hideout specs check that nobody earns by trading in circles.
 local harness = require("./harness")
+local street = require("./street")
 local Daily = harness.shared("Progress/Daily")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
@@ -15,11 +16,7 @@ local function uid(): string
 	return `e{made}`
 end
 
-local seed = 7
-local function random(): number
-	seed = (seed * 1103515245 + 12345) % 2147483648
-	return seed / 2147483648
-end
+local random = street.dice(7)
 
 local function best(item: any): number
 	if item.id == "marks" then
@@ -100,13 +97,15 @@ return {
 			end
 		end
 	end,
-	["quests open the second level of every trader, the last one takes trading too"] = function()
+	["quests give enough trust for every level, but it takes trading too"] = function()
 		for _, trader in Traders.list do
 			local trust = 0
 			for _, quest in Quests.list do
 				trust += if quest.trader == trader.id then quest.reward.trust else 0
 			end
-			assert(Traders.level(trust) >= 2 and Traders.level(trust) < 4, `{trader.id}: {trust}`)
+			assert(trust >= Traders.TRUST[4], `{trader.id}: {trust}`)
+			assert(Traders.level(trader.id, 60, trust, 0) == 1, "without trading too")
+			assert(Traders.level(trader.id, 60, 0, 1e9) == 1, "trust can be bought")
 		end
 	end,
 	["everything quests ask for can be found or bought"] = function()

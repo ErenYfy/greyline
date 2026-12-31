@@ -14,7 +14,9 @@ local function set()
 	screen:draw({
 		width = size.X,
 		height = size.Y,
-		place = "travel",
+		place = if ReplicatedFirst:GetAttribute("Place") == "raid" then "hideout" else "raid",
+		travel = true,
+		passed = 0,
 		step = "Connecting",
 		share = 0,
 		tip = math.random(1, 100),

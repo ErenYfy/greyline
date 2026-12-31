@@ -12,6 +12,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Returning = require("./Returning")
 
 local Arriving = {}
 
@@ -24,7 +25,7 @@ local FLOOR = Vector3.new(0, -12, 0)
 type Step = { words: string, upTo: number, longest: number, done: () -> number }
 
 local function gear(): number
-	return if InventoryClient.person() then 1 else 0
+	return if InventoryClient.person() or Returning.asked() then 1 else 0
 end
 
 local function models(): () -> number

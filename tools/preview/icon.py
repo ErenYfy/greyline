@@ -1,9 +1,10 @@
 """Makes the inventory picture of an item: cut out, on nothing.
 
-    python icon.py <item.blend> <out.png> [side|front|back|three] [longest side in pixels]
+    python icon.py <item.blend> <out.png> [side|front|back|three|x,y,z] [longest side in pixels]
 
 Needs the bpy package. `side` is for guns and magazines (muzzle to the right),
-`front` for things that are worn, `back` for backpacks, `three` for the rest.
+`front` for things that are worn, `back` for backpacks, `three` for the rest;
+three numbers are any other place of the camera, seen from the item.
 """
 
 import math
@@ -30,7 +31,7 @@ bpy.context.view_layer.update()
 for ob in scene.collection.objects:
     corners += [ob.matrix_world @ v.co for v in ob.data.vertices]
 
-back = Vector(FROM[view]).normalized()
+back = Vector(FROM.get(view) or [float(v) for v in view.split(",")]).normalized()
 turn = back.to_track_quat("Z", "Y")
 right, up = turn @ Vector((1, 0, 0)), turn @ Vector((0, 1, 0))
 xs, ys, zs = ([c.dot(axis) for c in corners] for axis in (right, up, back))

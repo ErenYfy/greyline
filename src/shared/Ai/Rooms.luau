@@ -31,6 +31,8 @@ local BACK = { 11, 8, 14, 6 }
 local ASIDE = { 4, 7 }
 local OTHER_FLOOR = 7
 local TRIES = 9
+local EDGE = { 3, 6, 10, 15, 22 } -- studs beside someone hidden where they could show up
+local STEPS = 4 -- points of a way that are looked at
 local HIDING = 34 -- studs: how far someone gets while nobody looks
 
 -- The side of a wall somebody is on, as the way from the wall to them.
@@ -103,6 +105,59 @@ function Rooms.window(
 		end
 	end
 	return nil
+end
+
+-- What to aim at while someone is behind something: not the wall, but the edge
+-- nearest to them, where they would come into view.
+function Rooms.edge(w: World, from: Vector3, at: Vector3): Vector3
+	local eye = from + Cover.EYE
+	local chest = at + Cover.CHEST
+	local line = (at - from) * Vector3.new(1, 0, 1)
+	if line.Magnitude < 4 or w.clear(eye, chest) then
+		return chest
+	end
+	local side = line.Unit:Cross(Vector3.yAxis)
+	for _, aside in EDGE do
+		for _, way in { side, -side } do
+			if w.clear(eye, chest + way * aside) then
+				return chest + way * aside
+			end
+		end
+	end
+	return chest
+end
+
+-- The way round to someone's side that shows least of itself to them: `goal` is
+-- `wide` studs beside them. The places to go through, in order.
+function Rooms.round(w: World, from: Vector3, at: Vector3, wide: number): { Vector3 }?
+	local away = (from - at) * Vector3.new(1, 0, 1)
+	away = if away.Magnitude > 1 then away.Unit else Vector3.xAxis
+	local first = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
+	local eye = at + Cover.EYE
+	local best: { Vector3 }?, least = nil, math.huge
+	for _, side in { first, -first } do
+		local goal = w.ground(at + (side + away * 0.25).Unit * wide)
+		if goal == nil then
+			continue
+		end
+		local out = w.ground(from + side * wide)
+		for _, way in if out then { { goal }, { out, goal } } else { { goal } } do
+			local shown, before = 0, from
+			for _, stop in way do
+				for i = 1, STEPS do
+					local on = before:Lerp(stop, i / STEPS) + Cover.CHEST
+					shown += if w.clear(eye, on) then flat(before, stop) / STEPS else 0
+				end
+				before = stop
+			end
+			-- A longer way has to be worth it.
+			shown += if #way > 1 then 8 else 0
+			if shown < least then
+				best, least = way, shown
+			end
+		end
+	end
+	return best
 end
 
 -- A corner that watches this door or staircase without standing in line with it.

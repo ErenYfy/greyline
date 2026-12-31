@@ -26,6 +26,7 @@ AreaSounds.SINGLES = {
 		{ name = "ambience/creak_wood" },
 		{ name = "ambience/chain" },
 		{ name = "ambience/crow", when = "day" },
+		{ name = "ambience/wings", when = "day" },
 	},
 	docks = {
 		{ name = "ambience/gull", when = "day" },
@@ -38,19 +39,23 @@ AreaSounds.SINGLES = {
 		{ name = "ambience/clank" },
 		{ name = "ambience/chain" },
 		{ name = "ambience/drip" },
+		{ name = "ambience/rat", when = "night" },
 	},
 	rails = {
 		{ name = "ambience/creak_metal" },
 		{ name = "ambience/clank" },
+		{ name = "ambience/wire" },
 		{ name = "ambience/crow", when = "day" },
 	},
 	town = {
 		{ name = "ambience/shutter" },
 		{ name = "ambience/dog", when = "night" },
 		{ name = "ambience/crow", when = "day" },
+		{ name = "ambience/wings", when = "day" },
 	},
 	radio = {
 		{ name = "ambience/static" },
+		{ name = "ambience/wire" },
 		{ name = "ambience/creak_metal" },
 	},
 } :: { [Area]: { Single } }
@@ -60,7 +65,12 @@ local OUTSIDE, INSIDE = 0.55, 0.3 -- volume of the loop, inside a building only 
 local HALL = 0.6 -- the factory's sound is the one of its halls
 local NEAR, FAR = 45, 130 -- studs to a single sound
 local WET = 0.4 -- so much rain keeps animals quiet
-local ANIMAL = { ["ambience/crow"] = true, ["ambience/gull"] = true, ["ambience/dog"] = true }
+local ANIMAL = {
+	["ambience/crow"] = true,
+	["ambience/gull"] = true,
+	["ambience/dog"] = true,
+	["ambience/wings"] = true,
+}
 
 -- How much of each area is heard at a place, 0 to 1. Areas not in it are silent.
 function AreaSounds.at(x: number, z: number): { [Area]: number }
@@ -94,13 +104,15 @@ function AreaSounds.main(x: number, z: number): Area?
 	return best
 end
 
--- One of the area's single sounds that fits the hour and the weather. `roll` is 0 to 1.
-function AreaSounds.single(area: Area, clock: number, rain: number, roll: number): string?
+-- One of the area's single sounds that fits the hour and the weather. `roll` is
+-- 0 to 1. `watched` is where the dogs only bark at people (shared/Dogs).
+function AreaSounds.single(area: Area, clock: number, rain: number, roll: number, watched: boolean?): string?
 	local light = clock > 6 and clock < 20
 	local fits: { string } = {}
 	for _, single in AreaSounds.SINGLES[area] do
 		local hour = single.when == nil or (single.when == "day") == light
-		if hour and not (rain > WET and ANIMAL[single.name]) then
+		local lies = watched and single.name == "ambience/dog"
+		if hour and not lies and not (rain > WET and ANIMAL[single.name]) then
 			table.insert(fits, single.name)
 		end
 	end

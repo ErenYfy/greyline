@@ -28,7 +28,14 @@ export type Offer = {
 export type Shelf = { Offer }
 
 -- What the seller's save keeps.
-export type Mine = { id: string, shelf: string, price: number, till: number, item: Item }
+export type Mine = {
+	id: string,
+	shelf: string,
+	price: number,
+	till: number,
+	item: Item,
+	fee: number?, -- what putting it up cost; offers from before this was kept don't say
+}
 
 -- A purchase whose end the buyer's save doesn't know yet. The Marks are paid.
 export type Deal = { id: string, shelf: string, offer: string, price: number }
@@ -37,19 +44,38 @@ export type Deal = { id: string, shelf: string, offer: string, price: number }
 export type End = { shelf: string, offer: string, bought: boolean }
 
 -- What the page shows of an offer.
-export type Row = { id: string, seller: number, name: string, price: number, item: Item }
+export type Row = { id: string, seller: number, name: string, price: number, item: Item, till: number }
+
+-- In which order: by price, by the price against what it costs new, or by the time left.
+export type Sort = "price" | "worth" | "till"
+export type How = {
+	sort: Sort?, -- price
+	down: boolean?, -- the most first
+	most: number?, -- nothing dearer than this
+}
+
+-- One page of a shelf. `kinds` says how many offers there are of every kind of
+-- thing on the shelf, whatever is shown of it.
+export type Found = {
+	rows: { Row },
+	page: number,
+	pages: number,
+	count: number, -- on all pages
+	kinds: { [string]: number },
+}
 
 local Market = {}
 
 Market.LEVEL = 10 -- player level that opens the market
 Market.LASTS = 48 * 3600
-Market.ROWS = 9 -- on one page
+Market.ROWS = 12 -- on one page
 Market.MOST = 10_000_000 -- Marks for one offer
 local SHELF_ROOM = 1500 -- offers; keeps a shelf well under the store's limit
 local SOLD_ROOM = 5000 -- with the sold ones, which are small
 local SOLD_LASTS = 60 * 86400 -- seconds a seller has to come and get the money
 
-local PLACES = { { level = 40, places = 8 }, { level = 20, places = 5 }, { level = 0, places = 3 } }
+-- How many offers a player can have up, from which level on.
+Market.PLACES = { { level = 40, places = 8 }, { level = 20, places = 5 }, { level = 0, places = 3 } }
 
 Market.SHELVES = {
 	{ id = "gun", name = "Guns" },
@@ -64,7 +90,7 @@ Market.SHELVES = {
 }
 
 function Market.places(level: number): number
-	for _, step in PLACES do
+	for _, step in Market.PLACES do
 		if level >= step.level then
 			return step.places
 		end
@@ -251,40 +277,71 @@ function Market.finish(shelf: Shelf, id: string, bought: boolean)
 	end
 end
 
--- One page of what is for sale, cheapest first for each kind of thing. `only`
--- is an item id. Returns the rows, the page they are from and how many there are.
-function Market.page(shelf: Shelf, only: string?, page: number, now: number): ({ Row }, number, number)
+function Market.isSort(sort: unknown): boolean
+	return sort == "price" or sort == "worth" or sort == "till"
+end
+
+-- An offer that can be bought now.
+local function isOpen(offer: Offer, now: number): boolean
+	return offer.item ~= nil and Items.get(offer.item.id) ~= nil and offer.buyer == nil and now < offer.till
+end
+
+function Market.count(shelf: Shelf, now: number): number
+	local count = 0
+	for _, offer in shelf do
+		count += if isOpen(offer, now) then 1 else 0
+	end
+	return count
+end
+
+-- One page of what is for sale. `only` is an item id.
+function Market.page(shelf: Shelf, only: string?, page: number, now: number, how: How?): Found
+	local order: How = how or {}
+	local most = order.most or math.huge
 	local rows: { Row } = {}
+	local kinds: { [string]: number } = {}
 	for _, offer in shelf do
 		local item = offer.item
-		if
-			item
-			and Items.get(item.id)
-			and offer.buyer == nil
-			and now < offer.till
-			and (only == nil or item.id == only)
-		then
-			table.insert(
-				rows,
-				{ id = offer.id, seller = offer.seller, name = offer.name, price = offer.price, item = item }
-			)
+		if item and isOpen(offer, now) then
+			kinds[item.id] = (kinds[item.id] or 0) + 1
+			if (only == nil or item.id == only) and offer.price <= most then
+				table.insert(rows, {
+					id = offer.id,
+					seller = offer.seller,
+					name = offer.name,
+					price = offer.price,
+					item = item,
+					till = offer.till,
+				})
+			end
 		end
 	end
-	local function each(row: Row): number
-		return row.price / Inventory.count(row.item)
+	local by: { [string]: number } = {}
+	for _, row in rows do
+		by[row.id] = if order.sort == "worth"
+			then row.price / Market.value(row.item)
+			elseif order.sort == "till" then row.till
+			else row.price
 	end
 	table.sort(rows, function(a: Row, b: Row)
-		if a.item.id ~= b.item.id then
-			return a.item.id < b.item.id
-		elseif each(a) ~= each(b) then
-			return each(a) < each(b)
+		local one, two = by[a.id], by[b.id]
+		if one ~= two then
+			return if order.down then one > two else one < two
+		elseif a.price ~= b.price then
+			return a.price < b.price
 		end
 		return a.id < b.id
 	end)
 	local pages = math.max(1, math.ceil(#rows / Market.ROWS))
 	page = math.clamp(page, 1, pages)
 	local from = (page - 1) * Market.ROWS
-	return table.move(rows, from + 1, math.min(#rows, from + Market.ROWS), 1, {}), page, pages
+	return {
+		rows = table.move(rows, from + 1, math.min(#rows, from + Market.ROWS), 1, {}),
+		page = page,
+		pages = pages,
+		count = #rows,
+		kinds = kinds,
+	}
 end
 
 -- A price that is nice to read, a bit up or down from this one.

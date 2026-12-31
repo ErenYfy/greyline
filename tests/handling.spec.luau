@@ -4,6 +4,7 @@ local harness = require("./harness")
 local Vector3 = harness.Vector3
 local Rest = harness.shared("Guns/Rest")
 local Check = harness.shared("Guns/Check")
+local Size = harness.shared("Guns/Size")
 local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Hearing = harness.shared("Hearing")
@@ -80,7 +81,7 @@ return {
 	["for the look the gun comes up and the hand goes to the magazine"] = function()
 		local ArmPose, Holds = harness.shared("View/ArmPose"), harness.shared("View/Holds")
 		for _, def in Items.list do
-			local gun = def.gun and Guns.get(def.gun)
+			local gun = def.gun and (Size.own(Guns.get(def.gun)))
 			if gun then
 				local function pose(check: number): any
 					return GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0, check = check })
@@ -93,8 +94,8 @@ return {
 				-- Some show their rounds by themselves, and the hand stays off them.
 				local free = gun.reload == "topMagazine" or not gun.reloadTime.loaded
 				assert(free or near < 0.45, `{gun.id}: the hand is {near} from the magazine`)
-				local hold = Holds[gun.hold]
-				local arm = ArmPose.solve(hold.left.shoulder, during.support, hold.left.pole)
+				local arm =
+					ArmPose.solve(during.left.shoulder, during.support, during.left.pole, during.left.back)
 				assert(arm.stretched < 0.1, `{gun.id}: arm {arm.stretched} too short`)
 			end
 		end

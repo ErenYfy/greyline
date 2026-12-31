@@ -12,6 +12,7 @@ export type Pose = {
 	left: Vector3?,
 	item: CFrame?, -- which way the item in the right hand is turned
 	bag: boolean, -- the item stands on the left hand instead
+	elbows: { left: number, right: number }?, -- how far they are lifted out to the sides, in radians
 }
 
 local ActPose = {}
@@ -200,14 +201,19 @@ function ActPose.yield(now: number): Pose
 end
 
 ActPose.SIGNAL = 1.8 -- seconds
+ActPose.POINT = 1.1 -- the same for a hand that only points
 
 -- The free hand waves the others on, or holds the radio on the shoulder.
-function ActPose.signal(what: "wave" | "radio", now: number): Pose?
-	if now >= ActPose.SIGNAL then
+function ActPose.signal(what: "wave" | "radio" | "point", now: number): Pose?
+	if now >= (if what == "point" then ActPose.POINT else ActPose.SIGNAL) then
 		return nil
 	end
 	local left = Vector3.new(-0.75, 0.05, -0.75)
-	if what == "wave" then
+	if what == "point" then
+		-- At them, but high and beside the gun, or nobody could tell it from aiming.
+		local jab = math.sin(math.clamp(now / 0.5, 0, 1) * math.pi) * 0.15
+		left = Vector3.new(-1.45, 0.85 + jab, -1.25 - jab)
+	elseif what == "wave" then
 		-- From behind the head to far ahead, twice.
 		local swing = 0.5 - 0.5 * math.cos(now / ActPose.SIGNAL * 4 * math.pi)
 		left = Vector3.new(-1.35, 1.35, 0.1):Lerp(Vector3.new(-0.9, 0.75, -1.5), swing)
