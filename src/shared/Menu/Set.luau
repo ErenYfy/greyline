@@ -6,6 +6,11 @@ local Sketch = require("../Map/Sketch")
 
 local Set = {}
 
+-- Where it stands in the lobby: over and behind the eye that looks down on the hideout
+-- (Hideout/View), out of its sight. Lamps far from the camera go out and take two
+-- seconds to come back, so the two places have to be near each other.
+Set.PLACE = CFrame.new(16, 272, 232)
+
 local WEST, EAST, HIGH = -13, 10, 11.4
 local NEAR, FAR = 26, -84 -- behind the camera, and where the daylight is
 

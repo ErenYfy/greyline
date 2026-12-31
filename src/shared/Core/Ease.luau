@@ -17,6 +17,7 @@ function Ease.outCubic(t: number): number
 	return 1 - t * t * t
 end
 
+-- Used by hits with a blade (View/Contact), which comes with the draft PR on fights.
 function Ease.inQuad(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t

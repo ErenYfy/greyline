@@ -339,6 +339,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		MenuPlace = {
 			frame = nothing,
 			hide = nothing,
+			rest = nothing,
 			squad = nothing,
 			lit = no,
 			veil = function()

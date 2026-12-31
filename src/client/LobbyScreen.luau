@@ -358,7 +358,7 @@ function LobbyScreen.start()
 			HideoutPlace.hide() -- before the page or the menu sets its own camera
 		end
 		if page == "hideout" then
-			MenuPlace.hide() -- the same the other way round
+			MenuPlace.rest() -- the same the other way round
 			GunsmithScreen.hide()
 		elseif MenuPlace.lit() then
 			GunsmithScreen.early()
