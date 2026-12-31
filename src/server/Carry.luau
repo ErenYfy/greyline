@@ -19,6 +19,7 @@ local Models = require(ReplicatedStorage.Shared.Models)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
+local Rewind = require("./Rewind")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
@@ -46,7 +47,7 @@ type Fallen = { mount: Part, gun: string, item: Items.Item, look: string }
 local Carry = {}
 
 local BEFORE = 1 -- studs a body has to be before the barrel to be shot from its end
-local COARSE = 10 -- degrees they look up or down before the pose follows
+local COARSE = 6 -- degrees they look up or down before the pose follows
 local CHECK_EVERY = 0.25 -- seconds between looks whether a dead one's gun was taken
 
 local soldiers: { [Model]: Soldier } = {}
@@ -243,6 +244,7 @@ function Carry.add(character: Model)
 		held = nil,
 	}
 	soldiers[character] = s
+	Rewind.add(character)
 	character:GetAttributeChangedSignal("Holding"):Connect(function()
 		take(s)
 	end)
@@ -260,6 +262,7 @@ function Carry.add(character: Model)
 	s.humanoid.Died:Once(function()
 		letGo(s)
 		soldiers[character] = nil
+		Rewind.forget(character)
 	end)
 	take(s)
 	pose(s)

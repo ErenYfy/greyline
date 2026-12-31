@@ -705,6 +705,9 @@ function Server.new(together: Shared?): any
 	function world.join(id: number, at: any?, ticket: any?): any
 		local player: any =
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
+		player.GetNetworkPing = function()
+			return player.ping or 0
+		end
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
 		end

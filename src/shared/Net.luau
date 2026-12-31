@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
+	"GunFire" -- client: muzzle, direction, who it was aimed at and where the screen drew them · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
@@ -29,7 +29,7 @@ export type Name =
 	| "GrenadeBang" -- server: number, item id, position
 	| "Tripwire" -- client: item id to hang on a wire, a wire to take down, nil to stop · server to owner: item in the hands and seconds, nil when over, and what is wrong
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
-	| "MeleeStrike" -- client: direction, when the swing lands
+	| "MeleeStrike" -- client: direction, who it was meant for and where the screen drew them, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
