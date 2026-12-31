@@ -338,6 +338,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: 
 	local idle = character:GetAttribute("Idle")
 	Reflex.step(a.reflex, {
 		speed = a.motion.velocity.Magnitude,
+		phase = a.motion.phase,
 		prone = a.motion.prone > 0,
 		low = handsBusy or character:GetAttribute("Low") ~= nil,
 		busy = acting or handsBusy or character:GetAttribute("Reloading") ~= nil,

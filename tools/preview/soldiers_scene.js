@@ -82,6 +82,12 @@ async function soldier(film) {
   const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffd890 }));
   scene.add(flash);
   const pivot = film.gun ? new THREE.Matrix4().makeTranslation(...film.pivot).invert() : null;
+  const props = (film.props || []).map((p) => {
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(...p.size), new THREE.MeshStandardMaterial({ color: p.colour || 0x8d8578, roughness: 0.95 }));
+    ob.castShadow = ob.receiveShadow = true;
+    scene.add(ob);
+    return [ob, p.at];
+  });
   return (i) => {
     const f = film.frames[Math.min(i, film.frames.length - 1)];
     for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
@@ -104,6 +110,13 @@ async function soldier(film) {
     const middle = new THREE.Vector3(0, -0.55 - f.height * 0.6, 0);
     camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(17).add(middle);
     camera.lookAt(middle);
+    for (const [ob, at] of props) ob.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
+    if (film.fixed) {
+      // A camera that stands still while they go by.
+      const [at, to] = film.fixed;
+      camera.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
+      camera.lookAt(to[0] - f.ground[0], to[1] - 3, to[2] - f.ground[1]);
+    }
     return [scene, f.name];
   };
 }

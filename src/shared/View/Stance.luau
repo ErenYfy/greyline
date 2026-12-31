@@ -24,6 +24,9 @@ export type Stance = {
 	sink: number, -- softer knees
 	heavy: number, -- how far the weight goes from leg to leg
 	ready: number, -- the muzzle of a carried gun further up
+	swing: number, -- how far a free hand swings on a calm walk, in studs
+	roll: number, -- how far the shoulders go from side to side then
+	give: number, -- how far the arm with the gun swings
 	restless: number, -- how much of the time the hands find something to do
 }
 
@@ -72,7 +75,18 @@ local FEEL: Carry = {
 	left = Vector3.new(-1.05, -0.45, -1.7),
 }
 
-local PLAIN: Stance = { slouch = 0.03, square = 0, wide = 0, sink = 0, heavy = 1, ready = 0, restless = 0.6 }
+local PLAIN: Stance = {
+	slouch = 0.03,
+	square = 0,
+	wide = 0,
+	sink = 0,
+	heavy = 1,
+	ready = 0,
+	restless = 0.6,
+	swing = 0.4,
+	roll = 0.6,
+	give = 0.03,
+}
 
 -- By name, as Ai/Kinds gives them out. Everybody else is plain.
 local all: { [string]: Stance } = {
@@ -85,6 +99,9 @@ local all: { [string]: Stance } = {
 		heavy = 1.4,
 		ready = -0.08,
 		restless = 0.65,
+		swing = 0.5,
+		roll = 1.2,
+		give = 0.16,
 	},
 	worker = {
 		carry = SHOULDER,
@@ -95,6 +112,9 @@ local all: { [string]: Stance } = {
 		heavy = 1.5,
 		ready = -0.08,
 		restless = 0.5,
+		swing = 0.62,
+		roll = 1.4,
+		give = 0.05,
 	},
 	drilled = {
 		carry = PORT,
@@ -105,6 +125,9 @@ local all: { [string]: Stance } = {
 		heavy = 0.4,
 		ready = 0.16,
 		restless = 0.2,
+		swing = 0,
+		roll = 0.3,
+		give = 0.02,
 	},
 	bent = {
 		carry = FEEL,
@@ -115,8 +138,22 @@ local all: { [string]: Stance } = {
 		heavy = 0.2,
 		ready = 0,
 		restless = 0,
+		swing = 0.12,
+		roll = 0.2,
+		give = 0.02,
 	},
-	guard = { slouch = 0.02, square = 0.6, wide = 0.15, sink = 0.05, heavy = 0.6, ready = 0, restless = 0.3 },
+	guard = {
+		slouch = 0.02,
+		square = 0.6,
+		wide = 0.15,
+		sink = 0.05,
+		heavy = 0.6,
+		ready = 0,
+		restless = 0.3,
+		swing = 0,
+		roll = 0.7,
+		give = 0.03,
+	},
 	boss = {
 		carry = HIP,
 		slouch = -0.02,
@@ -126,6 +163,9 @@ local all: { [string]: Stance } = {
 		heavy = 0.7,
 		ready = 0,
 		restless = 0.15,
+		swing = 0.14,
+		roll = 1,
+		give = 0.04,
 	},
 }
 
