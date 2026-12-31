@@ -426,6 +426,11 @@ local function strike(
 	direction: Vector3?,
 	at: Vector3? -- where on it
 )
+	-- Whoever hurts others sees them.
+	local attacker = if shot.by then patients[shot.by] else nil
+	if attacker then
+		attacker.sheltered = false
+	end
 	if patient.held or patient.sheltered then
 		return
 	end
