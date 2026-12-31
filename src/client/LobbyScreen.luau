@@ -311,7 +311,7 @@ function LobbyScreen.start()
 			leave()
 		end
 		-- The inventory lies over the same soldier.
-		local soldier = InventoryScreen.soldier()
+		local soldier, gear = InventoryScreen.soldier(), InventoryScreen.isOpen()
 		local quests = page == "quests"
 		local keeper: string? = if page == "traders"
 			then TraderScreen.keeper()
@@ -335,14 +335,14 @@ function LobbyScreen.start()
 		elseif page == nil then
 			local stage = if view
 					and step
-					and not soldier
+					and not gear
 				then Going.stage(view, know)
 				else { shot = soldier or Set.MENU, soldier = 0, drifter = nil }
 			MenuPlace.frame(dt, stage.shot, stage.soldier == nil, stage.soldier, stage.drifter)
 		end
 		sheet = if shown
 			then shown
-			elseif soldier then {}
+			elseif gear then {}
 			elseif Returning.asked() then Returning.solve(size.X, size.Y)
 			else LobbyLayout.solve(view, know)
 		if fresh then
@@ -359,11 +359,11 @@ function LobbyScreen.start()
 		local at = Pointer.onPage()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)
-		local elsewhere = page ~= nil or soldier ~= nil or (step ~= nil and step ~= "ready")
+		local elsewhere = page ~= nil or gear or (step ~= nil and step ~= "ready")
 		asks = if view
 				and elsewhere
 				and not leaving
-			then LobbyLayout.invite(view, whole.X, whole.Y, step ~= nil and page == nil and soldier == nil)
+			then LobbyLayout.invite(view, whole.X, whole.Y, step ~= nil and page == nil and not gear)
 			else {}
 		local on = Pointer.at()
 		local _, lit = Sheet.at(asks, on.X, on.Y)

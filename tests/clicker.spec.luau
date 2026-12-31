@@ -416,4 +416,22 @@ return {
 		many, workshop = rooms()
 		assert(many == 0 and workshop == nil, "they stand in the hideout")
 	end,
+
+	["nothing of the main menu shines through the character's pages"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c.m.workspace:SetAttribute("Chart", "station_street")
+		press(c, "go", "stash")
+		for _, tab in { "Health", "Map", "Gear" } do
+			press(c, "tab", tab)
+			c:wait(0.3)
+			for _, shown in c:front() do
+				if shown.gui ~= "Inventory" then
+					for _, e in shown.sheet do
+						assert(e.text ~= "ENTER THE RAID" and e.text ~= "GREYLINE", tab)
+					end
+				end
+			end
+		end
+	end,
 }
