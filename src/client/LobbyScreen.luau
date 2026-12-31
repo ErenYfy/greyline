@@ -232,6 +232,13 @@ function LobbyScreen.start()
 	SetsScreen.pages(go)
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
+	-- Over the soldier's place, under everything that is written, until it is lit.
+	local veil = Instance.new("Frame")
+	veil.BackgroundColor3 = Color3.new(0, 0, 0)
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.ZIndex = 0
+	veil.Parent = gui
 	local paper = Instance.new("Frame")
 	paper.BackgroundTransparency = 1
 	paper.Parent = gui
@@ -331,6 +338,9 @@ function LobbyScreen.start()
 				InventoryScreen.open(nil, "Health")
 			end
 		end
+		if view then
+			Fetch.start()
+		end
 		if page ~= "hideout" then
 			HideoutPlace.hide() -- before the page or the menu sets its own camera
 		end
@@ -339,7 +349,6 @@ function LobbyScreen.start()
 			GunsmithScreen.hide()
 		elseif MenuPlace.lit() then
 			GunsmithScreen.early()
-			Fetch.start()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if page and shown == nil then
@@ -359,6 +368,7 @@ function LobbyScreen.start()
 			beside, alone = stands()
 		end
 		local know = asked(size.X, size.Y)
+		local placed = page == nil or page == "create" or keeper ~= nil or beside ~= nil
 		if page == "create" then
 			MenuPlace.frame(dt, Set.FACE, false, nil, nil, CreateScreen.turned())
 		elseif keeper then
@@ -375,6 +385,8 @@ function LobbyScreen.start()
 				else { shot = soldier or Set.MENU, soldier = 0, drifter = nil }
 			MenuPlace.frame(dt, stage.shot, stage.soldier == nil, stage.soldier, stage.drifter)
 		end
+		local cover = if placed then MenuPlace.veil(alone) else 0
+		veil.BackgroundTransparency, veil.Visible = 1 - cover, cover > 0
 		sheet = if shown
 			then shown
 			elseif gear then {}

@@ -335,7 +335,17 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return 0, 0
 			end,
 		},
-		MenuPlace = { frame = nothing, hide = nothing, lit = no, cut = nothing, stall = nothing, ready = no },
+		MenuPlace = {
+			frame = nothing,
+			hide = nothing,
+			lit = no,
+			veil = function()
+				return 0
+			end,
+			cut = nothing,
+			stall = nothing,
+			ready = no,
+		},
 		HideoutPlace = {
 			frame = nothing,
 			hide = nothing,

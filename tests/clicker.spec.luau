@@ -132,6 +132,31 @@ return {
 		end
 	end,
 
+	["it stays dark behind a page until the lamps shine, also after the hideout"] = function()
+		local c = lobby(1920, 1080)
+		local place = c.m.client("MenuPlace")
+		local veil, dark = place.veil, nil
+		place.veil = function(...)
+			dark = veil(...)
+			return dark
+		end
+		press(c, "back")
+		c:wait(4)
+		assert(dark == 0)
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "go", "raid")
+		c:wait(0.5)
+		assert(dark == 1, "somebody black stands there")
+		c:wait(3)
+		assert(dark == 0)
+		press(c, "go", "traders")
+		c:wait(0.2)
+		press(c, "trader", "quartermaster")
+		c:wait(4)
+		assert(dark == 0, "the trader never comes")
+	end,
+
 	["a drifter is only seen once all of them is there"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
