@@ -117,6 +117,9 @@ local function words(model: Model): string
 		local def = Items.get(key)
 		return `[F]  Unlock with {if def then def.name else "the key"}`
 	end
+	if model:GetAttribute("Mains") then
+		return "[lock]  Electric lock, no power"
+	end
 	return if model:GetAttribute("Key") then "[lock]  Locked, needs a key" else "[lock]  Locked"
 end
 

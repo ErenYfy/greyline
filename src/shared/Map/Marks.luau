@@ -56,6 +56,11 @@ way(TOWN, "freight_gate", -79, 0, -43.5, Vector3.new(9, 14, 11)) -- the iron gat
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
 
+-- The town's main switch, on the wall of the relay room under the signal box, and
+-- the electric lock of the wages room upstairs in the post office (server/Mains).
+mark("MainsSwitch", TOWN, Vector3.new(-54, 4.7, -54.6), {})
+mark("MainsDoor", TOWN, Vector3.new(-8.9, 9.2, 113.4), {})
+
 -- Railway station
 drifters(TOWN, "Railway station", 0.5, 16.5, 0.6, -30.5)
 drifters(TOWN, "Railway station", 0.5, 30.5, 0.6, -54.5)

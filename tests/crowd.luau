@@ -67,6 +67,7 @@ local REMOTES = {
 	"RaidLeave",
 	"QuestPlace",
 	"DoorUse",
+	"MainsThrow",
 	"WearSwing",
 	"QuickKeys",
 	"Wanted",
@@ -215,6 +216,9 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		local at = CFrame.Angles(0, i * math.pi / 4, 0):PointToWorldSpace(Vector3.new(0, 3, 100))
 		local key = if i % 2 == 0 then "key_freight_gate" else nil
 		field.marker(world, "DoorPoint", at, { Prop = "steel_door", Key = key })
+		if i == 1 then
+			field.marker(world, "MainsDoor", at, {})
+		end
 	end
 	local boss = ({ "foreman", "dispatcher", "brandt", "ferryman" })[seed % 4 + 1]
 	field.marker(world, "EnemySpawn", Vector3.new(0, 0, 0), { Zone = "z1", Danger = 1, Kind = "lookout" })
@@ -717,6 +721,15 @@ local function act(self: any, player: any)
 	end
 	if not stay and #(player.way or {}) == 0 then
 		player.way = world.path(here, goal(self, player)) or {}
+	end
+	-- The main switch of the town stands wherever they get close to first.
+	local switch = world.tagged("MainsSwitch")[1]
+	if switch and not switch:GetAttribute("On") and self.random() < 0.01 then
+		switch.Position = here
+		world.ask(player, "MainsThrow")
+		if switch:GetAttribute("On") then
+			crowd.note(self, "power thrown")
+		end
 	end
 	local doors = world.workspace:FindFirstChild("Doors")
 	for _, door in if doors then doors:GetChildren() else {} do
