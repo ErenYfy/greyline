@@ -273,7 +273,6 @@ local kinds: { [string]: Kind } = {
 		name = "drifter",
 		side = "halvard",
 		folk = "drifter",
-		stance = "loose",
 		skills = { "rookie", "regular", "veteran" },
 		loots = true,
 		eyes = { range = 360, angle = 120, close = 7, ears = 1 },
@@ -284,6 +283,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		stance = "loose",
 		builds = { "rough", "rough", "kept" },
 		ammo = 0,
 		uniforms = {
