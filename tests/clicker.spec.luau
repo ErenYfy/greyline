@@ -392,6 +392,12 @@ return {
 			return gui.Inventory.Enabled or gui.Settings.Enabled or m.client("Input").inMenu()
 		end
 		for _, outcome in { "missing", "extracted" } do
+			for _ = 1, 200 do -- keys do nothing until the raid is seen
+				if not m.client("Input").shut() then
+					break
+				end
+				wait(m, 0.1)
+			end
 			m.key("P")
 			wait(m, 0.1)
 			assert(open(), "settings open in a raid")

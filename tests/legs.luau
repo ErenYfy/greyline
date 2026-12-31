@@ -155,6 +155,9 @@ function Legs.new(boxes: { Box }, attributes: { [string]: any }?): any
 			held = function(action)
 				return held[action] == true
 			end,
+			shut = function()
+				return legs.shut == true -- the raid isn't seen yet
+			end,
 			inMenu = function()
 				return false
 			end,

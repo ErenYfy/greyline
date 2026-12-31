@@ -163,27 +163,6 @@ function CreateLayout.solve(screen: Screen): Sheet.Sheet
 	pick(sheet, y + down * 2, s, "Hair", "hair", Looks.hairs, look.hair)
 	pick(sheet, y + down * 3, s, "Beard", "beard", Looks.beards, look.beard)
 	colours(sheet, y + down * 4, s, "Hair color", "tone", Looks.tones, look.tone, bare)
-	-- There are no voices yet; the row says so instead of being missing later.
-	y += down * 5
-	label(sheet, y, s, "Voice", true)
-	table.insert(
-		sheet,
-		{
-			x = field.x,
-			y = y,
-			w = field.w,
-			h = ROW * s,
-			fill = Look.panel,
-			fade = 0.5,
-			line = Look.line,
-		} :: Sheet.Element
-	)
-	Look.words(sheet, field.x, y + 14 * s, field.w, s, "Comes later", {
-		size = 23,
-		colour = Look.dim,
-		align = "middle",
-	})
-
 	local foot, h = screen.height - 56 * s, 84 * s
 	local small = 190 * s
 	Look.button(sheet, x, foot - h, small, h, s, {

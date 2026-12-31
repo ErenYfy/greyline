@@ -250,18 +250,15 @@ function Handbook.sold(id: string, progress: Quests.Progress?): { Line }
 				local quest = Quests.get((offer.quests :: { string })[1])
 				text = if quest then `{trader.name}, after {quest.name}` else text
 			end
-			table.insert(
-				lines,
-				{
-					level = offer.level,
-					line = {
-						face = `trader_{trader.id}`,
-						text = text,
-						more = more,
-						shop = `{trader.id}/{offer.id}`,
-					},
-				}
-			)
+			table.insert(lines, {
+				level = offer.level,
+				line = {
+					face = `trader_{trader.id}`,
+					text = text,
+					more = more,
+					shop = `{trader.id}/{offer.id}`,
+				},
+			})
 		end
 	end
 	table.sort(lines, function(a: Sold, b: Sold): boolean
