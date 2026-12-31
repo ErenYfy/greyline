@@ -32,8 +32,9 @@ export type Puff = {
 export type Lamp = { colour: Shade, bright: number, range: number, seconds: number }
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
 
-local WARM: Shade = { 255, 206, 142 }
-local DEEP: Shade = { 255, 146, 66 }
+-- Not brighter and not paler: on a screen it all turns white, and the jets cross to a star.
+local FLAME: Shade = { 255, 190, 116 }
+local EMBER: Shade = { 255, 118, 46 }
 local GAS: Shade = { 176, 172, 164 }
 
 local recipes: { [string]: Recipe } = {}
@@ -51,9 +52,22 @@ recipes.flash = {
 			spread = 4,
 			size = { { 0, 0.75 }, { 1, 1 } },
 			clear = { { 0, 0.05 }, { 0.6, 0.3 }, { 1, 1 } },
-			colour = { WARM, DEEP },
+			colour = { FLAME, EMBER },
 			light = 1,
-			bright = 2.4,
+			bright = 1,
+			stays = true,
+			vital = true,
+		},
+		{ -- the air around it, so it has no hard edge
+			picture = "glow",
+			count = 1,
+			life = { 0.04, 0.055 },
+			speed = { 1, 1.5 },
+			spread = 4,
+			size = { { 0, 1.7 }, { 1, 2.3 } },
+			clear = { { 0, 0.68 }, { 1, 1 } },
+			colour = { EMBER, EMBER },
+			light = 1,
 			stays = true,
 			vital = true,
 		},
@@ -65,9 +79,9 @@ recipes.flash = {
 			spread = 9,
 			size = { { 0, 0.7 }, { 1, 1 } },
 			clear = { { 0, 0.1 }, { 1, 1 } },
-			colour = { WARM, DEEP },
+			colour = { FLAME, EMBER },
 			light = 1,
-			bright = 2,
+			bright = 0.6,
 			along = "flight",
 			stays = true,
 			vital = true,
@@ -87,9 +101,9 @@ recipes.jet = {
 			spread = 7,
 			size = { { 0, 0.8 }, { 1, 1.1 } },
 			clear = { { 0, 0.15 }, { 1, 1 } },
-			colour = { WARM, DEEP },
+			colour = { FLAME, EMBER },
 			light = 1,
-			bright = 1.8,
+			bright = 0.7,
 			along = "flight",
 			stays = true,
 			vital = true,

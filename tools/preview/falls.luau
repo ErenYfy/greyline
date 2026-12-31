@@ -26,6 +26,18 @@ local function list(v: any): { number }
 	return { v.X, v.Y, v.Z }
 end
 
+-- The limits that change on the way down, twenty times a second.
+local function opening(plan: any): any
+	local all = {}
+	for age = 0, Collapse.OPEN + 0.05, 0.05 do
+		table.insert(
+			all,
+			{ Hip = Collapse.limits(plan, "Hip", age), Knee = Collapse.limits(plan, "Knee", age) }
+		)
+	end
+	return all
+end
+
 local falls = {}
 for i = 3, #process.args do
 	local words = string.split(process.args[i], "/")
@@ -60,6 +72,7 @@ for i = 3, #process.args do
 		starts = starts,
 		joints = joints,
 		stiff = plan.stiff,
+		limits = opening(plan),
 		gun = if frame then { frame:GetComponents() } else nil,
 		struck = words[1],
 		push = if FROM[words[2]] then list(FROM[words[2]] * tonumber(words[3])) else { 0, 0, 0 },
@@ -78,6 +91,7 @@ fs.writeFile(
 		limits = Collapse.LIMITS,
 		stiff = Collapse.STIFF,
 		rests = Collapse.RESTS,
+		pull = Collapse.PULL,
 		heavy = Collapse.HEAVY,
 	})
 )
