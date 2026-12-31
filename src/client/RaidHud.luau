@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Ending = require("./Ending")
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
@@ -29,10 +30,12 @@ local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
+local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Sky = require(ReplicatedStorage.Shared.Sky)
 local Treating = require("./Health/Treating")
@@ -276,6 +279,25 @@ local function turn(by: number)
 	end
 end
 
+local function watch()
+	if result and (Watching.name() or result.mates > 0) then
+		Watching.next()
+	end
+end
+
+-- The result is the only thing here that is clicked.
+local function click(sheet: Sheet.Sheet)
+	local at = Pointer.at()
+	local action = Sheet.at(sheet, at.X, at.Y)
+	if action == nil or result == nil then
+		return
+	elseif action.name == "watch" then
+		watch()
+	else
+		turn(if action.name == "back" then -1 else 1)
+	end
+end
+
 -- Whether the raid still waits for others to arrive.
 function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
@@ -289,7 +311,14 @@ end
 function RaidHud.start()
 	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
 	screen = gui
+	-- A first-person camera holds the mouse unless a modal button is showing.
+	local free = Instance.new("TextButton")
+	free.Modal, free.Visible = true, false
+	free.Text, free.BackgroundTransparency = "", 1
+	free.Size, free.ZIndex = UDim2.fromScale(1, 1), 0
+	free.Parent = gui
 	local view = SheetView.new(gui)
+	local sheet: Sheet.Sheet = {}
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
 		if new.phase == "running" and #new.exits > 0 and (state.phase ~= "running" or result) then
@@ -329,9 +358,10 @@ function RaidHud.start()
 			showFor(SHOW)
 		end
 	end)
-	Input.onPressed("reload", function()
-		if result and (Watching.name() or result.mates > 0) then
-			Watching.next()
+	Input.onPressed("reload", watch)
+	Pointer.onPressed(function(more, how)
+		if result and not more and how ~= "hold" then
+			click(sheet)
 		end
 	end)
 	Input.onPressed("leanLeft", function()
@@ -366,9 +396,14 @@ function RaidHud.start()
 		before = left
 		local root = middle()
 		arrive(root ~= nil)
+		Input.setOver(result ~= nil or Health.death() ~= nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
-		view:draw(HudLayout.solve({
+		if free.Visible ~= (result ~= nil) then
+			free.Visible = result ~= nil
+			UserInputService.MouseIconEnabled = free.Visible and Pointer.kind() == "mouse"
+		end
+		sheet = HudLayout.solve({
 			width = size.X,
 			height = size.Y,
 			keys = Input.show,
@@ -380,7 +415,7 @@ function RaidHud.start()
 			when = when(),
 			waited = os.clock() - waitedSince,
 			mates = if state.phase == "waiting" then mates() else {},
-			arrived = if arrivedAt then os.clock() - arrivedAt else nil,
+			arrived = if arrivedAt and not Input.inMenu() then os.clock() - arrivedAt else nil,
 			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = state.exits,
@@ -403,7 +438,10 @@ function RaidHud.start()
 			ride = Ending.ride(),
 			mark = Ending.mark(),
 			status = status(),
-		}))
+		})
+		local at = Pointer.at()
+		local _, hover = Sheet.at(sheet, at.X, at.Y)
+		view:draw(sheet, if result then hover else nil)
 		waited += dt
 		if waited >= 0.5 then
 			waited = 0

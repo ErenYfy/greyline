@@ -165,15 +165,15 @@ end
 -- What to press: on to the pages, and the squad beside it.
 local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local y = view.height - px(KEYS, s)
-	local keys = { "[F]  Next" }
+	local keys = { { "[F]  Next", "next" } }
 	if result.mates > 0 then
-		table.insert(keys, "[R]  Watch your squad")
+		table.insert(keys, { "[R]  Watch your squad", "watch" })
 	end
 	local x = px(EDGE, s)
-	for _, text in keys do
-		local shown = if view.keys then view.keys(text) else text
+	for _, key in keys do
+		local shown = if view.keys then view.keys(key[1]) else key[1]
 		local w = Look.promptWidth(shown, s)
-		Look.prompt(sheet, x + w / 2, y, s, shown, nil, true)
+		Look.prompt(sheet, x + w / 2, y, s, shown, nil, true, { name = key[2] })
 		x += w + px(56, s)
 	end
 	local left = ResultLayout.left(result.backAt - view.now)

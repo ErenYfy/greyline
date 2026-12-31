@@ -9,7 +9,7 @@ local Sheet = require("./Menu/Sheet")
 
 local Intro = {}
 
-type Card = { title: string, picture: string, text: string }
+type Card = { title: string, picture: string, text: string, key: string? }
 
 local CARDS: { Card } = {
 	{
@@ -25,7 +25,8 @@ local CARDS: { Card } = {
 	{
 		title = "Get out",
 		picture = "pocket_compass",
-		text = `You have {Rules.LENGTH // 60} minutes to reach a way out. [O] shows the time and which ones are open.`,
+		text = `You have {Rules.LENGTH // 60} minutes to reach a way out. Not all of them are open.`,
+		key = "Time and ways out",
 	},
 	{
 		title = "If you die",
@@ -34,7 +35,8 @@ local CARDS: { Card } = {
 	},
 }
 
-function Intro.solve(width: number, height: number): Sheet.Sheet
+-- `key` is what this player has "[O]" on, written the same way.
+function Intro.solve(width: number, height: number, key: string?): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(value: number): number
@@ -96,6 +98,13 @@ function Intro.solve(width: number, height: number): Sheet.Sheet
 			+ px(6)
 		for _, text in texts[i] do
 			cy = Look.words(sheet, left, cy, wide, s, text, { size = 27, colour = Look.dim }) + px(2)
+		end
+		if card.key then
+			local cap = string.match(key or "[O]", "%[(.-)%]") or "O"
+			local room = Look.width(card.key, Look.small, s)
+				+ Look.width(cap, Look.small, s)
+				+ px(26 + 18 + 8)
+			Look.keys(sheet, left + room, cy + px(14), px(34), s, { { key = cap, text = card.key } })
 		end
 	end
 	Look.button(sheet, x, y + (tall + gap) * 2 + px(16), px(400), px(78), s, {

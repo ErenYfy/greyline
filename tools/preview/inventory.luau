@@ -400,6 +400,7 @@ elseif scene == "menu" then
 		scale = scale,
 		x = at.x + at.w * 0.6,
 		y = at.y + at.h * 0.4,
+		item = at,
 		name = at.name,
 		choices = list,
 		why = why,
