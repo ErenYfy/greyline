@@ -35,9 +35,17 @@ return {
 	look = Fit.look,
 	spots = Fit.spots,
 	choices = Fit.choices,
+	-- Could this part ever go there, whatever else is on? Quicker than `check`.
+	suits = function(gun: string, slot: Types.Slot, id: string): boolean
+		local data, part = Fit.data(gun), Parts.get(id)
+		return data ~= nil and part ~= nil and Fit.suits(data, slot, part) == nil
+	end,
 	check = Fit.check,
 	swap = Fit.swap,
 	missing = Fit.missing,
+	zoom = Fit.zoom,
+	-- "@suppressor", "@dot" or "@scope", as in a part's rules.
+	means = Fit.means,
 	-- These need a bench: not in a raid.
 	bench = function(kind: string): boolean
 		return BENCH[kind] == true

@@ -103,6 +103,7 @@ BodyPose.HEIGHT = 3 -- from the ground to the middle of the body
 local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
+BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half
@@ -126,6 +127,9 @@ local SIDE_ON = math.rad(14) -- how far they are turned along with the chest
 local PUSH = 0.0075 -- radians they lean into each stud of gained speed
 local MOST_PUSH = 0.2
 local RUN_SWING = math.rad(13) -- how far the shoulders turn against the hips in a run
+local BEHIND_LEGS = 0.4 -- radians of two steps the arms and shoulders come after the legs
+local STAY = 0.6 -- how much of a turn the hips leave to the chest while the feet still stand the old way
+local HIP_STEP, HIP_DROP = math.rad(6), math.rad(3.5) -- the hip goes ahead with its leg, and sinks when that is lifted
 
 -- Walking -------------------------------------------------------------------
 
@@ -180,16 +184,19 @@ end
 
 -- The arm to a hand. An elbow is a hinge, so the whole arm works in one plane,
 -- which starts beside the shoulder joint and holds the hand. Which way the upper
--- arm and the lower arm are turned, in the upper torso's space.
-function BodyPose.arm(right: boolean, hand: Vector3): (CFrame, CFrame)
+-- arm and the lower arm are turned, in the upper torso's space. `lifted` turns that
+-- plane, so the elbow goes out to the side: 0 is down, a quarter turn is level.
+function BodyPose.arm(right: boolean, hand: Vector3, lifted: number?): (CFrame, CFrame)
 	local out = if right then BESIDE else -BESIDE
 	local shoulder = if right then BodyPose.BODY.rightShoulder else BodyPose.BODY.leftShoulder
 	local reach = ActPose.within(shoulder, BodyPose.BODY.arm, hand) - shoulder
 	local long = math.max(reach.Magnitude, BESIDE + 0.2)
 	local way = reach.Unit
-	local side = Vector3.new(1, 0, 0) - way * way.X
+	local side = (Vector3.new(1, 0, 0) - way * way.X).Unit
+	local turn = if right then lifted or 0 else -(lifted or 0)
+	side = side * math.cos(turn) + side:Cross(way) * math.sin(turn)
 	local share = out / long
-	local hinge = way * share + side.Unit * math.sqrt(1 - share * share)
+	local hinge = way * share + side * math.sqrt(1 - share * share)
 	local along = way * long - hinge * out
 	local far = math.clamp(along.Magnitude, FORE - UPPER + 0.05, (UPPER + FORE) * 0.999)
 	local above = math.acos(math.clamp((UPPER ^ 2 + far ^ 2 - FORE ^ 2) / (2 * UPPER * far), -1, 1))
@@ -256,6 +263,7 @@ local function solve(input: Input, prone: boolean): Output
 	local push, hurt = input.push or Vector3.zero, input.hurt or Vector3.zero
 	local limp = (input.limp or 0) * moving -- below 0 it's the left leg
 	local cycle = phase * 2 * math.pi
+	local against = math.cos(cycle - BEHIND_LEGS) -- 1 the left foot and the right hand ahead
 	local dips = math.max(0, -limp * math.cos(cycle - 0.6)) -- just after the bad foot lands
 
 	-- Chest and head, seen from the middle of the body.
@@ -291,12 +299,24 @@ local function solve(input: Input, prone: boolean): Output
 			0,
 			-math.clamp(push.X * PUSH, -MOST_PUSH, MOST_PUSH)
 		)
-		local turn = tilt * CFrame.Angles(0, yaw, 0)
+		local feetTurn = 0
+		for _, foot in input.planted or {} do
+			feetTurn += foot.turn / 2
+		end
+		local behind = STAY * feetTurn * still
+		-- Only going ahead: sideways and back the feet cross on other lines.
+		local onward = moving * Ease.clamp01(math.cos(angle)) * (1 - 0.5 * fast)
+		local turn = tilt
+			* CFrame.Angles(
+				0,
+				yaw + behind - HIP_STEP * math.cos(cycle) * onward,
+				-HIP_DROP * math.sin(cycle) * onward
+			)
 		local reach, down = reaching(speed)
 		reach *= moving * (1 - BEHIND)
 		-- Low enough for the leg that is furthest out, and up and down with the steps.
 		local need = LEG - math.sqrt((LEG * 0.985) ^ 2 - reach ^ 2)
-		local bob = (0.03 + 0.05 * fast) * math.cos((phase - down / 2) * 4 * math.pi) * -moving
+		local bob = (0.045 + 0.035 * fast) * math.cos((phase - down / 2) * 4 * math.pi) * -moving
 		local drop = math.max((-Movement.CROUCH_EYE - SQUAT) * crouch, need + 0.05 * moving)
 			- bob
 			+ 0.012 * breath
@@ -306,7 +326,7 @@ local function solve(input: Input, prone: boolean): Output
 			+ 0.26 * dips -- drops onto the bad leg
 		-- From one leg to the other now and then, and over the foot that carries.
 		local rest = math.sin((input.breath or 0) * 0.43) + 0.5 * math.sin((input.breath or 0) * 0.29 + 1)
-		local sway = math.sin(cycle) * 0.05 * moving + 0.05 * rest * still * (1 - crouch)
+		local sway = -math.sin(cycle) * 0.07 * moving + 0.05 * rest * still * (1 - crouch)
 		local middle = Vector3.new(Movement.ASIDE * (input.aside or 0) + sway, -1 - drop, 0)
 		if climb then
 			turn *= CFrame.Angles(-0.35 * climb.tip, 0, climb.roll)
@@ -368,8 +388,9 @@ local function solve(input: Input, prone: boolean): Output
 			0,
 			-0.3 * hurt.X - (0.05 + 0.16 * dips) * limp
 		) * waist
-		-- The chest stays behind the gun, or swings against the hips.
-		local swing = math.sin(cycle) * (math.rad(7) * moving * (1 - armed) + RUN_SWING * run)
+		-- The chest stays behind a gun that is aimed, or swings against the hips.
+		local free = 1 - armed * (1 - 0.7 * Ease.smooth(input.low or 0))
+		local swing = against * (math.rad(7) * moving * free + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
 		-- The head keeps to the way they go while the shoulders swing.
 		local nod = 0.2 * fast + 0.25 * hurt.Z - (input.nod or 0)
@@ -385,7 +406,7 @@ local function solve(input: Input, prone: boolean): Output
 	local look = CFrame.new(0, 0.563, 0)
 		* CFrame.Angles(0, math.rad(if prone then CarryPose.PRONE_TURN else CarryPose.TURN) * armed, 0)
 	local function loose(side: number): Vector3
-		local swing = math.sin(phase * 2 * math.pi) * side * (0.35 + 0.55 * fast) * moving
+		local swing = against * side * (0.35 + 0.55 * fast) * moving
 		local bent = 0.08 + 0.55 * fast + 0.12 * moving
 		local at = Vector3.new(1.54 * side, -1.06 + bent, -0.1 - bent)
 		if prone then
@@ -483,8 +504,13 @@ local function solve(input: Input, prone: boolean): Output
 	end
 	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
+	local elbows = act and act.elbows or { left = 0, right = 0 }
 	for name, side in SIDES do
-		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left)
+		local upper, lower = BodyPose.arm(
+			side == 1,
+			if side == 1 then right else left,
+			(if side == 1 then elbows.right else elbows.left) * doing
+		)
 		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
 		joints[`{name}Wrist`] = CFrame.new()
 	end

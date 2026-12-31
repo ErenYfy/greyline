@@ -9,6 +9,7 @@ local Grenades = harness.shared("Grenades")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Lamps = harness.shared("Guns/Lamps")
@@ -292,12 +293,18 @@ return {
 	end,
 	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)
-		local zones = {}
+		local zones, town = {}, {}
 		for _, area in Map.areas do
 			for _, mark in area.build().marks do
 				if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
 					zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 				end
+			end
+		end
+		for _, mark in harness.shared("Map/Marks").list do
+			if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
+				town[mark.attributes.Zone] = true
+				zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 			end
 		end
 		for zone, points in zones do
@@ -310,12 +317,17 @@ return {
 		for zone in Waves.areas do
 			assert(zones[zone], `{zone} isn't on the map`)
 		end
-		-- A whole raid in which players keep killing them.
-		for _, players in { 1, 16 } do
+		-- A whole raid in which players keep killing them, in the old town and the new.
+		for case, players in { 1, 16, 1, 16 } do
+			local new = case > 2
+			local limit = if new then Waves.SMALL.most else Waves.MOST
 			local came, start, most = 0, 0, 0
 			local there: { [string]: number }, so: { [string]: number } = {}, {}
 			local nextAt: { [string]: number? } = {}
 			for zone in zones do
+				if (town[zone] == true) ~= new then
+					continue
+				end
 				there[zone], so[zone], nextAt[zone] = 0, 0, 0
 			end
 			for time = 0, 35 * 60, 5 do
@@ -323,12 +335,18 @@ return {
 				for _, count in there do
 					all += count
 				end
-				for zone in zones do
+				for zone in there do
 					local at = nextAt[zone]
 					if at and time >= at then
 						nextAt[zone] = Waves.again(time, random)
-						local size =
-							Waves.size(Waves.crowd(zone, players), time == 0, there[zone], so[zone], all)
+						local size = Waves.size(
+							Waves.crowd(zone, players),
+							time == 0,
+							there[zone],
+							so[zone],
+							all,
+							limit
+						)
 						there[zone] += size
 						so[zone] += size
 						all += size
@@ -341,8 +359,11 @@ return {
 				end
 				most = math.max(most, all)
 			end
-			assert(most <= Waves.MOST, `{most} at once`)
+			assert(most <= limit, `{most} at once`)
 			local low, high = if players == 1 then 10 else 20, if players == 1 then 16 else 24
+			if new then
+				low, high = low * 0.5, high * 0.6
+			end
 			assert(start >= low and start <= high, `{start} at the start with {players} players`)
 			assert(came > start * 1.8 and came <= 92, `{came} in all with {players} players`)
 		end
@@ -511,6 +532,23 @@ return {
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
 		assert(coats.uniform_miner_br and coats.uniform_miner_or, "all in the same colour")
 	end,
+	["who comes from behind is noticed, and nobody lets them stand on their boots"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.new(0, 0, 5), brain = false })
+			local e = a:add({ side = "a", at = Vector3.zero, look = -Vector3.zAxis })
+			local seen: number? = nil
+			for i = 1, 30 do
+				target.health = 1
+				a:run(0.1)
+				local order = e.order
+				seen = seen or if order and order.target then i / 10 else nil
+			end
+			assert(seen and seen <= 1.5, `{seed}: {seen}`)
+			local far = (e.position - target.position).Magnitude
+			assert(far > 6, `{seed}: stays {far} studs away`)
+		end
+	end,
 	["who has no round left gets away instead of waiting in cover for ever"] = function()
 		for seed = 1, 6 do
 			local wall = { x0 = -3, x1 = 3, z0 = 48, z1 = 50, height = 4 }
@@ -553,7 +591,8 @@ return {
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, how in { "aimed", "low", "reload" } do
 				for _, pitch in { -0.9, 0, 0.9 } do
 					local frame = CarryPose.gun(gun.rig, body, pitch, how)
@@ -578,7 +617,8 @@ return {
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, pitch in { -0.2, 0, 0.5 } do
 				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
 				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")

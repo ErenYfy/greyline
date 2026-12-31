@@ -3,11 +3,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local InventoryClient = require("./InventoryClient")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerLayout = require(ReplicatedStorage.Shared.Progress.PlayerLayout)
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local PlayerScreen = {}
@@ -15,6 +18,7 @@ local PlayerScreen = {}
 local tab: PlayerLayout.Tab = "raids"
 local boards: any = nil
 local askedAt = -math.huge
+local shot: Set.Shot = Set.BESIDE -- where your soldier stands
 local AGAIN = 30 -- seconds until the boards are asked for once more
 
 function PlayerScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet
@@ -22,18 +26,27 @@ function PlayerScreen.solve(width: number, height: number, notes: { [string]: st
 		askedAt = os.clock()
 		Net.event("Boards"):FireServer()
 	end
+	shot = PlayerLayout.soldier(width, height)
 	local stash = InventoryClient.stash()
 	return PlayerLayout.solve({
 		width = width,
 		height = height,
-		name = Players.LocalPlayer.DisplayName,
+		name = Names.of(Players.LocalPlayer),
 		progress = ProgressClient.get(),
 		marks = stash and Money.has(stash),
 		notes = notes,
 		news = ProgressClient.news(),
 		tab = tab,
+		day = Daily.day(workspace:GetServerTimeNow()),
 		boards = boards,
 	})
+end
+
+function PlayerScreen.soldier(): (Set.Shot?, boolean?)
+	if tab == "raids" then
+		return shot, false
+	end
+	return Set.MENU, true
 end
 
 function PlayerScreen.click(action: Sheet.Action)

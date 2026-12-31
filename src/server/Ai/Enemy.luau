@@ -241,6 +241,7 @@ function Enemy.new(spec: Spec): Enemy
 	body.model:SetAttribute("Low", true)
 	local light = HeadLight.of(Worn.list(person))
 	if light and HeadLight.kinds[light].work then
+		e.lamp = light
 		body.model:SetAttribute("HeadLight", light)
 	end
 	if gunItem then
@@ -739,13 +740,13 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	end
 
 	local velocity = e.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local muzzle = Carry.muzzle(e.model) or e.head.Position
 	local arms = e.arms
 	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
 	local target = if busy then nil else aimAt(order)
 	if target == nil then
 		e.jammedAt = nil
 	end
+	local muzzle = Carry.muzzle(e.model, if target then target.point else nil) or e.head.Position
 	local toward = if e.throwing
 		then e.throwing.at - e.head.Position
 		elseif order.look then order.look - e.head.Position
@@ -820,6 +821,7 @@ function Enemy.finish(e: Enemy)
 	e.turn:Destroy()
 	e.model:SetAttribute("Doing", nil)
 	e.model:SetAttribute("Mood", nil)
+	-- The lamp dies with him: from far off that is how it shows.
 	e.model:SetAttribute("Lamps", nil)
 	e.model:SetAttribute("HeadLight", nil)
 	Beams.out(e.model)

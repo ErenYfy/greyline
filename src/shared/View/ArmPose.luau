@@ -9,6 +9,7 @@ local ArmPose = {}
 ArmPose.WIDTH = 0.38
 ArmPose.UPPER = 1.0
 ArmPose.FORE = 1.15
+ArmPose.UP = Vector3.new(0, 0.35, 1) -- where the back of the hand looks: at the eye, for an arm from below
 
 -- A block from `a` to `b`, its flat side turned to `up`.
 local function block(a: Vector3, b: Vector3, up: Vector3, overlap: number): Block
@@ -28,7 +29,7 @@ end
 
 -- Bends the elbow toward `pole`. If the hand is out of reach the shoulder comes
 -- along (it's off screen), so the arm never gets longer or tears off the gun.
-function ArmPose.solve(shoulder: Vector3, hand: Vector3, pole: Vector3): Arm
+function ArmPose.solve(shoulder: Vector3, hand: Vector3, pole: Vector3, back: Vector3?): Arm
 	local a, b = ArmPose.UPPER, ArmPose.FORE
 	local reach = hand - shoulder
 	local distance = reach.Magnitude
@@ -47,7 +48,7 @@ function ArmPose.solve(shoulder: Vector3, hand: Vector3, pole: Vector3): Arm
 	local bend = pole - direction * pole:Dot(direction)
 	bend = if bend.Magnitude > 1e-4 then bend.Unit else -Vector3.yAxis
 	local elbow = shoulder + direction * alongUpper + bend * height
-	local up = Vector3.new(0, 0.35, 1)
+	local up = back or ArmPose.UP
 	return {
 		upper = block(shoulder, elbow, up, ArmPose.WIDTH / 2),
 		fore = block(elbow, hand, up, ArmPose.WIDTH / 2),

@@ -23,6 +23,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Shown = require(ReplicatedStorage.Shared.Health.Shown)
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local WearRules = require(ReplicatedStorage.Shared.Wear.Rules)
@@ -44,6 +45,7 @@ export type Shot = {
 
 export type Death = {
 	player: Player?, -- who died, nil for enemies
+	sleeper: number?, -- the user id, when their connection was gone
 	by: Model?, -- who gets the kill, also when the wound killed later
 	weapon: string?,
 	zone: Zone?,
@@ -56,6 +58,8 @@ type Patient = {
 	character: Model,
 	humanoid: Humanoid,
 	player: Player?,
+	sleeper: number?, -- whose soldier it is while their connection is gone
+	held: boolean?, -- their player is back, in a moment in a new body: nothing happens to it
 	body: Body.Body,
 	needs: Body.Needs?, -- enemies never eat
 	worn: { Armor.Piece }, -- enemies only; for players it's in their inventory
@@ -82,6 +86,7 @@ local deathListeners: { (character: Model, death: Death) -> () } = {}
 local treatedListeners: { (player: Player) -> () } = {}
 local limit = RateLimiter.new(5, 5)
 local random = Random.new()
+local blows = Story.new() -- who hit whom, for whoever dies of it
 
 local function roll(): number
 	return random:NextNumber()
@@ -139,13 +144,32 @@ local function stopUsing(patient: Patient)
 	end
 end
 
+-- Only what a player did or got: nobody asks about the others.
+local function remember(patient: Patient, death: Death)
+	local by, root = death.by, patient.humanoid.RootPart
+	local from = by and by.PrimaryPart
+	local striker = by and Players:GetPlayerFromCharacter(by)
+	if by == nil or from == nil or root == nil or not (striker or patient.player) then
+		return
+	end
+	Story.note(blows, patient.character, by, death.zone or "thorax", {
+		name = if striker then Story.player(striker) else Story.enemy(by:GetAttribute("Enemy")),
+		weapon = death.weapon,
+		from = from.Position,
+		at = root.Position,
+		facing = root.CFrame.LookVector,
+	}, os.clock())
+end
+
 local function die(patient: Patient, death: Death, struck: BasePart?, direction: Vector3?)
 	patients[patient.character] = nil
 	patient.body.dead = true
+	death.sleeper = patient.sleeper
 	stopUsing(patient)
 	if patient.player then
 		Net.event("HealthState"):FireClient(patient.player, patient.body)
-		Net.event("HealthDied"):FireClient(patient.player, death.cause, death.zone, death.weapon)
+		local tale = if death.by then Story.tell(blows, patient.character, death.by) else nil
+		Net.event("HealthDied"):FireClient(patient.player, death.cause, death.zone, death.weapon, tale)
 	end
 	patient.humanoid.Health = 0
 	Bodies.drop(
@@ -188,8 +212,11 @@ local function add(character: Model, player: Player?, tough: number?)
 	patients[character] = patient
 	-- Anything else that kills them, like resetting or falling out of the world.
 	humanoid.Died:Once(function()
-		if patients[character] == patient then
-			die(patient, { player = player, by = patient.by, weapon = patient.weapon, cause = "other" })
+		if patients[character] == patient and not patient.held then
+			die(
+				patient,
+				{ player = patient.player, by = patient.by, weapon = patient.weapon, cause = "other" }
+			)
 		end
 	end)
 	character.Destroying:Once(function()
@@ -280,6 +307,40 @@ function Health.body(character: Model): Body.Body?
 	return patient and patient.body
 end
 
+-- The player is gone, the soldier stays: still hurt, still to be hit, wearing
+-- what is in `person`.
+function Health.sleep(character: Model, id: number, person: Item)
+	local patient = patients[character]
+	if patient then
+		stopUsing(patient)
+		patient.player, patient.needs, patient.sleeper = nil, nil, id
+		local down = character:GetAttribute("VisorDown") == true
+		patient.worn = {}
+		for _, item in person.parts or {} do
+			addArmor(patient.worn, item, down)
+		end
+	end
+end
+
+-- While `held` nothing can happen to this body.
+function Health.hold(character: Model, held: boolean)
+	local patient = patients[character]
+	if patient then
+		patient.held = held
+	end
+end
+
+-- Soldiers whose players lost the connection.
+function Health.sleepers(): { Model }
+	local list = {}
+	for character, patient in patients do
+		if patient.sleeper and not patient.held then
+			table.insert(list, character)
+		end
+	end
+	return list
+end
+
 -- `health` is 0 to 1.
 function Health.condition(character: Model): { health: number, bleeding: boolean }
 	local patient = patients[character]
@@ -298,6 +359,7 @@ local function injure(
 	struck: BasePart?,
 	direction: Vector3?
 )
+	remember(patient, death)
 	local before = Body.total(patient.body)
 	Body.hurt(patient.body, zone, wound, roll)
 	local hit = before - Body.total(patient.body)
@@ -348,6 +410,9 @@ local function strike(
 	direction: Vector3?,
 	at: Vector3? -- where on it
 )
+	if patient.held then
+		return
+	end
 	patient.by, patient.weapon = shot.by, shot.weapon
 	-- From here on it is as long as the hit was hard.
 	direction = if direction and direction.Magnitude > 0.01
@@ -666,6 +731,9 @@ local function onBullet(hit: GunServer.Hit)
 end
 
 local function stepFall(patient: Patient, dt: number)
+	if patient.held then
+		return
+	end
 	local root = patient.humanoid.RootPart
 	local height = root and Fall.step(patient.fall, root.Position.Y, dt)
 	local wound = height and Fall.wound(height)
@@ -686,6 +754,9 @@ local function stepFall(patient: Patient, dt: number)
 end
 
 local function stepBody(patient: Patient, dt: number)
+	if patient.held then
+		return
+	end
 	local body = patient.body
 	local bled, hurt = Body.bleeding(body), Body.inPain(body)
 	local cause = Body.tick(body, dt, patient.needs)

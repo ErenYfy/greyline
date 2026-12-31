@@ -2,6 +2,7 @@
 -- Works out the whole first-person picture for one frame: where the gun, its
 -- magazine and both hands are. Pure maths in camera space, so tests and the
 -- offline preview pictures use exactly what the game shows.
+local ArmPose = require("./ArmPose")
 local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
 local Grip = require("./Grip")
@@ -167,6 +168,9 @@ GunPose.supportAt = supportAt
 
 -- The firing hand's end, from the grip point: far enough in to close around it.
 local TRIGGER_HAND = Vector3.new(-0.10, 0.02, -0.08)
+-- A straight stock has its grip right behind the bolt: the hand comes around it
+-- from below, or it would hide the gun and the sights.
+local BELOW = -0.3
 local PORT_HAND = Vector3.new(-0.05, -0.07, -0.06) -- pushing a round in
 local PUSH = Vector3.new(0, 0, -0.1) -- and all the way
 -- The firing hand on a bolt handle, which is on the right.
@@ -352,7 +356,11 @@ local function raising(rig: Guns.Rig, aim: number): CFrame
 end
 
 local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
-	return { shoulder = a.shoulder:Lerp(b.shoulder, t), pole = a.pole:Lerp(b.pole, t) }
+	return {
+		shoulder = a.shoulder:Lerp(b.shoulder, t),
+		pole = a.pole:Lerp(b.pole, t),
+		back = (a.back or ArmPose.UP):Lerp(b.back or ArmPose.UP, t),
+	}
 end
 
 -- How much of the pose for loading there is at this moment.
@@ -476,7 +484,15 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rest = handPlace("handguard", now)
 	local support: Vector3 = rest
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
-	local onGrip: Vector3 = pose * (rig.points.PistolGrip + TRIGGER_HAND)
+	local firing: Vector3 = hold.trigger or TRIGGER_HAND
+	if hold.loading then
+		firing = firing:Lerp(hold.loading.trigger, tippedBy)
+	end
+	local gripped: Vector3 = rig.points.PistolGrip + firing
+	if hold.reach and gripped.Y > BELOW then
+		gripped = Vector3.new(gripped.X, BELOW, gripped.Z)
+	end
+	local onGrip: Vector3 = pose * gripped
 	local trigger: Vector3 = onGrip
 	local function onBolt(): Vector3
 		return pose * (GunParts.bolt(gun, now.charge, now.lift) * knob(rig) + BOLT_HAND)
@@ -558,10 +574,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	end
 
 	local left = armBetween(hold.left, hold.leftAimed, Ease.smooth(input.aim))
-	local right = hold.right
+	local right = armBetween(hold.right, hold.rightAimed or hold.right, Ease.smooth(input.aim))
 	if hold.loading then
 		left = armBetween(left, hold.loading.left, tippedBy)
-		right = armBetween(right, hold.loading.right, tippedBy)
+		-- On the bolt the arm comes from below again, or it would hide the action.
+		right = armBetween(right, hold.loading.right, tippedBy * (1 - rightOff))
 	end
 	return {
 		gun = pose,

@@ -10,6 +10,7 @@ local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
 local Climb = require(ReplicatedStorage.Shared.Climb)
+local Containers = require("./Containers")
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
@@ -46,9 +47,14 @@ local lastDeath: { at: Vector3, when: number }? = nil
 
 local function prey(): { Enemy.Prey }
 	local list = {}
+	local models = Health.sleepers()
 	for _, player in Players:GetPlayers() do
-		local model = player.Character
-		if model and Health.alive(model) then
+		if player.Character then
+			table.insert(models, player.Character)
+		end
+	end
+	for _, model in models do
+		if Health.alive(model) then
 			local head = model:FindFirstChild("Head") :: BasePart?
 			local chest = model:FindFirstChild("UpperTorso") :: BasePart?
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -307,6 +313,9 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 	end
 end
 
+-- The raid goes on after its server went down, see RaidFlow.
+Ai.quiet = Director.quiet
+
 function Ai.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Enemies"
@@ -329,6 +338,9 @@ function Ai.start()
 	Grenades.onBang(onBang)
 	Doors.onUse(function(position, by, eased)
 		Ai.hear(position, if eased then Senses.LOUDNESS.doorEased else Senses.LOUDNESS.door, by)
+	end)
+	Containers.onOpen(function(position)
+		Ai.hear(position, Senses.LOUDNESS.door)
 	end)
 	InventoryServer.onBody(function(body, _, at)
 		Bodies.add(body.uid, at)

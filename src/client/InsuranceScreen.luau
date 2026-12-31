@@ -4,16 +4,20 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Insurance = require(ReplicatedStorage.Shared.Economy.Insurance)
 local InsuranceLayout = require(ReplicatedStorage.Shared.Economy.InsuranceLayout)
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
 local InsuranceScreen = {}
 
 local parcels: { Parcels.Parcel } = {}
+local off: { [string]: boolean } = {} -- everything is ticked until they say otherwise
+local page = 1
 
 -- How many parcels can be collected now.
 function InsuranceScreen.waiting(): number
@@ -34,12 +38,31 @@ function InsuranceScreen.solve(width: number, height: number, notes: { [string]:
 		person = InventoryClient.person(),
 		stash = InventoryClient.stash(),
 		parcels = parcels,
+		off = off,
+		page = page,
 		news = ProgressClient.news(),
 	})
 end
 
+function InsuranceScreen.soldier(): Set.Shot?
+	return Set.INSURED
+end
+
 function InsuranceScreen.click(action: Sheet.Action)
-	Net.event("InsuranceAsk"):FireServer(action.name, action.arg)
+	local name, arg = action.name, action.arg
+	if name == "tick" then
+		off[arg] = not off[arg] or nil
+	elseif name == "tickAll" then
+		table.clear(off)
+		local person = InventoryClient.person()
+		for _, row in if arg or person == nil then {} else Insurance.rows(person, Players.LocalPlayer.UserId) do
+			off[row.id] = true
+		end
+	elseif name == "page" then
+		page = arg
+	else
+		Net.event("InsuranceAsk"):FireServer(name, arg)
+	end
 end
 
 function InsuranceScreen.start()

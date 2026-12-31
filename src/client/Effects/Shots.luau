@@ -9,6 +9,7 @@ local Impacts = require(ReplicatedStorage.Shared.Effects.Impacts)
 local Muzzle = require(ReplicatedStorage.Shared.Effects.Muzzle)
 local Pool = require("./Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 
 local Shots = {}
 
@@ -94,21 +95,25 @@ function Shots.other(gun: Guns.Gun, by: Model?, origin: Vector3, direction: Vect
 	if Pool.lost(origin) then
 		return
 	end
-	local muzzle = CFrame.lookAt(origin, origin + direction)
+	-- The bullet comes from where they see the end of their barrel. Seen from
+	-- outside it is somewhere else, because the gun is bigger (Guns/Size).
+	local camera, mount = workspace.CurrentCamera, by and by:FindFirstChild("HeldGun") :: BasePart?
+	local tip = mount and mount:FindFirstChild("GunTip") :: Attachment?
+	local from = if tip then tip.WorldPosition else origin
+	local muzzle = CFrame.lookAt(from, from + direction)
 	local blast = Muzzle.blast(gun, math.random())
 	if blast.flash > 0 then
 		Pool.play("flash", muzzle, blast.flash, nil, blast.lamp * OTHERS)
 	end
 	if blast.jets > 0 then
 		for _, way in blast.ways do
-			Pool.play("jet", CFrame.lookAt(origin, muzzle * way), blast.jets)
+			Pool.play("jet", CFrame.lookAt(from, muzzle * way), blast.jets)
 		end
 	end
-	local camera, mount = workspace.CurrentCamera, by and by:FindFirstChild("HeldGun") :: BasePart?
 	if by == nil or mount == nil or (camera.CFrame.Position - origin).Magnitude > NEAR then
 		return
 	end
-	local port = mount.CFrame * CFrame.new(gun.rig.points.Port)
+	local port = mount.CFrame * CFrame.new(Size.gun(gun).rig.points.Port)
 	gases(blast, muzzle, port, { by })
 	if gun.action == "self" and gun.reload ~= "cylinder" and gun.reload ~= "breakOpen" then
 		Brass.throw(gun.caliber, port, mount.AssemblyLinearVelocity, { by })

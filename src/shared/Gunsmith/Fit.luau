@@ -234,7 +234,7 @@ function Fit.spot(gun: Item, holder: string, slot: string): Spot?
 end
 
 -- Whether a part is what a rule talks about.
-local function means(rule: string, part: Part): boolean
+function Fit.means(rule: string, part: Part): boolean
 	if rule == "@suppressor" then
 		return part.kind == "muzzle" and string.sub(part.id, 1, 5) == "supp_"
 	elseif rule == "@dot" then
@@ -286,7 +286,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 		end
 		for _, rule in part.blocks or {} do
 			for _, other in on do
-				if other ~= part and means(rule, other) then
+				if other ~= part and Fit.means(rule, other) then
 					return "blocked", part, other
 				end
 			end
@@ -295,7 +295,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 			local met = false
 			for _, rule in part.needs do
 				for _, other in on do
-					met = met or means(rule, other)
+					met = met or Fit.means(rule, other)
 				end
 			end
 			if not met then

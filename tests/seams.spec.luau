@@ -155,6 +155,8 @@ return {
 		assert(world.last(a, "InventoryRoot")[2].uid == "crate")
 		instances.move(a.Character, CFrame.new(60, 3, 0))
 		world.load("Characters").moved(a, Vector3.new(60, 3, 0))
+		world.ask(b, "InventoryAsk", "look", "crate")
+		world.pass(3)
 		local spot = { holder = "crate", grid = 1, x = 3, y = 3, turned = false }
 		world.ask(b, "InventoryAsk", "move", "crate", crate.grids[1][1].item.uid, "crate", spot)
 		local got = world.last(a, "InventoryRoot")
@@ -181,5 +183,92 @@ return {
 		there = true
 		follow(3)
 		assert(#walker.points > 0 and walker.failed == 0, "never went there again")
+	end,
+	["nothing in a crate can be taken before it was found"] = function()
+		local world = raid()
+		local player = world.join(1, HERE)
+		world.pass(0.5)
+		local inventory = world.load("InventoryServer")
+		local me = inventory.person(player)
+		me.parts, me.grids = {}, { {}, {}, {}, {} }
+		local bandage = carry(me, "bandage")
+		local crate = Inventory.new("@crate", "crate")
+		for i, uid in { "one", "two" } do
+			local spot = { holder = "crate", grid = 1, x = i, y = 0, turned = false }
+			assert(Inventory.put(crate, Inventory.new("marks", uid), spot) == nil)
+		end
+		inventory.open(crate, function()
+			return HERE
+		end)
+		local function tries()
+			local spot = { holder = me.uid, grid = 2, x = 0, y = 0, turned = false }
+			world.ask(player, "InventoryAsk", "pick", "crate", "two")
+			world.ask(player, "InventoryAsk", "move", "crate", "two", me.uid, spot)
+			world.ask(player, "InventoryAsk", "move", "crate", "two", me.uid, spot, 1)
+			world.ask(player, "InventoryAsk", "merge", "crate", "two", "crate", "one")
+			assert(Inventory.contains(crate, "one") and Inventory.contains(crate, "two"))
+		end
+		tries() -- without a look
+		world.ask(player, "InventoryAsk", "look", "crate")
+		tries()
+		world.pass(0.5) -- so many asks at once aren't listened to
+		-- Putting something in needs no search, and what they put there they know.
+		local spot = { holder = "crate", grid = 1, x = 4, y = 4, turned = false }
+		world.ask(player, "InventoryAsk", "move", me.uid, bandage.uid, "crate", spot)
+		assert(Inventory.contains(crate, bandage.uid))
+		world.ask(player, "InventoryAsk", "pick", "crate", bandage.uid)
+		assert(Inventory.contains(me, bandage.uid))
+		world.pass(5)
+		world.ask(player, "InventoryAsk", "pick", "crate", "two")
+		assert(Inventory.contains(me, "two"), "found, and still can't be taken")
+	end,
+	["insured gear someone fetches from their own body isn't sent back too"] = function()
+		local game = Server.shared()
+		local world = raid(game)
+		local player = world.join(1, HERE)
+		world.pass(0.5)
+		local inventory = world.load("InventoryServer")
+		local body = inventory.person(player)
+		local rifle = body.parts.primary
+		rifle.issued, rifle.insured = nil, 1
+		inventory.extract(player)
+		body = world.load("Saves").enter(player)
+		inventory.wear(player, body)
+		inventory.die(player, function()
+			return HERE
+		end)
+		local parcels = game.saved.player_1.parcels
+		assert(#parcels == 1 and Inventory.contains(parcels[1].items[1], rifle.uid), "no insurance")
+		local again = world.load("Saves").enter(player)
+		inventory.wear(player, again)
+		again.parts.primary = Inventory.remove(body, rifle.uid)
+		inventory.extract(player)
+		for _, parcel in parcels do
+			for _, item in parcel.items do
+				assert(not Inventory.contains(item, rifle.uid), "the rifle is there twice")
+			end
+		end
+	end,
+	["whoever steps back while searching is told that it's over"] = function()
+		local world = raid()
+		local player = world.join(1, HERE)
+		world.pass(0.5)
+		local crate = Inventory.new("@crate", "crate")
+		assert(Inventory.add(crate, Inventory.new("bandage", "one")) == nil)
+		world.load("InventoryServer").open(crate, function()
+			return HERE
+		end)
+		world.ask(player, "InventoryAsk", "look", "crate")
+		assert(world.last(player, "InventoryRoot")[2].finding, "nothing is being found")
+		instances.move(player.Character, CFrame.new(20, 3, 0))
+		world.load("Characters").moved(player, Vector3.new(20, 3, 0))
+		world.pass(3)
+		assert(world.last(player, "InventoryRoot")[2] == nil, "the screen waits for ever")
+		-- And back again.
+		instances.move(player.Character, CFrame.new(HERE))
+		world.load("Characters").moved(player, HERE)
+		world.ask(player, "InventoryAsk", "look", "crate")
+		world.pass(3)
+		assert(not world.last(player, "InventoryRoot")[2].searching)
 	end,
 }

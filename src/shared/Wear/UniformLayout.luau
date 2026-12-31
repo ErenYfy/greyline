@@ -1,14 +1,18 @@
 --!strict
--- The uniform page of the lobby: every uniform as a tall tile, in groups.
+-- The uniform page of the lobby: every uniform as a cell like those in the stash, in groups. Your
+-- soldier stands right of them for real (Menu/Set), in the one that is picked.
+local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 local Uniforms = require("./Uniforms")
-local Widgets = require("../Menu/Widgets")
 
 local UniformLayout = {}
 
-local GAP, BETWEEN = 8, 14 -- between tiles, and between groups, at scale 1
-local HEADING = 31 -- what Widgets.heading takes at scale 1
+local LEFT = 1190 -- how wide the tiles are together, and more on a wide screen
+local GAP, BETWEEN = 8, 22 -- between tiles, and between groups
+local HEADING = 40
+local TALL = 1.1 -- a tile, against how wide it is
+local MOST = 230 -- how wide one gets
 
 function UniformLayout.solve(
 	picked: string,
@@ -17,41 +21,65 @@ function UniformLayout.solve(
 	money: number?,
 	notes: { [string]: string }?
 ): Sheet.Sheet
-	local sheet, frame = Page.start(width, height)
-	local s = frame.s
 	local groups: { { name: string, list: { Uniforms.Uniform } } } = {}
-	local most = 0
 	for _, uniform in Uniforms.list do
+		if uniform.enemy then
+			continue
+		end
 		local last = groups[#groups]
 		if last == nil or last.name ~= uniform.group then
 			last = { name = uniform.group, list = {} }
 			table.insert(groups, last)
 		end
 		table.insert(last.list, uniform)
-		most = math.max(most, #last.list)
 	end
-	-- As big as fits, and never wider than a person is.
-	local room = (frame.bottom - frame.y) / #groups - (HEADING + BETWEEN) * s
-	local gap = frame.px(GAP)
-	local w = math.floor((frame.w - gap * (most - 1)) / most)
-	local h = math.floor(math.min(room, w * 1.5))
-	local y = frame.y
+	local wide = LEFT + Page.wider(width, height) * 0.6
+	local sheet, area = Page.start(width, height, { wide + 40, 1920 + 4000 })
+	local s, px = area.s, area.px
+	-- As big as they fit all together, in as many lines as that takes.
+	local gap, all = px(GAP), px(wide)
+	local columns, w, h = 0, 0, 0
+	repeat
+		columns += 1
+		w = (all - gap * (columns - 1)) // columns
+		h = math.floor(w * TALL)
+		local tall = -px(BETWEEN)
+		for _, group in groups do
+			tall += px(HEADING + BETWEEN) + math.ceil(#group.list / columns) * (h + gap) - gap
+		end
+	until w <= px(MOST) and tall <= area.bottom - area.y or w < px(60)
+	local y = area.y
 	for _, group in groups do
-		y = Widgets.heading(sheet, frame.x, y, frame.w, s, string.upper(group.name))
+		Look.heading(sheet, area.x, y, all, s, group.name)
+		y += px(HEADING)
 		for i, uniform in group.list do
 			local mine = uniform.id == picked
-			Widgets.tile(sheet, frame.x + (i - 1) * (w + gap), y, w, h, s, {
+			local x = area.x + (i - 1) % columns * (w + gap)
+			if i > 1 and (i - 1) % columns == 0 then
+				y += h + gap
+			end
+			Look.tile(sheet, x, y, w, h, s, {
 				picture = uniform.id,
 				sort = "worn",
 				name = uniform.name,
-				note = if mine then "Wearing" else nil,
-				chosen = mine,
-				action = if mine then nil else { name = "pick", arg = uniform.id },
+				note = if mine then "On you" else nil,
 			})
+			table.insert(
+				sheet,
+				{
+					x = x + 1,
+					y = y + 1,
+					w = w - 1,
+					h = h - 1,
+					line = if mine then Look.bone else nil,
+					over = if mine then nil else Look.bone,
+					action = if mine then nil else { name = "pick", arg = uniform.id },
+				} :: any
+			)
 		end
-		y += h + frame.px(BETWEEN)
+		y += h + px(BETWEEN)
 	end
-	Page.finish(sheet, width, height, { page = "uniform", marks = money, notes = notes })
+	Page.finish(sheet, width, height, { page = "uniform", title = "Uniform", marks = money, notes = notes })
 	return sheet
 end
 

@@ -113,6 +113,10 @@ function Weather.reach(): number
 	return reach
 end
 
+function Weather.night(): boolean
+	return Sky.night(hour)
+end
+
 -- 0 to 1: how much of a noise gets through the rain.
 function Weather.hearing(): number
 	return Sky.hearing(weather)

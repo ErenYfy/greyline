@@ -26,6 +26,7 @@ local LOST = 3.5 -- seconds out of sight before it changes plan
 local OWN_BLAST = 42 -- never throws one closer than this to itself or a friend
 local THROW_FAR = 105
 local CLOSE = 26 -- studs: too near to bother with cover
+local ARMS_LENGTH, GIVE_WAY = 6, 7 -- studs: nobody shoots somebody who stands on their boots without backing off
 local TOO_NEAR = 7 -- studs between friends in a fight
 local WINDOW = 34 -- studs it goes for a window to shoot from
 local HITS = 2 -- behind the same cover before it looks for another
@@ -212,6 +213,20 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		end
 		-- Steps now and then; standing still shoots better.
 		f.step = if crowd or w.random() < 0.65 then w.ground(b.position + way * between(w, 5, 9)) else nil
+	end
+	local away = (b.position - c.position) * Vector3.new(1, 0, 1)
+	if c.visible and distance < ARMS_LENGTH and distance > 0.1 and not b.stuck then
+		-- Straight back, or past them on one side where that's a wall.
+		local back = away.Unit
+		for _, way in
+			{ back, (back + back:Cross(Vector3.yAxis)).Unit, (back - back:Cross(Vector3.yAxis)).Unit }
+		do
+			local room = w.ground(b.position + way * GIVE_WAY)
+			if room and w.clear(b.position + Cover.LOW, room + Cover.LOW) then
+				order.move, order.pace = room, "walk"
+				return order
+			end
+		end
 	end
 	local step = f.step
 	if step and not leashed(m, step) and flat(b.position, step) > 1.5 then

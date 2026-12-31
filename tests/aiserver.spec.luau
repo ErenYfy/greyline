@@ -150,6 +150,10 @@ return {
 		Wear.chance = function()
 			return 0.5
 		end
+		-- Revolvers and old shotguns have no bolt that jams.
+		local kind = harness.shared("Ai/Kinds").get("drifter")
+		local looks, guns = kind.looks, kind.guns
+		kind.looks, kind.guns = nil, { "vk47_bastion", "ar556_sentry" }
 		local cleared, shot = {}, 0
 		local ok, problem = pcall(function()
 			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
@@ -183,7 +187,7 @@ return {
 				end
 			end
 		end)
-		Wear.chance = chance
+		Wear.chance, kind.looks, kind.guns = chance, looks, guns
 		assert(ok, problem)
 		local kinds, total = 0, 0
 		for _, count in cleared do
@@ -320,6 +324,37 @@ return {
 		end
 		assert(gun and Items.get(gun.id).gun)
 	end,
+	["armor on the dead is as battered as the shots left it"] = function()
+		local drifter = harness.shared("Ai/Kinds").get("drifter")
+		local looks = drifter.looks
+		drifter.wears, drifter.looks = { armor = { "vest_heavy" } }, nil
+		harness.shared("Ai/Bosses").CUTTER = 0
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		drifter.wears, drifter.looks = nil, looks
+		harness.shared("Ai/Bosses").CUTTER = 0.14
+		local model, health = enemies(world)[1], world.load("Health")
+		local body: any = nil
+		local inventory = world.load("InventoryServer")
+		local open = inventory.open
+		inventory.open = function(item: any, ...: any)
+			body = item
+			return open(item, ...)
+		end
+		local shots = 0
+		while health.alive(model) and shots < 40 do
+			shots += 1
+			health.damage(
+				model,
+				"thorax",
+				{ damage = 40, penetration = 20, armorDamage = 0.5, by = player.Character }
+			)
+		end
+		local vest = body.parts.armor
+		local new = Items.get("vest_heavy").armor.durability
+		-- It started at 80 of 100 at least, and at most new.
+		assert(vest.durability < new * 0.8 - shots * 2, `{vest.durability} of {new} after {shots}`)
+	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {
 			block("Wall", Vector3.new(-52, 0, -200), Vector3.new(-48, 20, 200)),
@@ -406,7 +441,7 @@ return {
 		local ahead = model.PrimaryPart.CFrame.LookVector
 		instances.move(player.Character, CFrame.new(model.PrimaryPart.Position + ahead * 18))
 		world.load("Characters").moved(player, model.PrimaryPart.Position + ahead * 18)
-		world.pass(0.5)
+		world.pass(0.8) -- it has to know who is there; from nowhere it just runs
 		for _, zone in { "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
 			health.damage(
 				model,

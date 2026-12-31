@@ -19,7 +19,7 @@ export type Name =
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
 	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
 	| "HealthCancel" -- client: stop using it
-	| "HealthDied" -- server to owner: cause, zone, weapon
+	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such), true for whoever did it
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
@@ -31,6 +31,7 @@ export type Name =
 	| "MeleeStrike" -- client: direction, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
+	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
 	| "InventoryAsk" -- client: action name and its arguments (see InventoryServer)
 	| "InventoryRoot" -- server to viewers: root uid, what's in it now (nil when closed), is it mine
 	| "InventoryNo" -- server to owner: action name, why it didn't work
@@ -42,33 +43,39 @@ export type Name =
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
+	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
 	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
 	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
 	| "TraderNo" -- server to owner: why it didn't work
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
-	| "ProgressAsk" -- client in the lobby: take, give or finish, and the quest id
+	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
-	| "InsuranceAsk" -- client in the lobby: insure and an item id (nil for all), or collect and a parcel id
+	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
-	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page), buy (shelf, offer id, price), sell (uid, price) or close (offer id)
-	| "MarketRows" -- server, answer to look: shelf, item id or nil, rows, page, how many pages
+	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id)
+	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
+	| "MarketCounts" -- server: how many offers lie on each shelf
 	| "MarketMine" -- server: the offers you have up
 	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
-	| "LootNear" -- server to owner: things to find that came near (uid, item id, place), and uids that are gone or far
+	| "LootNear" -- server to owner: things to find that came near (uid, item id, place, its furniture), and uids that are gone or far
+	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
+	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
+	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -95,6 +102,7 @@ local NAMES: { Name } = {
 	"MeleeStrike",
 	"WearSwing",
 	"Uniform",
+	"Soldier",
 	"InventoryAsk",
 	"InventoryRoot",
 	"InventoryNo",
@@ -107,6 +115,7 @@ local NAMES: { Name } = {
 	"LobbyState",
 	"LobbyAsk",
 	"LobbyNo",
+	"RaidReturn",
 	"TraderAsk",
 	"TraderState",
 	"TraderNo",
@@ -114,6 +123,7 @@ local NAMES: { Name } = {
 	"ProgressNews",
 	"ProgressAsk",
 	"QuestPlace",
+	"QuestTake",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -122,16 +132,20 @@ local NAMES: { Name } = {
 	"HideoutAsk",
 	"MarketAsk",
 	"MarketRows",
+	"MarketCounts",
 	"MarketMine",
 	"Boards",
 	"Injuries",
 	"Thunder",
 	"Models",
 	"LootNear",
+	"ContainerShows",
 	"DoorNo",
 	"MineClick",
 	"KnownItems",
 	"QuickKeys",
+	"Wanted",
+	"GunBuilds",
 	"DoorUse",
 }
 
@@ -156,20 +170,25 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	MeleeStrike = true,
 	WearSwing = true,
 	Uniform = true,
+	Soldier = true,
 	InventoryAsk = true,
 	RaidUse = true,
 	RaidLeave = true,
 	RaidWatch = true,
+	RaidReturn = true,
 	Boards = true,
 	Injuries = true,
 	LobbyAsk = true,
 	TraderAsk = true,
 	ProgressAsk = true,
 	QuestPlace = true,
+	QuestTake = true,
 	InsuranceAsk = true,
 	HideoutAsk = true,
 	MarketAsk = true,
 	QuickKeys = true,
+	Wanted = true,
+	GunBuilds = true,
 	DoorUse = true,
 	Settings = true,
 	Callout = true,

@@ -10,16 +10,19 @@ local TweenService = game:GetService("TweenService")
 
 local Models = require("./Models")
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
+local Cloth = require(ReplicatedStorage.Shared.Wear.Cloth)
 local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
+local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Wear = {}
 
--- Everybody's own head. It lies over the plain one, which has only a smile.
--- Some enemies have another one, in their attribute Head.
+-- The head of everybody who isn't a player. It lies over the plain one, which has
+-- only a smile. Players have the one they made (Wear/Looks), and some enemies have
+-- another one, in their attribute Head.
 local HEAD = "head_soldier"
 
 local function headOf(character: Model): string
@@ -121,10 +124,36 @@ local function swing(character: Model, now: Dressed)
 	end
 end
 
+-- The head, hair and beard of this one, by model.
+local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
+	local look = Looks.read(character:GetAttribute("Soldier"))
+	if look == nil or Models.missing(`Wear/head_{look.face}`) then
+		local head = headOf(character)
+		return { [head] = { id = head, colour = { 255, 255, 255 } } }
+	end
+	local covered, masked = false, false
+	for _, id in ids do
+		local shape = Shapes.get(id)
+		covered = covered or shape ~= nil and (shape.kind == "helmet" or shape.kind == "hat")
+		masked = masked or shape ~= nil and shape.kind == "face" or id == "hp_mandible"
+	end
+	local pieces = {}
+	for _, piece in Looks.pieces(look, covered, masked) do
+		pieces[piece.id] = piece
+	end
+	return pieces
+end
+
 local function dress(character: Model)
-	-- In the lobby everybody has a soldier, and only your own is ever shown.
+	-- In the lobby everybody has a soldier, and only your own is ever shown, and
+	-- the traders.
 	local folder = character.Parent
-	if folder and folder.Name == "Mannequins" and character.Name ~= tostring(Players.LocalPlayer.UserId) then
+	if
+		folder
+		and folder.Name == "Mannequins"
+		and character.Name ~= tostring(Players.LocalPlayer.UserId)
+		and character:GetAttribute("Trader") == nil
+	then
 		return
 	end
 	local text = character:GetAttribute("Worn")
@@ -132,8 +161,10 @@ local function dress(character: Model)
 		return
 	end
 	local ids = Worn.read(text)
-	local head = headOf(character)
-	table.insert(ids, head)
+	local mine = own(character, ids)
+	for id in mine do
+		table.insert(ids, id)
+	end
 	local names = {}
 	for _, id in ids do
 		table.insert(names, `Wear/{id}`)
@@ -154,7 +185,13 @@ local function dress(character: Model)
 	for _, piece in placed do
 		local body = character:FindFirstChild(piece.body)
 		local source = load(piece.item)[piece.name]
-		if source == nil or body == nil or not body:IsA("BasePart") then
+		local part = mine[piece.item]
+		if
+			source == nil
+			or body == nil
+			or not body:IsA("BasePart")
+			or (part and part.only and part.only ~= piece.name)
+		then
 			continue
 		end
 		local mesh = source:Clone()
@@ -170,8 +207,22 @@ local function dress(character: Model)
 			mesh.CastShadow = false
 		end
 		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
+		if look == nil and mesh.TextureID ~= "" and Cloth.is(piece.item, piece.name) then
+			mesh.Material = Enum.Material.Fabric
+		end
 		local far = Far[piece.item] and Far[piece.item][piece.name]
-		if look and far and mesh.Transparency == 0 then
+		local isHead = part ~= nil and string.sub(piece.item, 1, 5) == "head_"
+		if part and piece.item ~= HEAD then
+			local colour = Color3.fromRGB(part.colour[1], part.colour[2], part.colour[3])
+			mesh.Color = colour -- a face is clear where the skin is
+			if look and not isHead then
+				look.Color = colour -- hair is grey
+			end
+			-- Hair that is painted on would be a solid cap without its picture.
+			if look and look.AlphaMode ~= Enum.AlphaMode.Transparency then
+				table.insert(now.looks, { mesh = mesh, look = look, far = colour })
+			end
+		elseif look and far and mesh.Transparency == 0 then
 			table.insert(now.looks, { mesh = mesh, look = look, far = Color3.fromHex(far) })
 		end
 		-- The model is laid out facing -Z; the mesh inside may be turned.
@@ -183,7 +234,7 @@ local function dress(character: Model)
 		local key = `{piece.item}/{piece.name}`
 		now.welds[key], now.turns[key] = weld, source.CFrame.Rotation
 		mesh.Parent = gear
-		if piece.item == head then
+		if isHead then
 			-- Only for this player's eyes: bullets still hit it, and on the server
 			-- it is as solid as before.
 			body.Transparency = 1
@@ -254,6 +305,7 @@ local function watch(character: Instance)
 	end
 	watched[character] = soon
 	character:GetAttributeChangedSignal("Worn"):Connect(soon)
+	character:GetAttributeChangedSignal("Soldier"):Connect(soon)
 	for _, name in SWINGS do
 		character:GetAttributeChangedSignal(name):Connect(function()
 			local now = dressed[character]

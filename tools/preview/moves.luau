@@ -188,8 +188,8 @@ local function step()
 		stuck = stuck,
 	})
 	local shown = Ease.smooth(aim)
-	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 	local parts, blocks, brassAt = {}, {}, {}
 	for name, cf in moved do
 		parts[name] = numbers(cf)

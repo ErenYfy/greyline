@@ -2,6 +2,7 @@
 local Server = require("./server")
 local harness = require("./harness")
 local Check = harness.shared("Wear/Check")
+local Cloth = harness.shared("Wear/Cloth")
 local Fit = harness.shared("Wear/Fit")
 local Items = harness.shared("Items")
 local Rules = harness.shared("Wear/Rules")
@@ -52,6 +53,13 @@ local function moved(worn: { string }, id: string): (number, number, number)
 end
 
 return {
+	["cloth is told from what shines"] = function()
+		assert(Cloth.is("uniform_miner_br", "LeftUpperLeg") and Cloth.is("daypack", "UpperTorso_Fabric_Back"))
+		assert(
+			not Cloth.is("helmet_miner", "Head_Shell") and not Cloth.is("armor_pi4", "UpperTorso_Hardware")
+		)
+		assert(not Cloth.is("uniform_cordon_coat", "UpperTorso"), "that one is rubber")
+	end,
 	["on a bare body every item sits exactly where its model was made"] = function()
 		for id, shape in Shapes.all do
 			if shape.fits then
@@ -65,6 +73,19 @@ return {
 				near((placed[i].size - piece.size).Magnitude, 0, 1e-4, id)
 			end
 		end
+	end,
+	["a cap goes around a mask that covers the whole head"] = function()
+		local function width(worn: { string }): number
+			for _, placed in Fit.solve(worn) do
+				if placed.item == "hat_bandana" then
+					return placed.size.X
+				end
+			end
+			error("no hat")
+		end
+		local bare = width({ "hat_bandana" })
+		assert(width({ "hat_bandana", "face_grimwald_gp5" }) > bare * 1.03)
+		assert(width({ "hat_bandana", "face_hollowmere_neoprene" }) == bare)
 	end,
 	["an armband goes around arm guards"] = function()
 		for _, armor in { "vest_heavy", "armor_citadel" } do
@@ -175,7 +196,8 @@ return {
 			end
 		end
 		for id, shape in Shapes.all do
-			assert(shape.kind == "uniform" or shape.kind == "head" or Items.get(id), `{id} has no item`)
+			local body = { uniform = true, head = true, hair = true, beard = true }
+			assert(body[shape.kind] or Items.get(id), `{id} has no item`)
 		end
 	end,
 	["every helmet part goes on a helmet that has its slot"] = function()
@@ -237,8 +259,13 @@ return {
 	["the uniform list has every uniform there is a model for"] = function()
 		assert(Uniforms.pick("uniform_field_emr") == "uniform_field_emr")
 		assert(Uniforms.pick("nonsense") == Uniforms.DEFAULT and Uniforms.pick(nil) == Uniforms.DEFAULT)
+		local enemies, own = {}, 0
+		for _, uniform in Uniforms.list do
+			enemies[uniform.id] = uniform.enemy
+			own += if uniform.enemy then 0 else 1
+		end
 		for _, id in ofKind("uniform") do
-			assert(Uniforms.has(id), id)
+			assert(Uniforms.has(id) ~= (enemies[id] == true), id) -- nobody can pick what only enemies wear
 		end
 		for _, uniform in Uniforms.list do
 			assert(Shapes.get(uniform.id), uniform.id)
@@ -250,7 +277,7 @@ return {
 				wear += if e.action and e.action.name == "pick" then 1 else 0
 				home += if e.action and e.action.arg == "raid" then 1 else 0
 			end
-			assert(wear == #Uniforms.list - 1 and home == 1)
+			assert(wear == own - 1 and home == 1) -- all but the one they have on
 		end
 	end,
 	["a player swings what they have, and a new item starts up"] = function()

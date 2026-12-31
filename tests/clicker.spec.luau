@@ -1,0 +1,369 @@
+--!strict
+-- The whole client on a pretend computer (tests/machine): the lobby's pages
+-- clicked through at random, and what keys and fingers do at the wrong moment.
+local clicker = require("./clicker")
+
+local function lobby(width: number, height: number): any
+	local c = clicker.new(5, width, height, "some")
+	assert(c:where() == "intro")
+	return c
+end
+
+local function button(c: any, name: string, arg: any): any
+	for _, each in c:buttons() do
+		if each.action.name == name and (arg == nil or each.action.arg == arg) then
+			return each
+		end
+	end
+	return nil
+end
+
+local function press(c: any, name: string, arg: any)
+	c:click(assert(button(c, name, arg), `no {name} {arg}`))
+end
+
+local function wait(m: any, seconds: number)
+	for _ = 1, seconds * 30 do
+		m.step(1 / 30)
+	end
+end
+
+local function seen(c: any, each: any): boolean
+	return each ~= nil and each.x > 0 and each.x < c.m.width and each.y > 0 and each.y < c.m.height
+end
+
+return {
+	["somebody clicks through the lobby at random"] = function()
+		for seed, screen in { { 1920, 1080, "full" }, { 1024, 768, "new" }, { 844, 390, "poor" } } do
+			local c = clicker.new(seed, screen[1] :: number, screen[2] :: number, screen[3] :: any)
+			c.resize = seed == 1
+			for _ = 1, 100 do
+				c:act()
+			end
+			for what, about in c.found do
+				error(`seed {seed}: {what} after {about.first}`)
+			end
+		end
+	end,
+
+	["going round all pages leaves nothing behind"] = function()
+		local c = lobby(1366, 768)
+		press(c, "back")
+		local function round()
+			for _, page in { "traders", "hideout", "guns", "quests", "market", "insurance", "stash" } do
+				press(c, "go", page)
+			end
+			press(c, "go", "raid")
+			c:wait(1)
+		end
+		round()
+		round() -- pictures of guns are made one after another, and stay
+		local alive, connections = c.m.alive, c.m.connections
+		round()
+		round()
+		assert(c.m.alive == alive and c.m.connections == connections, `{alive} are {c.m.alive} now`)
+	end,
+
+	["the room behind a page is never put away and back in one frame"] = function()
+		for _, save in { "new", "some" } do
+			local c = clicker.new(3, 1920, 1080, save :: any)
+			local place = c.m.client("MenuPlace")
+			local hide, frame = place.hide, place.frame
+			local hid, drew = false, false
+			place.hide = function(...)
+				hid = true
+				return hide(...)
+			end
+			place.frame = function(...)
+				drew = true
+				return frame(...)
+			end
+			local function look(page: string)
+				c:wait(0.5)
+				for _ = 1, 4 do
+					hid, drew = false, false
+					c:step(1 / 60)
+					assert(not (hid and drew), page)
+				end
+			end
+			look(c:where())
+			if save == "new" then
+				assert(c:where() == "create" and drew)
+				continue
+			end
+			press(c, "back")
+			look("menu")
+			for _, page in
+				{
+					"traders",
+					"hideout",
+					"guns",
+					"quests",
+					"market",
+					"insurance",
+					"player",
+					"uniform",
+					"settings",
+				}
+			do
+				press(c, "go", page)
+				look(page)
+			end
+		end
+	end,
+
+	["a part is bought at the gun and goes right on it"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "guns")
+		c:wait(1)
+		local Money = c.m.shared("Economy/Money")
+		local home = c.m.client("InventoryClient").stash
+		local before = Money.has(home())
+		local places: { any } = {}
+		for _, each in c:buttons() do
+			if each.action.name == "place" then
+				table.insert(places, each)
+			end
+		end
+		for _, each in places do
+			c:click(each)
+			c:wait(0.2)
+			local part: any = nil
+			for _, one in c:buttons() do
+				if one.action.name == "part" and one.action.arg.count == 0 then
+					part = part or one
+				end
+			end
+			if part == nil then
+				continue
+			end
+			local want = part.action.arg
+			c:click(part)
+			c:wait(0.2)
+			assert(Money.has(home()) == before, "one click is only a question")
+			local again: any = nil
+			for _, one in c:buttons() do
+				if one.action.name == "part" and one.action.arg.part == want.part then
+					again = one
+				end
+			end
+			c:click(assert(again))
+			c:wait(1)
+			if Money.has(home()) < before then
+				local found = false
+				for _, root in c.m.client("InventoryClient").roots() do
+					c.m.shared("Inventory").walk(root, function(item: any)
+						for slot, part in item.parts or {} do
+							found = found or slot == want.slot and part.id == want.part
+						end
+						return false
+					end)
+				end
+				assert(found, `{want.part} was paid but isn't on the gun`)
+				return
+			end
+		end
+		error("nothing could be bought")
+	end,
+
+	["a gun is saved, taken apart and put together again with one click"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "guns")
+		c:wait(1)
+		press(c, "builds", true)
+		c:wait(0.2)
+		press(c, "save")
+		c:wait(1)
+		assert(button(c, "save", nil) == nil, "saved already")
+		local client = c.m.client("InventoryClient")
+		local function parts(): number
+			local count = 0
+			for _, root in client.roots() do
+				c.m.shared("Inventory").walk(root, function(item: any)
+					for _ in
+						if item.id == "ar556_sentry" or item.parts and not item.grids
+							then item.parts or {}
+							else {}
+					do
+						count += 1
+					end
+					return false
+				end)
+			end
+			return count
+		end
+		local before = parts()
+		-- Something comes off.
+		local places: { any } = {}
+		for _, each in c:buttons() do
+			if each.action.name == "place" then
+				table.insert(places, each)
+			end
+		end
+		for _, each in places do
+			c:click(each)
+			c:wait(0.2)
+			if button(c, "off", nil) then
+				press(c, "off")
+				c:wait(1)
+			end
+			if parts() < before then
+				break
+			end
+			c:click(each)
+			c:wait(0.2)
+		end
+		assert(parts() < before, "nothing came off")
+		if button(c, "build", 1) == nil then
+			for _, each in c:buttons() do
+				if each.action.name == "place" then
+					c:click(each) -- the same place again leaves it
+					c:wait(0.2)
+					if button(c, "build", 1) then
+						break
+					end
+					c:click(each)
+					c:wait(0.2)
+					if button(c, "build", 1) then
+						break
+					end
+				end
+			end
+		end
+		press(c, "build", 1)
+		c:wait(1)
+		assert(parts() == before, `{parts()} of {before}`)
+	end,
+
+	["the key for the gear leaves the page that is open"] = function()
+		local c = lobby(1920, 1080)
+		c.m.key("Tab")
+		c:wait(0.2)
+		assert(c:where() == "intro", "that is read first")
+		press(c, "back")
+		for _, page in { "market", "hideout", "settings" } do
+			press(c, "go", page)
+			assert(c.at == page)
+			c.m.key("Tab")
+			c:wait(0.2)
+			assert(c:where() == "gear" and c.at == nil, `both the gear and {page}`)
+			c.m.key("Tab")
+			c:wait(0.2)
+			assert(c:where() == "menu")
+		end
+	end,
+
+	["leaving for the raid closes the gear too"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "stash")
+		assert(c:where() == "gear")
+		c.m.hear("LobbyState", {
+			me = 1,
+			leader = 1,
+			squad = { { id = 1, name = "player1", ready = true, away = false } },
+			invites = {},
+			others = {},
+			queue = { leavesAt = c.m.now, players = 1, going = true, late = false },
+		})
+		c:step()
+		assert(c:where() == "menu")
+	end,
+
+	["on a phone the main menu opens at its buttons and can be moved"] = function()
+		local c = lobby(844, 390)
+		press(c, "back")
+		assert(seen(c, button(c, "step", "who")) and seen(c, button(c, "go", "traders")))
+		local settings = button(c, "go", "settings")
+		assert(not seen(c, settings) and c:near(settings), "a finger can't get there")
+		press(c, "step", "who")
+		assert(c:near(button(c, "step", "where")), "a finger can't get on")
+		press(c, "step", "where")
+		press(c, "step", "ready")
+		assert(seen(c, button(c, "start")))
+	end,
+
+	["in a small window the mouse gets to the whole page"] = function()
+		local c = lobby(1024, 768)
+		assert(c:near(button(c, "back")))
+		c:click(button(c, "back"))
+		press(c, "go", "market")
+		assert(not seen(c, button(c, "go", "settings")), "this window has room for it all")
+		press(c, "go", "settings")
+		assert(c.at == "settings")
+		press(c, "go", "stash")
+		press(c, "go", "raid")
+		assert(c:where() == "menu")
+	end,
+
+	["a finger on a key in the settings doesn't lock the page"] = function()
+		local c = lobby(844, 390)
+		press(c, "back")
+		press(c, "go", "settings")
+		press(c, "tab", "keys")
+		press(c, "key")
+		press(c, "tab", "game")
+		local settings = c.m.client("Settings")
+		local before = settings.get().mouse
+		for _, each in c:buttons() do
+			if each.action.name == "set" and each.action.arg.id == "mouse" then
+				if each.action.arg.value ~= before then
+					c:click(each)
+					break
+				end
+			end
+		end
+		assert(settings.get().mouse ~= before, "nothing can be changed any more")
+	end,
+
+	["no menu opens under the end of a raid"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local gui = m.player.PlayerGui
+		local function open(): boolean
+			return gui.Inventory.Enabled or gui.Settings.Enabled or m.client("Input").inMenu()
+		end
+		for _, outcome in { "missing", "extracted" } do
+			m.key("P")
+			wait(m, 0.1)
+			assert(open(), "settings open in a raid")
+			m.hear("RaidResult", {
+				outcome = outcome,
+				time = 600,
+				players = 5,
+				enemies = 9,
+				kills = {},
+				found = 0,
+				haul = {},
+				backAt = m.now + 60,
+				mates = 0,
+			})
+			wait(m, 6)
+			for _, key in { "Tab", "P", "M" } do
+				m.key(key)
+				wait(m, 0.1)
+				assert(not open(), `{key} opens something`)
+			end
+			-- And the next raid is as before.
+			m.hear("RaidState", {
+				phase = "running",
+				exits = {},
+				squad = {},
+				here = 1,
+				expected = 1,
+				endsAt = m.now + 1000,
+				startedAt = m.now,
+			})
+			wait(m, 0.2)
+			assert(m.camera.CameraType.Name == "Custom" and m.camera.FieldOfView == 70)
+			m.key("Tab")
+			wait(m, 0.1)
+			assert(open())
+			m.key("Tab")
+			wait(m, 0.1)
+			assert(not open())
+		end
+	end,
+}

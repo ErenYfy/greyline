@@ -79,6 +79,46 @@ return {
 		assert(GunSounds.fired("hornet", 0.3) == GunSounds.get("quiet_pistol"))
 		assert(GunSounds.fired("hush", 1) == GunSounds.get("hush"))
 	end,
+	["a shot changes with the distance and never jumps up as it gets further"] = function()
+		local set = { shot = { "s" }, mid = { "m" }, far = { "f" }, tail = "rifle" } :: any
+		assert(GunSounds.heard(set, 20)[1] == "s" and GunSounds.heard(set, 200)[1] == "m")
+		assert(GunSounds.heard(set, 900)[1] == "f")
+		-- Loudest 50 ms of the recordings, in dB.
+		local level = { s = -11, m = -16, f = -9.5 }
+		local before = math.huge
+		for distance = 10, 1200, 10 do
+			local takes, full = GunSounds.heard(set, distance)
+			local loud = level[takes[1]] + 20 * math.log10(math.min(1, full / distance))
+			assert(loud < before + 4, `{loud} after {before} at {distance}`)
+			before = loud
+		end
+		-- What isn't recorded yet is the shot itself, and a silencer stays close by.
+		set.mid, set.far = {}, {}
+		assert(GunSounds.heard(set, 900)[1] == "s")
+		local _, full = GunSounds.heard(set, 100)
+		local _, quiet = GunSounds.heard(GunSounds.get("quiet_rifle"), 100)
+		assert(quiet < full)
+	end,
+	["pistols, rifles, big rifles and shotguns come back differently"] = function()
+		for name, tail in
+			{ pistol9 = "pistol", gale = "pistol", ar556 = "rifle", bastion = "rifle", fifty = "big" }
+		do
+			assert(GunSounds.get(name).tail == tail, name)
+		end
+		assert(GunSounds.get("coach").tail == "shotgun" and GunSounds.get("hush").tail == "quiet")
+	end,
+	["light rain drips, heavy rain runs off the roofs, and the war is only far off"] = function()
+		local function mix(rain: number): any
+			return WorldSounds.ambience({ clock = 12, indoors = false, rain = rain, wind = 0 })
+		end
+		assert(mix(0).drizzle == 0 and mix(0.3).drizzle > 0.2 and mix(1).drizzle == 0)
+		assert(mix(0.3).gutter == 0 and mix(1).gutter > 0.2)
+		for roll = 0, 1, 0.05 do
+			local name, outside = WorldSounds.war(roll, false)
+			local _, inside = WorldSounds.war(roll, true)
+			assert(name ~= "far/burst" and inside < outside)
+		end
+	end,
 	["steps follow the ground"] = function()
 		assert(WorldSounds.ground("WoodPlanks") == "wood" and WorldSounds.ground("Asphalt") == "concrete")
 		assert(

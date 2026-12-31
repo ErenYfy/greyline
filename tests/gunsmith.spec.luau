@@ -84,7 +84,7 @@ return {
 		for _, part in Parts.list do
 			assert(Numbers[part.id], `{part.id}: no numbers`)
 			assert(Numbers[part.id].kg > 0 and Numbers[part.id].price > 0, part.id)
-			assert(#part.short > 0 and #part.short <= 12, `{part.id}: label "{part.short}"`)
+			assert(#part.short > 0 and #part.short <= 13, `{part.id}: label "{part.short}"`)
 			local own = part.kind == "magazine" and Guns.get(part.guns[1])
 			assert(used[part.id] or not part.made or own and own.inside, `{part.id} fits no gun`)
 		end

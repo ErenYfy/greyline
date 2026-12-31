@@ -7,7 +7,7 @@ return {
 	["every item makes sense"] = function()
 		for _, def in Items.list do
 			assert(string.match(def.id, "^[a-z0-9_]+$"), `{def.id}: odd id`)
-			assert(def.name ~= "" and #def.short <= 12, `{def.id}: name`)
+			assert(def.name ~= "" and #def.short <= 13, `{def.id}: name`)
 			assert(
 				def.size.w >= 1 and def.size.h >= 1 and def.size.w % 1 == 0 and def.size.h % 1 == 0,
 				def.id

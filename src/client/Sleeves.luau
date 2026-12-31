@@ -1,8 +1,9 @@
 --!strict
 -- The player's own arms in front of the camera: the plain R15 arm blocks with
 -- the meshes of the uniform they wear on them, gloves too. Where each mesh goes
--- is worked out in Shared/View/Sleeve; the models are the soldier's own, on the
--- shelf Wear.
+-- is worked out in Shared/View/Sleeve. The arm is slimmer than the soldier's, so
+-- his meshes pull the cloth long; the shelf Sleeves has the same pieces drawn for
+-- this arm. A uniform that has none there wears the soldier's own.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +11,7 @@ local Models = require("./Models")
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Far = require(ReplicatedStorage.Shared.Wear.Far) :: { [string]: { [string]: string } }
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
+local Shared = require(ReplicatedStorage.Shared.Models)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Sleeve = require(ReplicatedStorage.Shared.View.Sleeve)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
@@ -106,14 +108,21 @@ local function dress(me: Hidden, character: Model?, worn: string)
 	if me.uniform == "" then
 		return
 	end
-	local names = { `Wear/{me.uniform}` }
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local own = assets ~= nil and assets:GetAttribute(Shared.SLEEVES) == true
+	local names = {
+		if own and not Models.missing(`Sleeves/{me.uniform}`)
+			then `Sleeves/{me.uniform}`
+			else `Wear/{me.uniform}`,
+	}
 	if not Models.here(names) then
 		Models.with(names, function()
 			me.worn = nil -- dress again
 		end)
 		return
 	end
-	local source = Models.find("Wear", me.uniform)
+	local way = string.split(names[1], "/")
+	local source = Models.find(way[1], way[2])
 	-- Without the model the arms stay plain.
 	for _, mesh in if source then source:GetDescendants() else {} do
 		if mesh:IsA("MeshPart") then

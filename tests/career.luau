@@ -4,8 +4,10 @@
 -- people get out and what they hit is a guess, one for each sort of player.
 -- tools/career.luau prints it, tests/career.spec.luau keeps it in bounds.
 local harness = require("./harness")
+local street = require("./street")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
+local Here = harness.shared("Map/Here")
 local Hideout = harness.shared("Hideout")
 local Injuries = harness.shared("Health/Injuries")
 local Insurance = harness.shared("Economy/Insurance")
@@ -19,10 +21,42 @@ local LootRoll = harness.shared("Inventory/LootRoll")
 local Map = harness.shared("Map")
 local Quests = harness.shared("Progress/Quests")
 local Skills = harness.shared("Progress/Skills")
+local Smith = require("./smith")
+local Spots = harness.shared("Progress/Spots")
 local Traders = harness.shared("Traders")
 local Zones = harness.shared("Progress/Zones")
 
+local Vector3 = harness.Vector3
+
 local career = {}
+
+-- What a gun to order costs with the parts of a second level trader, by quest.
+local costs: { [string]: number } = {}
+local cheap: { [string]: boolean } = {}
+for _, trader in Traders.list do
+	for _, offer in Traders.offers(trader.id) do
+		cheap[offer.item] = cheap[offer.item] or (offer.quests == nil and offer.level <= 3)
+	end
+end
+for _, quest in Quests.list do
+	for _, task in quest.tasks do
+		if task.kind == "build" then
+			costs[quest.id] = Traders.value(Smith.build(task, task.item, function(id)
+				return cheap[id] == true
+			end))
+		end
+	end
+end
+-- One gun of each sort, for quests that want a kill with it.
+local PICKS = {
+	pistol = "p9_warden",
+	smg = "bh9_cicada",
+	shotgun = "m12_harrow",
+	rifle = "ar556_sentry",
+	marksman = "sr308_longrun",
+	bolt = "vm91_ploughman",
+	machinegun = "lmg556_anvil",
+}
 
 export type Sort = {
 	out: number, -- how often they get out alive with plain gear
@@ -77,26 +111,68 @@ local TRADERS = { "quartermaster", "ilse", "tinker", "broker" }
 local SLOTS = { "armor", "helmet", "rig", "backpack" }
 local HEAVIEST = 28 -- kg of finds
 
-type Area = { zone: string, points: { string }, spots: { [string]: boolean }, danger: number }
+-- The new town. What its rooms hold is borrowed from the old map's areas.
+type Area = {
+	zone: any,
+	at: any,
+	points: { string },
+	spots: { [string]: boolean },
+	danger: number,
+	near: { number },
+}
+local PLACES = "station_street,miners_flats,station"
+local TOWN = {
+	{ zone = "street", like = "Town centre", danger = 0.4, near = { 2, 5 } },
+	{ zone = "square", like = "Gas station", danger = 0.4, near = { 3, 4, 5 } },
+	{ zone = "station", like = "Rail yard", danger = 0.5, near = { 2, 4 } },
+	{ zone = "goods_yard", like = "Factory", danger = 0.6, near = { 2, 3, 6 } },
+	{ zone = "upper_street", like = "Town centre", danger = 0.35, near = { 1, 2 } },
+	{ zone = "flats_way", like = "Sawmill", danger = 0.45, near = { 4, 7 } },
+	{ zone = "miners_flats", like = "Apartment blocks", danger = 0.5, near = { 6, 6 } },
+}
 local areas: { Area } = {}
-for _, area in Map.areas do
-	local points, spots, danger, count = {}, {}, 0, 0
-	for _, mark in area.build().marks do
-		if mark.tag == "LootPoint" then
-			table.insert(points, mark.attributes.Kind)
-		elseif mark.tag == "QuestSpot" then
-			spots[mark.attributes.Id] = true
-		elseif mark.tag == "EnemySpawn" then
-			danger, count = danger + (mark.attributes.Danger or 0), count + 1
+Here.set(function(name)
+	return if name == "Places" then PLACES else nil
+end)
+for _, one in TOWN do
+	local zone, points = Zones.get(one.zone), {}
+	for _, area in Map.areas do
+		for _, mark in if area.zone == one.like then area.build().marks else {} do
+			if mark.tag == "LootPoint" then
+				table.insert(points, mark.attributes.Kind)
+			end
 		end
 	end
+	local box = zone.box
+	local middle = Vector3.new((box.x[1] + box.x[2]) / 2, 0, (box.z[1] + box.z[2]) / 2)
 	table.insert(areas, {
-		zone = area.zone,
+		zone = zone,
+		at = Here.at(zone.part) * middle,
 		points = points,
-		spots = spots,
-		danger = danger / math.max(1, count),
+		spots = {},
+		danger = one.danger,
+		near = one.near,
 	})
 end
+-- Each spot belongs to the first of them it is in, or else to the closest.
+for _, spot in Spots.list do
+	local at = Spots.at(spot)
+	local best, nearest = nil, math.huge
+	for _, id in { 4, 2, 3, 5, 6, 1, 7 } do
+		local area = areas[id]
+		if area.zone.part ~= spot.part then
+			continue
+		end
+		local far = if Zones.holds(area.zone, at) then -1 else (area.at - at).Magnitude
+		if far < nearest then
+			best, nearest = area, far
+		end
+	end
+	assert(best, spot.id).spots[spot.id] = true
+end
+Here.set(function()
+	return nil
+end)
 
 local function cells(item: any): number
 	local def = Items.get(item.id)
@@ -116,14 +192,10 @@ local function worthOf(item: any): number
 end
 
 function career.play(sort: Sort, hours: number, seed: number): Life
-	local state = seed * 7919 + 17
-	local function random(): number
-		state = (state * 1103515245 + 12345) % 2147483648
-		return state / 2147483648
-	end
-	for _ = 1, 5 do
-		random()
-	end
+	Here.set(function(name)
+		return if name == "Places" then PLACES else nil
+	end)
+	local random = street.dice(seed)
 	local made = 0
 	local function uid(): string
 		made += 1
@@ -165,7 +237,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		freshAt = played
 	end
 	local function trustOf(id: string): number
-		return Traders.level(if account.traders[id] then account.traders[id].rep else 0)
+		return Deals.level(account.traders[id], progress, id)
 	end
 	local function gain(amount: number, from: "quests" | "raids")
 		local before = Quests.level(progress)
@@ -381,7 +453,17 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					taken[quest.id] = life.raids
 				end
 				if Quests.status(progress, quest) == "active" then
-					for _, task in quest.tasks do
+					for i, task in quest.tasks do
+						local cost = if task.kind == "build" then costs[quest.id] else math.huge
+						local counts = progress.quests[quest.id].counts
+						if
+							counts[i] == 0
+							and cost < marks() * 0.5
+							and Deals.pay(stash, "marks", cost // 1)
+						then
+							life.spent += cost
+							counts[i] = 1
+						end
 						-- Things anybody can buy, when it doesn't cost the last Mark.
 						if task.kind == "give" and not task.found and not task.any then
 							local def = Items.get(task.item)
@@ -491,18 +573,48 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				end
 			end
 		end
-		-- They go where most of their quests are.
-		local area, most = areas[math.floor(random() * #areas) + 1], 0
-		for _, one in areas do
+		-- They go where most of their quests are, and through a place next to it:
+		-- the town is small.
+		local best, most = math.floor(random() * #areas) + 1, 0
+		for i, one in areas do
 			local here = 0
 			for _, wants in tasks do
-				local zone = wants.task.zone and Zones.get(wants.task.zone)
+				local zone = wants.task.zone or wants.task.from
 				local spot = wants.task.spot and one.spots[wants.task.spot]
-				here += if spot or (zone and zone.area == one.zone) then 1 + random() else 0
+				here += if spot or zone == one.zone.id then 1 + random() else 0
 			end
 			if here > most then
-				area, most = one, here
+				best, most = i, here
 			end
+		end
+		local area = areas[best]
+		local way = { area, areas[area.near[math.floor(random() * #area.near) + 1]] }
+		local function inside(id: string?): boolean
+			local zone = id and Zones.get(id)
+			if zone == nil then
+				return true
+			end
+			for _, one in way do
+				local box = zone.box
+				local middle = Vector3.new((box.x[1] + box.x[2]) / 2, 15, (box.z[1] + box.z[2]) / 2)
+				if zone == one.zone or Zones.holds(one.zone, Here.at(zone.part) * middle) then
+					return true
+				end
+			end
+			return false
+		end
+		local function middle(id: string?): any
+			local zone = id and Zones.get(id)
+			if zone == nil then
+				return area.at
+			end
+			local box = zone.box
+			return Here.at(zone.part)
+				* Vector3.new(
+					(box.x[1] + box.x[2]) / 2,
+					if box.y then (box.y[1] + box.y[2]) / 2 else 0,
+					(box.z[1] + box.z[2]) / 2
+				)
 		end
 		local safe = 0
 		for _, slot in { "armor", "helmet" } do
@@ -517,23 +629,38 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		for _ = 1, some(sort.kills * share) do
 			local head = random() < sort.heads
 			gain(Levels.kill("drifter", head), "raids")
-			Quests.count(
-				progress,
-				{ kind = "kill", who = "drifter", head = head, with = "gun", area = area.zone }
-			)
+			local at = way[if random() < 0.65 then 1 else 2].at
+			local wearing = if random() < 0.5 then Quests.MINER else nil
+			Quests.count(progress, {
+				kind = "kill",
+				who = "drifter",
+				head = head,
+				with = "gun",
+				at = at,
+				far = 4 + 30 * random() ^ 2,
+				wearing = wearing,
+			})
 		end
 		for _ = 1, some(sort.players * share) do
 			gain(Levels.kill("player", false), "raids")
-			Quests.count(
-				progress,
-				{ kind = "kill", who = "player", head = false, with = "gun", area = area.zone }
-			)
+			Quests.count(progress, {
+				kind = "kill",
+				who = "player",
+				head = random() < sort.heads,
+				with = "gun",
+				at = area.at,
+				far = 25,
+			})
 		end
+		-- Hiding, fetching and taking pictures costs time, so it is only a few a raid.
+		local errands = if alive then 3 else 1
 		for _, wants in tasks do
 			local task = wants.task
 			if
 				task.kind == "kill"
-				and (task.with or Kinds.all[task.who])
+				and (task.with or task.gun or task.far or task.night or task.quiet or task.near or task.from or Kinds.all[task.who])
+				and inside(task.zone)
+				and inside(task.from)
 				and random() < sort.kills * 0.12
 			then
 				Quests.count(progress, {
@@ -541,11 +668,25 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					who = if Kinds.all[task.who] then task.who else "drifter",
 					head = task.head == true,
 					with = task.with or "gun",
-					area = area.zone,
+					at = middle(task.zone),
+					from = middle(task.from),
+					quiet = task.quiet,
+					gun = PICKS[task.gun or "rifle"],
+					far = task.far or task.near,
+					night = task.night,
 				})
 			elseif
+				task.kind == "fetch"
+				and errands > 0
+				and (way[1].spots[task.spot] or way[2].spots[task.spot])
+				and random() < 0.8
+			then
+				errands -= 1
+				Quests.pick(progress, { quest = wants.quest, task = wants.index })
+			elseif
 				(task.kind == "place" or task.kind == "photo")
-				and area.spots[task.spot]
+				and errands > 0
+				and (way[1].spots[task.spot] or way[2].spots[task.spot])
 				and random() < (if alive then 0.85 else 0.4)
 			then
 				local id = if task.kind == "place" then task.item else Quests.CAMERA
@@ -553,6 +694,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					if task.kind == "place" then
 						Inventory.remove(stash, Inventory.first(stash, id).uid)
 					end
+					errands -= 1
 					progress.quests[wants.quest.id].counts[wants.index] = 1
 				end
 			end
@@ -587,6 +729,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			end
 		end
 
+		Quests.home(progress, alive)
 		if alive then
 			life.outs += 1
 			local seek = wanted()
@@ -617,7 +760,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				end
 			end
 			-- The way out a quest wants is often shut, or too far away.
-			local exit = if random() < 0.5 then "rail_tunnel" else "logging_road"
+			local exit = if random() < 0.5 then "bus_stop" else "west_line"
 			if #exits > 0 and random() < 0.6 then
 				exit = exits[math.floor(random() * #exits) + 1]
 			end
@@ -699,6 +842,9 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	for _, quest in Quests.running(progress) do
 		life.stuck[quest.id] = life.raids - (taken[quest.id] or 0)
 	end
+	Here.set(function() -- as it was, for the specs after this one
+		return nil
+	end)
 	return life
 end
 

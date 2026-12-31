@@ -1,10 +1,21 @@
 --!strict
 -- What the free left hand does besides holding the gun: pushing a door,
--- turning a key, picking something up, searching, going on the edge of a wall,
--- to the helmet or to a switch on the gun. Pure maths in camera space.
+-- turning a key, picking something up, searching, pulling something open, going on the
+-- edge of a wall, to the helmet or to a switch on the gun. Pure maths in camera space.
 local Ease = require("../Core/Ease")
 
-export type Kind = "push" | "try" | "unlock" | "take" | "search" | "brace" | "down" | "up" | "cap" | "switch"
+export type Kind =
+	"push"
+	| "try"
+	| "unlock"
+	| "take"
+	| "search"
+	| "pull"
+	| "brace"
+	| "down"
+	| "up"
+	| "cap"
+	| "switch"
 
 export type Pose = {
 	hand: Vector3,
@@ -21,6 +32,7 @@ ReachPose.TIMES = {
 	unlock = 1.45,
 	take = 0.75,
 	search = 1.1,
+	pull = 1.3,
 	brace = 0.6,
 	down = 0.85,
 	up = 0.8,
@@ -33,6 +45,7 @@ ReachPose.DONE = {
 	unlock = 0.8,
 	take = 0,
 	search = 0,
+	pull = 0,
 	brace = 0,
 	down = 0.3,
 	up = 0.3,
@@ -46,15 +59,28 @@ ReachPose.AWAY = Vector3.new(-0.95, -2, -0.7) -- the hand when it holds nothing
 
 local POCKET = Vector3.new(-0.4, -1.45, -0.6)
 local DEEP = 1.45 -- studs in front of the eyes, as far as the arm gets
+local LEANING = 2.1 -- and as far as the arm gets with the shoulder behind it
+local PALM = Vector3.new(0, 0.15, 0) -- how far the end of the arm is over what it holds
 local FIST = Vector3.new(0.02, 0.08, -0.08) -- what it holds, from the end of the arm
 
 -- The place at arm's length that covers `spot` on the screen.
--- `low` and `high` are as far down and up as the hand goes.
-function ReachPose.toward(spot: Vector3, low: number?, high: number?): Vector3
+-- `far` leans in for it, `low` and `high` are as far down and up as the hand goes.
+function ReachPose.toward(spot: Vector3, far: boolean?, low: number?, high: number?): Vector3
 	if spot.Z > -0.4 then
 		return Vector3.new(-0.2, -0.7, -DEEP) -- beside or behind them
 	end
 	local scale = math.min(DEEP, -spot.Z) / -spot.Z
+	if far then
+		-- Leaning in, down to a drawer or a lid. The palm covers the handle, and
+		-- stays in sight when that is under the edge of the view.
+		local deep = math.clamp(-spot.Z, 0.8, LEANING)
+		local there = (spot + PALM) * (deep / -spot.Z)
+		return Vector3.new(
+			math.clamp(there.X, -0.9 * deep, 0.6 * deep),
+			math.clamp(there.Y, -0.55 * deep, 0.3 * deep),
+			-deep
+		)
+	end
 	return Vector3.new(
 		math.clamp(spot.X * scale, -0.65, 0.25),
 		math.clamp(spot.Y * scale, low or -0.75, high or 0.05),
@@ -92,7 +118,7 @@ local function edge(spot: Vector3): Vector3
 	local ahead = math.max(0.41, -spot.Z)
 	local seen = -BOTTOM * math.clamp(ahead, 0.8, DEEP)
 	local low = seen + (-1.15 - seen) * Ease.ramp(-spot.Z, 0.9, 0.2)
-	return ReachPose.toward(Vector3.new(spot.X, spot.Y, -ahead), low, 0.7)
+	return ReachPose.toward(Vector3.new(spot.X, spot.Y, -ahead), false, low, 0.7)
 end
 
 -- On the helmet, just over the picture, and where what hangs on it is once it's
@@ -104,7 +130,7 @@ local STRETCH = 0.3 -- studs at most from where the hand holds the gun to the sw
 
 -- `t` seconds in. `from` is where the hand would be anyway, `spot` what it reaches for.
 function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): Pose
-	local at = if kind == "brace" then edge(spot) else ReachPose.toward(spot)
+	local at = if kind == "brace" then edge(spot) else ReachPose.toward(spot, kind == "pull")
 	local ahead = Vector3.new(0, 0, -0.22)
 	if kind == "push" then
 		-- Onto the handle, down with it, then the weight of the arm against the door.
@@ -158,6 +184,9 @@ function ReachPose.solve(kind: Kind, t: number, from: Vector3, spot: Vector3): P
 	elseif kind == "take" then
 		local hand = path(t, { { 0, from }, { 0.22, at }, { 0.28, at }, { 0.52, POCKET }, { 0.75, from } })
 		return { hand = hand, item = if t > 0.22 and t < 0.52 then CFrame.new(hand + FIST) else nil }
+	elseif kind == "pull" then
+		-- It holds on to `spot`, which moves, and lets go at the end.
+		return { hand = path(t, { { 0, from }, { 0.25, at }, { 1, at }, { 1.3, from } }), item = nil }
 	elseif kind == "search" then
 		local work = Ease.window(t, 0.2, 0.3, 0.75, 0.88)
 		local about = Vector3.new(0.1 * math.sin(t * 15), 0.05 * math.sin(t * 23), 0) * work

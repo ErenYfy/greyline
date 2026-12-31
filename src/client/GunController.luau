@@ -46,6 +46,7 @@ local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SightGlass = require("./SightGlass")
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Sleeves = require("./Sleeves")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
@@ -54,7 +55,6 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local GunController = {}
 
-local FIELD_OF_VIEW = 70
 local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
 local WEARY = 0.4 -- how much longer tired arms take to bring the sights up
@@ -151,7 +151,7 @@ function GunController.drop()
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
 		-- They may have been aiming.
-		workspace.CurrentCamera.FieldOfView = FIELD_OF_VIEW
+		workspace.CurrentCamera.FieldOfView = Settings.get().fov
 		Settings.look(1, 0)
 		Effects.barrel(nil, 0)
 		Effects.caught(held.gun.caliber, {})
@@ -195,8 +195,8 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	local item = heldItem()
 	local built = if item then Gunsmith.gun(item) else nil
 	local bare = Guns.get(id)
-	local gun = built or bare
-	if gun == nil or bare == nil then
+	local real = built or bare
+	if real == nil or bare == nil then
 		warn(`[Guns] server gave an unknown gun: {id}`)
 		return
 	end
@@ -210,9 +210,15 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		end)
 		return
 	end
-	local model = GunModel.new(id, gun.rig.pivots.Magazine, item)
+	-- As big as it is drawn; what it does is the same.
+	local gun, scale = Size.own(real)
+	local model = GunModel.new(id, gun.rig.pivots.Magazine, item, scale)
 	if model == nil then
 		return
+	end
+	local lamps: { GunLamps.Lamp } = {}
+	for i, lamp in if item then GunLamps.of(item, real) else {} do
+		lamps[i] = { kind = lamp.kind, frame = Size.at(lamp.frame, scale) }
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"
@@ -233,7 +239,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		look = if item then Gunsmith.look(item) else id,
 		state = state,
 		model = model,
-		lamps = if item then GunLamps.of(item, gun) else {},
+		lamps = lamps,
 		arms = Sleeves.new(view),
 		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
 		ports = CFrame.new(gun.rig.points.Port),
@@ -627,7 +633,7 @@ local function nod(camera: Camera)
 	if tread == nil then
 		return
 	end
-	local head = Tread.head(tread, Ease.smooth(aim))
+	local head = Tread.head(tread, Ease.smooth(aim), Settings.get().bob)
 	camera.CFrame *= CFrame.Angles(head.pitch - nodded, 0, 0) * CFrame.Angles(0, 0, head.roll)
 	nodded = head.pitch
 end
@@ -642,6 +648,8 @@ function GunController.jolt(strength: number)
 	)
 end
 
+local usualField = 0 -- the last one from the settings that the camera got
+
 function GunController.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local h = held
@@ -655,9 +663,16 @@ function GunController.step(dt: number)
 	elseif h == nil or stowed >= 1 then
 		FreeHand.step(camera.CFrame, nil, GunController.handsBusy(), dt)
 	end
+	local field = Settings.get().fov
 	if h == nil then
+		-- Only when it was set anew: other cameras have their own.
+		if field ~= usualField then
+			usualField = field
+			camera.FieldOfView = field
+		end
 		return
 	end
+	usualField = field
 	local now = os.clock()
 	local kick = Kickback.step(kickback, dt, moved)
 	climbCamera(camera, kick)
@@ -696,7 +711,7 @@ function GunController.step(dt: number)
 	h.sight.shown = Scope.follow(h.sight.shown, h.sight.now, dt)
 	local wide = if h.gun.magnifies then h.gun.magnifies.most / h.sight.shown else 1
 	local seen = 1 + (h.gun.aimZoom * wide - 1) * shown
-	camera.FieldOfView = FIELD_OF_VIEW * seen * kick.zoom
+	camera.FieldOfView = field * seen * kick.zoom
 	Settings.look(seen, shown)
 
 	local pose = GunPose.solve(h.gun, {
@@ -765,8 +780,8 @@ function GunController.step(dt: number)
 	if stowed < 1 then
 		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy(), dt) or support
 	end
-	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole, pose.left.back)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 	h.arms:show("Left", left, world)
 	h.arms:show("Right", right, world)
 end
