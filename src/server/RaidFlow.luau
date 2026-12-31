@@ -850,6 +850,7 @@ local function lose(player: Player): boolean
 	if not (if back then back.awake else runner.state == "in") then
 		return false
 	end
+	unshelter(runner) -- nobody would end it while they are away
 	local before: Runner = table.clone(runner)
 	before.back, before.kills = nil, table.clone(runner.kills)
 	local till = os.time() + math.ceil(endsAt - now())
