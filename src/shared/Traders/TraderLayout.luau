@@ -477,6 +477,10 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				have = string.sub(have, 1, -2)
 			end
 			local value = if met then "Done" else `{have} / {need}`
+			-- Too much to stand beside its name.
+			if Look.width(value, Look.body, s) + Look.width(bar.name, Look.small, s) > wide then
+				value = `{math.floor(bar.have / bar.need * 100)} %`
+			end
 			Look.meter(
 				sheet,
 				at,

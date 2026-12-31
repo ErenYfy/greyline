@@ -64,6 +64,54 @@ return {
 		assert(c.m.alive == alive and c.m.connections == connections, `{alive} are {c.m.alive} now`)
 	end,
 
+	["the room behind a page is never put away and back in one frame"] = function()
+		for _, save in { "new", "some" } do
+			local c = clicker.new(3, 1920, 1080, save :: any)
+			local place = c.m.client("MenuPlace")
+			local hide, frame = place.hide, place.frame
+			local hid, drew = false, false
+			place.hide = function(...)
+				hid = true
+				return hide(...)
+			end
+			place.frame = function(...)
+				drew = true
+				return frame(...)
+			end
+			local function look(page: string)
+				c:wait(0.5)
+				for _ = 1, 4 do
+					hid, drew = false, false
+					c:step(1 / 60)
+					assert(not (hid and drew), page)
+				end
+			end
+			look(c:where())
+			if save == "new" then
+				assert(c:where() == "create" and drew)
+				continue
+			end
+			press(c, "back")
+			look("menu")
+			for _, page in
+				{
+					"traders",
+					"hideout",
+					"guns",
+					"quests",
+					"market",
+					"insurance",
+					"player",
+					"uniform",
+					"settings",
+				}
+			do
+				press(c, "go", page)
+				look(page)
+			end
+		end
+	end,
+
 	["the key for the gear leaves the page that is open"] = function()
 		local c = lobby(1920, 1080)
 		c.m.key("Tab")
