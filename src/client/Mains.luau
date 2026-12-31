@@ -3,8 +3,8 @@
 -- its two small lamps, and lets the town's lamps flicker when their power comes.
 --
 -- What it looks like comes with the map: a model tagged MainsBoard with the
--- pieces Lever, LampRed and LampGreen. The lever turns around its pivot by the
--- model's attribute `Down` (degrees, around X).
+-- pieces Lever, LampRed, LampGreen and Area1 to Area5. The lever turns around its
+-- pivot by its attribute `Down`, or the board's (degrees, around X).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +27,7 @@ local SEEN = 160 -- studs from which a lamp's flicker is shown
 local BESIDE = 9 -- studs from an electric door to the box that shows its state
 local FRESH = 2 -- seconds; one that got its power before that simply burns
 
-local rests: { [BasePart]: CFrame } = {}
+local rests: { [PVInstance]: CFrame } = {}
 
 local function thrown(): number?
 	local switch = CollectionService:GetTagged("MainsSwitch")[1]
@@ -62,12 +62,14 @@ local function burn(lamp: Instance?, on: boolean)
 end
 
 local function board(model: Instance)
-	local lever = model:FindFirstChild("Lever", true)
+	-- The lever's own pieces may be called Lever as well.
+	local lever = model:FindFirstChild("Lever") or model:FindFirstChild("Lever", true)
 	local red, green = model:FindFirstChild("LampRed", true), model:FindFirstChild("LampGreen", true)
 	local on = thrown()
-	if lever and lever:IsA("BasePart") then
+	if lever and lever:IsA("PVInstance") then
 		rests[lever] = rests[lever] or lever:GetPivot()
-		local rest, down = rests[lever], model:GetAttribute("Down")
+		local rest = rests[lever]
+		local down = lever:GetAttribute("Down") or model:GetAttribute("Down")
 		local turn = math.rad(if type(down) == "number" then down else DOWN)
 		local function place(now: number)
 			lever:PivotTo(rest * CFrame.Angles(turn * Ease.ramp(now, GRAB, SWING), 0, 0))
@@ -80,6 +82,20 @@ local function board(model: Instance)
 	end
 	burn(red, on == nil)
 	burn(green, on ~= nil)
+	for i, middle in Rules.AREAS do
+		local area = model:FindFirstChild(`Area{i}`, true)
+		burn(area, false)
+		if on and area and model:IsA("PVInstance") then
+			local wait = Rules.after((middle - model:GetPivot().Position).Magnitude, 0.5) - since(on)
+			task.delay(math.max(0, wait), function()
+				burn(area, thrown() == on)
+			end)
+		end
+	end
+	-- It hums while there is power (client/Hums).
+	model:SetAttribute("Sound", "mains")
+	model:SetAttribute("On", on ~= nil)
+	model:AddTag("Hum")
 end
 
 -- The box beside an electric door shows whether its lock has let go.
@@ -132,7 +148,12 @@ local function lamp(part: Instance)
 		end
 	end
 	if not part:GetAttribute("Plain") then
-		Sfx.at(Sounds.takes("work/switch"), part.Position, 0.35, 45)
+		local new = Sounds.takes("power/lamp")
+		if #new > 0 then
+			Sfx.at(new, part.Position, 0.5, 70)
+		else
+			Sfx.at(Sounds.takes("work/switch"), part.Position, 0.35, 45)
+		end
 	end
 	follow(fed, Rules.FLICKER, function(now)
 		for shine, bright in usual do
@@ -177,10 +198,10 @@ local function listen(switch: Instance)
 		if on and since(on) < FRESH and switch:IsA("BasePart") then
 			local at = switch.Position
 			task.delay(GRAB, function()
-				Sfx.at(Sounds.takes("work/switch"), at, 1, 90)
+				Sfx.at(Sounds.either("power/lever", "work/switch"), at, 0.6, 90)
 			end)
 			task.delay(SWING, function()
-				Sfx.at(Sounds.takes("doors/metal_close"), at, 1, Rules.LOUD)
+				Sfx.at(Sounds.either("power/relays", "doors/metal_close"), at, 0.7, Rules.LOUD)
 			end)
 		end
 	end
@@ -189,6 +210,7 @@ local function listen(switch: Instance)
 end
 
 function Mains.start()
+	Sfx.ready(Sounds.under("power/"))
 	for _, switch in CollectionService:GetTagged("MainsSwitch") do
 		listen(switch)
 	end
