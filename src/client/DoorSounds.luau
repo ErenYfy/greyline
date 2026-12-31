@@ -6,17 +6,20 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local DoorSounds = {}
 
-local FAR = 90 -- studs a door carries
-local LOCK = 40
+-- Studs each of them carries.
+local FAR = Senses.carries(Senses.LOUDNESS.door)
+local LOCK = Senses.carries(Senses.LOUDNESS.key)
+local EASED = Senses.carries(Senses.LOUDNESS.doorEased) -- somebody opens it so nobody hears
+local KICKED = Senses.carries(Senses.LOUDNESS.doorKick) -- heard through the whole street
+local BURST = Senses.carries(Senses.LOUDNESS.doorBurst)
 local BELL = 160 -- Raid/Mains.BELL
-local EASED = 22 -- somebody opens it so nobody hears
-local KICKED, BURST = 210, 280 -- a boot against it is heard through the whole street
 local KEY = 0.42 -- seconds until the hand has the key at the lock
 
 -- One that streams out and in again may be the same one, still listened to.

@@ -292,6 +292,44 @@ return {
 		local run, still = over(18), over(0)
 		assert(run > still * 1.4, `{run} {still}`)
 	end,
+	["hands at work are heard as well, and boots by what is under them"] = function()
+		local Senses = harness.shared("Ai/Senses")
+		local world = start({})
+		boot(world)
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local heard: { number } = {}
+		world.load("Ai").hear = function(_, loudness)
+			table.insert(heard, loudness)
+		end
+		local body = player.Character
+		local function once(name: string, value: any): number?
+			body:SetAttribute(name, value)
+			world.pass(0.6)
+			body:SetAttribute(name, nil)
+			local loud = heard[1]
+			world.pass(0.6)
+			table.clear(heard)
+			return loud
+		end
+		assert(once("Act", "treat bandage") == Senses.LOUDNESS.treat)
+		assert(once("Act", "yield") == nil)
+		assert(once("Prone", true) == Senses.LOUDNESS.gear)
+		assert(once("Searching", true) == Senses.LOUDNESS.search)
+		local eyes = world.load("Ai/Eyes")
+		assert(eyes.floor(body:FindFirstChild("HumanoidRootPart")) ~= nil)
+		local here = Vector3.new(0, 5, 0)
+		-- One wall across the way at 20 studs, a stud thick.
+		world.wall = function(from: any, move: any): any
+			local part = (20 - from.X) / move.X
+			local at = if move.X ~= 0 and part >= 0 and part <= 1 then from + move * part else nil
+			return at
+				and { Position = at, Instance = { Transparency = 0, Anchored = true, IsA = function() end } }
+		end
+		assert(eyes.walls(here, Vector3.new(15, 5, 0)) == 0)
+		assert(eyes.walls(here, Vector3.new(30, 5, 0)) == 1)
+		assert(eyes.walls(here, Vector3.new(300, 5, 0)) > 1, "a house far away")
+	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)

@@ -20,6 +20,7 @@ local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
 local Weather = require("./Weather")
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local GunSounds = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Loot = require("./Loot")
@@ -46,7 +47,9 @@ local DOORS: { [Doors.How]: number } = {
 	eased = Senses.LOUDNESS.doorEased,
 	kick = Senses.LOUDNESS.doorKick,
 	burst = Senses.LOUDNESS.doorBurst,
+	key = Senses.LOUDNESS.key,
 }
+local KNOWN = 0.15 -- of a shot is what friends still go and look at
 local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in daylight
 
 local folder: Folder
@@ -85,7 +88,7 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 		-- Friends may make noise. Shots they go and look at, knowing nobody's name.
 		local whom = who
 		if who and Drifters.friend(who, e.kind.id) then
-			if loudness < Senses.LOUDNESS.shot * 0.2 then
+			if loudness < Senses.LOUDNESS.shot * KNOWN then
 				continue
 			end
 			whom = nil
@@ -95,14 +98,15 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 		if distance >= loudness * e.kind.eyes.ears then
 			continue
 		end
-		local walls = if Eyes.clear(position + Vector3.new(0, 2, 0), ear) then 0 else 1
+		local from = position + Vector3.new(0, 2, 0)
+		local walls = Eyes.walls(ear, from)
 		local strength = Senses.heard(e.kind.eyes, loudness * Weather.hearing(), distance, walls)
 		if strength > 0 then
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
 			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
-			if whom and walls == 0 and shot and workspace:GetAttribute("Dark") == true then
+			if whom and shot and workspace:GetAttribute("Dark") == true and Eyes.clear(from, ear) then
 				Mind.flash(e.mind, now, whom, position, ear, e.gunner.direction, loudness)
 			end
 		end
@@ -162,8 +166,9 @@ local function startle(e: Enemy.Enemy, origin: Vector3, direction: Vector3, now:
 	e.model:SetAttribute("Startled", if past.X < ear.X then -now else now)
 end
 
-local function onShot(by: Model, _gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
-	Ai.hear(origin, Senses.LOUDNESS.shot * loud, by, true)
+local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
+	local _, _, carries = GunSounds.fired(gun.sounds, loud)
+	Ai.hear(origin, Senses.shot(carries), by, true)
 	if byModel[by] then
 		return
 	end
@@ -215,19 +220,53 @@ local function onDeath(model: Model, death: Health.Death)
 	Bodies.add(e.person.uid, at)
 end
 
+-- What hands are at makes a noise for as long as they are at it.
+local function busy(model: Model): number?
+	local act = model:GetAttribute("Act")
+	if model:GetAttribute("Reloading") then
+		return Senses.LOUDNESS.reload
+	elseif type(act) == "string" and (string.find(act, "^treat") or string.find(act, "^place")) then
+		return Senses.LOUDNESS.treat
+	elseif model:GetAttribute("Searching") then
+		return Senses.LOUDNESS.search
+	elseif type(act) == "string" and string.find(act, "^pull") then
+		return Senses.LOUDNESS.gear
+	end
+	return nil
+end
+
+-- Kit that moves: another gun in the hands, lying down or getting up, goggles, a visor.
+local KIT = { "Holding", "Prone", "NightVisionDown", "VisorDown" }
+local kits: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+
+local function shifts(model: Model): boolean
+	local now = ""
+	for _, name in KIT do
+		now ..= `{model:GetAttribute(name)} `
+	end
+	local before = kits[model]
+	kits[model] = now
+	return before ~= nil and before ~= now
+end
+
 local function footsteps(list: { Enemy.Prey })
 	for _, p in list do
 		local speed = (p.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
 		local loudness = Senses.steps(
 			speed,
 			p.model:GetAttribute("Crouched") == true,
-			p.model:GetAttribute("LoadShare") :: number?
+			p.model:GetAttribute("LoadShare") :: number?,
+			if speed > 1 then Eyes.floor(p.root) else nil
 		)
 		if loudness then
 			Ai.hear(p.root.Position, loudness, p.model)
 		end
-		if p.model:GetAttribute("Reloading") then
-			Ai.hear(p.root.Position, Senses.LOUDNESS.reload, p.model)
+		local hands = busy(p.model)
+		if shifts(p.model) then
+			hands = math.max(hands or 0, Senses.LOUDNESS.gear)
+		end
+		if hands then
+			Ai.hear(p.root.Position, hands, p.model)
 		end
 	end
 end
@@ -249,7 +288,8 @@ local function climbs(list: { Enemy.Prey }, dt: number)
 			Ai.hear(at, loud, p.model)
 		end
 		local fell = Climb.landed(last.rise, way.Y, dt)
-		local lands = fell and Senses.landing(fell, p.model:GetAttribute("LoadShare") :: number?)
+		local load = p.model:GetAttribute("LoadShare") :: number?
+		local lands = fell and Senses.landing(fell, load, Eyes.floor(p.root))
 		if lands then
 			Ai.hear(at, lands, p.model)
 		end
@@ -374,7 +414,7 @@ function Ai.start()
 	end)
 	Doors.onBurst(burstIn)
 	Containers.onOpen(function(position)
-		Ai.hear(position, Senses.LOUDNESS.door)
+		Ai.hear(position, Senses.LOUDNESS.drawer)
 	end)
 	InventoryServer.onBody(function(body, _, at)
 		Bodies.add(body.uid, at)

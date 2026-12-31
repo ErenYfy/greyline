@@ -409,6 +409,26 @@ Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <na
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.
 
+## What players and enemies hear
+
+One table says how far a noise carries: `Senses.LOUDNESS` in `shared/Ai/Senses`. An enemy with usual ears notices it up
+to that many studs; a player's sound ends at twice that (`Senses.carries`), and in wind or rain it drowns a good deal
+earlier. Something new that makes a noise gets a line there, `Ai.hear` on the server and `Sfx.at` with
+`Senses.carries(...)` on the screen, so nobody hears what the others can't.
+
+- **Ground** (`Senses.ground`): glass, iron stairs, metal and gravel carry further, carpet and grass less. Only the
+  distance changes, because the recordings are louder there already.
+- **Hands**: reloading, treating, searching, drawing a gun, lying down, goggles and a kicked bottle are heard by both.
+  All of them are quieter than walking.
+- **Walls** (`shared/Muffling`) are counted for both sides. Each takes high tones and three tenths of the distance.
+- **Where from** (`client/Walls`): left and right is Roblox's; behind is a little duller; a storey below booms; above
+  has its own recordings; in a house, heard from the street, it rings like a room.
+- **Shots**: enemies come from as far as the gun is big. Behind a silencer an enemy hears half of what a player does.
+- **Measure it**: `lune run tools/hearing` prints the numbers; hearing.py in the project folder (design/feel/hearing)
+  measures them against the recordings of wind and rain.
+
+Roblox's own acoustic simulation for `Sound` is a Studio beta (31 Dec 2026). Keep it off, or every wall counts twice.
+
 ## Two players on a slow connection
 
 Everybody sees the others late: by the way there and back, and about a tenth of a second that Roblox needs to draw them smoothly. So with every shot and blow the client says who it aimed at and where its screen drew that body (`client/Aimed`). `server/Rewind` keeps half a second of how each body stood and looks that place up in what it saw itself. The bullet then flies against the bodies as they stood in that picture. Rules, all in `shared/Guns/Rewind`:

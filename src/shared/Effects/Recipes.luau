@@ -87,7 +87,8 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	lamp = { colour = { 255, 188, 112 }, bright = 1.15, range = 14, seconds = 0.03, dark = 1.5 },
+	-- By day hardly on the walls: a whole screen that blinks hurts some people.
+	lamp = { colour = { 255, 188, 112 }, bright = 0.6, range = 14, seconds = 0.03, dark = 2.9 },
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
