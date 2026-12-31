@@ -92,6 +92,11 @@ return {
 				hid = true
 				return hide(...)
 			end
+			local rest = place.rest
+			place.rest = function(...)
+				hid = true
+				return rest(...)
+			end
 			place.frame = function(...)
 				drew = true
 				return frame(...)
@@ -144,7 +149,7 @@ return {
 		c:wait(4)
 		assert(dark == 0)
 		press(c, "go", "hideout")
-		c:wait(1)
+		c:wait(4)
 		-- Out of the world the clothes lose their pictures, so they are asked for again.
 		local figure, waits = c.m.client("Figure"), false
 		local frame = figure.frame
@@ -152,6 +157,9 @@ return {
 			frame(self, ...)
 			waits = waits or (self.trader == nil and self.patient)
 		end
+		-- From down in a room the lamps of the menu are far away, so they were out.
+		press(c, "room", "kitchen")
+		c:wait(2)
 		press(c, "go", "raid")
 		c:wait(0.5)
 		assert(dark == 1, "somebody black stands there")
@@ -770,8 +778,28 @@ return {
 		assert((space.CurrentCamera.CFrame.Position - before).Magnitude < 90, "too far away")
 		press(c, "go", "hideout")
 		c:wait(0.5)
-		many, workshop = rooms()
-		assert(many == 0 and workshop == nil, "they stand in the hideout")
+		c:wait(2)
+		assert(rooms() == 5, "put away")
+		local eye = space.CurrentCamera.CFrame
+		local reach = math.tan(math.rad(c.m.shared("Hideout/View").FIELD / 2)) * 2.4 -- to the side of the widest screen
+		for _, room in space:GetChildren() do
+			if room.Name == "MenuPlace" then
+				for _, part in room:GetDescendants() do
+					if part:IsA("BasePart") then
+						local at = eye:PointToObjectSpace(part.CFrame.Position)
+						assert(
+							at.Z > 0 or math.abs(at.X) > -at.Z * reach + 5,
+							`{part.Name} hangs before the hideout`
+						)
+						assert(not part.CastShadow, `{part.Name} throws a shadow on it`)
+					end
+				end
+			end
+		end
+		assert((eye.Position - before).Magnitude < 90, "too far away")
+		press(c, "go", "raid")
+		c:wait(0.7) -- not the 1.5 seconds lamps need
+		assert(c.m.client("MenuPlace").lit(), "dark after the hideout")
 	end,
 
 	["nothing of the main menu shines through the character's pages"] = function()

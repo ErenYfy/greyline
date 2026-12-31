@@ -34,7 +34,7 @@ local GunsmithScreen = {}
 
 -- Under the place of the main menu (client/MenuPlace), and there before the page is
 -- opened: lamps need seconds before they shine on what is new or was far away.
-local STAGE = CFrame.new(0, -24, 10)
+local STAGE = Set.PLACE * CFrame.new(0, -24, 10)
 local START: GunsmithLayout.Turned = { yaw = 8, pitch = -5, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
