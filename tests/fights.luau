@@ -184,7 +184,88 @@ function fights.fight(
 		return a:left("player") == 0 or a:left("enemy") == 0
 	end)
 	local alive = a:left("player")
+	fights.last = a
 	return { won = alive > 0 and a:left("enemy") == 0, lost = alive == 0, alive = alive, seconds = a.now }
+end
+
+-- Streets between houses, in the dusk.
+local TOWN = {}
+do
+	local yard = BOXES
+	BOXES = TOWN
+	for x = -90, 90, 45 do
+		for z = -90, 90, 45 do
+			local odd = (x + z) / 45 % 2 == 0
+			box(x, z, if odd then 27 else 20, if odd then 18 else 27, 12)
+			box(x + 22, z + (if odd then 6 else -8), 3, 6, 3.6)
+		end
+	end
+	BOXES = yard
+end
+
+-- Somebody goes from crate to crate while the Moles are about. Ends when either
+-- side is dead or the last crate is empty.
+function fights.hunt(
+	moles: number,
+	player: string,
+	gear: string,
+	seed: number,
+	careful: boolean?
+): { alive: boolean, killed: number, searched: number, hits: number, seconds: number }
+	local a = arena.new(TOWN, seed, 260)
+	a.light = 0.3
+	local streets = {}
+	for x = -112.5, 112.5, 45 do
+		for z = -112.5, 112.5, 45 do
+			table.insert(streets, Vector3.new(x + 4, 0, z))
+		end
+	end
+	local crates = {}
+	for i = 1, 6 do
+		local x = math.floor(a.random() * 4) * 45 - 67.5
+		table.insert(crates, Vector3.new(x + (if i % 2 == 0 then 3 else -3), 0, a.random() * 180 - 90))
+	end
+	local kind = table.clone(PLAYER)
+	kind.loots, kind.eyes = true, table.clone(PLAYER.eyes)
+	kind.eyes.range = 280 -- in the mist
+	local one = a:add({
+		name = "player",
+		side = "player",
+		kind = kind,
+		skill = fights.players[player],
+		at = Vector3.new(-67.5, 0, -115),
+		patrol = streets,
+		crates = crates,
+		lamp = careful,
+		loadout = playerKit(gear),
+	})
+	local group = a:squad()
+	for i = 1, moles do
+		local mole = Kinds.get("mole")
+		local person, gun, uniform = AiKit.make(mole, 0.5, a.random, uid)
+		a:add({
+			name = `mole{i}`,
+			side = "enemy",
+			kind = mole,
+			skill = Kinds.skill(mole, 0.5, a.random),
+			at = Vector3.new(67.5, 0, 40 * i - 40),
+			squad = group,
+			patrol = streets,
+			loadout = loaded(person, gun),
+			uniform = uniform,
+		})
+	end
+	a:run(300, function()
+		return a:left("player") == 0 or a:left("enemy") == 0 or #crates == 0
+	end)
+	fights.last = a
+	return {
+		alive = one.alive,
+		killed = moles - a:left("enemy"),
+		searched = one.searched or 0,
+		hits = #(one.taken or {}),
+		seconds = a.now,
+	}
 end
 
 export type Odds = { won: number, lost: number, alive: number, seconds: number }

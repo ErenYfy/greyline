@@ -11,13 +11,19 @@ local Squad = require("./Squad")
 export type World = Cover.Map & {
 	now: number,
 	random: () -> number,
+	dark: boolean?, -- night outside
 	-- A place to walk to while nothing is going on.
 	patrol: () -> Vector3?,
 	-- A body close by that nobody is busy with and this one hasn't searched yet.
 	body: () -> Vector3?,
 	-- Doors, windows and stairs on this floor, nearest first.
 	places: ((at: Vector3, reach: number) -> { Places.Place })?,
+	-- What can be seen of someone in view: only for eyes that are on them.
+	sight: ((who: any) -> Sight?)?,
 }
+
+-- Where they look, whether their hands are busy, and whether they have a lamp on.
+export type Sight = { look: Vector3, busy: boolean, lamp: boolean }
 
 -- Somewhere to stand and something to watch from there.
 export type Post = { at: Vector3, look: Vector3, place: Places.Place?, till: number }
@@ -70,6 +76,7 @@ export type Order = {
 	loot: Vector3?, -- searches the body lying here
 	dark: boolean, -- puts the lamp on its hat out
 	idle: Idle?,
+	sweep: boolean?, -- turns slowly, so that its light wanders
 }
 
 export type Fight = {
@@ -115,6 +122,7 @@ export type Search = {
 	places: { Vector3 },
 	waitTill: number,
 	turn: number,
+	sweep: { at: Vector3, till: number, done: { Vector3 } }?, -- Sweep
 	running: Vector3, -- how they were moving
 	seen: { Vector3 }, -- looked into already
 	round: number,
@@ -171,6 +179,7 @@ export type Mind = {
 	nextPause: number,
 	idleAt: number, -- when it last had nothing to do
 	aim: Aim?,
+	stalk: any?, -- how its hunt goes (Stalk)
 }
 
 local Thoughts = {}

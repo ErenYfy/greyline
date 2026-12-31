@@ -4,10 +4,13 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Beam = require(ReplicatedStorage.Shared.Ai.Beam)
+local Beams = require("./Beams")
 local Bodies = require("./Bodies")
 local Body = require("./Body")
 local Carry = require("../Carry")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
+local Drifters = require("../Drifters")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Eyes = require("./Eyes")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
@@ -38,10 +41,13 @@ local MeleeServer = require("../Melee")
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Routes = require(ReplicatedStorage.Shared.Ai.Routes)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
+local Stalk = require(ReplicatedStorage.Shared.Ai.Stalk)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Sweep = require(ReplicatedStorage.Shared.Ai.Sweep)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Weather = require("../Weather")
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 -- The gun in its hands. Someone with only a blade has none.
@@ -65,6 +71,8 @@ export type Enemy = {
 	person: Items.Item,
 	arms: Arms?,
 	light: boolean, -- has one on its gun
+	glimpseAt: number, -- when it looks for lights again
+	shines: boolean, -- walks its round at night with it on, for all to see
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
@@ -152,14 +160,18 @@ local function armed(person: Items.Item, item: Items.Item): Arms
 	return { item = item, gun = gun, state = state, refills = REFILLS }
 end
 
+local SHINES = 0.85 -- of those with a light
+
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
-	local person, gunItem, uniform, head = Kit.make(kind, spec.danger, Enemy.random, newUid)
+	local person, gunItem, uniform, head =
+		Kit.make(kind, spec.danger, Enemy.random, newUid, workspace:GetAttribute("Dark") == true)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
 	local character = Kinds.character(kind, uniform)
 	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
 	local body = Body.make(spec.kind, spec.at, spec.parent, Enemy.random)
+	body.model:SetAttribute("Stance", Kinds.stance(kind, uniform))
 
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "Facing"
@@ -194,6 +206,8 @@ function Enemy.new(spec: Spec): Enemy
 		person = person,
 		arms = arms,
 		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0,
+		glimpseAt = 0,
+		shines = dice:NextNumber() < SHINES,
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
@@ -249,6 +263,7 @@ function Enemy.world(e: Enemy): Mind.World
 	return {
 		now = os.clock(),
 		random = Enemy.random,
+		dark = workspace:GetAttribute("Dark") == true,
 		clear = Eyes.clear,
 		ground = Eyes.ground,
 		patrol = function()
@@ -258,6 +273,18 @@ function Enemy.world(e: Enemy): Mind.World
 			return Bodies.near(e.model, e.head.Position)
 		end,
 		places = Places.near,
+		sight = function(who)
+			local model = who :: Model
+			local root = model.PrimaryPart
+			local lamp = model:GetAttribute("Lamps")
+			return {
+				look = if root then root.CFrame.LookVector else Vector3.zAxis,
+				busy = model:GetAttribute("HandsBusy") ~= nil
+					or model:GetAttribute("Reloading") ~= nil
+					or model:GetAttribute("Searching") ~= nil,
+				lamp = lamp == "light" or lamp == "both" or model:GetAttribute("HeadLight") ~= nil,
+			}
+		end,
 	}
 end
 
@@ -267,12 +294,43 @@ local CALM: { [string]: boolean } = { patrol = true, follow = true, post = true,
 -- A gun light gives you away in the dark, a laser a little.
 local LIT: { [any]: number } = { light = 0.9, both = 0.9, laser = 0.35 }
 
+local GLIMPSE = 90 -- studs to such a spot
+local SPOT = 0.35 -- how much the spot of somebody's light counts, as a noise
+local WANDERS = 9 -- studs from whoever carries it to where one would guess they are
+
+-- At night the spot of a light on a wall says that somebody is there, even
+-- before one sees who.
+local function glimpse(e: Enemy, p: Prey, eye: Vector3, facing: Vector3, now: number)
+	if now < e.glimpseAt or Mind.inFight(e.mind, now) or Drifters.friend(p.model, e.kind.id) then
+		return
+	end
+	local spot = Beams.spot(p.model, p.head, p.root, now)
+	if spot == nil then
+		return
+	end
+	local offset = spot - eye
+	local far = offset.Magnitude
+	if
+		far > GLIMPSE
+		or math.deg(math.acos(math.clamp(facing:Dot(offset / far), -1, 1))) > e.kind.eyes.angle / 2
+	then
+		return
+	end
+	if Eyes.sees(eye, spot) then
+		e.glimpseAt = now + 2
+		local angle = Enemy.random() * 2 * math.pi
+		local guess = p.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * WANDERS
+		Mind.hear(e.mind, Enemy.world(e), nil, guess, SPOT * (1 - far / GLIMPSE / 2), e.root.Position)
+	end
+end
+
 local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 	local memory = e.mind.memory
 	local eye, facing = e.head.Position, e.gunner.direction
 	local blind = now < e.blindTill
 	local sharp = Mind.sharpness(e.mind, now)
 	local there: { [any]: boolean } = {}
+	local dark = workspace:GetAttribute("Dark") == true
 	for _, p in prey do
 		there[p.model] = true
 		local rate = if blind
@@ -283,15 +341,20 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 				crouched = p.model:GetAttribute("Crouched") == true,
 				light = math.max(
 					Glow.on(p.model, p.chest.Position, now),
+					if dark then Beams.on(p.chest.Position, now) else 0,
 					LIT[p.model:GetAttribute("Lamps")] or 0,
 					HeadLight.seen(p.model:GetAttribute("HeadLight"))
 				),
+				reach = Weather.reach(),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
 			Memory.see(memory, p.model, feetAt, p.root.AssemblyLinearVelocity, rate * sharp, dt, now)
 		else
 			Memory.unseen(memory, p.model, dt, now)
+			if dark and not blind then
+				glimpse(e, p, eye, facing, now)
+			end
 		end
 	end
 	for _, live in Grenades.live() do
@@ -448,10 +511,21 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end
 	if e.light then
-		e.model:SetAttribute("Lamps", if CALM[order.state] then nil else "light")
+		local walks = e.shines and (order.state == "patrol" or order.state == "follow")
+		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
+		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
 	if e.lamp then
 		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)
+	end
+	local cap = e.model:GetAttribute("HeadLight")
+	local worn = if type(cap) == "string" then HeadLight.kinds[cap] else nil
+	if e.model:GetAttribute("Lamps") == "light" then
+		Beams.shine(e.model, Carry.muzzle(e.model) or e.head.Position, e.gunner.direction, Beam.GUN, now)
+	elseif worn then
+		Beams.shine(e.model, e.head.Position, e.gunner.direction, worn.angle, now)
+	else
+		Beams.out(e.model)
 	end
 	e.model:SetAttribute("Crouched", order.crouch)
 	if order.say then
@@ -460,7 +534,10 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		e.model:SetAttribute("Voice", `{order.say} {e.words}`)
 	end
 	e.model:SetAttribute("Idle", order.idle)
-	local calm = order.state == "patrol" or order.state == "follow" or order.state == "post"
+	local calm = order.state == "patrol"
+		or order.state == "follow"
+		or order.state == "post"
+		or Stalk.LOW[order.state]
 	e.model:SetAttribute("Low", (calm or order.pace == "run" and order.move ~= nil) and order.target == nil)
 	local busy = e.throwing ~= nil or now < e.busyTill
 	local up = order.state == UP
@@ -686,6 +763,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		shake = attribute(e, "HurtShake", 1) - 1,
 		bulletSpeed = if arms then arms.gun.muzzleSpeed else 1000,
 		fight = Mind.inFight(e.mind, now),
+		slow = if order.sweep then Sweep.SPEED else nil,
 	}, dt, Enemy.random)
 
 	-- The body turns with the gun.
@@ -746,6 +824,7 @@ function Enemy.finish(e: Enemy)
 	-- The lamp dies with him: from far off that is how it shows.
 	e.model:SetAttribute("Lamps", nil)
 	e.model:SetAttribute("HeadLight", nil)
+	Beams.out(e.model)
 end
 
 return Enemy

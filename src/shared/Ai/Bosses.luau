@@ -81,6 +81,16 @@ local list: { Party } = {
 		built = true,
 		boss = false,
 	},
+	{
+		id = "moles",
+		kinds = { "mole", "mole" },
+		place = "mole", -- a cellar or a way down into the old mine
+		chance = 0.3,
+		at = { 4 * 60, 12 * 60 },
+		roams = true,
+		built = false,
+		boss = false,
+	},
 }
 
 local Bosses = {}

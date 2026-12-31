@@ -5,6 +5,7 @@
 local Cover = require("./Cover")
 local Memory = require("./Memory")
 local Squad = require("./Squad")
+local Stalk = require("./Stalk")
 local Thoughts = require("./Thoughts")
 
 type Mind = Thoughts.Mind
@@ -389,6 +390,8 @@ function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: num
 		return drill(m, w, b, c)
 	elseif nature == "post" then
 		return post(m, w, b, c)
+	elseif nature == "stalk" then
+		return Stalk.fight(m, w, b, c)
 	elseif nature == "blade" then
 		return blade(m, w, b, c)
 	end

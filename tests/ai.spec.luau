@@ -24,6 +24,7 @@ local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
 local Rules = harness.shared("Wear/Rules")
 local Senses = harness.shared("Ai/Senses")
+local Stance = harness.shared("View/Stance")
 local Shapes = harness.shared("Wear/Shapes")
 local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
@@ -402,6 +403,10 @@ return {
 			for _, uniform in kind.uniforms do
 				assert(Shapes.get(uniform), `no clothes {uniform}`)
 			end
+			for _, look in kind.looks or {} do
+				assert(Stance.all[Kinds.stance(kind, look.uniform)], `no stance for {look.uniform}`)
+			end
+			assert(kind.stance == nil or Stance.all[kind.stance], `no stance {kind.stance}`)
 		end
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
@@ -526,6 +531,23 @@ return {
 		end
 		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
 		assert(coats.uniform_miner_br and coats.uniform_miner_or, "all in the same colour")
+	end,
+	["who comes from behind is noticed, and nobody lets them stand on their boots"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.new(0, 0, 5), brain = false })
+			local e = a:add({ side = "a", at = Vector3.zero, look = -Vector3.zAxis })
+			local seen: number? = nil
+			for i = 1, 30 do
+				target.health = 1
+				a:run(0.1)
+				local order = e.order
+				seen = seen or if order and order.target then i / 10 else nil
+			end
+			assert(seen and seen <= 1.5, `{seed}: {seen}`)
+			local far = (e.position - target.position).Magnitude
+			assert(far > 6, `{seed}: stays {far} studs away`)
+		end
 	end,
 	["who has no round left gets away instead of waiting in cover for ever"] = function()
 		for seed = 1, 6 do

@@ -131,7 +131,7 @@ local function take(s: Soldier)
 	-- And the flash here.
 	local big = Size.gun(gun)
 	local tip = Instance.new("Attachment")
-	tip.Name = "Muzzle"
+	tip.Name = "GunTip" -- not "Muzzle": some guns have a piece of that name
 	tip.Position = big.rig.points.Muzzle
 	tip.Parent = mount
 	local weld = Instance.new("Motor6D")

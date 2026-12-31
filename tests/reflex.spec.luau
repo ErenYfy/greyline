@@ -8,6 +8,7 @@ local BodyPose = harness.shared("View/BodyPose")
 local Collapse = harness.shared("Health/Collapse")
 local Guns = harness.shared("Guns")
 local Reflex = harness.shared("View/Reflex")
+local Stance = harness.shared("View/Stance")
 local Shown = harness.shared("Health/Shown")
 local Zones = harness.shared("Health/Zones")
 local Vector3 = harness.Vector3
@@ -47,6 +48,7 @@ local function play(
 		}, dt)
 		Reflex.step(who.reflex, {
 			speed = who.motion.velocity.Magnitude,
+			phase = who.motion.phase,
 			prone = how.prone == true,
 			low = low,
 			busy = false,
@@ -56,6 +58,7 @@ local function play(
 			glance = who.motion.glance,
 			idle = how.idle,
 			near = how.near or 1,
+			rig = if how.bare then nil else RIFLE.rig,
 		}, solved, dt)
 		who.solved, who.parts = solved, BodyPose.parts(solved)
 		if see then
@@ -144,7 +147,7 @@ return {
 	end,
 	["the feet stay on the ground and the hands on the gun"] = function()
 		for _, how in { AIM, { calm = true }, { hurt = 1 }, { crouch = 1, low = false } } :: { any } do
-			for _, kind in { "drifter", "cordon", "nobody" } do
+			for _, kind in { "loose", "drilled", "guard", "nobody" } do
 				local who = someone(3, kind)
 				play(who, 1.5, how)
 				local left, right = who.parts.LeftFoot.Position, who.parts.RightFoot.Position
@@ -167,7 +170,7 @@ return {
 		for _, how in
 			{ { speed = 11, limp = 1, hurt = 1 }, { speed = 6, limp = -1, hurt = 0.5 }, { calm = true } } :: { any }
 		do
-			local who = someone(5, "drifter")
+			local who = someone(5, "loose")
 			play(who, 4, how, function(parts, solved)
 				for _, side in { "Left", "Right" } do
 					local foot = parts[`{side}Foot`]
@@ -300,7 +303,7 @@ return {
 	end,
 	["nothing jumps from one frame to the next"] = function()
 		for seed = 1, 6 do
-			local who, was = someone(seed * 3.7, "drifter"), nil :: any
+			local who, was = someone(seed * 3.7, "loose"), nil :: any
 			play(who, 1, { calm = true })
 			play(who, 40, { calm = true, hurt = 0.3 }, function(parts)
 				for _, name in { "Head", "LeftHand", "RightHand" } do
@@ -311,8 +314,34 @@ return {
 			end)
 		end
 	end,
+	["everybody carries the gun his own way, and has it ready at once"] = function()
+		local function muzzle(who: any): any
+			local at = who.parts.UpperTorso * who.solved.gun
+			return at * RIFLE.rig.points.Muzzle
+		end
+		local seen = {}
+		for name, stance in Stance.all do
+			local who = someone(6, name)
+			play(who, 3, { calm = true })
+			local points, carry = RIFLE.rig.points, stance.carry
+			if carry then
+				local off = (who.solved.gun * (points.PistolGrip + carry.hand) - who.solved.right).Magnitude
+				assert(off < 0.05, `{name}: the gun is {off} from where the hand holds it`)
+			end
+			assert(muzzle(who).Y > -3, `{name}: the muzzle is in the ground`)
+			seen[name] = muzzle(who)
+			for other, at in seen do
+				assert(other == name or (at - seen[name]).Magnitude > 0.5, `{name} looks like {other}`)
+			end
+			local plain = someone(6)
+			play(plain, 3, { calm = true })
+			play(who, 1, AIM)
+			play(plain, 1, AIM)
+			assert((muzzle(who) - muzzle(plain)).Magnitude < 0.35, `{name} still carries the gun`)
+		end
+	end,
 	["miners slouch with their feet apart, the Cordon stands straight"] = function()
-		local miner, cordon = someone(4, "drifter"), someone(4, "cordon")
+		local miner, cordon = someone(4, "worker"), someone(4, "drilled")
 		for _, who in { miner, cordon } do
 			play(who, 1, { calm = true })
 		end
@@ -331,6 +360,46 @@ return {
 			end
 		end
 	end,
+	["a free arm swings against the legs, and the gun never goes into the ground"] = function()
+		for name, style in Stance.all do
+			local who = someone(3, name)
+			play(who, 1, { calm = true, speed = 7.5 })
+			local ahead, back, together, n = -math.huge, math.huge, 0, 0
+			local reach = RIFLE.rig.points.PistolGrip.Z - RIFLE.rig.min.Z
+			play(who, 2, { calm = true, speed = 7.5 }, function(parts, solved)
+				local hand, foot = -parts.LeftHand.Position.Z, -parts.LeftFoot.Position.Z
+				ahead, back = math.max(ahead, hand), math.min(back, hand)
+				together += hand * foot
+				n += 1
+				local gun = parts.UpperTorso * solved.gun
+				local muzzle = gun * Vector3.new(0, 0, RIFLE.rig.points.PistolGrip.Z - reach)
+				assert(muzzle.Y > -3.02, `{name}: the muzzle is at {muzzle.Y}`)
+			end)
+			if style.swing > 0.4 then
+				assert(ahead - back > 0.6, `{name}: only {ahead - back}`)
+				assert(together / n < 0, `{name}: the arm goes with its own leg`)
+			end
+		end
+	end,
+	["who notices somebody starts, once, and not for having been put there"] = function()
+		local function sinks(who: any, how: any): number
+			play(who, 1 / 60, how)
+			local from, least = who.parts.LowerTorso.Position.Y, 0
+			play(who, 0.6, how, function(parts)
+				least = math.min(least, parts.LowerTorso.Position.Y - from)
+			end)
+			return -least
+		end
+		local who = someone(2)
+		play(who, 2, { calm = true })
+		local first = sinks(who, { low = false })
+		play(who, 1, { low = false })
+		local later = sinks(who, { low = false })
+		local other = someone(2)
+		play(other, 0.5, { low = false })
+		assert(first > later + 0.08, `{first} and {later}`)
+		assert(sinks(other, { low = false }) < later + 0.04, "starts at nothing")
+	end,
 	["it costs next to nothing"] = function()
 		local who = someone()
 		play(who, 0.5, { calm = true })
@@ -344,6 +413,7 @@ return {
 			wound = "stomach",
 			glance = 0,
 			near = 1,
+			phase = 0,
 		}
 		local copies = {}
 		for i = 1, 2000 do

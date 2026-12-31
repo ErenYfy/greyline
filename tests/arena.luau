@@ -4,6 +4,7 @@
 -- checked in a second without Roblox.
 local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
+local Beam = harness.shared("Ai/Beam")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
 local Builds = harness.shared("Ai/Builds")
@@ -25,6 +26,7 @@ local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
+local Sweep = harness.shared("Ai/Sweep")
 local Throws = harness.shared("Ai/Throws")
 local Vector3 = harness.Vector3
 
@@ -36,6 +38,7 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local SEARCH = 9 -- seconds with the head in a crate
 local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
 type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
@@ -193,6 +196,8 @@ function arena.add(self: any, spec: any): any
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
+		crates = spec.crates,
+		lamp = spec.lamp,
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
@@ -240,6 +245,7 @@ function arena.world(self: any, p: any): any
 	return {
 		now = self.now,
 		random = self.random,
+		dark = self.dark,
 		clear = function(a, b)
 			return arena.clear(self, a, b)
 		end,
@@ -251,7 +257,14 @@ function arena.world(self: any, p: any): any
 			return Routes.next(p.route, p.position, self.random)
 		end,
 		body = function()
-			return self.body
+			return if p.crates then p.crates[1] else self.body
+		end,
+		sight = function(who)
+			return {
+				look = who.look,
+				busy = who.healTill ~= nil or who.state.reload ~= nil or who.searching ~= nil,
+				lamp = who.lamp == true,
+			}
 		end,
 	}
 end
@@ -430,6 +443,20 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 	p.velocity = (p.position - before) / dt
 end
 
+-- With `dark` it's night: only who stands in somebody's light is seen well.
+function arena.lit(self: any, who: any): number
+	local most = if who.lamp then 0.9 else 0.02
+	for _, other in self.people do
+		if other.alive and other.lamp and other ~= who then
+			local offset = chestOf(who) - eyeOf(other)
+			if arena.clear(self, eyeOf(other), chestOf(who)) then
+				most = math.max(most, Beam.lights(offset, other.look, Beam.GUN))
+			end
+		end
+	end
+	return most
+end
+
 local function sense(self: any, p: any, dt: number)
 	for _, other in self.people do
 		if other.side == p.side then
@@ -447,7 +474,8 @@ local function sense(self: any, p: any, dt: number)
 				position = chestOf(other),
 				speed = other.velocity.Magnitude,
 				crouched = other.crouched,
-				light = 1,
+				light = if self.dark then arena.lit(self, other) else self.light or 1,
+				reach = self.reach,
 			}) * Mind.sharpness(p.mind, self.now)
 		end
 		if rate > 0 then
@@ -645,14 +673,32 @@ function arena.step(self: any)
 		end
 		local hurt = if p.flesh then Flesh.effects(p.flesh) else { speed = 1, shake = 1 }
 		throwing(self, p, order)
-		p.crouched = order.crouch and order.move == nil
+		-- Things to search, one after the other (`spec.crates`).
+		if p.crates and order.loot and (order.loot - p.position).Magnitude < 5 then
+			p.searching = p.searching or self.now
+			if self.now - p.searching > SEARCH then
+				table.remove(p.crates, 1)
+				p.searching = nil
+				p.searched = (p.searched or 0) + 1
+				Mind.searched(p.mind, self.now)
+			end
+		else
+			p.searching = nil
+		end
+		p.crouched = order.crouch and (order.move == nil or order.state == "creep")
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
 		end
 		if order.reload then
 			GunState.startReload(p.gun, p.state, self.now)
 		end
-		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace] * hurt.speed, dt)
+		walkTo(
+			self,
+			p,
+			if p.healTill then nil else order.move,
+			(if p.crouched then 5 else SPEED[order.pace]) * hurt.speed,
+			dt
+		)
 
 		if order.strike and self.now >= p.swingAt then
 			p.swingAt = self.now + 1
@@ -692,6 +738,7 @@ function arena.step(self: any)
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
 			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
+			slow = if order.sweep then Sweep.SPEED else nil,
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0

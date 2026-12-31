@@ -81,7 +81,8 @@ local TIMES = {
 local STOW, DRAW = 0.3, 0.4 -- seconds
 local TWIST = math.rad(35) -- how far the body turns before the feet follow
 local SHUFFLE = 0.4 -- seconds for both of them
-local LEAD, MOST_LEAD = 0.16, math.rad(32) -- seconds the eyes are ahead of a turning body
+local LEAD, MOST_LEAD = 0.24, math.rad(50) -- seconds the eyes are ahead of a turning body
+local NECK = math.rad(62) -- further than this no head turns
 local GLANCE, SPELL = math.rad(48), 2.7 -- how far they look around, and for how long at a time
 -- Somebody at ease looks at the road ahead, no further down than the collar lets
 -- the chin (client/Lamps tilts a miner's beam the rest of the way); somebody who heard a noise sweeps.
@@ -185,7 +186,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 	m.push = m.push:Lerp((m.velocity - was) / math.max(dt, 1e-3), 1 - math.exp(-dt * CATCH))
 	m.hurt *= math.exp(-dt * HURT)
 	m.lead += (math.clamp(wants.turned / math.max(dt, 1e-3) * LEAD, -MOST_LEAD, MOST_LEAD) - m.lead) * (1 - math.exp(
-		-dt * 8
+		-dt * 13
 	))
 	local free = wants.low and wants.act == nil and wants.reload == nil and not wants.prone
 	local looks = if free then around(m) * (if m.velocity.Magnitude > 13 then 0.25 else 1) else 0
@@ -284,7 +285,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		breath = m.now,
 		planted = m.planted,
 		push = m.push,
-		glance = m.glance + m.lead,
+		glance = math.clamp(m.glance + m.lead, -NECK, NECK),
 		nod = m.nod,
 		hurt = m.hurt,
 		limp = wants.limp,

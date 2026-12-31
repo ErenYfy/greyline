@@ -64,7 +64,7 @@ end
 
 -- The first-person arm: its forearm is the hand.
 local function fore(arm: any, hand: any): Block
-	return ArmPose.solve(arm.shoulder, hand, arm.pole).fore
+	return ArmPose.solve(arm.shoulder, hand, arm.pole, arm.back).fore
 end
 
 -- The soldier's arm in chest space. The block is the lower arm and the hand together.

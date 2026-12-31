@@ -10,7 +10,7 @@ local Types = require("./Types")
 local Size = {}
 
 Size.SCALE = 1.35 -- times as big as the real one, seen from outside
-Size.VIEW = { pistol = 1.1 } :: { [string]: number } -- in your own view, by how it's held
+Size.VIEW = { pistol = 1.3 } :: { [string]: number } -- in your own view, by how it's held
 
 local function bigger(points: { [string]: Vector3 }, scale: number): { [string]: Vector3 }
 	local new = {}

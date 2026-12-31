@@ -79,6 +79,7 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		nextPause = 0,
 		idleAt = -math.huge,
 		aim = nil,
+		stalk = nil,
 	}
 	Squad.join(squad, m)
 	return m

@@ -33,6 +33,7 @@ export type Nature =
 	| "ghost" -- shoots, disappears in smoke, waits somewhere else
 	| "vulture" -- waits where people died
 	| "post" -- never leaves its place
+	| "stalk" -- follows a noise, comes from behind, is gone again (Stalk)
 	| "blade" -- no gun: comes running
 
 export type Kind = {
@@ -56,6 +57,7 @@ export type Kind = {
 	tough: number, -- how much more a body takes than a soldier's
 	calls: number, -- how often it can call for help
 	character: string?, -- what sort of person it is (Characters), "ordinary" when left out
+	stance: string?, -- how it stands around with its gun (View/Stance)
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
@@ -88,6 +90,7 @@ export type Look = {
 	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 	character: string?, -- who dresses like this is another sort of person than the rest
+	stance: string?,
 }
 
 -- What goes together on somebody who dresses himself: of each slot one of these, by
@@ -257,8 +260,8 @@ local BOSS: Pockets.Pockets = {
 	spoils = { valuable = 2, medical = 2, tool = 2, ammo = 1 },
 }
 
-local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
-local GUARD_EYES = { range = 420, angle = 130, close = 9, ears = 1.1 }
+local FAR_EYES: Senses.Eyes = { range = 460, angle = 150, close = 6, ears = 0.9 }
+local GUARD_EYES: Senses.Eyes = { range = 420, angle = 130, close = 9, ears = 1.1 }
 
 -- How people dress who stayed in the closed town.
 local TOWN: { Style } = {
@@ -369,6 +372,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		stance = "loose",
 		builds = { "rough", "rough", "kept" },
 		ammo = 0,
 		uniforms = {
@@ -398,6 +402,7 @@ local kinds: { [string]: Kind } = {
 					backpack = { "pack_miner_sack", "none", "none" },
 				},
 				character = "clumsy",
+				stance = "worker",
 				-- What hung on the wall at home, or came cheap.
 				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
@@ -406,12 +411,47 @@ local kinds: { [string]: Kind } = {
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},
+	-- From the shift that never came up again, years ago. They live in the old
+	-- tunnels and come out of cellars.
+	mole = {
+		id = "mole",
+		name = "mole",
+		side = "halvard",
+		folk = "nobody",
+		skills = { "rookie", "regular" },
+		nature = "stalk",
+		quiet = true,
+		eyes = { range = 210, angle = 150, close = 9, ears = 1.9, owl = true },
+		bold = 0.5,
+		nerve = 0.3,
+		breaks = 0,
+		curious = 220,
+		heals = 1,
+		tough = 0.85,
+		calls = 0,
+		stance = "bent",
+		character = "silent",
+		guns = { "k45_bramble" },
+		builds = { "hush" },
+		ammo = 0,
+		uniforms = { "uniform_mole" },
+		heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
+		wears = {
+			helmet = { "hat_mole_hood" },
+			face = { "face_mole_wrap" },
+			backpack = { "pack_mole_roll" },
+		},
+		pockets = MINER,
+		grenades = { 0, 0 },
+		price = { 15000, 30000 },
+	},
 	-- A drifter without a gun. Indoors that is bad enough.
 	cutter = {
 		id = "cutter",
 		name = "cutter",
 		side = "halvard",
 		folk = "drifter",
+		stance = "loose",
 		skills = { "rookie" },
 		nature = "blade",
 		loots = true,
@@ -478,6 +518,7 @@ local kinds: { [string]: Kind } = {
 		name = "soldier of the cordon",
 		side = "cordon",
 		folk = "nobody",
+		stance = "drilled",
 		skills = { "veteran" },
 		nature = "drill",
 		eyes = { range = 440, angle = 140, close = 10, ears = 1.3 },
@@ -525,6 +566,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "shift",
 		eyes = { range = 420, angle = 130, close = 11, ears = 1.2 },
@@ -572,6 +614,7 @@ local kinds: { [string]: Kind } = {
 		name = "guard of the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular" },
 		nature = "hold",
 		ward = "foreman",
@@ -613,6 +656,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "command",
 		eyes = { range = 440, angle = 140, close = 11, ears = 1.6 },
@@ -653,6 +697,7 @@ local kinds: { [string]: Kind } = {
 		name = "man of the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular", "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.6,
@@ -685,6 +730,7 @@ local kinds: { [string]: Kind } = {
 		name = "Nils Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "gunner" },
 		nature = "brother",
 		kin = "arvid",
@@ -718,6 +764,7 @@ local kinds: { [string]: Kind } = {
 		name = "Arvid Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "brother",
 		kin = "nils",
@@ -759,6 +806,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "ghost",
 		quiet = true,
@@ -799,6 +847,7 @@ local kinds: { [string]: Kind } = {
 		name = "helper of the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "worker",
 		skills = { "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.45,
@@ -831,6 +880,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Undertaker",
 		side = "halvard",
 		folk = "nobody",
+		stance = "worker",
 		skills = { "hunter" },
 		nature = "vulture",
 		quiet = true,
@@ -887,14 +937,26 @@ function Kinds.skill(kind: Kind, danger: number, random: () -> number): Skill
 	return skills[kind.skills[math.floor(place * #kind.skills) + 1]]
 end
 
--- What sort of person this is. Some show it in what they wear.
-function Kinds.character(kind: Kind, uniform: string?): Characters.Character
-	for _, look in kind.looks or {} do
-		if look.character and (look.uniform == uniform or table.find(look.others or {}, uniform or "")) then
-			return Characters.get(look.character)
+-- The outfit of its own somebody of this kind wears, if any.
+local function look(kind: Kind, uniform: string?): Look?
+	for _, one in kind.looks or {} do
+		if one.uniform == uniform or table.find(one.others or {}, uniform or "") then
+			return one
 		end
 	end
-	return Characters.get(kind.character)
+	return nil
+end
+
+-- What sort of person this is. Some show it in what they wear.
+function Kinds.character(kind: Kind, uniform: string?): Characters.Character
+	local own = look(kind, uniform)
+	return Characters.get(own and own.character or kind.character)
+end
+
+-- How it stands (View/Stance).
+function Kinds.stance(kind: Kind, uniform: string?): string?
+	local own = look(kind, uniform)
+	return own and own.stance or kind.stance
 end
 
 -- The same skill in the hands of somebody like that.
