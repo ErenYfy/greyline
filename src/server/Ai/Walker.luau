@@ -19,6 +19,7 @@ export type Walker = {
 	tries: number,
 	sentAt: number,
 	doorsAt: number,
+	storms: boolean, -- comes in with the boot first
 	failed: number, -- paths in a row that didn't exist
 	restTill: number, -- no new path before this
 }
@@ -55,6 +56,7 @@ function Walker.new(humanoid: Humanoid, root: BasePart): Walker
 		tries = 0,
 		sentAt = 0,
 		doorsAt = 0,
+		storms = false,
 		failed = 0,
 		restTill = 0,
 	}
@@ -173,7 +175,11 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 	end
 	if now >= w.doorsAt then
 		w.doorsAt = now + DOORS
-		Doors.push(w.root.Position, point.Position - w.root.Position)
+		Doors.push(
+			w.root.Position,
+			point.Position - w.root.Position,
+			if w.storms then w.root.Parent :: Model else nil
+		)
 	end
 	local after = w.points[w.index + 1]
 	local stairs = after ~= nil and math.abs(after.Position.Y - point.Position.Y) > 0.8

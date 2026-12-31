@@ -22,6 +22,7 @@ local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local ItemView = require("./ItemView")
 local Items = require(ReplicatedStorage.Shared.Items)
+local KickPose = require(ReplicatedStorage.Shared.View.KickPose)
 local Melee = require(ReplicatedStorage.Shared.Melee)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -81,6 +82,7 @@ type Actor = {
 	reloadKind: string?,
 	climb: Climb.Told?, -- getting over a wall, since then
 	climbAt: number,
+	kickedAt: number, -- a leg went for a door
 	quiet: (() -> ())?,
 	connections: { RBXScriptConnection },
 }
@@ -424,6 +426,7 @@ local function step(a: Actor, now: number, dt: number)
 		-- A runner keeps the gun in the right hand.
 		stow = stow or free or (climb ~= nil and climb.kind ~= "vault"),
 		climb = climb,
+		boot = if now - a.kickedAt < KickPose.TIME then now - a.kickedAt else nil,
 		limp = limping(a),
 		mood = a.character:GetAttribute("Mood") :: string?,
 	}, dt)
@@ -512,6 +515,7 @@ local function add(character: Model): boolean
 		reloadKind = nil,
 		climb = nil,
 		climbAt = 0,
+		kickedAt = -10,
 		quiet = nil,
 		connections = {},
 	}
@@ -534,6 +538,9 @@ local function add(character: Model): boolean
 		if told then
 			a.climb, a.climbAt = told, os.clock()
 		end
+	end)
+	on("Kicks", function()
+		a.kickedAt = os.clock()
 	end)
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")

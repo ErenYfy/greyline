@@ -18,6 +18,8 @@ export type World = Cover.Map & {
 	body: () -> Vector3?,
 	-- Doors, windows and stairs on this floor, nearest first.
 	places: ((at: Vector3, reach: number) -> { Places.Place })?,
+	-- Whether nothing but a thin door is between two places.
+	thin: ((from: Vector3, to: Vector3) -> boolean)?,
 	-- What can be seen of someone in view: only for eyes that are on them.
 	sight: ((who: any) -> Sight?)?,
 	-- Places where they spend their time when nothing is wrong (Outings).

@@ -121,7 +121,139 @@ return {
 		world.pass(1)
 		world.ask(player, "DoorUse", door)
 		assert(math.abs(door:GetAttribute("Turn")) == Doors.WIDE)
-		assert(#noises == 5 and noises[1] and not noises[5])
+		assert(#noises == 5 and noises[1] == "eased" and noises[5] == "hand")
+	end,
+	["a boot opens what a hand would, faster and for everybody to hear"] = function()
+		local world, player, doors = raid({ {}, { swing = 1 }, {} })
+		local door = doors[1]
+		local noises, hits = {}, {}
+		world.load("Doors").onUse(function(_, _, how)
+			table.insert(noises, how)
+		end)
+		world.load("Doors").onBurst(function(hit)
+			hits = { hit(Vector3.new(102, 3, -2)), hit(Vector3.new(102, 3, 2)), hit(Vector3.new(108, 3, -2)) }
+		end)
+		stand(world, player, 102, 7)
+		world.ask(player, "DoorUse", door, "kick")
+		world.pass(1.2)
+		assert(not door:GetAttribute("Open") and #noises == 0, "no leg is that long")
+		stand(world, player, 102, 3)
+		world.ask(player, "DoorUse", door, "kick")
+		assert(player.Character:GetAttribute("HandsBusy") == "kick" and not door:GetAttribute("Open"))
+		world.pass(0.5)
+		assert(door:GetAttribute("Turn") == -Doors.WIDE or leaf(door).Position.Z < -1, "it flew at them")
+		assert(door:GetAttribute("Bursts") == 1 and not door:GetAttribute("Broken"))
+		assert(hits[1] == 1 and hits[2] == 0 and hits[3] == 0)
+		world.pass(1)
+		assert(player.Character:GetAttribute("HandsBusy") == nil)
+		-- One that opens towards them takes two, and its lock is gone then.
+		local other = doors[2]
+		stand(
+			world,
+			player,
+			202,
+			if leaf(other):PointToObjectSpace(Vector3.new(202, 3, 3)).Z > 0 then -3 else 3
+		)
+		world.ask(player, "DoorUse", other, "kick")
+		world.pass(1.2)
+		assert(other:GetAttribute("Kicks") == 1 and not other:GetAttribute("Open"))
+		world.ask(player, "DoorUse", other, "kick")
+		world.pass(1.2)
+		assert(other:GetAttribute("Bursts") == 1 and other:GetAttribute("Broken"))
+		world.ask(player, "DoorUse", other)
+		assert(math.abs(other:GetAttribute("Turn")) == Doors.LOOSE, "a broken one falls shut")
+		assert(table.concat(noises, " ") == "burst kick burst hand", table.concat(noises, " "))
+	end,
+	["a wooden lock gives after a few kicks, and not with a broken leg"] = function()
+		local world, player, doors = raid({ { key = "key_yard_office" } })
+		local door = doors[1]
+		stand(world, player, 102, 3)
+		player.Character:SetAttribute("HurtNoSprint", true)
+		world.ask(player, "DoorUse", door, "kick")
+		world.pass(1.2)
+		assert(door:GetAttribute("Kicks") == nil)
+		player.Character:SetAttribute("HurtNoSprint", false)
+		local kicks = 0
+		while door:GetAttribute("Locked") and kicks < 10 do
+			world.ask(player, "DoorUse", door, "kick")
+			world.pass(1.2)
+			kicks += 1
+		end
+		assert(kicks >= 3 and kicks <= 5, `{kicks} kicks`)
+		assert(door:GetAttribute("Broken") and door:FindFirstChild("Leaf").CollisionGroup == "Doors")
+		for _, draw in { 0, 0.5, 0.999, 1 } do
+			local takes = Doors.kicks("wood", true, false, draw)
+			assert(takes >= 3 and takes <= 5)
+			assert(Doors.kicks("metal", true, false, draw) == nil, "steel gave")
+			assert(Doors.kicks("metal", false, false, draw) == 1)
+		end
+	end,
+	["an enemy in a fight comes in with the boot first"] = function()
+		local world, _, doors = raid({ {} })
+		local enemy = instances.new("Model", "Enemy", world.workspace)
+		assert(world.load("Doors").push(Vector3.new(102, 3, 3), Vector3.new(0, 0, -1), enemy))
+		assert(doors[1]:GetAttribute("Bursts") == 1 and enemy:GetAttribute("Kicks") == 1)
+	end,
+	["half the doors are found shut, and pairs agree"] = function()
+		local shut, cracks, wide = 0, 0, 0
+		for i = 0, 999 do
+			local turn = Doors.found(-74, i / 1000)
+			assert(turn <= 0 and turn >= -74)
+			if turn == 0 then
+				shut += 1
+			elseif turn > -Doors.ASIDE then
+				cracks += 1
+				assert(turn <= -6 and turn >= -25, `a crack of {turn}`)
+			else
+				wide += 1
+			end
+		end
+		assert(shut == 500 and cracks > 100 and wide > 250)
+		assert(Doors.found(40, 0) == 40, "one the map leaves half open")
+		for _ = 1, 3 do
+			local world = Server.new()
+			world.dice = math.random
+			local wideLeaf = Doors.leaf("inner_door").size[1]
+			for _, at in
+				{ CFrame.new(0, 0, 0), CFrame.new(2 * wideLeaf + 0.1, 0, 0) * CFrame.Angles(0, math.pi, 0) }
+			do
+				local part = instances.new("Part", "DoorPoint", world.workspace)
+				part.CFrame = at
+				part:SetAttribute("Prop", "inner_door")
+				part:SetAttribute("Ajar", 80)
+				part:AddTag("DoorPoint")
+			end
+			world.boot({ Range = { build = function() end, hit = function() end } })
+			local turns = {}
+			for _, thing in world.workspace:GetDescendants() do
+				if thing:HasTag("Door") then
+					table.insert(turns, thing:GetAttribute("Turn"))
+				end
+			end
+			assert(#turns == 2 and turns[1] == turns[2], "one shut and one open")
+		end
+	end,
+	["nobody sees through a shut door, but wood is thin"] = function()
+		local world, player, doors = raid({ {} })
+		local Eyes = world.load("Ai/Eyes")
+		local from, to = Vector3.new(102, 4, 5), Vector3.new(102, 4, -5)
+		local part = doors[1]:FindFirstChild("Leaf")
+		world.wall = function(at: any, move: any, params: any): any
+			local share = -at.Z / move.Z
+			if table.find(params.FilterDescendantsInstances or {}, part) or share <= 0 or share > 1 then
+				return nil
+			end
+			return if doors[1]:GetAttribute("Turn") == 0
+				then { Instance = part, Position = at + move * share, Normal = Vector3.zAxis }
+				else nil
+		end
+		assert(not Eyes.clear(from, to), "it looks through the wood")
+		assert(Eyes.thin(from, to))
+		assert(not Eyes.thin(from, Vector3.new(102, 4, 3)), "nothing in between at all")
+		stand(world, player, 102, 3)
+		world.ask(player, "DoorUse", doors[1], "kick")
+		world.pass(1)
+		assert(doors[1]:GetAttribute("Open") and Eyes.clear(from, to))
 	end,
 	["whoever walks away lets go of the door, and a stranger can't stop it"] = function()
 		local world, player, doors = raid({ {} })

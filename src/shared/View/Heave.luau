@@ -4,6 +4,7 @@
 -- run that pitches forward when it stops, and a bag that catches up a moment
 -- later. Tread has the single steps, this has everything slower than a step.
 local Ease = require("../Core/Ease")
+local KickPose = require("./KickPose")
 local Movement = require("../Movement")
 local Spring = require("../Core/Spring")
 
@@ -30,6 +31,7 @@ export type Heave = {
 	last: Vector3,
 	running: number, -- 0 to 1, how much of a run it was a moment ago
 	load: number,
+	kicked: number?, -- seconds since a leg went for a door
 }
 
 export type Going = {
@@ -119,6 +121,7 @@ local SURGE = 0.5 -- how much faster and slower than on average they are during 
 local STEPS = 0.55 -- degrees a full load rolls with each step, on top
 local HANG = 0.05 -- studs it pushes them down with each
 
+local NO_KICK: KickPose.Head = { ahead = 0, down = 0, pitch = 0, roll = 0 }
 local NOTHING: Pose = { pitch = 0, roll = 0, side = 0, gun = 0 }
 
 function Heave.new(): Heave
@@ -138,7 +141,18 @@ function Heave.new(): Heave
 		last = Vector3.zero,
 		running = 0,
 		load = 0,
+		kicked = nil,
 	}
+end
+
+-- A leg goes up against a door.
+function Heave.kick(self: Heave)
+	self.kicked = 0
+end
+
+-- Something big hits them from this side, seen from the body.
+function Heave.shove(self: Heave, way: Vector3, hard: number)
+	self.tilt:push(Vector3.new(way.Z * 85, 0, -way.X * 70) * hard)
 end
 
 -- Through all keys without stopping at them.
@@ -239,6 +253,10 @@ function Heave.step(
 )
 	dt = math.clamp(dt, 1e-4, 0.1)
 	self.load = math.clamp(going.load, 0, 1)
+	local kicked = self.kicked
+	if kicked then
+		self.kicked = if kicked + dt < KickPose.TIME then kicked + dt else nil
+	end
 	local fade = math.exp(-FADES * dt)
 	self.left = add(NOTHING, self.left, fade)
 	local move = self.move
@@ -331,6 +349,7 @@ function Heave.head(
 	local which, pull = pulling(self)
 	local knee = kneels(self)
 	local pace = step.pace * load
+	local kick = if self.kicked then KickPose.head(self.kicked) else NO_KICK
 	return {
 		offset = Vector3.new(
 			pose.side * seen + which * 0.1 * steady + pack.X * 0.07 * load * steady,
@@ -338,8 +357,9 @@ function Heave.head(
 				- knee * KNEEL * (if self.height < -0.5 then 0.3 else 1)
 				+ pull * 0.09 * steady
 				- step.weight * HANG * pace * steady
-				+ math.clamp(pack.Y, -1.5, 1.5) * 0.09 * load * steady,
-			0
+				+ math.clamp(pack.Y, -1.5, 1.5) * 0.09 * load * steady
+				- kick.down * seen,
+			-kick.ahead * seen
 		),
 		pitch = math.rad(
 			pose.pitch * seen
@@ -347,14 +367,14 @@ function Heave.head(
 				- knee * 7 * seen
 				- pull * 1.6 * steady
 				+ pack.Z * 2.4 * load * steady
-		),
+		) + kick.pitch * seen,
 		roll = math.rad(
 			pose.roll * seen
 				+ tilt.Z * steady
 				- which * 2.6 * steady
 				- step.side * STEPS * pace * steady
 				- pack.X * 2 * load * steady
-		),
+		) + kick.roll * seen,
 	}
 end
 
@@ -369,11 +389,12 @@ function Heave.gun(self: Heave, aim: number): CFrame
 	local free = 1 - 0.75 * aim
 	local which, pull = pulling(self)
 	local tilt, knee = self.tilt.position, kneels(self)
-	local down = math.min(1, pose.gun + knee * 0.55)
+	local kick = if self.kicked then KickPose.gun(self.kicked) else 0
+	local down = math.min(1, pose.gun + knee * 0.55 + kick * 0.35)
 	local late = self.over.position - self.leans
 	return CFrame.new(
-		-0.12 * down + which * 0.07 * free,
-		-0.62 * down - 0.16 * self.crawl * free - pull * 0.05 * free + tilt.X * 0.012 * free,
+		-0.12 * down + which * 0.07 * free + 0.5 * kick, -- out of the way of the leg
+		-0.62 * down - 0.14 * kick - 0.16 * self.crawl * free - pull * 0.05 * free + tilt.X * 0.012 * free,
 		0.12 * down - tilt.X * 0.012 * free
 	) * CFrame.Angles(
 		math.rad(-9 * down + tilt.X * 0.7 * free - 2 * pull * free),
@@ -401,7 +422,7 @@ end
 
 -- Whether the hands have the gun firm enough to shoot, aim and load.
 function Heave.firm(self: Heave): boolean
-	return self.pose.gun < HANDS
+	return self.pose.gun < HANDS and (self.kicked == nil or self.kicked > KickPose.TIME - 0.15)
 end
 
 return Heave
