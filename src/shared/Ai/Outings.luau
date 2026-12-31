@@ -59,7 +59,7 @@ local LATE = 60 -- seconds they may take to get there
 local TURNS = 9 -- seconds the one on watch looks one way
 local LIGHTS, SHINES = 0.7, 6 -- how often that one takes the light, and for how many seconds
 local TIRED, HUNGRY = 0.6, 0.7 -- how likely somebody sleeps or eats next
-local MEETS = 4.5 -- studs between two who change over
+local MEETS = 6.5 -- studs between two who change over
 local MEALS = { "stew_can", "ration_can", "sprats_tin" }
 local NOBODY: { [string]: boolean } = { stalk = true, post = true, ghost = true, hold = true, vulture = true }
 
@@ -218,6 +218,7 @@ local function watching(w: World, b: Body, order: Order, out: Vector3, index: nu
 		-- And now and then the light goes over the ground out there, from side to side.
 		local swing = CFrame.Angles(0, 0.6 * math.cos(since / SHINES * math.pi), 0):VectorToWorldSpace(side)
 		order.look, order.lights = b.position + swing * 32, true
+		order.state, order.idle = "check", nil -- the light sits on the gun, so that has to come up
 	end
 end
 
@@ -254,6 +255,7 @@ local function relieve(m: Mind, w: World, b: Body, o: Outing, order: Order)
 	local at = Squad.where(m.squad, after)
 	if at and flat(at, b.position) < MEETS then
 		order.look, order.idle, order.lights = at + Cover.EYE, "talk", nil
+		order.state = "patrol"
 		o.meet = o.meet or w.now
 		if w.now - (o.meet :: number) > 3 then
 			o.seats[m], o.seats[after] = o.spare, o.seats[m]
@@ -303,7 +305,7 @@ local function atFire(m: Mind, w: World, b: Body, o: Outing, index: number): Ord
 		if post then
 			local way = post - fire.at
 			local aside = way * Vector3.new(1, 0, 1)
-			aside = if aside.Magnitude > 0.1 then aside.Unit:Cross(Vector3.yAxis) * 3 else Vector3.xAxis * 3
+			aside = if aside.Magnitude > 0.1 then aside.Unit:Cross(Vector3.yAxis) * 4 else Vector3.xAxis * 4
 			local beside = w.ground(post + aside) or w.ground(post - aside) or post
 			if there(b, order, beside) then
 				order.state, order.look, order.idle = "post", post + Cover.EYE, "talk"

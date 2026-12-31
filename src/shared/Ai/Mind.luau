@@ -306,7 +306,7 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if not QUIET[order.state] then
 		m.pause = nil
 	end
-	order.dark = Natures.dark(m, w.now)
+	order.dark = Natures.dark(m, w.now) or order.state == "rise" -- no light before the gun is up
 	if m.rage and m.charge == nil then
 		m.charge = { on = true, till = math.huge }
 		order.say = "rage"
