@@ -35,6 +35,9 @@ Senses.LOUDNESS = {
 	frag = 900,
 	flash = 650,
 	smoke = 55,
+	-- Seen more than heard: they come and look what burns there.
+	flare = 120,
+	stick = 24,
 }
 
 local QUICKEST = 3.4 -- full notices per second, up close in the open

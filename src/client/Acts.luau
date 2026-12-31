@@ -125,7 +125,8 @@ local function begin(a: Actor)
 		Sfx.at(HandSounds.swing_heavy, at, 0.6, HEARD)
 	elseif verb == "pull" then
 		task.delay(RING_OFF, function()
-			if a.verb == "pull" and actors[a.character] == a then
+			local thing = Grenades.get(a.id)
+			if a.verb == "pull" and not (thing and thing.light) and actors[a.character] == a then
 				Sfx.at(HandSounds.pin, a.chest.Position, 0.6, HEARD)
 			end
 		end)
@@ -210,6 +211,7 @@ local function poseOf(a: Actor, now: number): ActPose.Pose?
 		if since > RING_OFF and a.item then
 			a.item:hide("Item_Ring")
 			a.item:hide("Item_Clip")
+			a.item:hide("Item_Cap")
 		end
 		return ActPose.pull(since)
 	elseif verb == "throw" or verb == "toss" then
@@ -537,7 +539,7 @@ local function add(character: Model): boolean
 		local words = character:GetAttribute("Voice")
 		local word = if type(words) == "string" then string.split(words, " ")[1] else ""
 		if word == "here" then
-			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, 1.25) -- on the gun
+			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, false, nil, 1.25) -- on the gun
 		end
 		local said = SIGNALS[word]
 		if said then

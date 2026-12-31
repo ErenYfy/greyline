@@ -16,8 +16,8 @@ export type Name =
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
-	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
-	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
+	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went, where it landed, whether armor stopped it
+	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id, seconds and the zone it treats, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such), true for whoever did it
@@ -63,6 +63,7 @@ export type Name =
 	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "Dog" -- server to those near: a dog barks here, because someone moved
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
@@ -139,6 +140,7 @@ local NAMES: { Name } = {
 	"Boards",
 	"Injuries",
 	"Thunder",
+	"Dog",
 	"Models",
 	"LootNear",
 	"ContainerShows",

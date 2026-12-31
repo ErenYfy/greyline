@@ -666,29 +666,150 @@ recipes.plume = {
 
 -- The world -------------------------------------------------------------------
 
+-- Rain on the ground: a little crown and a ring that runs outwards.
 recipes.raindrop = {
 	puffs = {
 		{
 			picture = "drops",
-			count = 2,
-			life = { 0.09, 0.16 },
-			speed = { 3, 6 },
-			spread = 48,
-			size = { { 0, 0.05 }, { 1, 0.035 } },
-			clear = { { 0, 0.45 }, { 1, 0.9 } },
-			colour = { { 206, 214, 222 } },
-			rise = -35,
+			count = 3,
+			life = { 0.1, 0.2 },
+			speed = { 3.5, 7.5 },
+			spread = 42,
+			size = { { 0, 0.085 }, { 1, 0.05 } },
+			clear = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
+			colour = { { 226, 233, 242 } },
+			rise = -48,
 		},
 		{
 			picture = "ripple",
 			count = 1,
-			life = { 0.28, 0.4 },
+			life = { 0.32, 0.5 },
 			speed = { 0.02, 0.02 },
 			spread = 0,
-			size = { { 0, 0.08 }, { 1, 0.62 } },
-			clear = { { 0, 0.55 }, { 1, 1 } },
-			colour = { { 214, 222, 230 } },
+			size = { { 0, 0.12 }, { 1, 1.1 } },
+			clear = { { 0, 0.15 }, { 0.5, 0.5 }, { 1, 1 } },
+			colour = { { 222, 230, 238 } },
 			along = "ground",
+		},
+	},
+}
+
+-- A thick drop off the edge of a roof.
+recipes.drip = {
+	puffs = {
+		{
+			picture = "drops",
+			count = 5,
+			life = { 0.14, 0.26 },
+			speed = { 5, 10 },
+			spread = 50,
+			size = { { 0, 0.12 }, { 1, 0.06 } },
+			clear = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+			colour = { { 226, 233, 242 } },
+			rise = -48,
+		},
+		{
+			picture = "ripple",
+			count = 1,
+			life = { 0.4, 0.6 },
+			speed = { 0.02, 0.02 },
+			spread = 0,
+			size = { { 0, 0.14 }, { 1, 1.3 } },
+			clear = { { 0, 0.2 }, { 0.5, 0.55 }, { 1, 1 } },
+			colour = { { 222, 230, 238 } },
+			along = "ground",
+		},
+	},
+}
+
+-- Crumbs of a wall that fly past the eyes of whoever stands beside the hole.
+recipes.grit = {
+	puffs = {
+		{
+			picture = "glow",
+			count = 14,
+			life = { 0.12, 0.3 },
+			speed = { 14, 30 },
+			spread = 24,
+			size = { { 0, 0.035 }, { 1, 0.03 } },
+			clear = { { 0, 0.15 }, { 0.8, 0.35 }, { 1, 1 } },
+			colour = { { 178, 170, 158 } },
+			drag = 2,
+			rise = -12,
+			tint = 0.6,
+		},
+		{
+			picture = "smoke",
+			count = 3,
+			life = { 0.35, 0.8 },
+			speed = { 4, 9 },
+			spread = 30,
+			size = { { 0, 0.3 }, { 1, 1.9 } },
+			clear = { { 0, 0.55 }, { 0.4, 0.8 }, { 1, 1 } },
+			colour = { { 190, 184, 172 } },
+			drag = 3,
+			spin = { -40, 40 },
+			tint = 0.5,
+		},
+	},
+}
+
+-- The end of a burning flare: a short white-hot jet, sparks, thin smoke in its light.
+recipes.flare = {
+	puffs = {
+		{
+			picture = "glow",
+			count = 40,
+			life = { 0.06, 0.14 },
+			speed = { 3, 6 },
+			spread = 16,
+			size = { { 0, 0.34 }, { 1, 0.1 } },
+			clear = { { 0, 0 }, { 1, 0.9 } },
+			colour = { { 255, 214, 196 }, { 255, 70, 44 } },
+			light = 1,
+			bright = 6,
+			vital = true,
+		},
+		{ -- seen from the other end of the street
+			picture = "glow",
+			count = 12,
+			life = { 0.12, 0.2 },
+			speed = { 0, 0.1 },
+			spread = 0,
+			size = { { 0, 2.6 }, { 1, 2.1 } },
+			clear = { { 0, 0.72 }, { 1, 0.86 } },
+			colour = { { 255, 58, 36 } },
+			light = 1,
+			bright = 3,
+			vital = true,
+		},
+		{
+			picture = "glow",
+			count = 9,
+			life = { 0.25, 0.6 },
+			speed = { 5, 9 },
+			spread = 32,
+			size = { { 0, 0.07 }, { 1, 0.03 } },
+			clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
+			colour = { { 255, 200, 160 }, { 255, 96, 48 } },
+			light = 1,
+			bright = 4,
+			drag = 1,
+			rise = -9,
+		},
+		{
+			picture = "smoke",
+			count = 5,
+			life = { 2.5, 4 },
+			speed = { 1.4, 2.4 },
+			spread = 12,
+			size = { { 0, 0.25 }, { 0.4, 1.3 }, { 1, 3 } },
+			clear = { { 0, 1 }, { 0.1, 0.72 }, { 0.5, 0.86 }, { 1, 1 } },
+			colour = { { 214, 204, 200 } },
+			rise = 1.2,
+			drag = 0.5,
+			spin = { -25, 25 },
+			wind = true,
 		},
 	},
 }

@@ -75,7 +75,7 @@ function Irons.start()
 	end
 	Net.event("IronStruck").OnClientEvent:Connect(function(at: Vector3)
 		-- Heard also where the thing itself is too far away to be here.
-		Sfx.at(HandSounds.iron, at, LOUD, REACH, PITCH)
+		Sfx.at(HandSounds.iron, at, LOUD, REACH, false, nil, PITCH)
 		for _, iron in irons do
 			if (iron.part.Position - at).Magnitude < SAME then
 				iron.struck = os.clock()

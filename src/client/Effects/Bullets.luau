@@ -234,6 +234,13 @@ local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 		end
 		if hit then
 			Bullets.impact(hit, move, power, true)
+			if not shot.mine and not someone(hit.Instance) then
+				local struck = hit.Instance
+				local tint = if struck:IsA("BasePart") and not struck:IsA("Terrain")
+					then struck.Color
+					else nil
+				Nerves.beside(hit.Position, power, tint)
+			end
 			local way = if shot.penetration
 					and flight.through < Pierce.MOST
 					and not someone(hit.Instance)

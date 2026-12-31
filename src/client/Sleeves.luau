@@ -24,10 +24,14 @@ type Hidden = {
 	cloth: { [string]: Cloth },
 	worn: string?, -- what the character had on when the cloth was made
 	uniform: string,
+	leg: Part?, -- only once it was needed
+	trousers: { [string]: Cloth },
+	cut: string?, -- the uniform they are from
 }
 
 export type Sleeves = {
 	show: (self: Sleeves, side: Side, arm: ArmPose.Arm?, world: CFrame) -> (),
+	shin: (self: Sleeves, block: ArmPose.Block?, world: CFrame) -> (), -- the leg that's treated
 	destroy: (self: Sleeves) -> (),
 }
 
@@ -72,6 +76,9 @@ function Sleeves.new(parent: Instance): Sleeves
 		cloth = {},
 		worn = nil,
 		uniform = "",
+		leg = nil,
+		trousers = {},
+		cut = nil,
 	}
 	return (setmetatable(self, Sleeves) :: any) :: Sleeves
 end
@@ -166,8 +173,75 @@ function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
 	end
 end
 
+-- The soldier's own trouser leg and boot. The slim meshes on the shelf Sleeves
+-- are only arms.
+local function trousers(me: Hidden)
+	me.cut = me.uniform
+	for _, cloth in me.trousers do
+		cloth.part:Destroy()
+	end
+	me.trousers = {}
+	local far = Far[me.uniform]
+	if me.leg then
+		me.leg.Color = if far then Color3.fromHex(far.LeftLowerLeg) else BARE
+	end
+	if me.uniform == "" then
+		return
+	end
+	local name = `Wear/{me.uniform}`
+	if not Models.here({ name }) then
+		Models.with({ name }, function()
+			me.cut = nil -- again
+		end)
+		return
+	end
+	local source = Models.find("Wear", me.uniform)
+	for _, mesh in if source then source:GetDescendants() else {} do
+		if mesh:IsA("MeshPart") and string.find(mesh.Name, "^Left") and not string.find(mesh.Name, "Arm") then
+			local part = mesh:Clone()
+			part.CastShadow = false
+			me.trousers[mesh.Name] = { part = part, turn = mesh.CFrame.Rotation }
+			still(part, me.parent)
+		end
+	end
+end
+
+-- Draws the shin this frame, or puts it out of sight. After `show`, which knows
+-- what is worn.
+function Sleeves.shin(self: any, at: ArmPose.Block?, world: CFrame)
+	local me = self :: Hidden
+	if at == nil and me.leg == nil then
+		return
+	end
+	local leg = me.leg or block("LeftShin", me.parent)
+	me.leg = leg
+	if at == nil then
+		leg.CFrame = AWAY
+		for _, cloth in me.trousers do
+			cloth.part.CFrame = AWAY
+		end
+		return
+	end
+	if me.cut ~= me.uniform then
+		trousers(me)
+	end
+	put(leg, at.size, world * at.cframe)
+	for _, piece in Sleeve.solve(me.uniform, "Left", "shin", at) do
+		local cloth = me.trousers[piece.name]
+		if cloth then
+			put(cloth.part, piece.size, world * piece.cframe * cloth.turn)
+		end
+	end
+end
+
 function Sleeves.destroy(self: any)
 	local me = self :: Hidden
+	if me.leg then
+		me.leg:Destroy()
+	end
+	for _, cloth in me.trousers do
+		cloth.part:Destroy()
+	end
 	for _, blocks in me.blocks do
 		for _, part in blocks do
 			part:Destroy()
