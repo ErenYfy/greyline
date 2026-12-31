@@ -57,21 +57,41 @@ local function here(): boolean
 	return layout ~= nil and os.clock() - seenAt < GONE and not Input.inMenu()
 end
 
+-- With an item's id it opens there. From what goes with one, one gets to another shelf.
+local function turnTo(id: string)
+	local at, part = Handbook.find(id)
+	if at ~= shelf or group and part ~= group then
+		shelf, group = at, part
+	end
+	seek = true
+	pick(id)
+end
+
+function HandbookScreen.open(id: string?): string?
+	if id and Items.get(id) then
+		turnTo(id)
+	end
+	return nil
+end
+
 function HandbookScreen.close()
 	layout, grabbed = nil, nil
 	solid:show(nil)
 end
 
-function HandbookScreen.turn(by: Vector2)
+HandbookScreen.pans = true
+function HandbookScreen.turn(by: Vector2): boolean?
 	local now = layout
-	if now and inside(now.stage, Pointer.at()) then
+	if now and inside(now.stage, Pointer.onPage()) then
 		solid:turn(-by)
+		return true
 	end
+	return false
 end
 
 function HandbookScreen.grab()
 	local now = layout
-	if now and inside(now.stage, Pointer.at()) then
+	if now and inside(now.stage, Pointer.onPage()) then
 		grabbed = Pointer.at()
 	end
 end
@@ -114,7 +134,8 @@ function HandbookScreen.solve(width: number, height: number, notes: { [string]: 
 		now = solve()
 	end
 	layout, seenAt = now, os.clock()
-	solid:place(now.stage.x, now.stage.y, now.stage.w, now.stage.h)
+	local moved = Pointer.onPage() - Pointer.at() -- the page is bigger than a small screen
+	solid:place(now.stage.x - moved.X, now.stage.y - moved.Y, now.stage.w, now.stage.h)
 	return now.sheet
 end
 
@@ -126,12 +147,12 @@ function HandbookScreen.click(action: Sheet.Action)
 		group = action.arg
 		first()
 	elseif action.name == "item" then
-		-- From what goes with it one gets to another shelf.
 		local at, part = Handbook.find(action.arg)
-		if at ~= shelf or group and part ~= group then
-			shelf, group, seek = at, part, true
+		if at == shelf and (group == nil or part == group) then
+			pick(action.arg) -- it was clicked in the list or stands there
+		else
+			turnTo(action.arg)
 		end
-		pick(action.arg)
 	elseif action.name == "want" then
 		Habits.want(action.arg)
 	end
@@ -147,7 +168,7 @@ function HandbookScreen.start()
 		if now == nil or not here() then
 			return false
 		end
-		local at = Pointer.at()
+		local at = Pointer.onPage()
 		if inside(now.stage, at) and Pointer.kind() == "mouse" then
 			solid:near(pixels)
 			return true

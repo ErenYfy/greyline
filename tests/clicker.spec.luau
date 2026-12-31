@@ -334,6 +334,18 @@ return {
 		local picked = button(c, "want", "mag_vk47_30b")
 		assert(picked and button(c, "group", nil), "the shelf didn't open")
 		press(c, "want", "mag_vk47_30b")
+		-- And from what a room needs right to its page.
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "room", "workbench")
+		c:wait(1)
+		local need = assert(button(c, "lookup"), "nothing to look up")
+		c:click(need)
+		c:step()
+		assert(
+			c.at == "handbook" and button(c, "want", need.action.arg),
+			"the handbook is open somewhere else"
+		)
 	end,
 
 	["a finger on a key in the settings doesn't lock the page"] = function()

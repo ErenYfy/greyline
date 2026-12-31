@@ -497,6 +497,7 @@ local function upgrade(
 				name = def.short,
 				fade = if have >= need.count then nil else 0.35,
 			})
+			Look.lookup(sheet, at, below, slot, slot, need.id)
 		end
 		Look.words(sheet, at, below + slot + px(3), slot, s, `{have}/{need.count}`, {
 			size = Look.small,
@@ -549,6 +550,7 @@ local function card(
 	Look.surface(sheet, x, y, w, h)
 	local size, middle = h - px(8), y + h // 2
 	Rows.thing(sheet, area, x + px(4), y + px(4), size, gives.id, gives.count)
+	Look.lookup(sheet, x + px(4), y + px(4), size, size, gives.id)
 	local side = px(116)
 	local tx, bx = x + px(4) + size + px(12), x + w - side - px(8)
 	-- What goes in: small tiles with how many of them you have.
@@ -559,6 +561,7 @@ local function card(
 		local have = Deals.has(stash, need.id)
 		has = has and have >= need.count
 		Rows.thing(sheet, area, nx, middle - small // 2, small, need.id)
+		Look.lookup(sheet, nx, middle - small // 2, small, small, need.id)
 		Look.words(
 			sheet,
 			nx + small + px(7),
