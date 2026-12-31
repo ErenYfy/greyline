@@ -112,6 +112,7 @@ local function notes(): { [string]: string }
 		quests = if done > 0 then `{done} done` else nil,
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
+		raid = if step then "Back to the raid" else nil,
 	} :: any
 end
 
@@ -138,9 +139,8 @@ local function go(to: string, uid: string?)
 		then "Loading your gear"
 		elseif next and next.open then next.open(uid)
 		else nil
-	if to == "raid" then
-		forward(nil) -- the main menu itself
-	end
+	-- "raid" is no page: with none open one is back in the main menu, or at the step
+	-- before a raid from where one went to look at the gear.
 	if why then -- the lobby shows it
 		notice, noticeUntil = why, os.clock() + NOTICE
 		return
@@ -223,7 +223,7 @@ local function asked(width: number, height: number): Going.Screen
 end
 
 function LobbyScreen.start()
-	InventoryScreen.pages(go)
+	InventoryScreen.pages(go, notes)
 	SetsScreen.pages(go)
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()

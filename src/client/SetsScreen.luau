@@ -75,7 +75,7 @@ function SetsScreen.close()
 	open, shot = false, nil
 end
 
-function SetsScreen.solve(width: number, height: number): Sheet.Sheet?
+function SetsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet?
 	local person, stash = InventoryClient.person(), InventoryClient.stash()
 	if person == nil or stash == nil then
 		return nil
@@ -92,6 +92,7 @@ function SetsScreen.solve(width: number, height: number): Sheet.Sheet?
 		sets = sets,
 		plans = plans,
 		chosen = chosen,
+		notes = notes,
 		asked = asked,
 		notice = if os.clock() < saidUntil then said else nil,
 	})

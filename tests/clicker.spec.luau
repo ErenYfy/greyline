@@ -399,6 +399,25 @@ return {
 		assert(lies("trail_camera") == nil, "it is still here")
 	end,
 
+	["from the last page before a raid one gets to the gear and back there"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "stash")
+		assert(button(c, "go", "raid").text == "Main menu")
+		press(c, "go", "raid")
+		press(c, "step", "who")
+		press(c, "step", "where")
+		press(c, "step", "ready")
+		for _, page in { "stash", "sets" } do
+			press(c, "go", page)
+			c:wait(0.2)
+			assert(button(c, "go", "raid").text == "Back to the raid", page)
+			press(c, "go", "traders")
+			press(c, "go", "raid")
+			assert(button(c, "start") and button(c, "go", "sets"), "another page than before")
+		end
+	end,
+
 	["what is worn is kept as a set and goes on again from its page"] = function()
 		local c = lobby(1920, 1080)
 		local mine = c.m.client("InventoryClient")

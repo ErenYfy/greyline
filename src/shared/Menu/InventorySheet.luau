@@ -20,6 +20,7 @@ export type Look = {
 	width: number,
 	height: number,
 	money: number?, -- what the stash holds; only the lobby has it
+	notes: { [string]: string }?, -- other pages of the lobby where something waits
 	meters: { Meter }, -- how you are, at your feet
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
@@ -221,7 +222,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			align = "right",
 		})
 		Look.keys(sheet, right - w, 0, h, s, keys)
-		Look.nav(sheet, look.width, look.height, s, "stash")
+		Look.nav(sheet, look.width, look.height, s, "stash", look.notes)
 	else
 		local close = CLOSE[device]
 		if close then

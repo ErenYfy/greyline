@@ -870,7 +870,7 @@ function Look.nav(
 	local y = height - h
 	add(sheet, { x = 0, y = y, w = width, h = h, fill = Look.back, cover = true })
 	add(sheet, { x = 0, y = y, w = width, h = 1, fill = Look.line })
-	local tabs: { Page } = { { page = "raid", text = "Main menu" } }
+	local tabs: { Page } = { { page = "raid", text = notes and notes.raid or "Main menu" } }
 	table.move(Look.pages, 1, #Look.pages, 2, tabs)
 	table.move(Look.more, 1, #Look.more, #tabs + 1, tabs)
 	local edge, gap = px(36, s), px(40, s)
@@ -901,7 +901,7 @@ function Look.nav(
 			align = "middle",
 			action = if on then nil else { name = "go", arg = tab.page },
 		})
-		if notes and notes[tab.page] and not on then
+		if notes and notes[tab.page] and not on and tab.page ~= "raid" then
 			local dot = math.max(5, px(9, s))
 			local after = (w + Look.width(tab.text, size, s)) // 2 + px(4, s)
 			add(sheet, {

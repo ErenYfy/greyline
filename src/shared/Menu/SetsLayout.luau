@@ -29,6 +29,7 @@ export type View = {
 	chosen: number,
 	asked: ("over" | "forget")?, -- clicked once
 	notice: string?,
+	notes: { [string]: string }?,
 }
 
 export type Out = { sheet: Sheet.Sheet, soldier: InventoryLayout.Box, shows: boolean }
@@ -109,6 +110,7 @@ function SetsLayout.solve(view: View): Out
 		width = view.width,
 		height = view.height,
 		money = view.money,
+		notes = view.notes,
 		chart = view.chart,
 		set = true,
 		scroll = {} :: any,

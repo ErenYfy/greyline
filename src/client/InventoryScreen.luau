@@ -102,6 +102,7 @@ local over: number? = nil -- what the mouse is on, of the fixed things
 local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetView } } = {} :: any
 local mirror: Mirror.Mirror
 local goTo: ((page: string, uid: string?) -> ())? = nil
+local waiting: (() -> { [string]: string })? = nil -- where something waits in the lobby
 local hover: Frame
 local seeker: Seeker
 local ghost: Frame
@@ -535,6 +536,7 @@ local function draw()
 		width = wide,
 		height = size.Y,
 		money = cash,
+		notes = if waiting then waiting() else nil,
 		meters = meters(person, cash ~= nil),
 		busy = filling,
 		dragging = if drag and drag.moving then drag.item.uid else nil,
@@ -1258,8 +1260,8 @@ function InventoryScreen.hurt(state: Injuries.State, speed: number)
 end
 
 -- For the names of the lobby's pages along the bottom: `go` opens one.
-function InventoryScreen.pages(go: (page: string, uid: string?) -> ())
-	goTo = go
+function InventoryScreen.pages(go: (page: string, uid: string?) -> (), notes: () -> { [string]: string })
+	goTo, waiting = go, notes
 end
 
 -- Everything that lies over the page, once a frame.
