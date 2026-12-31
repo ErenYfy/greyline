@@ -25,7 +25,7 @@ local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm'
 -- outside a gun lies on top of the hand.
 local MIDDLE = { ["first person"] = 0.68, soldier = 0.92 }
 local LIES = 1.25 -- on top of the forearm
-local BESIDE = 1.05 -- the other hand on a pistol, beside the one that fires, and both arms are slim there
+local BESIDE = 1.08 -- the other hand on a pistol, beside the one that fires, and both arms are slim there
 
 local function cframe(numbers: { number }): any
 	return CFrame.new(table.unpack(numbers))

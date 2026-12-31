@@ -71,29 +71,29 @@ local holds: { [string]: Hold } = {
 	},
 	pistol = {
 		-- Near the middle: far to the side it looks turned left, though it points at
-		-- the middle of the view. Any closer and the gloves are all one sees.
-		hip = { grip = Vector3.new(0.4, -0.78, -1.24), turn = Vector3.new(0, 0, 0) },
+		-- the middle of the view. Its top leans away a little, so the grip and the hands
+		-- around it show: from straight above the gloves were two flat slabs.
+		hip = { grip = Vector3.new(0.4, -0.68, -1.24), turn = Vector3.new(0, 0, -11) },
 		sprint = { grip = Vector3.new(0.3, -0.86, -1.2), turn = Vector3.new(-18, 24, 0) },
 		-- Pointing across the view: its left side shows past the hand that holds it.
 		reload = { grip = Vector3.new(0.42, -0.36, -1.22), turn = Vector3.new(32, 38, -26) },
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.5,
-		-- As in BRM5: both arms level beside each other, the right hand around the grip
-		-- right under the slide, the left one closed over it. Slimmer than on a long gun,
-		-- or the gloves are all one sees.
-		trigger = Vector3.new(0.06, 0.1, -0.17),
-		support = Vector3.new(-0.18, 0.095, -0.03),
+		-- Both hands close around the grip from the sides, under the slide. The arms are
+		-- slimmer than on a long gun, or the gloves are all one sees.
+		trigger = Vector3.new(0.09, 0.05, -0.15),
+		support = Vector3.new(-0.12, 0, -0.08),
 		-- Most of it is in the grip: the palm pushes the foot.
 		magazine = Vector3.new(0, 0, -0.08),
 		right = {
-			shoulder = Vector3.new(0.6, -0.43, 0.7),
+			shoulder = Vector3.new(0.85, -0.95, 0.5),
 			pole = Vector3.new(0, -1, 0),
 			back = Vector3.yAxis,
 			wide = 0.3,
 		},
 		left = {
-			shoulder = Vector3.new(0.08, -0.44, 0.86),
+			shoulder = Vector3.new(-0.4, -1.15, 0.4),
 			pole = Vector3.new(0, -1, 0),
 			back = Vector3.yAxis,
 			wide = 0.3,
@@ -128,5 +128,13 @@ if pump.loading then
 	pump.loading.left = pump.left
 end
 holds.pump = pump
+
+-- A gun so short that both hands are right under it: held higher, leaning away, and
+-- the other arm comes from the side, or it seems to float.
+local pdw = table.clone(holds.rifle)
+pdw.hip = { grip = Vector3.new(0.4, -0.6, -0.95), turn = Vector3.new(0, 0, -10) }
+pdw.support = Vector3.new(-0.11, 0.04, -0.05)
+pdw.left = { shoulder = Vector3.new(-0.9, -1.4, 0.1), pole = Vector3.new(-0.35, -1, 0.1) }
+holds.pdw = pdw
 
 return holds

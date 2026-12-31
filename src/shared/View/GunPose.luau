@@ -118,7 +118,9 @@ local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): C
 	end
 	local at = pose.grip - Vector3.new(0, 0, math.clamp(out, -MOVE, MOVE))
 	local target = sightTarget(rig, HIP_ZERO)
-	local rotation = CFrame.new()
+	-- Only leaning to the side, it still points there: the lean comes first then.
+	local leans = pose.turn.X == 0 and pose.turn.Y == 0
+	local rotation = if leans then turn(pose.turn) else CFrame.new()
 	for _ = 1, 4 do
 		local origin = at - rotation * grip
 		local want = (Vector3.new(0, 0, -HIP_ZERO) - origin).Unit
@@ -129,7 +131,7 @@ local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): C
 			rotation = CFrame.fromAxisAngle(axis.Unit, angle) * rotation
 		end
 	end
-	return CFrame.new(at) * rotation * turn(pose.turn) * CFrame.new(-grip)
+	return CFrame.new(at) * (if leans then rotation else rotation * turn(pose.turn)) * CFrame.new(-grip)
 end
 
 local CLOSEST = 0.3 -- studs from the eye to a sight

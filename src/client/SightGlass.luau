@@ -27,6 +27,7 @@ local DARK = 0.35 -- how see-through at night, or it blinds
 local HALO, FAINT = 2.6, 0.8 -- times as wide as the dot, and how see-through
 local TUBE = Color3.fromRGB(215, 255, 205) -- a red light through night vision
 local LEAST = 3 -- pixels
+local CLEAR = 0.92 -- how see-through a lens is at least
 local STEP = 0.02 -- drawn again when its size is off by this share
 
 local function bar(parent: Instance, colour: Color3): Frame
@@ -98,6 +99,12 @@ function SightGlass.new(gun: Guns.Gun, model: GunModel.GunModel): SightGlass?
 	local glass, which = Reticle.through(gun, boxes)
 	if glass == nil then
 		return nil
+	end
+	-- A sight that is part of the gun came with a black lens.
+	for _, part in model.parts do
+		if gun.sight == nil and LENS[part.Name] then
+			part.Transparency = math.max(part.Transparency, CLEAR)
+		end
 	end
 	local gui = Own.screen("Dot", -21) -- under everything else
 	gui.Enabled = false

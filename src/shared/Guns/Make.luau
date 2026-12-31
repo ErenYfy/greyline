@@ -188,7 +188,11 @@ function Make.gun(
 		id = id,
 		name = figures.name,
 		kind = kind,
-		hold = if pistol then "pistol" elseif figures.action == "pump" then "pump" else "rifle",
+		hold = if pistol
+			then "pistol"
+			elseif figures.action == "pump" then "pump"
+			elseif drill.reload == "topMagazine" then "pdw"
+			else "rifle",
 		reload = drill.reload,
 		drill = drill,
 		rig = rig,
