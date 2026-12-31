@@ -24,6 +24,7 @@ export type Look = {
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
+	inside: boolean?, -- open furniture or a body is behind the page: it shows through
 	busy: ((uid: string) -> number?)?, -- how far a magazine is that rounds go into or out of
 	dragging: string?, -- uid of the item on the mouse
 	scroll: { [Column]: number },
@@ -38,6 +39,7 @@ export type Sheets = {
 
 local InventorySheet = {}
 
+local INSIDE = 0.3 -- how much of a drawer or a body one sees behind the page while searching it
 local BAR = 60 -- the strip at the top
 
 local KEYS: { [string]: { Look.Key } } = {
@@ -122,7 +124,8 @@ end
 local function back(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	if look.money == nil or look.map then
-		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, 0.07)
+		local through = if look.inside and not look.map and not look.health then INSIDE else 0.07
+		Sheet.box(sheet, 0, 0, look.width, look.height, Look.back, through)
 		return sheet
 	end
 	local from = layout.columns.carried.x - math.floor(24 * layout.scale)
@@ -255,7 +258,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			s,
 			heading.text,
 			heading.note,
-			if heading.note == "Close" then Look.text else nil
+			if heading.note == "Close" or heading.note == InventoryLayout.SEARCH then Look.text else nil
 		)
 	end
 
@@ -302,6 +305,7 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			turned = tile.turned,
 			found = tile.found,
 			needed = tile.needed,
+			wanted = tile.wanted,
 			key = tile.key,
 			fade = if look.dragging == tile.item.uid then ON_THE_MOUSE else nil,
 			busy = if look.busy then look.busy(tile.item.uid) else nil,

@@ -20,13 +20,36 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
+local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
+
+-- Where their soldier still stands. The save next to it is the one of somebody
+-- who died there; only that raid can take the death back.
+export type Away = {
+	raid: string,
+	id: string, -- of this one loss, so nothing older is brought back
+	till: number, -- Unix time
+	refused: number?, -- how often the raid had no place for them any more
+	keep: Keep?,
+}
+
+-- What takes the death back, for when everybody was gone and the server with it.
+-- As long as the raid's server lives, only its memory counts, not this.
+export type Keep = {
+	data: any, -- the save from before
+	person: Items.Item,
+	at: { number }, -- x, y, z and where they look, in radians
+	body: any,
+	runner: any, -- what RaidFlow knew about them
+}
 
 export type Data = {
 	version: number,
@@ -35,6 +58,7 @@ export type Data = {
 	traders: { [string]: Deals.Record },
 	progress: Quests.Progress, -- server/Progress changes it
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
+	soldier: Looks.Soldier?, -- made once in the lobby, see server/Soldiers
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
 	offers: { Market.Mine }, -- on the player market
 	deals: { Market.Deal }, -- bought there, and not here yet
@@ -43,11 +67,14 @@ export type Data = {
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
+	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
+	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
 
@@ -67,6 +94,7 @@ local TEMPLATE: Data = {
 	injuries = Injuries.new(),
 	known = {},
 	keys = {},
+	wanted = {},
 	blame = Blame.new(),
 	drifter = Standing.new(),
 	watch = Suspicion.new(),
@@ -95,6 +123,15 @@ local entered: { (player: Player, person: Items.Item) -> () } = {}
 type Settled = (player: Player, data: Data, out: { Items.Item }, alive: boolean) -> ()
 local settled: { Settled } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
+local losing: { (player: Player) -> boolean } = {}
+local resting: { [number]: Resting } = {} -- by user id
+local woken: { (player: Player) -> () } = {}
+local gate: ((player: Player, away: Away) -> boolean)? = nil
+local returning: ((player: Player, away: Away) -> boolean)? = nil
+
+-- What takes back a death that was only a lost connection. It is in this
+-- server's memory. The copy in the save (Keep) only counts after that is gone.
+type Resting = { id: string, data: Data, person: Items.Item }
 
 function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
@@ -200,14 +237,61 @@ local function prepare(player: Player, data: Data)
 	end
 end
 
--- Whoever goes in the middle of a raid dies in it.
+-- Whoever goes in the middle of a raid dies in it, unless their soldier waits.
 local function abandon(player: Player)
 	ending[player] = true
+	for _, callback in losing do
+		if callback(player) then
+			ending[player] = nil
+			return
+		end
+	end
 	for _, callback in leaving do
 		callback(player)
 	end
 	Saves.die(player)
 	ending[player] = nil
+end
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
+-- They are back where their soldier stands: everything is as it was.
+local function wake(player: Player, data: Data): Items.Item?
+	local away = data.away
+	data.away = nil
+	if away == nil then
+		return nil
+	end
+	local rest = resting[player.UserId]
+	if rest == nil or rest.id ~= away.id then
+		local keep = away.keep
+		if returning == nil or keep == nil then
+			return nil
+		end
+		rest = { id = away.id, data = keep.data, person = keep.person }
+	end
+	resting[player.UserId] = nil
+	local all, stamp = data :: any, data.stamp
+	for key in all do
+		all[key] = nil
+	end
+	for key, value in rest.data :: any do
+		all[key] = value
+	end
+	data.stamp = stamp
+	for _, callback in woken do
+		callback(player)
+	end
+	return rest.person
 end
 
 local function save(player: Player)
@@ -236,6 +320,35 @@ local function join(player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	local data: Data = profile.Data
+	local away = data.away
+	if gate and away then
+		if gate(player, away) then
+			profile:EndSession() -- nothing was touched, so the raid can take it back
+			for _, callback in woken do
+				callback(player)
+			end
+			return
+		elseif player.Parent ~= Players then
+			profile:EndSession() -- the way back stays open
+			return
+		elseif not profile:IsActive() then
+			player:Kick("You joined from somewhere else.")
+			return
+		end
+		data.away = nil
+	elseif returning and away then
+		-- Whoever can't go back to their soldier here is sent away again, and
+		-- nothing else in their save has changed.
+		local here = returning(player, away)
+		if not here or player.Parent ~= Players or not profile:IsActive() then
+			if not here and player.Parent == Players then
+				away.refused = (away.refused or 0) + 1
+			end
+			profile:EndSession()
+			return
+		end
+	end
 	profile.OnLastSave:Connect(function(reason: string)
 		-- Someone joined another server with the same account. Without this they'd
 		-- keep what they had, and so would whoever they gave it to in the raid.
@@ -252,8 +365,16 @@ local function join(player: Player)
 		profile:EndSession()
 		return
 	end
+	local person = wake(player, profile.Data)
 	prepare(player, profile.Data)
 	profiles[player] = profile
+	if person then
+		raids[player] = person
+		for _, callback in entered do
+			callback(player, Inventory.copy(profile.Data.person)) -- what they went in with
+		end
+		profile:Save() -- from here on it is an ordinary raid again
+	end
 	for _, callback in loaded do
 		task.spawn(callback, player, profile.Data)
 	end
@@ -296,6 +417,65 @@ end
 -- Must not yield.
 function Saves.onLeaving(callback: (player: Player) -> ())
 	table.insert(leaving, callback)
+end
+
+-- Runs first for whoever goes in the middle of a raid. True when their soldier
+-- stays there and waits (Saves.rest), so nobody dies. Must not yield.
+function Saves.onLosing(callback: (player: Player) -> boolean)
+	table.insert(losing, callback)
+end
+
+-- Saves them as dead and keeps what takes that back. Returns their things and
+-- the body with them, in case they are killed before they come back.
+function Saves.rest(
+	player: Player,
+	away: Away,
+	place: { at: { number }, body: any, runner: any }
+): (Items.Item?, Items.Item?)
+	local data, person = Saves.data(player), raids[player]
+	if data == nil or person == nil or borrowed[player] then
+		return nil, nil
+	end
+	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
+	local body = Saves.die(player)
+	away.keep = {
+		data = deepCopy(rest.data),
+		person = Inventory.copy(person),
+		at = place.at,
+		body = deepCopy(place.body),
+		runner = deepCopy(place.runner),
+	}
+	data.away = away
+	resting[player.UserId] = rest
+	return rest.person, body
+end
+
+-- The soldier of this user didn't make it.
+function Saves.forget(id: number)
+	resting[id] = nil
+end
+
+-- What somebody carries who came back, or nil.
+function Saves.carried(player: Player): Items.Item?
+	return raids[player]
+end
+
+-- Raid: runs when somebody is back and their death is taken back. Lobby: when
+-- they are to be sent there. Must not yield.
+function Saves.onWoken(callback: (player: Player) -> ())
+	table.insert(woken, callback)
+end
+
+-- The lobby asks whoever lost the connection what they want before their gear is
+-- there, so nothing can change in between. The callback yields.
+function Saves.setGate(callback: (player: Player, away: Away) -> boolean)
+	gate = callback
+end
+
+-- The raid says whether this player's soldier waits here. The callback may yield;
+-- from its answer on nothing may happen to that soldier.
+function Saves.setReturning(callback: (player: Player, away: Away) -> boolean)
+	returning = callback
 end
 
 -- Runs with the copy that goes into a raid.
@@ -356,6 +536,7 @@ function Saves.enter(player: Player): Items.Item?
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
 	raids[player], borrowed[player] = person, nil
+	data.taken = nil
 	for _, callback in entered do
 		callback(player, person)
 	end
@@ -396,7 +577,7 @@ function Saves.die(player: Player): Items.Item?
 	end
 	local kept, body = Inventory.death(person, Saves.newUid)
 	local tag = Inventory.new("soldier_tag", Saves.newUid())
-	tag.found, tag.tag = true, { name = player.DisplayName, level = Quests.level(data.progress) }
+	tag.found, tag.tag = true, { name = Names.of(player), level = Quests.level(data.progress) }
 	local worn: { [string]: Items.Item } = body.parts or {}
 	worn.tag = tag
 	body.parts = worn

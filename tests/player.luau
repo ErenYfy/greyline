@@ -254,6 +254,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
+		Debris = { AddItem = function() end },
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		CollectionService = {
@@ -261,6 +262,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return if raid then world.tagged(tag) else {}
 			end,
 		},
+		ContentProvider = { PreloadAsync = function() end },
 		HttpService = {
 			GenerateGUID = function()
 				return "guid"
@@ -352,7 +354,15 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return { pictures = 3 }
 			end,
 		},
-		Interact = { nearby = empty, onSearch = nothing, onOffer = nothing, busy = no },
+		Interact = {
+			nearby = empty,
+			onSearch = nothing,
+			onOffer = nothing,
+			onFirst = nothing,
+			busy = no,
+			stop = nothing,
+			rummage = nothing,
+		},
 		Tripwires = { set = nothing },
 		Effects = { barrel = nothing, start = nothing },
 		GunController = { keys = nothing, step = nothing, practise = nothing, current = nothing },
@@ -372,12 +382,16 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end
 		end
 		stubs.GunController.jolt = nothing
+		stubs.GunController.stow = nothing
 		stubs.Mover = {
 			stamina = function()
 				return { legs = 100, arms = 100 }
 			end,
 			stance = function()
 				return "stand"
+			end,
+			pace = function()
+				return 1
 			end,
 		}
 		stubs.Grenades = {
@@ -386,7 +400,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		}
 		stubs["Health/Treating"] = { start = nothing, begin = nothing, stop = nothing }
-		stubs.FreeHand = { reach = nothing }
+		stubs.FreeHand = { reach = nothing, stop = nothing, linger = nothing, kind = nothing }
 		stubs.Figure = { held = nothing }
 		stubs.Ride = { leave = no, film = nothing, clear = nothing }
 	end
@@ -416,6 +430,18 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		task = fakeTask,
+		Random = {
+			new = function()
+				return {
+					NextInteger = function(_, from, to)
+						return math.random(from, to)
+					end,
+					NextNumber = function(_, from, to)
+						return (from or 0) + math.random() * ((to or 1) - (from or 0))
+					end,
+				}
+			end,
+		},
 		Enum = Enum,
 		UDim = roblox.UDim,
 		UDim2 = UDim2,

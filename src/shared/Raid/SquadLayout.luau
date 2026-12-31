@@ -77,11 +77,27 @@ function SquadLayout.draw(
 		end
 		local from = level(sheet, x + px(18), y, h, s, member.level)
 		local free = x + w - from - room - px(26) - Look.width(note, Look.body, s)
-		local long = Look.width(member.name, Look.body, s) > free
-		Page.word(sheet, from, y, free, h, s, member.name, {
-			size = if long then 21 else nil,
+		-- The soldier first, and small beside it whose it is on Roblox.
+		local first = member.soldier or member.name
+		local long = Look.width(first, Look.body, s) * 1.05
+		local rest = free - long - px(10)
+		local both = first ~= member.name and rest > px(60)
+		Page.word(sheet, from, y, if both then long else free, h, s, first, {
+			size = if long > free then 21 else nil,
 			bold = true,
 		})
+		if both then
+			Page.word(
+				sheet,
+				from + px(10) + long,
+				y,
+				rest,
+				h,
+				s,
+				member.name,
+				{ size = 20, colour = Look.dim }
+			)
+		end
 		Page.word(sheet, x + px(18), y, w - room - px(34), h, s, note, { colour = colour, align = "right" })
 		if kick then
 			Look.button(sheet, x + w - px(112), y + px(8), px(104), h - px(16), s, {

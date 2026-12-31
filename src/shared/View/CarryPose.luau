@@ -16,23 +16,32 @@ local CarryPose = {}
 CarryPose.PRONE_TURN = 26 -- the same lying down
 local BACK = math.rad(18) -- how far up the chest is propped lying down
 CarryPose.TURN = 20 -- degrees the chest is turned away from where the gun points
--- Carried, not aimed: across the belly, tipped forward so it lies in front of the
--- hands, which are as wide as the arms and would hide it.
-local LOW = CFrame.Angles(math.rad(-22), 0, 0)
-	* CFrame.Angles(0, math.rad(45), 0)
-	* CFrame.Angles(math.rad(-24), 0, 0)
-local LOW_BUTT = Vector3.new(0.15, -0.12, -0.3) -- further out, or the hands would be in the chest
+-- Carried, not aimed: in front of the belly in both hands, the muzzle to the left
+-- and a bit down. The arms' ends are as wide as the arms, so the gun lies on the
+-- outer edge of both, or they would hide it. The elbows stay low.
+local LOW_WAY, LOW_UP = Vector3.new(-1, -0.27, -0.32).Unit, Vector3.new(-0.2, 1, -0.14)
+local LOW = CFrame.fromMatrix(
+	Vector3.zero,
+	LOW_WAY:Cross(LOW_UP).Unit,
+	LOW_WAY:Cross(LOW_UP):Cross(LOW_WAY).Unit,
+	-LOW_WAY
+)
+local LOW_GRIP = Vector3.new(-0.48, -1.02, -1.12) -- the pistol grip, from the right shoulder joint
+local LOW_HAND, LOW_UNDER = Vector3.new(-0.24, -0.3, 0.12), Vector3.new(-0.15, -0.35, 0)
+local SHORT_LOW = CFrame.Angles(math.rad(-38), 0, 0) -- a pistol, muzzle to the ground
 -- Running: across the chest, the muzzle up to the left. The arms carry the weight.
 local RUN = CFrame.Angles(0, math.rad(50), 0)
 	* CFrame.Angles(math.rad(24), 0, 0)
 	* CFrame.Angles(0, 0, math.rad(-14))
-local RUN_BUTT = Vector3.new(0.3, -0.72, -0.2)
+local RUN_BUTT = Vector3.new(0.2, -0.86, -0.1)
 local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
+local RELOAD_BUTT = Vector3.new(-0.1, -0.14, 0.1) -- further down, where the left hand can load it
 local PRONE_BUTT = Vector3.new(-0.5, -0.15, 0.05)
-local BUTT = Vector3.new(-0.46, 0.2, -0.36) -- end of the stock, from the right shoulder joint
+local BUTT = Vector3.new(-0.36, 0.34, -0.46) -- end of the stock, from the right shoulder joint
 
 -- The arm's end is a big block, so it goes under the gun, which lies on top.
-local UNDER = Vector3.new(0, -0.36, 0)
+local UNDER = Vector3.new(0, -0.45, 0)
+local PALM = Vector3.new(0, -0.18, 0) -- a hand on something small
 local MAGAZINE_HAND = Vector3.new(0, -0.04, 0) -- from the foot of the magazine
 local BEHIND = Vector3.new(0.12, -0.22, 0.16)
 
@@ -91,25 +100,38 @@ local function loading(rig: GunTypes.Rig): Vector3
 	if magazine then
 		return Vector3.new(0, magazine.Y, magazine.Z) + MAGAZINE_HAND
 	end
-	return (rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.pivots.Magazine) + UNDER / 2
+	return (rig.pivots.LoadingPort or rig.pivots.Cylinder or rig.pivots.Magazine) + PALM
 end
 
 -- Along the underside: 0 is the front of the handguard, 1 the magazine well.
-local function below(rig: GunTypes.Rig, share: number): Vector3
+local function below(rig: GunTypes.Rig, share: number, how: string): Vector3
 	local line = rig.grips.under
 	local front, back = line[1].Z, line[#line].Z
-	return Grip.under(rig, front + (back - front) * share) + UNDER
+	return Grip.under(rig, front + (back - front) * share) + (if how == "low" then LOW_UNDER else UNDER)
 end
 
 -- A big gun comes closer, or the left hand wouldn't reach it.
 local function near(rig: GunTypes.Rig, body: Body, gun: CFrame, how: string): CFrame
-	local places = if how == "reload" then { loading(rig) } else { below(rig, 0), below(rig, 1) }
-	local away = gun * places[1] - body.leftShoulder
+	local places = if how == "reload" then { loading(rig) } else { below(rig, 0, how), below(rig, 1, how) }
+	local at, least = places[1], math.huge
 	for _, place in places do
-		local other = gun * place - body.leftShoulder
-		away = if other.Magnitude < away.Magnitude then other else away
+		local away = (gun * place - body.leftShoulder).Magnitude
+		if away < least then
+			at, least = place, away
+		end
 	end
-	gun -= away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+	-- And not so close to the left hand that the right one has to let go.
+	for _ = 1, 6 do
+		local away = gun * at - body.leftShoulder
+		local left = away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+		gun -= left
+		away = gun * (rig.points.PistolGrip + BEHIND) - body.rightShoulder
+		local right = away.Unit * math.max(0, away.Magnitude - body.arm * 0.97)
+		gun -= right
+		if right.Magnitude < 1e-3 then
+			break
+		end
+	end
 	return gun
 end
 
@@ -136,7 +158,7 @@ function CarryPose.gun(
 	-- A gun that isn't aimed hardly follows the eyes.
 	local up = raised(pitch) * (if how == "low" or how == "run" then 0.4 else 1)
 	local turn = CFrame.Angles(0, math.rad(CarryPose.TURN), 0) * CFrame.Angles(up, 0, 0)
-	if how == "low" then
+	if how == "low" and not short(rig) then
 		turn *= LOW
 	elseif how == "run" then
 		turn *= RUN
@@ -150,19 +172,25 @@ function CarryPose.gun(
 			turn *= RUN:Inverse() * CFrame.Angles(math.rad(48), 0, 0)
 			out = Vector3.new(-0.75, -0.5, -body.arm * 0.55)
 		elseif how == "low" then
-			out = turn * LOW:Inverse() * Vector3.new(-0.7, -0.5, -body.arm * 0.8)
+			-- Down in front of the belly, both arms nearly straight. Held across like a long
+			-- gun it would vanish behind the hands.
+			out = turn * Vector3.new(-0.85, -body.arm * 0.62, -body.arm * 0.6)
+			turn *= SHORT_LOW
 		end
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
-	local butt = body.rightShoulder
-		+ BUTT
-		+ (if how == "low" then LOW_BUTT elseif how == "run" then RUN_BUTT else Vector3.zero)
+	if how == "low" then
+		local grip = CFrame.new(body.rightShoulder + LOW_GRIP) * turn
+		return near(rig, body, grip * CFrame.new(-rig.points.PistolGrip), how)
+	end
+	local off = if how == "run" then RUN_BUTT elseif how == "reload" then RELOAD_BUTT else Vector3.zero
+	local butt = body.rightShoulder + BUTT + off
 	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how)
 end
 
-function CarryPose.trigger(rig: GunTypes.Rig): Vector3
-	return rig.points.PistolGrip + BEHIND
+function CarryPose.trigger(rig: GunTypes.Rig, how: string): Vector3
+	return rig.points.PistolGrip + (if how == "low" and not short(rig) then LOW_HAND else BEHIND)
 end
 
 -- Where the left hand goes, in the gun's own space: on the handguard, as far
@@ -172,17 +200,29 @@ function CarryPose.support(rig: GunTypes.Rig, body: Body, gun: CFrame, how: stri
 		return loading(rig)
 	end
 	if short(rig) then
-		return rig.points.PistolGrip + UNDER / 2 + Vector3.new(-0.1, 0, 0)
+		return rig.points.PistolGrip + PALM + Vector3.new(-0.1, 0, 0)
 	end
 	-- Aimed, the hand stays halfway back: seen from the front its block would hide
 	-- the whole gun.
-	for step = (if how == "aimed" then 6 else 0), 10 do
-		local point = below(rig, step / 10)
-		if (gun * point - body.leftShoulder).Magnitude <= body.arm * 0.98 then
-			return point
+	local function reaches(share: number): boolean
+		return (gun * below(rig, share, how) - body.leftShoulder).Magnitude <= body.arm * 0.98
+	end
+	local far = if how == "aimed" then 0.6 else 0
+	local close = far
+	while close < 1 and not reaches(close) do
+		far = close
+		close = math.min(close + 0.1, 1)
+	end
+	-- Closer to where the reach really ends, or the hand would hop along a moving gun.
+	for _ = 1, if close > far then 4 else 0 do
+		local middle = (far + close) / 2
+		if reaches(middle) then
+			close = middle
+		else
+			far = middle
 		end
 	end
-	return below(rig, 1)
+	return below(rig, close, how)
 end
 
 -- Leg angles in radians that lower the hips by `drop` with the feet flat.

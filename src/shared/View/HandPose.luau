@@ -14,6 +14,7 @@ export type Pose = {
 	item: CFrame,
 	right: Vector3, -- end of the right arm
 	left: Vector3?, -- end of the left arm, nil when it isn't in view
+	head: Vector3?, -- how the view goes along, in radians: up, unused, roll to the left
 	-- Pieces that came off the item: where their middle is, or false when they are gone.
 	loose: { [string]: CFrame | false }?,
 }
@@ -30,6 +31,34 @@ local function frame(hand: Vector3, turn: Vector3): CFrame
 		* CFrame.Angles(0, 0, math.rad(turn.Z))
 end
 
+-- Through the keys without stopping at them, as fast as the ones before and
+-- after ask for, so a blow or a throw goes on through.
+local function flowing(keys: { Key }, at: number): (Vector3, Vector3)
+	local i = 1
+	while i < #keys - 1 and at >= keys[i + 1].at do
+		i += 1
+	end
+	local from, to = keys[i], keys[i + 1]
+	local long = to.at - from.at
+	local before, after = keys[i - 1], keys[i + 2]
+	local function curve(what: (Key) -> Vector3): Vector3
+		local a, b = what(from), what(to)
+		local leaves = if before then (b - what(before)) / (to.at - before.at) * long else Vector3.zero
+		local comes = if after then (what(after) - a) / (after.at - from.at) * long else Vector3.zero
+		return Ease.hermite(a, leaves, b, comes, (at - from.at) / long)
+	end
+	return curve(function(key)
+		return key.hand
+	end), curve(function(key)
+		return key.turn
+	end)
+end
+
+local function through(keys: { Key }, at: number): CFrame
+	return frame(flowing(keys, math.clamp(at, 0, 1)))
+end
+
+-- Coming to rest at every key.
 local function along(keys: { Key }, at: number): CFrame
 	local from, to = keys[#keys], keys[#keys]
 	for i = 2, #keys do
@@ -59,9 +88,32 @@ local TOSS: { Key } = {
 	{ at = 0, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
 	{ at = 0.16, hand = Vector3.new(0.6, -1.15, -0.7), turn = Vector3.new(-25, 0, 0) },
 	{ at = 0.36, hand = Vector3.new(0.38, -0.65, -1.5), turn = Vector3.new(30, 4, 0) },
-	{ at = 0.62, hand = Vector3.new(0.38, -0.8, -1.35), turn = Vector3.new(30, 4, 0) },
+	{ at = 0.5, hand = Vector3.new(0.36, -0.46, -1.62), turn = Vector3.new(42, 4, 0) },
 	{ at = 1, hand = Vector3.new(0.4, -2, -0.8), turn = Vector3.new(0, 0, 0) },
 }
+
+-- What the head does meanwhile: back with the arm, then along with it. Degrees.
+type Nod = { at: number, up: number, roll: number }
+local NODS: { [string]: { Nod } } = {
+	throw = { { at = 0.16, up = 1.6, roll = -1.4 }, { at = 0.42, up = -2.4, roll = 1.6 } },
+	toss = { { at = 0.16, up = -1, roll = -0.6 }, { at = 0.4, up = 0.7, roll = 0.5 } },
+	slash = { { at = 0.2, up = 0.7, roll = -1.3 }, { at = 0.48, up = -0.9, roll = 1.7 } },
+	back = { { at = 0.2, up = 0.5, roll = 1.3 }, { at = 0.48, up = -0.7, roll = -1.6 } },
+	stab = { { at = 0.28, up = 0.8, roll = -0.8 }, { at = 0.46, up = -1.5, roll = 0.5 } },
+	chop = { { at = 0.28, up = 2, roll = -0.6 }, { at = 0.48, up = -3.2, roll = 0.6 } },
+}
+local HEAVY = 1.4 -- times as much with both hands on it
+
+local function nod(move: string, at: number): Vector3
+	local back, along = NODS[move][1], NODS[move][2]
+	local first = Ease.ramp(at, 0, back.at)
+	local second = Ease.ramp(at, back.at, along.at)
+	local rest = 1 - Ease.ramp(at, along.at, 1)
+	local function mix(from: number, to: number): number
+		return math.rad((from + (to - from) * second) * first * rest)
+	end
+	return Vector3.new(mix(back.up, along.up), 0, mix(back.roll, along.roll))
+end
 
 -- Shares of the pull when the thumb flicks the safety clip off, and when the pin
 -- comes out with its ring.
@@ -132,15 +184,21 @@ end
 
 function HandPose.throw(progress: number, middle: number, toss: boolean): Pose
 	local keys = if toss then TOSS else THROW
-	local fist = along(keys, progress)
+	local fist = through(keys, progress)
 	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false }
 	if progress >= HandPose.RELEASE then
 		-- Nothing holds the lever down any more: its spring throws it off.
-		local from = piece(sit(along(keys, HandPose.RELEASE), middle), middle, LEVER)
+		local from = piece(sit(through(keys, HandPose.RELEASE), middle), middle, LEVER)
 		loose.Item_Lever =
 			flick(from, (progress / HandPose.RELEASE - 1) * Grenades.RELEASE, Vector3.new(2.6, 3.2, -1.5))
 	end
-	return { item = sit(fist, middle), right = fist.Position, left = nil, loose = loose }
+	return {
+		item = sit(fist, middle),
+		right = fist.Position,
+		left = nil,
+		head = nod(if toss then "toss" else "throw", progress),
+		loose = loose,
+	}
 end
 
 -- Every move lands at 0.42 of its time, the same as Melee.IMPACT. The blade
@@ -182,7 +240,7 @@ local FRONT = Vector3.new(0, 0.07, -0.06)
 local LONG = Vector3.new(0.08, -0.32, -0.2)
 
 function HandPose.swing(move: string, progress: number, points: Points.Points, twoHands: boolean): Pose
-	local fist = along(SWINGS[move], progress)
+	local fist = through(SWINGS[move], progress)
 	if twoHands then
 		fist = CFrame.new(LONG) * fist
 	end
@@ -193,6 +251,7 @@ function HandPose.swing(move: string, progress: number, points: Points.Points, t
 		left = if twoHands
 			then item * points.grip:Lerp(points.front, 0.5) - Vector3.new(0.05, 0.1, 0)
 			else nil,
+		head = nod(move, progress) * (if twoHands then HEAVY else 1),
 	}
 end
 

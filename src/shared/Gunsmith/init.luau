@@ -43,6 +43,9 @@ return {
 	check = Fit.check,
 	swap = Fit.swap,
 	missing = Fit.missing,
+	zoom = Fit.zoom,
+	-- "@suppressor", "@dot" or "@scope", as in a part's rules.
+	means = Fit.means,
 	-- These need a bench: not in a raid.
 	bench = function(kind: string): boolean
 		return BENCH[kind] == true

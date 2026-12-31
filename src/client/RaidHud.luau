@@ -27,6 +27,7 @@ local MapPage = require("./MapPage")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Outlook = require("./Outlook")
@@ -130,7 +131,13 @@ local function questRows(): { { text: string, count: string } }
 		for i, task in quest.tasks do
 			local count, needed = taken.counts[i] or 0, Quests.needed(task)
 			if count < needed then
-				table.insert(rows, { text = Quests.words(task), count = `{count}/{needed}` })
+				local held = task.kind == "fetch" and Quests.holds(progress :: any, quest.id, i)
+				table.insert(rows, {
+					text = if held and task.kind == "fetch"
+						then `Get out with {task.name}`
+						else Quests.words(task),
+					count = `{count}/{needed}`,
+				})
 			end
 		end
 	end
@@ -151,7 +158,7 @@ local function tag(mate: Player, head: BasePart): BillboardGui
 	label.TextSize = 23
 	label.TextColor3 = Color3.fromRGB(Look.good[1], Look.good[2], Look.good[3])
 	label.TextStrokeTransparency = 0.6
-	label.Text = mate.DisplayName
+	label.Text = Names.of(mate)
 	label.Parent = gui
 	gui.Parent = player:FindFirstChild("PlayerGui")
 	return gui
@@ -234,6 +241,7 @@ local function status(): StatusLayout.Status
 		body = body,
 		bodyFade = math.clamp((os.clock() - hurtAt - HURT_SHOW) / 0.8, 0, 1),
 		stance = Mover.stance(),
+		pace = Mover.pace(),
 		legs = breath.legs,
 		arms = breath.arms,
 		gun = Hud.gun(),
@@ -390,7 +398,7 @@ function RaidHud.start()
 		before = left
 		local root = middle()
 		arrive(root ~= nil)
-		Input.setOver(result ~= nil or Health.death() ~= nil)
+		Input.setOver((result ~= nil or Health.death() ~= nil) and Watching.name() == nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
 		if free.Visible ~= (result ~= nil) then

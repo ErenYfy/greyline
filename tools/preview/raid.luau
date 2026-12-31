@@ -5,11 +5,13 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
+local CreateLayout = harness.shared("Menu/CreateLayout")
 local Traders = harness.shared("Traders")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
 local Daily = harness.shared("Progress/Daily")
+local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
@@ -25,6 +27,7 @@ local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
+local Smith = require("../../tests/smith")
 local Vector3 = harness.Vector3
 
 local folder = process.args[1]
@@ -322,8 +325,15 @@ local lobby: any = {
 	me = 1,
 	leader = 1,
 	squad = {
-		{ id = 1, name = "Eren", level = 6, ready = false, away = false },
-		{ id = 2, name = "Mika", level = 9, ready = true, away = false },
+		{ id = 1, name = "Player_One", soldier = "Bjorn", level = 6, ready = false, away = false },
+		{
+			id = 2,
+			name = "Mika_the_Long_Name99",
+			soldier = "Mara Voss-Hollmann",
+			level = 9,
+			ready = true,
+			away = false,
+		},
 		{ id = 3, name = "Jonas", level = 4, ready = false, away = true },
 	},
 	invites = { { id = 4, name = "Tariq", level = 12 } },
@@ -344,10 +354,28 @@ local screen: any = {
 	late = false,
 	notes = { quests = "1 done", hideout = "2 ready" },
 }
+local Looks = harness.shared("Wear/Looks")
+save(
+	"create",
+	CreateLayout.solve({ width = width, height = height, look = Looks.DEFAULT, name = "Kessler" }),
+	"#000 url(create.png) center/100% 100%"
+)
 screen.name = "ErenYfy"
 local MAIN = "#000 url(back-main.png) center/100% 100%"
-screen.name = "ErenYfy"
 save("lobby-home", LobbyLayout.solve(lobby, screen), MAIN)
+save(
+	"lobby-return",
+	harness.shared("Raid/ReturnLayout").solve({
+		width = width,
+		height = height,
+		scale = harness.shared("Menu/Zoom").scale(width, height),
+		left = 1127,
+		sure = false,
+		going = false,
+		place = "Station Street",
+	}),
+	TUNNEL
+)
 -- An invite over other pages, whose pictures are made before.
 save("invite", LobbyLayout.invite(lobby, width, height), "#000 url(../inv/stash.png) center/100% 100%")
 save(
@@ -486,10 +514,14 @@ local quests: any = {
 	stash = savings,
 	news = {},
 }
+Here.set(function(attribute)
+	return if attribute == "Places" then "station_street,miners_flats,station" else nil
+end)
 -- The trader's face behind the hole is <folder>/face-<trader>.png, as big as the page.
 for name, more in
 	{
 		["quests-active"] = { chosen = "qm_station" },
+		["quests-close"] = { chosen = "ilse_names" },
 		["quests-give"] = { chosen = "ilse_pain" },
 		["quests-ready"] = { chosen = "qm_loud", news = { "Make room in your stash for the reward" } },
 		["quests-new"] = { chosen = "tinker_radio", scroll = 352 },
@@ -504,6 +536,43 @@ do
 	end
 	local shown = QuestLayout.shown(busy, view.filter, view.trader, view.chosen, view.unix)
 	save(name, (QuestLayout.solve(view)), `#000 url(face-{shown.trader}.png) center/100% 100%`)
+end
+-- The newer quests, with a gun that was ordered.
+for name, chosen in
+	{
+		tinker = "tinker_order3",
+		broker = "broker_till",
+		quartermaster = "qm_sidearm",
+		ilse = "ilse_tally",
+	}
+do
+	local view = table.clone(quests)
+	local further = Quests.new()
+	further.xp = 160000
+	for _, quest in Quests.list do
+		if Quests.possible(quest.id) and quest.level < Quests.get(chosen).level then
+			further.quests[quest.id] = { counts = {}, done = true }
+		end
+	end
+	further.quests[chosen] = { counts = { 0, 0 } }
+	view.progress, view.chosen, view.filter, view.scroll = further, chosen, "all", 0
+	if name == "tinker" then
+		local gun = Smith.build(Quests.get(chosen).tasks[1], "bh9_cicada", function()
+			return true
+		end)
+		view.stash = Inventory.copy(savings)
+		assert(Inventory.add(view.stash, gun) == nil)
+		local other = Smith.build(Quests.get(chosen).tasks[1], "pp9_sable", function()
+			return true
+		end)
+		assert(other and Inventory.add(view.stash, other) == nil)
+	end
+	if name == "tinker" then
+		view.sure = true
+		save("quests-street-sure", (QuestLayout.solve(view)))
+		view.sure = nil
+	end
+	save(`quests-street-{name}`, (QuestLayout.solve(view)), `#000 url(face-{name}.png) center/100% 100%`)
 end
 local record = Record.new()
 progress.record = record

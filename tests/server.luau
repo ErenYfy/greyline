@@ -267,6 +267,9 @@ function Server.new(together: Shared?): any
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
 				end
+				function profile.IsActive()
+					return shares.sessions[key] == profile
+				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
 					wire.check(profile.Data, "save", true)
@@ -293,6 +296,17 @@ function Server.new(together: Shared?): any
 	local services: { [string]: any } = {
 		Players = playersService,
 		TeleportService = teleport,
+		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
+		TextService = {
+			FilterStringAsync = function(_, text: string)
+				assert(not world.noFilter, "filter failed")
+				return {
+					GetNonChatStringForBroadcastAsync = function()
+						return (string.gsub(text, "bad", "###"))
+					end,
+				}
+			end,
+		},
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
@@ -458,6 +472,20 @@ function Server.new(together: Shared?): any
 				Normal = roblox.Vector3.new(0, 1, 0),
 				Distance = from.Y,
 			}
+		end
+		return nil
+	end
+	-- Many lines next to each other, close enough for thin walls.
+	space.Blockcast = function(_, from: any, size: any, move: any, params: any)
+		local steps = if world.wall then 8 else 1
+		for i = -steps, steps do
+			for k = -steps, steps do
+				local side = roblox.Vector3.new(i / steps * size.X / 2, 0, k / steps * size.Z / 2)
+				local hit = space:Raycast(from.Position + side, move, params)
+				if hit then
+					return hit
+				end
+			end
 		end
 		return nil
 	end

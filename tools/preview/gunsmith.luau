@@ -97,6 +97,17 @@ local out = GunsmithLayout.solve({
 	scroll = 0,
 	money = 60000,
 	keys = true,
+	orders = {
+		{
+			name = "For a Bad Shoulder",
+			task = {
+				kind = "build",
+				sort = "rifle",
+				has = { "scope", "suppressor" },
+				most = { recoil = 60, weight = 4.5 },
+			},
+		},
+	},
 	look = { yaw = 8, pitch = -5, near = 1 },
 })
 

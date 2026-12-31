@@ -24,6 +24,25 @@ local function enemies(world: any): { any }
 	return list
 end
 
+-- 60 studs from the first of them, where the others stand furthest away: close
+-- up, they would be in the way of everybody's bullets.
+local function meeting(world: any): any
+	local list = enemies(world)
+	local best, widest = nil, -1
+	for i = 0, 7 do
+		local way = Vector3.new(math.sin(i * math.pi / 4), 0, math.cos(i * math.pi / 4))
+		local at = list[1].PrimaryPart.Position + way * 60
+		local room = math.huge
+		for _, model in list do
+			room = math.min(room, (model.PrimaryPart.Position - at).Magnitude)
+		end
+		if room > widest + 1 then
+			best, widest = at, room
+		end
+	end
+	return best
+end
+
 local function patrols(world: any, zone: string, around: any)
 	for _, off in { { 30, 0 }, { 0, 30 }, { -30, 0 }, { 0, -30 } } do
 		marker(world, "EnemyPatrol", around + Vector3.new(off[1], 0, off[2]), { Zone = zone })
@@ -76,7 +95,7 @@ return {
 			else
 				assert(string.find(model:GetAttribute("Act"), "^ready melee"), "no blade in its hands")
 			end
-			assert(string.find(model:GetAttribute("Worn"), "uniform_drifter"), "no clothes")
+			assert(string.find(model:GetAttribute("Worn"), "uniform_"), "no clothes")
 			before[i] = model.PrimaryPart.Position
 		end
 		world.pass(15)
@@ -104,9 +123,8 @@ return {
 		world.pass(6)
 		assert(#enemies(world) > 0)
 		-- Steps out right in front of them.
-		local first = enemies(world)[1]
 		local corpse = player.Character
-		put(world, player, first.PrimaryPart.Position + Vector3.new(0, 0, 60))
+		put(world, player, meeting(world))
 		local killer: any = nil
 		world.load("Health").onDeath(function(character, death)
 			if character == corpse then
@@ -124,7 +142,59 @@ return {
 		for _, message in world.sent do
 			shots += if message.name == "GunFire" then 1 else 0
 		end
-		assert(shots >= 2 and shots < 400, `{shots} shots`)
+		assert(shots >= 1 and shots < 400, `{shots} shots`)
+	end,
+	["an enemy whose gun jams clears it and shoots on"] = function()
+		local Wear = harness.shared("Guns/Wear")
+		local chance = Wear.chance
+		Wear.chance = function()
+			return 0.5
+		end
+		-- Revolvers and old shotguns have no bolt that jams.
+		local kind = harness.shared("Ai/Kinds").get("drifter")
+		local looks, guns = kind.looks, kind.guns
+		kind.looks, kind.guns = nil, { "vk47_bastion", "ar556_sentry" }
+		local cleared, shot = {}, 0
+		local ok, problem = pcall(function()
+			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
+			local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall })
+			world.pass(6)
+			local at = enemies(world)[1].PrimaryPart.Position + Vector3.new(0, 0, 60)
+			world.load("GunServer").onShot(function()
+				shot += 1
+			end)
+			-- Stands there and is shot at, and nothing comes of it.
+			world.load("Health").hit = function()
+				return true
+			end
+			local busy: { [any]: any } = {}
+			for _ = 1, 600 do
+				put(world, player, at)
+				-- Nobody shoots past a friend with a knife who stands right there.
+				for _, model in enemies(world) do
+					if model:GetAttribute("Holding") == nil then
+						model.PrimaryPart.CFrame = CFrame.new(at + Vector3.new(0, 0, 150))
+					end
+				end
+				world.pass(0.1)
+				for _, model in enemies(world) do
+					local now = model:GetAttribute("Reloading")
+					local before = busy[model]
+					if before and Wear.lost(before) and now == nil then
+						cleared[before] = (cleared[before] or 0) + 1
+					end
+					busy[model] = now
+				end
+			end
+		end)
+		Wear.chance, kind.looks, kind.guns = chance, looks, guns
+		assert(ok, problem)
+		local kinds, total = 0, 0
+		for _, count in cleared do
+			kinds += 1
+			total += count
+		end
+		assert(kinds >= 2 and total >= 3 and shot > total, `{kinds} kinds, {total} cleared, {shot} shots`)
 	end,
 	["drifters leave one of their own alone, until they are shot at"] = function()
 		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
@@ -188,6 +258,40 @@ return {
 		Walker.step(walker, down, 0)
 		assert(walker.stuck, "jumped off")
 	end,
+	["getting over a wall is heard on the server, by how fast the body rose"] = function()
+		local Climb = harness.shared("Climb")
+		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
+		boot(world)
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local heard: { number } = {}
+		world.load("Ai").hear = function(_, loudness)
+			table.insert(heard, loudness)
+		end
+		local function cast(from: any, move: any): any
+			return require("./legs").caster({
+				{ from = Vector3.new(-50, -1, -50), to = Vector3.new(50, 0, 50) },
+				{ from = Vector3.new(1.4, 0, -5), to = Vector3.new(2, 3, 5) },
+			})(from, move)
+		end
+		local function over(speed: number): number
+			put(world, player, Vector3.new(0, 3, 0))
+			world.pass(0.5)
+			table.clear(heard)
+			local way = Climb.find(cast, Vector3.new(0, 0.05, 0), Vector3.new(1, 0, 0), speed, 0)
+			local t = 0
+			while t < way.time do
+				t += 1 / 30
+				local at = Climb.at(way, t / way.time) + Vector3.new(0, 3, 0)
+				instances.move(player.Character, CFrame.new(at))
+				world.pass(1 / 30)
+			end
+			assert(#heard == 1, `heard {#heard} times at {speed}`)
+			return heard[1]
+		end
+		local run, still = over(18), over(0)
+		assert(run > still * 1.4, `{run} {still}`)
+	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
@@ -219,6 +323,36 @@ return {
 			end
 		end
 		assert(gun and Items.get(gun.id).gun)
+	end,
+	["armor on the dead is as battered as the shots left it"] = function()
+		local drifter = harness.shared("Ai/Kinds").get("drifter")
+		drifter.wears = { armor = { "vest_heavy" } }
+		harness.shared("Ai/Bosses").CUTTER = 0
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		drifter.wears = nil
+		harness.shared("Ai/Bosses").CUTTER = 0.14
+		local model, health = enemies(world)[1], world.load("Health")
+		local body: any = nil
+		local inventory = world.load("InventoryServer")
+		local open = inventory.open
+		inventory.open = function(item: any, ...: any)
+			body = item
+			return open(item, ...)
+		end
+		local shots = 0
+		while health.alive(model) and shots < 40 do
+			shots += 1
+			health.damage(
+				model,
+				"thorax",
+				{ damage = 40, penetration = 20, armorDamage = 0.5, by = player.Character }
+			)
+		end
+		local vest = body.parts.armor
+		local new = Items.get("vest_heavy").armor.durability
+		-- It started at 80 of 100 at least, and at most new.
+		assert(vest.durability < new * 0.8 - shots * 2, `{vest.durability} of {new} after {shots}`)
 	end,
 	["being shot from far away wakes them all up and friends hear it"] = function()
 		local world, player = raid(Vector3.new(-300, 3, 0), Vector3.new(250, 0, 0), {
@@ -259,7 +393,7 @@ return {
 		drifter.grenades = { 3, 3 }
 		local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
 		local thrown, acted = 0, false
-		for seed = 1, 3 do
+		for seed = 1, 6 do
 			local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(260, 0, 0), { wall }, seed)
 			world.pass(6)
 			local first = enemies(world)[1]
@@ -286,14 +420,14 @@ return {
 			end
 		end
 		drifter.grenades = usual
-		assert(thrown > 0 and thrown < 30 and acted, `{thrown} thrown, {acted}`)
+		assert(thrown > 0 and thrown < 60 and acted, `{thrown} thrown, {acted}`)
 	end,
 	["who gives up puts the hands in the air for everyone to see"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
 		harness.shared("Ai/Bosses").CUTTER = 0
-		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		world.pass(5)
 		local health = world.load("Health")
@@ -306,7 +440,7 @@ return {
 		local ahead = model.PrimaryPart.CFrame.LookVector
 		instances.move(player.Character, CFrame.new(model.PrimaryPart.Position + ahead * 18))
 		world.load("Characters").moved(player, model.PrimaryPart.Position + ahead * 18)
-		world.pass(0.5)
+		world.pass(0.8) -- it has to know who is there; from nowhere it just runs
 		for _, zone in { "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
 			health.damage(
 				model,

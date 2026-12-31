@@ -4,16 +4,19 @@
 -- place on it, the free ones too, and what the gun does. Right: the parts for the
 -- chosen place, or without one everything in your stash that fits this gun.
 -- Pure, so previews show the same.
-local Ballistics = require("../Guns/Ballistics")
 local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
 local ItemTypes = require("../Items/Types")
+local GunLoad = require("../Inventory/GunLoad")
 local Items = require("../Items")
 local Look = require("./Look")
 local LootRoll = require("../Inventory/LootRoll")
+local Measure = require("../Gunsmith/Measure")
 local Numbers = require("../Gunsmith/Numbers")
+local Orders = require("../Progress/Orders")
 local Page = require("./Page")
+local QuestTypes = require("../Progress/QuestTypes")
 local Sheet = require("./Sheet")
 local Shown = require("../Inventory/Shown")
 local Style = require("./Style")
@@ -22,6 +25,8 @@ type Item = ItemTypes.Item
 
 export type Place = { holder: string, slot: string }
 export type Turned = { yaw: number, pitch: number, near: number } -- degrees; near 1 fits the whole gun
+
+export type Order = { task: QuestTypes.Task, name: string } -- the quest's name
 
 -- A part of yours and where it would go.
 export type Loose = { part: string, holder: string, slot: string, count: number }
@@ -45,6 +50,7 @@ export type Input = {
 	notice: string?,
 	money: number?,
 	notes: { [string]: string }?, -- pages where something waits
+	orders: { Order }?, -- quests that ask for a gun built to measure
 	keys: boolean?, -- there is a mouse, so say what it does
 }
 
@@ -132,16 +138,15 @@ function GunsmithLayout.stats(item: Item): { Stat }
 	if gun == nil then
 		return {}
 	end
-	local magazine = item.parts and item.parts.magazine
-	local def = magazine and Items.get(magazine.id)
-	local rounds = if gun.inside then gun.magSize elseif def and def.magazine then def.magazine.size else 0
-	local group = math.tan(math.rad(gun.spread)) * 100 * 100
-	local speed = gun.muzzleSpeed / Ballistics.STUDS
-	local loud = (gun.loud or 1) * 100
-	local weight = Inventory.weight(item)
+	local numbers = Measure.of(item) :: Measure.Numbers
+	local rounds, group, speed = numbers.rounds, numbers.spread, numbers.speed
+	local loud, weight = numbers.noise, numbers.weight
 	local times = gun.reloadTime
 	-- From empty to full where the rounds go in one by one.
-	local reload = if gun.inside then times.open + times.round * gun.inside + times.close else times.loaded
+	local magazine = item.parts and item.parts.magazine
+	local reload = if gun.inside
+		then times.open + times.round * gun.inside + times.close
+		else times.loaded * GunLoad.heft(gun, magazine)
 	local modes = {}
 	for _, mode in gun.modes do
 		table.insert(modes, MODES[mode])
@@ -316,7 +321,7 @@ local function effect(part: Gunsmith.Part): string
 		end
 	end
 	if n.zoom and n.zoom > 1 then
-		table.insert(words, { text = `{n.zoom}x`, size = 9 })
+		table.insert(words, { text = if n.least then `{n.least}-{n.zoom}x` else `{n.zoom}x`, size = 9 })
 	end
 	if part.rounds then
 		table.insert(words, { text = `{part.rounds} rounds`, size = 9 })
@@ -458,6 +463,16 @@ function GunsmithLayout.solve(input: Input): Output
 	local x0 = left + leftW + s(GAP)
 	local w0 = right - s(GAP) - x0
 
+	local trial = if hover then with(gun, hover, hover.part) else nil
+	-- What a quest wants of this kind of gun. A part under the mouse counts already.
+	local terms: { Orders.Term }, asker = {}, ""
+	for _, order in input.orders or {} do
+		local asked = Orders.terms(order.task, trial or gun)
+		if #terms == 0 and asked[1] and asked[1].met then
+			terms, asker = asked, order.name
+		end
+	end
+
 	-- Two rows of cells: what is on it, and what isn't yet, in the order they
 	-- are along the gun.
 	local between = s(BETWEEN)
@@ -466,7 +481,8 @@ function GunsmithLayout.solve(input: Input): Output
 	local rows = if #free > 0 then 2 else 1
 	local panelY = bottom - s(PANEL)
 	local cellsY = panelY - s(18) - rows * (cell + between) + between
-	local area = { x = x0, y = top + s(52), w = w0, h = cellsY - s(10) - top - s(52) }
+	local head = s(if #terms > 0 then 84 else 52)
+	local area = { x = x0, y = top + head, w = w0, h = cellsY - s(10) - top - head }
 	local camera = frame(input, area)
 
 	-- The room stays dark behind everything but the gun.
@@ -488,6 +504,37 @@ function GunsmithLayout.solve(input: Input): Output
 
 	local title = if def then def.name else gun.id
 	Look.words(sheet, x0, top - s(6), w0, scale, title, { size = 40, bold = true })
+	local tx = x0
+	local function term(text: string, bold: boolean, colour: Style.Colour)
+		local w = math.ceil(Look.width(text, Look.small, scale)) + s(8)
+		Look.words(
+			sheet,
+			tx,
+			top + s(46),
+			w,
+			scale,
+			text,
+			{ size = Look.small, bold = bold, colour = colour }
+		)
+		tx += w
+	end
+	if #terms > 0 then
+		term(asker, true, Look.amber)
+	end
+	for i = 2, #terms do
+		local mark, met = s(12), terms[i].met
+		tx += s(16)
+		add({
+			x = tx,
+			y = top + s(46) + (math.ceil(Look.small * scale * 1.2) - mark) // 2,
+			w = mark,
+			h = mark,
+			fill = if met then Look.good else Look.back,
+			line = if met then Look.good else Look.dim,
+		})
+		tx += mark + s(8)
+		term(string.gsub(terms[i].text, "^with ", ""), false, if met then Look.good else Look.text)
+	end
 
 	-- A point on every part.
 	type Stand = { spot: Gunsmith.Spot, x: number, y: number, lit: boolean }
@@ -650,7 +697,6 @@ function GunsmithLayout.solve(input: Input): Output
 
 	-- What the gun does, and what the part under the mouse would change.
 	local now = GunsmithLayout.stats(gun)
-	local trial = if hover then with(gun, hover, hover.part) else nil
 	local after = if trial then GunsmithLayout.stats(trial) else nil
 	Look.surface(sheet, x0, panelY, w0, bottom - panelY)
 	local apartX, pad = s(36), s(20)

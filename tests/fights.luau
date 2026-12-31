@@ -60,6 +60,13 @@ PLAYER.id, PLAYER.name = "player", "player"
 PLAYER.eyes = { range = 460, angle = 110, close = 8, ears = 1.1 }
 PLAYER.bold, PLAYER.nerve, PLAYER.breaks = 0.5, 0.25, 0
 PLAYER.heals, PLAYER.tough = 2, 1
+PLAYER.character, PLAYER.looks = "firm", nil
+
+-- A drifter who is certainly one of the miners.
+local MINER = table.clone(Kinds.get("drifter"))
+local OUTFIT = table.clone((MINER.looks :: any)[1])
+OUTFIT.chance = 1
+MINER.looks = { OUTFIT }
 
 local MIDDLE = { "helmet_eldmark_ac", "carrier_lowline4" }
 local TOP = { "helmet_kordava_z12", "armor_rampart" }
@@ -158,8 +165,8 @@ function fights.fight(
 	end
 	local group = a:squad()
 	for i, id in kinds do
-		local kind = Kinds.get(id)
-		local person, gun = AiKit.make(kind, danger, a.random, uid)
+		local kind = if id == "miner" then MINER else Kinds.get(id)
+		local person, gun, uniform = AiKit.make(kind, danger, a.random, uid)
 		a:add({
 			name = `{id}{i}`,
 			side = "enemy",
@@ -170,6 +177,7 @@ function fights.fight(
 			squad = group,
 			patrol = walk,
 			loadout = loaded(person, gun),
+			uniform = uniform,
 		})
 	end
 	a:run(240, function()
@@ -199,6 +207,63 @@ function fights.odds(
 		odds.seconds += f.seconds / times
 	end
 	return odds
+end
+
+export type Duel = {
+	warned: number, -- seconds from the first look at the player to the first shot
+	missed: number, -- from the first shot to the first hit
+	survived: number, -- from the first shot until the player is dead
+	alive: boolean, -- still, after 20 seconds
+	shots: number,
+	gun: string,
+	taken: { string }, -- every hit, where and how much
+}
+
+-- How long someone lives who never shoots back: `kind` sees a player at `away`
+-- studs who stands there, or walks across at `pace` studs a second.
+function fights.duel(id: string, danger: number, away: number, pace: number, seed: number): Duel
+	local a = arena.new({}, seed, 600)
+	local kind = Kinds.get(id)
+	local person, gun = AiKit.make(kind, danger, a.random, uid)
+	local shooter = a:add({
+		name = id,
+		side = "enemy",
+		kind = kind,
+		skill = Kinds.skill(kind, danger, a.random),
+		at = Vector3.zero,
+		look = Vector3.new(0, 0, -1),
+		loadout = loaded(person, gun),
+	})
+	local way = 1
+	local target = a:add({
+		name = "player",
+		side = "player",
+		kind = PLAYER,
+		at = Vector3.new(0, 0, -away),
+		look = Vector3.new(0, 0, 1),
+		brain = false,
+		loadout = playerKit("start"),
+		walk = function(_, p, dt)
+			if math.abs(p.position.X) > 15 then
+				way = if p.position.X > 0 then -1 else 1
+			end
+			p.velocity = Vector3.new(way * pace, 0, 0)
+			p.position += p.velocity * dt
+		end,
+	})
+	a:run(20, function()
+		return not target.alive
+	end)
+	local shot = shooter.firstShot or a.now
+	return {
+		warned = shot - (shooter.spotted or 0),
+		missed = (shooter.firstHit or a.now) - shot,
+		survived = a.now - shot,
+		alive = target.alive,
+		shots = shooter.shots,
+		gun = shooter.gun.id,
+		taken = target.taken or {},
+	}
 end
 
 -- A boss with everybody around him.

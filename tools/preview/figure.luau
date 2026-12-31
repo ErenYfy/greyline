@@ -10,6 +10,7 @@ local serde = require("@lune/serde")
 local harness = require("../../tests/harness")
 local Fit = harness.shared("Wear/Fit")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Soldier = harness.shared("Wear/Soldier")
 local Stand = harness.shared("Menu/Stand")
 
@@ -45,7 +46,7 @@ fs.writeFile(
 		body = body,
 		meshes = meshes,
 		gun = if pose.gun
-			then { id = gun, scale = Stand.GUN, cframe = { (back * pose.gun):GetComponents() } }
+			then { id = gun, scale = Size.SCALE, cframe = { (back * pose.gun):GetComponents() } }
 			else nil,
 	})
 )

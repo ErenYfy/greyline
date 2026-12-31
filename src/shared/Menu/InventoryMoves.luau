@@ -285,7 +285,7 @@ export type Choice = {
 -- Nothing goes off in the lobby.
 local function atHome(roots: { [string]: Item }): boolean
 	for _, root in roots do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return true
 		end
 	end
@@ -299,7 +299,8 @@ function InventoryMoves.choices(
 	from: string,
 	item: Item,
 	hidden: boolean?, -- not examined yet
-	away: Ask? -- what a quick move would do, for something of mine
+	away: Ask?, -- what a quick move would do, for something of mine
+	wanted: boolean? -- on your wanted list
 ): { Choice }
 	local list: { Choice } = {}
 	local group = 1
@@ -321,6 +322,9 @@ function InventoryMoves.choices(
 			add("Drop", "drop", { item.uid }, "Del")
 		end
 		return list
+	end
+	if InventoryLayout.searching(item) then
+		add("Search", "search", { from, item.uid }, "Click")
 	end
 	if from ~= mine then
 		add("Take", "pick", { from, item.uid }, "Ctrl")
@@ -422,6 +426,9 @@ function InventoryMoves.choices(
 	local grenade = def.grenade and Grenades.get(def.grenade)
 	if from == mine and grenade and grenade.frag and not home then
 		add("Set as tripwire", "tripwire", { item.uid }) -- also by the screen
+	end
+	if not def.money then
+		add(if wanted then "Stop looking for it" else "Look for more", "want", { item.id }) -- by the screen
 	end
 
 	group = 3

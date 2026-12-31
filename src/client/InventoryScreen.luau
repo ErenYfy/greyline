@@ -5,7 +5,8 @@
 --
 -- Drag to move · R turns · Shift-drag asks how many · Ctrl-click moves quickly ·
 -- Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
--- right click for more · 4 to 9 put what is under the mouse on that key.
+-- right click for more · 4 to 9 put what is under the mouse on that key ·
+-- a click on pockets, a rig or a bag nobody went through yet searches them first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -13,6 +14,8 @@ local UserInputService = game:GetService("UserInputService")
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
+local Containers = require("./Containers")
+local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
 local Health = require("./Health")
 local HealthSheet = require(ReplicatedStorage.Shared.Menu.HealthSheet)
@@ -33,10 +36,12 @@ local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Uses = require(ReplicatedStorage.Shared.Items.Uses)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
@@ -62,11 +67,15 @@ type Drag = {
 	by: Pointer.Kind,
 }
 
+-- What moves where something is just being found.
+type Seeker = { frame: Frame, glass: Frame, dark: Frame, glint: Frame }
+
 local InventoryScreen = {}
 
 local FONT = Font.new(Look.font, Enum.FontWeight.Regular)
 local START_DRAG = 5 -- pixels before a press becomes a drag
 local TWICE = 0.6 -- seconds between two presses that count as one
+local GLINT = 0.55 -- seconds a thing just found stays lit
 local LOOK_AGAIN = 0.4 -- seconds between checks for things nearby
 local ROLLS = 0.35 -- seconds something is held at the end of a column until it scrolls
 local PULL = 700 -- pixels per second a page moves with something carried to its edge
@@ -94,14 +103,18 @@ local parts: { [InventoryLayout.Column]: { frame: Frame, view: SheetView.SheetVi
 local mirror: Mirror.Mirror
 local goTo: ((page: string, uid: string?) -> ())? = nil
 local hover: Frame
+local seeker: Seeker
 local ghost: Frame
 local ghostView: SheetView.SheetView
 local notice: TextLabel
 local layout: InventoryLayout.Layout? = nil
 local scroll: { [InventoryLayout.Column]: number } = { worn = 0, carried = 0, other = 0 }
 local drag: Drag? = nil
+local known: { [string]: Items.Item } = {} -- what was searched, as it was before
+local found: { uid: string, at: number }? = nil -- the last thing that turned up
 local aimed: Zones.Zone? = nil -- medicine is held over it
 local looking: { string } = {}
+local wanted: string? = nil -- what they went to search; it stands above what else is near
 local opened: { { root: string, bag: string } } = {} -- bags and cases that are looked into
 
 -- The menu of one item, where it was asked for.
@@ -173,7 +186,7 @@ local function others(): { Items.Item }
 	local list = {}
 	-- In the lobby the stash is always there.
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			table.insert(list, root)
 		end
 	end
@@ -190,7 +203,7 @@ end
 local function money(): number?
 	local total: number? = nil
 	for _, root in others() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			total = total or 0
 			Inventory.walk(root, function(item)
 				if item.id == "marks" then
@@ -337,6 +350,10 @@ local function drawCloser()
 	end
 	local item = place.item
 	local progress, person = ProgressClient.get(), InventoryClient.person()
+	local needs = if progress then Needs.lines(progress, item) else {}
+	for _, line in Habits.wantedLines(item.id) do
+		table.insert(needs, line)
+	end
 	table3d:show(item)
 	local out = InspectLayout.solve({
 		width = size.X,
@@ -344,7 +361,8 @@ local function drawCloser()
 		scale = Zoom.scale(size.X, size.Y),
 		item = item,
 		other = Compare(person, item),
-		needs = if progress then Needs.lines(progress, item) else {},
+		needs = needs,
+		uses = Uses.lines(item.id),
 		x = now.x,
 		y = now.y,
 		solid = table3d:ready(),
@@ -393,6 +411,51 @@ local function countRounds()
 	rounds = now
 end
 
+-- Puts a box over a place in a column. False when that is scrolled away.
+local function lay(frame: Frame, column: InventoryLayout.Box, at: InventoryLayout.Box): boolean
+	local top, bottom = math.max(at.y, column.y), math.min(at.y + at.h, column.y + column.h)
+	frame.Position = UDim2.fromOffset(at.x, top)
+	frame.Size = UDim2.fromOffset(at.w, math.max(0, bottom - top))
+	return bottom > top
+end
+
+-- The glass that wanders over the next thing, and the light on the last one.
+local function seek()
+	local made = layout
+	if made == nil then
+		return
+	end
+	local finding, last = made.finding, found
+	seeker.frame.Visible = finding ~= nil and lay(seeker.frame, made.columns[finding.column], finding)
+	if finding then
+		-- The dark goes from it bit by bit.
+		local left = math.clamp((finding.till - workspace:GetServerTimeNow()) / finding.time, 0, 1)
+		seeker.dark.Size = UDim2.fromScale(1, left)
+		local size, t = math.floor(made.cell * 0.32), os.clock() * 4.2
+		seeker.glass.Size = UDim2.fromOffset(size, size)
+		seeker.glass.Position = UDim2.new(
+			0.5,
+			math.cos(t) * made.cell * 0.11 - size * 0.12,
+			0.5,
+			math.sin(t) * made.cell * 0.11 - size * 0.12
+		)
+	end
+	local lit = false
+	if last then
+		local left = 1 - (os.clock() - last.at) / GLINT
+		if left <= 0 then
+			found = nil
+		end
+		for _, tile in made.tiles do
+			if left > 0 and tile.item.uid == last.uid then
+				lit = lay(seeker.glint, made.columns[tile.column], tile)
+				seeker.glint.BackgroundTransparency = 1 - 0.5 * left * left
+			end
+		end
+	end
+	seeker.glint.Visible = lit
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -415,6 +478,10 @@ local function draw()
 		tab = "Gear"
 	end
 	local wounds = tab == "Health"
+	local inside = false
+	for _, root in around do
+		inside = inside or Furniture.holds(root.id) or (root.id == "@person" and root.uid == wanted)
+	end
 	local made = InventoryLayout.solve({
 		map = tab == "Map",
 		width = wide,
@@ -429,8 +496,21 @@ local function draw()
 		hidden = Habits.hidden,
 		keyOf = Habits.keyOf,
 		needed = Needs.marker(ProgressClient.get()),
+		wanted = Habits.marker(),
 	})
 	layout = made
+	for _, root in { person, table.unpack(around) } do
+		local last = known[root.uid]
+		local new = last and Search.found(last, root)
+		if new then
+			found = { uid = new.uid, at = os.clock() }
+		end
+		local next, before = root.finding, last and last.finding
+		if next and root.uid == wanted and (before == nil or before.till ~= next.till) then
+			Interact.rummage(root.uid)
+		end
+		known[root.uid] = root
+	end
 	local health: HealthSheet.Input? = nil
 	if wounds then
 		local best = if cash then nil else remedy()
@@ -448,6 +528,7 @@ local function draw()
 		}
 	end
 	local sheets = InventorySheet.build(made, {
+		inside = inside,
 		health = health,
 		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
 		chart = chart ~= nil,
@@ -521,8 +602,15 @@ local function send(ask: InventoryMoves.Ask?)
 		-- The newest stands on top.
 		shut(ask.args[2])
 		table.insert(opened, { root = ask.args[1], bag = ask.args[2] })
+		local root = InventoryClient.roots()[ask.args[1]]
+		local place = root and Inventory.find(root, ask.args[2])
+		if place and InventoryLayout.searching(place.item) then
+			InventoryClient.ask("search", ask.args[1], ask.args[2])
+		end
 		scroll.other = 0
 		draw()
+	elseif ask.name == "want" then
+		Habits.want(ask.args[1])
 	elseif ask.name == "inspect" then
 		inspect(ask.args[1], ask.args[2])
 	elseif ask.name == "split" then
@@ -702,8 +790,15 @@ local function openMenu(tile: InventoryLayout.Tile)
 	end
 	-- Without a ctrl key this is the way to put something away.
 	local away = if tile.root == person.uid and not tile.hidden then quick(tile) else nil
-	local list =
-		InventoryMoves.choices(InventoryClient.roots(), person.uid, tile.root, tile.item, tile.hidden, away)
+	local list = InventoryMoves.choices(
+		InventoryClient.roots(),
+		person.uid,
+		tile.root,
+		tile.item,
+		tile.hidden,
+		away,
+		Habits.wants(tile.item.id)
+	)
 	local why: { string? } = {}
 	for i, choice in list do
 		why[i] = if choice.ask.problem then reason(choice.ask) else nil
@@ -876,6 +971,12 @@ local function press(more: boolean, how: Pointer.Press)
 		draw()
 		return
 	end
+	local seek = InventoryLayout.seekerAt(made, x, y)
+	if seek then
+		MenuSounds.play("menu/click")
+		InventoryClient.ask("search", seek.root, seek.uid)
+		return
+	end
 	local tile = InventoryLayout.tileAt(made, x, y)
 	if tile == nil then
 		return
@@ -940,7 +1041,10 @@ local function release()
 		draw()
 	else
 		stopDrag()
-		if d then
+		if d and InventoryLayout.searching(d.item) then
+			clicked = nil
+			InventoryClient.ask("search", d.root, d.item.uid) -- only a click on it
+		elseif d then
 			local before, now = clicked, os.clock()
 			clicked = { uid = d.item.uid, at = now }
 			local tile = under()
@@ -955,9 +1059,18 @@ end
 -- Watches the things in reach and lets go of the rest.
 local function lookAround()
 	local now: { string } = {}
-	for _, part in Interact.nearby() do
+	local near = Interact.nearby()
+	for i, part in near do
+		if part:GetAttribute("Root") == wanted then
+			table.insert(near, 1, table.remove(near, i) :: BasePart)
+			break
+		end
+	end
+	for _, part in near do
 		local uid = part:GetAttribute("Root")
-		if type(uid) == "string" and #now < 6 then
+		-- Standing next to a cupboard doesn't open it.
+		local shut = Containers.shut(part) and InventoryClient.roots()[uid :: any] == nil
+		if type(uid) == "string" and #now < 6 and not shut then
 			table.insert(now, uid)
 		end
 	end
@@ -978,10 +1091,13 @@ local function lookAround()
 	end
 end
 
-function InventoryScreen.open()
-	if open or InventoryClient.person() == nil then
+-- `at` is what they want to look into, if anything.
+function InventoryScreen.open(at: BasePart?)
+	if open or Input.over() or InventoryClient.person() == nil then
 		return
 	end
+	local uid = at and at:GetAttribute("Root")
+	wanted = if type(uid) == "string" then uid else nil
 	open, tab = true, "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
@@ -989,6 +1105,7 @@ function InventoryScreen.open()
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
 	table.clear(opened)
+	table.clear(known)
 	pan = math.huge -- on a phone first what you carry and what lies next to it
 	lookedAt = os.clock()
 	lookAround()
@@ -1000,6 +1117,7 @@ function InventoryScreen.close()
 		return
 	end
 	open = false
+	Interact.stop()
 	MenuSounds.play("loot/bag_close", 0.3)
 	gui.Enabled = false
 	UserInputService.MouseIconEnabled = false
@@ -1056,6 +1174,25 @@ local function build()
 	hover.BackgroundTransparency = 0.6
 	hover.ZIndex = 4
 	hover.Visible = false
+	local glint = box(page, 0, 0, 0, 0, Look.bone)
+	glint.ZIndex, glint.Visible = 4, false
+	local place = box(page, 0, 0, 0, 0, Look.line)
+	place.BackgroundTransparency, place.ClipsDescendants = 0.35, true
+	place.ZIndex, place.Visible = 4, false
+	local dark = box(place, 0, 0, 0, 0, Look.back)
+	dark.BackgroundTransparency = 0.25
+	local glass = box(place, 0, 0, 0, 0, Look.bone)
+	glass.AnchorPoint, glass.BackgroundTransparency, glass.ZIndex = Vector2.new(0.5, 0.5), 1, 2
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = glass
+	local rim = Instance.new("UIStroke")
+	rim.Color, rim.Thickness = colour(Look.bone), 2
+	rim.Parent = glass
+	local grip = box(glass, 0, 0, 0, 0, Look.bone)
+	grip.AnchorPoint, grip.Rotation = Vector2.new(0.5, 0.5), 45
+	grip.Position, grip.Size = UDim2.fromScale(1.08, 1.08), UDim2.new(0.62, 0, 0, 3)
+	seeker = { frame = place, glass = glass, dark = dark, glint = glint }
 	ghost = box(page, 0, 0, 0, 0, Look.bone)
 	ghost.BackgroundTransparency = 0.7
 	ghost.ZIndex = 5
@@ -1170,6 +1307,8 @@ function InventoryScreen.start()
 	Input.onPressed("inventory", function()
 		if open then
 			InventoryScreen.close()
+		elseif goTo then
+			goTo("stash") -- closes the page it would lie over
 		else
 			InventoryScreen.open()
 		end
@@ -1310,6 +1449,7 @@ function InventoryScreen.start()
 			return
 		end
 		notice.Visible = os.clock() < noticeUntil
+		seek()
 		if mirror.frame.Visible then
 			mirror:refresh()
 		end
@@ -1332,6 +1472,17 @@ function InventoryScreen.start()
 			over = now
 			fixedView:draw(fixed, over)
 		end
+		-- To the edge with something, or with nothing but the mouse.
+		local still = menu == nil and splitter == nil and held == nil
+		if still and (if d then d.moving else Pointer.kind() == "mouse") then
+			local size = gui.AbsoluteSize
+			local pull = Zoom.pull(Pointer.at().X, size.X)
+			local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
+			if to ~= pan then
+				pan = to
+				draw()
+			end
+		end
 		if ill then
 			local _, column, index = pressable(mouse())
 			column = if above then nil else column
@@ -1350,12 +1501,7 @@ function InventoryScreen.start()
 				draw()
 			end
 			if d.moving then
-				local size = gui.AbsoluteSize
-				local pull = Zoom.pull(Pointer.at().X, size.X)
-				local to = Zoom.keep(pan + pull * PULL * dt, page.Size.X.Offset, size.X)
-				local rolled = edge(x, y, dt)
-				if to ~= pan or rolled then
-					pan = to
+				if edge(x, y, dt) then
 					draw()
 				end
 				showDrag(d)

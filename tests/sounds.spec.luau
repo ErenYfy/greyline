@@ -20,21 +20,33 @@ end
 return {
 	["every gun set has the parts its reload plays"] = function()
 		for _, gun in Guns.list do
-			local kind = GunSounds.get(gun.sounds).handling
 			for name in gun.reloadTime do
 				-- What a gun has no recording for stays quiet; the main ones must be there.
 				local heard = 0
 				for _, sound in Reloads[gun.reload][name].sounds do
-					heard += if table.find(GunSounds.handling[kind], sound.name) then 1 else 0
+					heard += if GunSounds.plays(gun.sounds, sound.name) then 1 else 0
 				end
 				local all = #Reloads[gun.reload][name].sounds
-				assert(heard == all or name == "jam" and gun.inside, `{gun.id} {name}: {heard} of {all}`)
+				assert(heard == all or false, `{gun.id} {name}: {heard} of {all}`)
 			end
 		end
 		for name, set in GunSounds.list do
 			assert(GunSounds.handling[set.handling], `{name} reloads like nothing known`)
 			assert(set.volume > 0 and set.carries >= 200, name)
 		end
+	end,
+	["a stuck handle and a fallen magazine have sounds of their own"] = function()
+		-- Until they are uploaded, something the gun does have.
+		for set, stand in { ar556 = "tap", boreal = "boltDown", harrow = "dry" } do
+			for _, name in { "stuckPull", "stuckHit" } do
+				local plays = GunSounds.plays(set, name)
+				assert(plays == name or plays == stand, `{set} {name}: {plays}`)
+				assert(#GunSounds.part(set, name) > 0, set)
+			end
+		end
+		assert(GunSounds.plays("harrow", "magIn") == nil)
+		assert(WorldSounds.magazine("Concrete", 0) == "guns/handling_soft/mag_drop_hard")
+		assert(WorldSounds.magazine("Grass", 12) == "guns/handling_soft/mag_drop_soft_full")
 	end,
 	["a sound starts early enough for its click to land on the move"] = function()
 		local move, rack = { at = 0.5, name = "magIn" }, { at = 0.52, name = "chamberBack" }
@@ -66,6 +78,46 @@ return {
 		assert(less < volume and near < carries)
 		assert(GunSounds.fired("hornet", 0.3) == GunSounds.get("quiet_pistol"))
 		assert(GunSounds.fired("hush", 1) == GunSounds.get("hush"))
+	end,
+	["a shot changes with the distance and never jumps up as it gets further"] = function()
+		local set = { shot = { "s" }, mid = { "m" }, far = { "f" }, tail = "rifle" } :: any
+		assert(GunSounds.heard(set, 20)[1] == "s" and GunSounds.heard(set, 200)[1] == "m")
+		assert(GunSounds.heard(set, 900)[1] == "f")
+		-- Loudest 50 ms of the recordings, in dB.
+		local level = { s = -11, m = -16, f = -9.5 }
+		local before = math.huge
+		for distance = 10, 1200, 10 do
+			local takes, full = GunSounds.heard(set, distance)
+			local loud = level[takes[1]] + 20 * math.log10(math.min(1, full / distance))
+			assert(loud < before + 4, `{loud} after {before} at {distance}`)
+			before = loud
+		end
+		-- What isn't recorded yet is the shot itself, and a silencer stays close by.
+		set.mid, set.far = {}, {}
+		assert(GunSounds.heard(set, 900)[1] == "s")
+		local _, full = GunSounds.heard(set, 100)
+		local _, quiet = GunSounds.heard(GunSounds.get("quiet_rifle"), 100)
+		assert(quiet < full)
+	end,
+	["pistols, rifles, big rifles and shotguns come back differently"] = function()
+		for name, tail in
+			{ pistol9 = "pistol", gale = "pistol", ar556 = "rifle", bastion = "rifle", fifty = "big" }
+		do
+			assert(GunSounds.get(name).tail == tail, name)
+		end
+		assert(GunSounds.get("coach").tail == "shotgun" and GunSounds.get("hush").tail == "quiet")
+	end,
+	["light rain drips, heavy rain runs off the roofs, and the war is only far off"] = function()
+		local function mix(rain: number): any
+			return WorldSounds.ambience({ clock = 12, indoors = false, rain = rain, wind = 0 })
+		end
+		assert(mix(0).drizzle == 0 and mix(0.3).drizzle > 0.2 and mix(1).drizzle == 0)
+		assert(mix(0.3).gutter == 0 and mix(1).gutter > 0.2)
+		for roll = 0, 1, 0.05 do
+			local name, outside = WorldSounds.war(roll, false)
+			local _, inside = WorldSounds.war(roll, true)
+			assert(name ~= "far/burst" and inside < outside)
+		end
 	end,
 	["steps follow the ground"] = function()
 		assert(WorldSounds.ground("WoodPlanks") == "wood" and WorldSounds.ground("Asphalt") == "concrete")

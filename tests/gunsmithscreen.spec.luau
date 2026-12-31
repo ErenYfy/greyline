@@ -226,4 +226,24 @@ return {
 		assert(found)
 		assert(Moves.fit(me.uid, Inventory.new("ammo_556_fmj", uid()), me.uid, item).problem == "slot")
 	end,
+
+	["what a quest wants stands over the numbers, green once the gun has it"] = function()
+		local item = gun()
+		local function order(sort: string, most: number): any
+			return {
+				{ name = "To measure", task = { kind = "build", sort = sort, most = { weight = most } } },
+			}
+		end
+		local function tone(orders: any): any
+			for _, e in solve(item, { orders = orders }).sheet do
+				if e.text and string.find(e.text, "or less", 1, true) then
+					return e.colour
+				end
+			end
+			return nil
+		end
+		local Look = harness.shared("Menu/Look")
+		assert(tone(order("rifle", 20)) == Look.good and tone(order("rifle", 0.5)) == Look.text)
+		assert(tone(order("pistol", 20)) == nil, "a rifle was held against an order for a pistol")
+	end,
 }

@@ -129,6 +129,10 @@ function Input.setOver(now: boolean)
 	over = now
 end
 
+function Input.over(): boolean
+	return over
+end
+
 function Input.inMenu(): boolean
 	return menu ~= nil
 end

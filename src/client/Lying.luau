@@ -1,6 +1,6 @@
 --!strict
 -- Draws the things that lie about: found at a loot point or dropped by someone.
--- Guns are the light models with the parts they really have (Shared/View/Lying
+-- Guns are as big as in the hands of others (Guns/Size), the light models with the parts they really have (Shared/View/Lying
 -- says how a thing lies).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,13 +8,20 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pose = require(ReplicatedStorage.Shared.View.Lying)
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Lying = {}
 
 local DOWN = Vector3.new(0, -2.5, 0) -- how far to look for the floor
 
-type Bit = { part: BasePart, at: CFrame }
+type Bit = { part: BasePart, at: CFrame, size: Vector3 }
+
+local function bit(part: BasePart, at: CFrame, ofGun: boolean): Bit
+	return if ofGun
+		then { part = part, at = Size.at(at), size = part.Size * Size.SCALE }
+		else { part = part, at = at, size = part.Size }
+end
 
 -- The place it lies on, turned a little differently for each thing.
 local function floor(at: CFrame): CFrame
@@ -43,7 +50,7 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 		Models.light(id, item, function()
 			local bits: { Bit } = {}
 			for _, piece in Pieces.of(Models.find, id, item, true) do
-				table.insert(bits, { part = piece.part, at = piece.rest })
+				table.insert(bits, bit(piece.part, piece.rest, true))
 			end
 			use(bits, false)
 		end)
@@ -55,7 +62,7 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 			local bits: { Bit } = {}
 			for _, piece in Pieces.of(Models.find, home, nil, true) do
 				if table.find(meshes, piece.name) then
-					table.insert(bits, { part = piece.part, at = piece.rest })
+					table.insert(bits, bit(piece.part, piece.rest, true))
 				end
 			end
 			use(bits, false)
@@ -70,7 +77,7 @@ local function pieces(id: string, look: string?, use: (bits: { Bit }, stands: bo
 		local bits: { Bit } = {}
 		for _, part in if source then source:GetDescendants() else {} do
 			if part:IsA("BasePart") then
-				table.insert(bits, { part = part, at = part.CFrame })
+				table.insert(bits, bit(part, part.CFrame, shelf == "GunParts"))
 			end
 		end
 		use(bits, shelf == "Items")
@@ -88,20 +95,21 @@ end
 
 local function assemble(id: string, bits: { Bit }, stands: boolean, on: CFrame): (Model, Vector3)
 	local boxes: { Pose.Box } = {}
-	for i, bit in bits do
-		boxes[i] = { at = bit.at, size = bit.part.Size }
+	for i, each in bits do
+		boxes[i] = { at = each.at, size = each.size }
 	end
 	local rest, size = Pose.solve(boxes, stands)
 	local at = on * rest
 	local model = Instance.new("Model")
 	model.Name = id
 	model.WorldPivot = on
-	for _, bit in bits do
-		local part = bit.part:Clone()
+	for _, each in bits do
+		local part = each.part:Clone()
+		part.Size = each.size
 		part.Anchored = true
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.CastShadow = false
-		part.CFrame = at * bit.at
+		part.CFrame = at * each.at
 		part.Parent = model
 	end
 	return model, size

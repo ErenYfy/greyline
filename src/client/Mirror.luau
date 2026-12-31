@@ -8,6 +8,12 @@ export type Mirror = {
 	refresh: (self: Mirror) -> (), -- every frame while it is shown
 }
 
+-- It stands still: every move would cost a whole new picture of all its gear,
+-- and that made the frames of the raid uneven. So it's only drawn when it has
+-- something else on, and this often somebody looks whether it has.
+local EVERY = 0.15
+local STILL = 0 -- the moment of its breath it's drawn in
+
 local Mirror = {}
 Mirror.__index = Mirror
 
@@ -26,13 +32,24 @@ function Mirror.new(parent: Instance): Mirror
 	frame.CurrentCamera = camera
 	frame.Parent = parent
 	local figure = Figure.new(frame)
-	return setmetatable({ frame = frame, camera = camera, figure = figure }, Mirror) :: any
+	return setmetatable(
+		{ frame = frame, camera = camera, figure = figure, drawn = 0, size = Vector2.zero },
+		Mirror
+	) :: any
 end
 
 function Mirror.refresh(self: any)
-	local size = self.frame.AbsoluteSize
+	local now, size = os.clock(), self.frame.AbsoluteSize
+	if now - self.drawn < EVERY and size == self.size then
+		return
+	end
+	self.drawn = now
+	if size == self.size and not self.figure:changed() then
+		return
+	end
+	self.size = size
 	self.camera.CFrame = Set.camera(SHOT, size.X / math.max(1, size.Y))
-	self.figure:frame(os.clock())
+	self.figure:frame(STILL)
 end
 
 return Mirror

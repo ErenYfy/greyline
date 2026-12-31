@@ -17,7 +17,6 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
-local Traders = require(ReplicatedStorage.Shared.Traders)
 
 local HideoutScreen = {}
 
@@ -38,7 +37,7 @@ local function who(): Hideout.Who?
 	return {
 		skills = progress.skills,
 		trust = function(trader: string): number
-			return Traders.level(if records[trader] then records[trader].rep else 0)
+			return Deals.level(records[trader], progress, trader)
 		end,
 	}
 end

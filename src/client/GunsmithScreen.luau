@@ -19,6 +19,8 @@ local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
+local ProgressClient = require("./ProgressClient")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 
@@ -69,7 +71,7 @@ end
 
 local function stash(): Items.Item?
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return root
 		end
 	end
@@ -290,6 +292,16 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	over = if under and under.name == "place" and grabbed == nil then under.arg else nil
 	overGun = if under and under.name == "gun" and grabbed == nil then under.arg else nil
 	local says = if os.clock() < noticeUntil then notice else nil
+	local orders: { GunsmithLayout.Order }, taken = {}, {}
+	local progress = ProgressClient.get()
+	for _, quest in if progress then Quests.running(progress) else {} do
+		for _, task in quest.tasks do
+			if task.kind == "build" then
+				table.insert(orders, { task = task, name = quest.name })
+				table.insert(taken, quest.id)
+			end
+		end
+	end
 	-- Working everything out takes a moment, so only when something changed.
 	local key = table.concat(
 		{
@@ -309,6 +321,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			look.near,
 			says or "",
 			notes.quests or "",
+			table.concat(taken, " "),
 			notes.hideout or "",
 			notes.insurance or "",
 		} :: { any },
@@ -341,6 +354,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			keys = Pointer.kind() == "mouse",
 			money = home and Money.has(home),
 			notes = notes,
+			orders = orders,
 		})
 		sheet, most, mostGuns = out.sheet, out.most, out.mostGuns
 		show(gun, out.camera, out.field)

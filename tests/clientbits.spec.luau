@@ -75,11 +75,11 @@ return {
 			})
 			FreeHand.reach("take", Vector3.new(0, -2, -3), "bandage")
 			wait(0.3)
-			local hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			local hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false, 1 / 60)
 			assert(at.Position.Y < -1000, "nobody knows yet how to hold it")
 			pieces.a = {}
 			wait(0.05)
-			hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false, 1 / 60)
 			assert(gone ~= seen, `size {size}`)
 			if seen then
 				-- Its middle is in the hand: models stand on their lowest point.
@@ -92,8 +92,26 @@ return {
 		local frame, came, left = instances.signal(), instances.signal(), instances.signal()
 		local attributes: { [string]: any } = { Turn = 90, Hinge = CFrame.new(5, 0, 0) }
 		local stands: any = nil
+		local axis = CFrame.new(4, 3.5, 0.1)
+		local handle: any = { at = attributes.Hinge * axis, Name = "Handle_a" }
+		function handle.IsA()
+			return true
+		end
+		function handle.GetPivot()
+			return handle.at
+		end
+		function handle.PivotTo(_, at)
+			handle.at = at
+		end
 		local look = {
+			GetPivot = function()
+				return stands or attributes.Hinge
+			end,
+			GetDescendants = function()
+				return { handle }
+			end,
 			PivotTo = function(_, at)
+				handle.at = at * (stands or attributes.Hinge):Inverse() * handle.at -- it goes along
 				stands = at
 			end,
 		}
@@ -108,7 +126,7 @@ return {
 				return look
 			end,
 		}
-		local Doors = load("Doors", {
+		local Doors, wait = load("Doors", {
 			Players = {},
 			RunService = { RenderStepped = frame },
 			CollectionService = {
@@ -124,6 +142,8 @@ return {
 			},
 		}, {
 			["./FreeHand"] = {},
+			["./DoorSounds"] = {},
+			["./Input"] = {},
 			["./Interact"] = { onOffer = function() end },
 			["./InventoryClient"] = {},
 			Net = {},
@@ -144,6 +164,18 @@ return {
 		attributes.Turn = 90
 		frame.fire(1 / 60)
 		assert(not at(90) and not at(0), "it swings from now on")
+		wait(0.15)
+		frame.fire(1 / 60)
+		local down = (stands * axis):Inverse() * handle.at
+		assert(math.abs(select(3, down:ToOrientation()) - math.rad(Layout.PRESSED)) < 0.01, "handle not down")
+		assert(down.Position.Magnitude < 1e-3, "the handle left its axis")
+		wait(1)
+		frame.fire(1 / 60)
+		assert(at(90) and handle.at:FuzzyEq(stands * axis, 1e-3), "it doesn't come to rest")
+		-- Eased, it goes no faster than the hand.
+		attributes.Turn, attributes.Slow = 86, true
+		frame.fire(1 / 60)
+		assert(not at(86) and not at(90))
 	end,
 	["an item to turn fits into its window from every side"] = function()
 		local given: (() -> ())? = nil

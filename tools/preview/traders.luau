@@ -89,9 +89,11 @@ do
 	assert(Inventory.add(stash, item) == nil, item.id)
 end
 
+local known = Quests.new()
+known.xp = 30000
 local records: any = {}
 for id, rep in { quartermaster = 412, ilse = 236, tinker = 64, broker = 815 } do
-	records[id] = { rep = rep, restock = (Traders.restock(id, NOW)), bought = {} }
+	records[id] = { rep = rep, traded = rep * 900, restock = (Traders.restock(id, NOW)), bought = {} }
 end
 records.quartermaster.bought.grenade_flash = 5
 
@@ -102,7 +104,7 @@ local function save(name: string, more: any)
 		now = NOW,
 		stash = stash,
 		records = records,
-		progress = Quests.new(),
+		progress = known,
 		count = 1,
 		given = {},
 		mode = if more.given then "sell" else "buy",

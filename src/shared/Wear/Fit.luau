@@ -27,6 +27,9 @@ local Fit = {}
 local MIDDLE = 0.36
 -- How far an armband stands off an arm guard.
 local BAND = 0.02
+-- A mask with a piece bigger than this every way goes over the head, and a cap that much
+-- bigger clears every hood there is.
+local HOOD, OVER = 1.2, 1.06
 local LAYERS: { [string]: number } = { uniform = 0, armor = 1, carrier = 1, rig = 2, pack = 3 }
 
 local function layer(id: string): number?
@@ -153,6 +156,16 @@ local function head(
 	end)
 end
 
+-- A cap over a mask that is a hood around the whole head has to go around it.
+local function around(mask: Shape?): Types.Seat?
+	for _, piece in if mask then mask.pieces else {} do
+		if math.min(piece.size.X, piece.size.Y, piece.size.Z) > HOOD then
+			return { move = Vector3.zero, scale = Vector3.one * OVER }
+		end
+	end
+	return nil
+end
+
 -- Where every mesh of the worn items goes. Items with no model are left out.
 function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	local pose: Pose = posed or {}
@@ -160,11 +173,14 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	local layers: { string } = {}
 	local bands: { string } = {}
 	local helmet: string? = nil
+	local mask: Shape? = nil
 	local slide = 0
 	for _, id in worn do
 		local shape = Shapes.get(id)
 		if shape and shape.kind == "helmet" then
 			helmet = id
+		elseif shape and shape.kind == "face" then
+			mask = shape
 		end
 	end
 	for _, id in worn do
@@ -185,7 +201,10 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 			table.insert(bands, id)
 			continue
 		end
-		local seat = if helmet then Shapes.seat(helmet, id) else nil
+		local seat = if helmet
+			then Shapes.seat(helmet, id)
+			elseif shape.kind == "hat" then around(mask)
+			else nil
 		if seat or shape.fits == nil then
 			local nightVision = shape.mount ~= nil or shape.slides ~= nil
 			local down = if nightVision then pose.nightVisionDown else pose.visorDown

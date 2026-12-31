@@ -3,6 +3,7 @@
 -- a change. Nothing here changes an item; the server sends back what is true.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 
@@ -24,7 +25,7 @@ end
 -- Only in the lobby.
 function InventoryClient.stash(): Items.Item?
 	for _, root in roots do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return root
 		end
 	end

@@ -45,7 +45,7 @@ return {
 		local custom = {}
 		for _ = 1, 3000 do
 			local action = Keys.ACTIONS[math.random(1, #Keys.ACTIONS)].id
-			custom = Keys.set(custom, action, names[math.random(1, #names)])
+			custom = Keys.set(custom, action, names[math.random(1, #names)]) or custom
 			sound(custom)
 			local again = Keys.clean(custom)
 			for id, key in custom do
@@ -158,5 +158,14 @@ return {
 				assert(e.x > 700 and e.x + e.w < 1220)
 			end
 		end
+	end,
+	["what opens a menu can't be put on a click, not even in a swap"] = function()
+		for _, id in { "inventory", "map", "settings" } do
+			assert(Keys.set({}, id, "MouseButton1") == nil and Keys.set({}, id, "MouseButton2") == nil, id)
+			assert(Keys.set({}, "fire", Keys.of({}, id)) == nil, "it would get the click")
+			assert(Keys.of(Keys.clean({ [id] = "MouseButton1", fire = "G" }), id) ~= "MouseButton1")
+		end
+		assert(Keys.of(Keys.set({}, "map", "MouseButton3"), "map") == "MouseButton3")
+		sound(Keys.clean({ inventory = "MouseButton1", fire = "Tab" }))
 	end,
 }

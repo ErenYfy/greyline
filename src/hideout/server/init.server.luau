@@ -1,6 +1,7 @@
 --!strict
 -- Starts the lobby server's systems, in the order they depend on each other.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = ServerScriptService.Common
@@ -8,6 +9,7 @@ local Common = ServerScriptService.Common
 local BoardDesk = require("@self/BoardDesk")
 local CareDesk = require("@self/CareDesk")
 local Guard = require(Common.Guard)
+local Here = require(ReplicatedStorage.Shared.Map.Here)
 local HideoutDesk = require("@self/HideoutDesk")
 local Habits = require(Common.Habits)
 local InsuranceDesk = require("@self/InsuranceDesk")
@@ -17,6 +19,7 @@ local Mannequins = require("@self/Mannequins")
 local MarketDesk = require("@self/MarketDesk")
 local Post = require(Common.Post)
 local Preferences = require(Common.Preferences)
+local Soldiers = require(Common.Soldiers)
 local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
@@ -25,6 +28,7 @@ local TraderServer = require(Common.TraderServer)
 local Uniforms = require(Common.Uniforms)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
+Here.follow(workspace)
 Shelf.start({})
 Lobby.start()
 InventoryServer.start()
@@ -35,6 +39,7 @@ end)
 Progress.start()
 Habits.start()
 Preferences.start()
+Soldiers.start()
 QuestDesk.onTrust(TraderServer.trust)
 QuestDesk.start()
 Uniforms.start()

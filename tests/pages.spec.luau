@@ -40,6 +40,10 @@ local function start(width: number?, height: number?): (any, any, any)
 	local player = world.join(1)
 	world.pass(0.5)
 	local me = Player.new(world, player, width or 1920, height or 1080)
+	-- They made their soldier before; clicker.spec has that page.
+	local Looks = harness.shared("Wear/Looks")
+	world.ask(player, "Soldier", "Karl Brandt", Looks.write(Looks.DEFAULT))
+	world.pass(0.5)
 	-- What was sent before the client was there comes again when it asks.
 	me.pass(0.5)
 	return me, world, player

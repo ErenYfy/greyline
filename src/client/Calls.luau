@@ -10,6 +10,7 @@ local Calls = require(ReplicatedStorage.Shared.Raid.Calls)
 local Input = require("./Input")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 
@@ -75,7 +76,7 @@ end
 
 local function name(id: number): string
 	local who = Players:GetPlayerByUserId(id)
-	return if who == player then "You" elseif who then who.DisplayName else "Squad"
+	return if who == player then "You" elseif who then Names.of(who) else "Squad"
 end
 
 local function draw(gui: ScreenGui)

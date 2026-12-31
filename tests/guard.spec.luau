@@ -4,6 +4,7 @@
 local fs = require("@lune/fs")
 local harness = require("./harness")
 local instances = require("./instances")
+local Legs = require("./legs")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Suspicion = harness.shared("Suspicion")
@@ -168,6 +169,60 @@ return {
 			world.pass(0.05)
 		end
 		assert(at(player).Z < 5.01 and count(world, player, "wall") > 0, `at {at(player)}`)
+	end,
+	["whoever climbs or vaults a wall is not pulled back"] = function()
+		local Climb, Movement = harness.shared("Climb"), harness.shared("Movement")
+		for _, height in { 1.8, 3, 3.6, 4.4, 5.6 } do
+			for _, speed in { 0, Movement.WALK, Movement.SPRINT } do
+				for _, thick in { 0.5, 8 } do
+					for late = 0, 4 do
+						local world, player = start()
+						local boxes = {
+							Legs.box(-200, -1, -200, 400, 1, 400),
+							Legs.box(-50, 0, -30 - thick, 100, height, thick),
+						}
+						local cast = Legs.caster(boxes)
+						world.wall = function(from: any, move: any)
+							local hit = cast(from, move)
+							return if hit then { Position = hit.at, Normal = hit.normal } else nil
+						end
+						local hip = Vector3.new(0, 3, 0)
+						local z = -20
+						local function put(feet: any)
+							instances.move(player.Character, CFrame.new(feet + hip))
+							world.pass(0.05)
+						end
+						instances.move(player.Character, CFrame.new(0, 3, z))
+						world.load("Characters").moved(player, Vector3.new(0, 3, z))
+						world.pass(0.05 * late) -- the checks fall somewhere else each time
+						while z > -29 do
+							z = math.max(-29, z - math.max(speed, 6) * 0.05)
+							put(Vector3.new(0, 0, z))
+						end
+						local way = Climb.find(cast, Vector3.new(0, 0.05, z), Vector3.new(0, 0, -1), speed, 0)
+						assert(way, `no way over {height}`)
+						local t = 0
+						while t < way.time do
+							t = math.min(way.time, t + 0.05)
+							put(Climb.at(way, t / way.time))
+						end
+						local feet, fell = way.to, 0
+						local floor = if thick > 1 then height else 0
+						for _ = 1, 30 do
+							fell += 196.2 * 0.05
+							feet = Vector3.new(0, math.max(floor, feet.Y - fell * 0.05), feet.Z)
+							put(feet)
+						end
+						local away = (at(player) - feet - hip).Magnitude
+						local what = `{way.kind} over {height} x {thick} at {speed}, {late}`
+						assert(away < 0.1, `{what}: {away} studs off`)
+						for _, kind in { "wall", "air", "speed" } do
+							assert(count(world, player, kind) == 0, `{what}: {kind}`)
+						end
+					end
+				end
+			end
+		end
 	end,
 	["nobody loots through a wall or from afar"] = function()
 		local world, player = start()

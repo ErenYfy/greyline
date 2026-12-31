@@ -20,13 +20,16 @@ local function shelf(library: any, name: string, models: { [string]: number })
 	end
 end
 
-local function start(first: { string }): any
+local function start(first: { string }, sleeves: boolean?): any
 	local world: any = { now = 0, sent = {}, warned = {} }
 	local up, down, beat = instances.signal(), instances.signal(), instances.signal()
 	local replicated, storage = instances.new("Folder", "Everyone"), instances.new("Folder", "Server")
 	local library = instances.new("Folder", "Assets", storage)
 	shelf(library, "Guns", { rifle = 3, pistol = 2 })
 	shelf(library, "Items", { soap = 1 })
+	if sleeves then
+		shelf(library, "Sleeves", { uniform = 6 })
+	end
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
@@ -106,6 +109,14 @@ local function start(first: { string }): any
 end
 
 return {
+	["everyone knows whether there are sleeves of their own for first person"] = function()
+		local without, with = start({}), start({}, true)
+		assert(without.replicated:FindFirstChild("Assets"):GetAttribute("Sleeves") == false)
+		assert(with.replicated:FindFirstChild("Assets"):GetAttribute("Sleeves") == true)
+		with.client.with({ "Sleeves/uniform" }, function() end)
+		with.pass(0.2)
+		assert(with.client.find("Sleeves", "uniform"), "the sleeves never came")
+	end,
 	["only what is asked for is sent"] = function()
 		local world = start({ "Items/soap" })
 		local out = world.replicated:FindFirstChild("Assets")

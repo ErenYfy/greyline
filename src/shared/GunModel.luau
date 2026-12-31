@@ -5,6 +5,7 @@
 local Items = require("./Items")
 local Models = require("./Models")
 local Pieces = require("./Gunsmith/Pieces")
+local Size = require("./Guns/Size")
 
 export type GunModel = {
 	root: Model,
@@ -26,8 +27,9 @@ function GunModel.exists(id: string): boolean
 end
 
 -- Returns nil if the model isn't in the game. There are no stand-ins on purpose:
--- a missing gun should be obvious, not a grey block.
-function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?): GunModel?
+-- a missing gun should be obvious, not a grey block. With a `scale` it is that much
+-- bigger, and the pivot has to be the bigger gun's (Guns/Size).
+function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?, scale: number?): GunModel?
 	if not GunModel.exists(id) then
 		warn(`[Guns] no model for {id} on the shelf Guns`)
 		return nil
@@ -43,13 +45,14 @@ function GunModel.new(id: string, magazinePivot: Vector3, item: Items.Item?): Gu
 	}, GunModel)
 	for _, piece in Pieces.of(Models.find, id, item) do
 		local part = piece.part:Clone()
+		part.Size *= scale or 1
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
 		part.Parent = root
 		table.insert(self.parts, part)
-		table.insert(self.rest, piece.rest)
+		table.insert(self.rest, Size.at(piece.rest, scale or 1))
 		table.insert(self.names, piece.name)
 	end
 	return self

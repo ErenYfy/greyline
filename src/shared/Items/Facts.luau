@@ -171,7 +171,6 @@ return function(def: Types.Def, item: Types.Item?): { Fact }
 		share("Spread", part.spread, -1)
 		share("Bullet speed", part.speed, 1)
 		share("Noise", part.loud, -1)
-		share("Reload", part.reload, -1)
 		if Grown.long(def.id) then
 			add("On a gun", "It takes 1 more cell in length")
 		end

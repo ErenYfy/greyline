@@ -17,13 +17,15 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Keepers = require("./Keepers")
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
+local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Soldier = require(ReplicatedStorage.Shared.Wear.Soldier)
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 export type Figure = {
 	side: number, -- studs beside its place
-	frame: (self: Figure, seconds: number) -> (), -- as often as it should move
+	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
+	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
 	destroy: (self: Figure) -> (),
 }
@@ -192,9 +194,13 @@ local function ready(self: any, gear: Instance?): boolean
 	return self.here and passed > SOON or passed > LATE
 end
 
+local function needs(trader: string?): ({ string }, Items.Item?, GunTypes.Gun?)
+	local item, gun = Figure.held(trader)
+	return if item then Pieces.needs(item.id, item) else {}, item, gun
+end
+
 local function arm(self: any)
-	local item, gun = Figure.held(self.trader)
-	local names = if item then Pieces.needs(item.id, item) else {}
+	local names, item, gun = needs(self.trader)
 	local now = table.concat(names, " ")
 	if now == self.gunNow then
 		return
@@ -214,13 +220,13 @@ local function arm(self: any)
 	for _, piece in if item then Pieces.of(Models.find, item.id, item) else {} do
 		local part = piece.part:Clone()
 		still(part)
-		part.Size *= Stand.GUN
+		part.Size *= Size.SCALE
 		part.Parent = self.model
-		table.insert(self.pieces, { part = part, at = piece.rest + piece.rest.Position * (Stand.GUN - 1) })
+		table.insert(self.pieces, { part = part, at = Size.at(piece.rest) })
 	end
 end
 
-function Figure.frame(self: any, seconds: number)
+function Figure.frame(self: any, seconds: number, turn: number?)
 	local from = if self.trader then Keepers.body(self.trader) else subject()
 	if from == nil then
 		return
@@ -243,19 +249,29 @@ function Figure.frame(self: any, seconds: number)
 		arm(self)
 		pose = Stand.pose(self.gun, seconds)
 	end
-	local aside = Vector3.new(self.side, 0, 0)
+	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
 	for name, part in self.body do
-		part.CFrame = pose.parts[name] + aside
+		part.CFrame = aside * pose.parts[name]
 	end
 	for _, each in self.worn do
-		each.part.CFrame = pose.parts[each.body] * each.at + aside
+		each.part.CFrame = aside * pose.parts[each.body] * each.at
 	end
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do
-			piece.part.CFrame = gun * piece.at + aside
+			piece.part.CFrame = aside * gun * piece.at
 		end
 	end
+end
+
+function Figure.changed(self: any): boolean
+	local from = if self.trader then Keepers.body(self.trader) else subject()
+	if from == nil then
+		return false
+	elseif self.model == nil or from ~= self.from or from:FindFirstChild("Gear") ~= self.gear then
+		return true
+	end
+	return self.trader == nil and table.concat((needs(self.trader)), " ") ~= self.gunNow
 end
 
 function Figure.show(self: any, on: boolean)

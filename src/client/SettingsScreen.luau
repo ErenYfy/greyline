@@ -35,12 +35,23 @@ local function stopWaiting()
 	Input.grab(nil)
 end
 
+local function say(why: string)
+	notice, noticeUntil = why, os.clock() + NOTICE
+end
+
 local function ask(id: string)
+	if Input.device() ~= "mouse" then
+		say("Only a keyboard can change this")
+		return
+	end
 	waiting = id
 	Input.grab(function(key)
 		if key == "Escape" then
 			stopWaiting()
 			return true
+		elseif Input.device() ~= "mouse" then
+			stopWaiting() -- a finger or a controller took over
+			return false
 		end
 		if key == "MouseButton1" or key == "Touch" then
 			-- The left button is a key too, but only on the box that waits for one.
@@ -57,7 +68,7 @@ local function ask(id: string)
 			-- Let go a moment later, or the same click also counts for the page.
 			task.defer(stopWaiting)
 		elseif key ~= "MouseMovement" and key ~= "MouseWheel" then
-			notice, noticeUntil = `{Keys.name(key)} can't be used for this`, os.clock() + NOTICE
+			say(`{Keys.name(key)} can't be used for this`)
 		end
 		return true
 	end)
@@ -142,7 +153,7 @@ function SettingsScreen.start()
 	Input.onPressed("settings", function()
 		if gui.Enabled then
 			show(false)
-		elseif not Input.inMenu() then
+		elseif not Input.inMenu() and not Input.over() then
 			show(true)
 		end
 	end)
@@ -174,7 +185,9 @@ function SettingsScreen.start()
 		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
-		if gui.Enabled then
+		if Input.over() then
+			show(false)
+		elseif gui.Enabled then
 			local whole = gui.AbsoluteSize
 			local width, height = Zoom.page(whole.X, whole.Y)
 			local roams = Pointer.kind() == "mouse"

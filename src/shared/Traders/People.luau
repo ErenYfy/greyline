@@ -8,7 +8,7 @@ export type Trader = {
 	role: string,
 	line: string, -- what they say when you walk in
 	currency: "marks" | "crowns",
-	per: number, -- Marks traded for one point of trust; less where goods are cheap
+	traded: { number }, -- Marks that have to go over the table for level 1, 2, 3 and 4
 	repairs: boolean?, -- guns and armor, for Marks
 	-- By kind (see Traders.kind): the dearest price on the shelf at level 1, 2,
 	-- 3 and 4. What costs more than that isn't sold, only found or swapped.
@@ -28,18 +28,58 @@ export type Swap = {
 
 local People = {}
 
--- What a trader only sells (or swaps) once a quest is finished: item, quest.
+-- What a trader only sells (or swaps) once a quest is finished: item, quests.
+-- One of them is enough, for not every map has every quest. Nothing that a quest
+-- before it asks for may be here.
 People.quests = {
-	quartermaster = { grenade_frag = "qm_loud" },
-	ilse = { surgery_kit = "ilse_theatre" },
-	tinker = { field_radio = "tinker_radio" },
-	broker = {
-		key_freight_gate = "broker_gate",
-		field_radio = "tinker_radio",
-		secure_box_m = "broker_routes",
-		secure_box_l = "broker_drop",
+	quartermaster = {
+		grenade_frag = { "qm_loud" },
+		-- Rounds that go through armor, one kind of gun after the other.
+		ammo_12_flech = { "qm_pump" },
+		ammo_9mm_ap = { "qm_sidearm" },
+		ammo_45_ap = { "qm_sidearm" },
+		ammo_9x21_ap = { "qm_sidearm" },
+		ammo_357_ap = { "qm_sidearm" },
+		ammo_46_ap = { "qm_quiet" },
+		ammo_57_ap = { "qm_quiet" },
+		ammo_556_ap = { "qm_far" },
+		ammo_545_ap = { "qm_far" },
+		ammo_300_ap = { "qm_far" },
+		ammo_762x39_ap = { "qm_night" },
+		ammo_9x39_ap = { "qm_night" },
+		ammo_308_ap = { "qm_bolt" },
+		ammo_762x54_ap = { "qm_bolt" },
+		ammo_300wm_ap = { "qm_bolt" },
+		hp_nvg_m14 = { "qm_night" },
+		pack_ruck = { "qm_station", "qm_shift" },
+		vest_plate = { "qm_guards", "qm_roadblock" },
+		vest_heavy = { "qm_foreman", "qm_bolt" },
 	},
-} :: { [string]: { [string]: string } }
+	ilse = {
+		surgery_kit = { "ilse_theatre" },
+		surgery_suture = { "ilse_pain" },
+		medkit_ward = { "ilse_pharmacy", "ilse_tally" },
+		painkiller_numbra = { "ilse_pain" },
+	},
+	tinker = {
+		field_radio = { "tinker_radio", "tinker_band" },
+		-- Who builds for him gets what he keeps under the counter.
+		supp_9_slim = { "tinker_order1" },
+		supp_12 = { "tinker_order2" },
+		supp_556 = { "tinker_order3" },
+		supp_545_closed = { "tinker_order3" },
+		optic_lpvo_8 = { "tinker_order4" },
+		supp_308 = { "tinker_order5" },
+		optic_10x_longwatch = { "tinker_order5" },
+	},
+	broker = {
+		key_freight_gate = { "broker_gate" },
+		field_radio = { "tinker_radio", "tinker_band" },
+		secure_box_m = { "broker_routes", "broker_till" },
+		secure_box_l = { "broker_drop", "broker_lookout" },
+		case_weapons = { "broker_silver" },
+	},
+} :: { [string]: { [string]: { string } } }
 
 People.list = {
 	{
@@ -47,7 +87,7 @@ People.list = {
 		name = "Quartermaster",
 		role = "Guns, ammunition and gear",
 		line = "Sign for it, pay for it, bring it back in one piece.",
-		per = 2500,
+		traded = { 0, 150000, 600000, 1700000 },
 		currency = "marks",
 		sells = {
 			gun = { 45000, 75000, 120000, 200000 },
@@ -78,7 +118,7 @@ People.list = {
 		name = "Doc Ilse",
 		role = "Medicine and food",
 		line = "Sit down. Where does it hurt, and can you pay?",
-		per = 350,
+		traded = { 0, 20000, 80000, 240000 }, -- her goods are cheap
 		currency = "marks",
 		sells = {
 			medical = { 9500, 22000, 48000, 90000 },
@@ -92,7 +132,7 @@ People.list = {
 		role = "Gun parts, tools and repairs",
 		line = "Don't throw that away. I can use that.",
 		repairs = true,
-		per = 1100,
+		traded = { 0, 60000, 260000, 750000 },
 		currency = "marks",
 		sells = {
 			part = { 8000, 20000, 45000, 120000 },
@@ -106,7 +146,7 @@ People.list = {
 		name = "The Broker",
 		role = "Keys, valuables and swaps, in Crowns",
 		line = "I never ask where you got it.",
-		per = 1000,
+		traded = { 0, 30000, 150000, 450000 }, -- few valuables turn up
 		currency = "crowns",
 		sells = {
 			money = { 130, 130, 130, 130 },
@@ -234,6 +274,246 @@ People.swaps = {
 		gives = { id = "grenade_frag", count = 4 },
 		wants = { { id = "old_watch", count = 1 }, { id = "tea_tin", count = 1 } },
 		most = 2,
+	},
+	-- Soldiers' tags for good rounds: a reason to go after other players.
+	{
+		trader = "quartermaster",
+		level = 1,
+		gives = { id = "ammo_556_fmj", count = 60 },
+		wants = { { id = "soldier_tag", count = 1 } },
+		most = 4,
+	},
+	{
+		trader = "quartermaster",
+		level = 2,
+		gives = { id = "ammo_556_ap", count = 60 },
+		wants = { { id = "soldier_tag", count = 2 } },
+		most = 2,
+	},
+	{
+		trader = "quartermaster",
+		level = 2,
+		gives = { id = "ammo_545_ap", count = 60 },
+		wants = { { id = "soldier_tag", count = 2 } },
+		most = 2,
+	},
+	{
+		trader = "quartermaster",
+		level = 3,
+		gives = { id = "ammo_762x39_ap", count = 60 },
+		wants = { { id = "soldier_tag", count = 3 } },
+		most = 2,
+	},
+	{
+		trader = "quartermaster",
+		level = 3,
+		gives = { id = "ammo_308_ap", count = 40 },
+		wants = { { id = "soldier_tag", count = 3 } },
+		most = 2,
+	},
+	-- What is too heavy to be loved, for something to wear.
+	{
+		trader = "quartermaster",
+		level = 1,
+		gives = { id = "helmet_steelpot", count = 1 },
+		wants = { { id = "wrench_adjust", count = 1 }, { id = "pliers", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 1,
+		gives = { id = "daypack", count = 1 },
+		wants = { { id = "duct_tape", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 2,
+		gives = { id = "vest_soft", count = 1 },
+		wants = { { id = "lamp_fuel", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 2,
+		gives = { id = "pack_assault", count = 1 },
+		wants = { { id = "pocket_compass", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 2,
+		gives = { id = "armor_slab", count = 1 },
+		wants = { { id = "electric_motor", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 3,
+		gives = { id = "carrier_lpv2", count = 1 },
+		wants = { { id = "car_battery", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 3,
+		gives = { id = "helmet_varrow_hc", count = 1 },
+		wants = { { id = "relay_board", count = 1 }, { id = "soldering_iron", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "quartermaster",
+		level = 4,
+		gives = { id = "carrier_strake_op6", count = 1 },
+		wants = { { id = "gold_chain", count = 1 }, { id = "old_watch", count = 1 } },
+		most = 1,
+	},
+	-- Ilse's cellar needs light, sweets and a steady hand.
+	{
+		trader = "ilse",
+		level = 1,
+		gives = { id = "tourniquet_ratchet", count = 2 },
+		wants = { { id = "cable_ties", count = 2 } },
+		most = 2,
+	},
+	{
+		trader = "ilse",
+		level = 1,
+		gives = { id = "bandage_elastic", count = 3 },
+		wants = { { id = "coffee_can", count = 1 }, { id = "cable_ties", count = 1 } },
+		most = 2,
+	},
+	{
+		trader = "ilse",
+		level = 2,
+		gives = { id = "splint_alu", count = 2 },
+		wants = { { id = "juice_carton", count = 2 }, { id = "coffee_can", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "ilse",
+		level = 2,
+		gives = { id = "medkit_car", count = 3 },
+		wants = { { id = "lamp_fuel", count = 1 }, { id = "bolts_box", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "ilse",
+		level = 2,
+		gives = { id = "painkiller_numbra", count = 2 },
+		wants = { { id = "fuse_ceramic", count = 3 } },
+		most = 1,
+	},
+	{
+		trader = "ilse",
+		level = 3,
+		gives = { id = "surgery_suture", count = 2 },
+		wants = { { id = "soldering_iron", count = 2 }, { id = "brass_lighter", count = 1 } },
+		most = 1,
+	},
+	-- The Tinker takes anything with a wire in it.
+	{
+		trader = "tinker",
+		level = 1,
+		gives = { id = "tac_light", count = 1 },
+		wants = { { id = "spark_plugs", count = 1 } },
+		most = 2,
+	},
+	{
+		trader = "tinker",
+		level = 1,
+		gives = { id = "signal_beacon", count = 2 },
+		wants = { { id = "copper_wire", count = 1 }, { id = "cable_ties", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 1,
+		gives = { id = "optic_dot_tube", count = 1 },
+		wants = { { id = "fuse_ceramic", count = 3 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 2,
+		gives = { id = "relay_board", count = 1 },
+		wants = { { id = "circuit_board", count = 1 }, { id = "capacitors", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 2,
+		gives = { id = "electric_motor", count = 1 },
+		wants = {
+			{ id = "copper_wire", count = 2 },
+			{ id = "capacitors", count = 1 },
+			{ id = "wrench_adjust", count = 1 },
+		},
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 2,
+		gives = { id = "car_battery", count = 1 },
+		wants = { { id = "fuel_canister", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 3,
+		gives = { id = "supp_hornet_sd", count = 1 },
+		wants = { { id = "electric_motor", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 3,
+		gives = { id = "supp_762x39", count = 1 },
+		wants = { { id = "relay_board", count = 1 }, { id = "pliers", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "tinker",
+		level = 3,
+		gives = { id = "optic_6x_ranger", count = 1 },
+		wants = { { id = "car_battery", count = 1 } },
+		most = 1,
+	},
+	-- The Broker likes what shines.
+	{
+		trader = "broker",
+		level = 2,
+		gives = { id = "case_keys", count = 1 },
+		wants = { { id = "old_watch", count = 1 }, { id = "gold_chain", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 2,
+		gives = { id = "field_radio", count = 1 },
+		wants = { { id = "silver_coin", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 3,
+		gives = { id = "case_grenades", count = 1 },
+		wants = { { id = "lab_flask", count = 1 }, { id = "lamp_fuel", count = 1 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 3,
+		gives = { id = "case_medical", count = 1 },
+		wants = { { id = "lab_flask", count = 2 } },
+		most = 1,
+	},
+	{
+		trader = "broker",
+		level = 3,
+		gives = { id = "case_ammo", count = 1 },
+		wants = { { id = "grey_star_medal", count = 1 }, { id = "data_drive", count = 1 } },
+		most = 1,
 	},
 } :: { Swap }
 
