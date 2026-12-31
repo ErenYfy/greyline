@@ -103,6 +103,7 @@ export type Enemy = {
 	jammedAt: number?, -- since when the barrel is in a wall while it wants to shoot
 	out: { to: Vector3, till: number }?, -- on its way out of there
 	outs: number, -- how often it tried
+	shutAt: number?, -- since when it sees someone, but the barrel doesn't
 }
 
 -- Somebody it could see: a living player.
@@ -144,6 +145,9 @@ local ARM = 14 -- studs at which it notices a grenade without seeing it
 local READY = "ready" -- a blade held up, between swings
 local SWING_PAUSE = 0.35
 local SEARCH = 5 -- seconds bent over a body
+local BESIDE, SHOULDER = 9, Vector3.new(0, 0.9, 0) -- studs, and from the head down to the gun
+local SHUT = 1.3 -- seconds it sees someone past the barrel before it shoots all the same
+local NOSE = 4 -- studs in front of the barrel that have to be free for that
 local BEYOND = 120 -- studs behind the target where a miss could still hit a friend
 
 local dice = Random.new()
@@ -241,6 +245,7 @@ function Enemy.new(spec: Spec): Enemy
 		pace = 0,
 		reelTill = 0,
 		jammedAt = nil,
+		shutAt = nil,
 		out = nil,
 		outs = 0,
 	}
@@ -539,6 +544,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		stuck = e.walker.stuck,
 		armed = arms ~= nil,
 		swung = now - e.swungAt,
+		shut = if e.shutAt then now - e.shutAt else nil,
 		reach = if arms then Gunner.reach(arms.gun.caliber) else nil,
 	})
 	e.order = order
@@ -716,16 +722,27 @@ local function shoot(
 		return
 	end
 	e.jammedAt, e.outs = nil, 0
+	local shut = false
 	if target.visible and not Eyes.clear(muzzle, target.point) then
 		-- Only the head shows from here, or nothing does.
 		if target.head == nil or not Eyes.clear(muzzle, target.head) then
-			return
-		end
-		if not e.gunner.aimHead then
+			-- A sill or a table: has to find a better place (Fights). Doesn't it, it
+			-- shoots at what is in front of them, unless that is right at the barrel.
+			local since = e.shutAt or now
+			e.shutAt = since
+			e.gunner.aimHead, e.gunner.peeking = true, true
+			if now - since < SHUT or not Eyes.clear(muzzle, muzzle + direction * NOSE) then
+				return
+			end
+			shut = true
+		elseif not e.gunner.aimHead then
 			e.gunner.aimHead, e.gunner.peeking = true, true
 			return -- the barrel has to come up first
 		end
 		e.gunner.peeking = true
+	end
+	if not shut then
+		e.shutAt = nil
 	end
 	while Gunner.ready(e.gunner) and GunState.fire(arms.gun, arms.state, now) do
 		local ammo = GunLoad.fire(arms.item)
@@ -819,7 +836,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	local busy = e.healTill ~= nil or e.throwing ~= nil or now < math.max(e.busyTill, e.joltTill)
 	local target = if busy then nil else aimAt(order)
 	if target == nil then
-		e.jammedAt = nil
+		e.jammedAt, e.shutAt = nil, nil
 	end
 	local muzzle = Carry.muzzle(e.model, if target then target.point else nil) or e.head.Position
 	local toward = if e.throwing
@@ -830,8 +847,11 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	if toward.Magnitude < 0.1 then
 		toward = e.root.CFrame.LookVector
 	end
+	-- With somebody close to the barrel its end is no good to aim from: every turn
+	-- of the body moves it past them.
+	local near = target ~= nil and (target.point - e.head.Position).Magnitude < BESIDE
 	local pull = Gunner.step(e.gunner, e.skill, {
-		eye = muzzle,
+		eye = if near then e.head.Position - SHOULDER else muzzle,
 		look = toward,
 		target = target,
 		speed = velocity.Magnitude,

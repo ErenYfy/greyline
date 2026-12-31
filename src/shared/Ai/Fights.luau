@@ -39,6 +39,10 @@ local THROUGH = 45 -- studs to somebody behind a door that are worth a few round
 local REMEMBERS = 4 -- seconds since they knew where they are
 local SHIFT = 2 -- times up from one place before it thinks of another
 local HOP = 14 -- studs forward or back to the next cover
+local SHUT = 0.5 -- seconds it takes them to see that the gun points into something
+local LOOKS = { 0.7, 45 } -- seconds after which, and studs within which it steps back to where it saw them
+local OUT = { 2.5, 5, 9 } -- studs they go for a free way
+local BARREL = Vector3.new(0, 3.6, 0) -- from the feet to a gun at the shoulder
 local LOSING = 0.5 -- of its health: goes back instead of forward
 local FLASH = 1.2 -- seconds it shoots at where a gun flashed in the dark
 local WAIT = 3 -- seconds it waits for a friend to shoot before it goes round
@@ -68,6 +72,9 @@ local function newFight(who: any, now: number): Fight
 		dry = false,
 		way = nil,
 		waited = nil,
+		free = nil,
+		freeTill = 0,
+		saw = nil,
 	}
 end
 
@@ -260,6 +267,57 @@ local function backwards(w: World, b: Body, from: Vector3): Vector3?
 	return best
 end
 
+-- It sees them over a sill or a table, but the gun is lower than the eyes and
+-- would only hit that. Up from the knees, then to the nearest place from where the
+-- barrel has a free way too.
+local function unblock(m: Mind, w: World, b: Body, f: Fight, order: Order, c: Memory.Contact)
+	local shut = b.shut
+	if shut == nil or not c.visible or order.target == nil or order.pace == "run" then
+		f.free, f.freeTill = nil, 0
+		return
+	end
+	order.crouch = false
+	if shut < SHUT then
+		return
+	end
+	if w.now >= f.freeTill then
+		f.free, f.freeTill = nil, w.now + 2.5
+		local eye, chest = c.position + Cover.EYE, c.position + Cover.CHEST
+		local least = math.min(flat(b.position, c.position) - 3, KEEPS)
+		local turn = w.random() * math.pi * 2
+		for _, far in OUT do
+			for i = 1, 8 do
+				local angle = turn + i * math.pi / 4
+				local at = w.ground(b.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * far)
+				if
+					at
+					and flat(at, c.position) > least
+					and not leashed(m, at)
+					and w.clear(at + BARREL, chest)
+					and w.clear(at + Cover.EYE, eye)
+					and w.clear(b.position + Cover.LOW, at + Cover.LOW)
+				then
+					f.free = at
+					break
+				end
+			end
+			if f.free then
+				break
+			end
+		end
+		if f.spot then
+			leaveCover(f, true) -- no good to shoot from
+			f.nextCover = w.now + 3
+		end
+	end
+	local free = f.free
+	if free and flat(free, b.position) > 0.8 then
+		order.state, order.move, order.pace, order.lean = "shoot", free, "jog", nil
+	elseif free == nil and not leashed(m, c.position) and flat(b.position, c.position) > KEEPS then
+		order.state, order.move, order.pace, order.lean = "shoot", c.position, "jog", nil
+	end
+end
+
 -- Nobody with a gun walks into somebody they see. A blade has to.
 local function keepApart(w: World, b: Body, order: Order, c: Memory.Contact)
 	if not (b.armed and c.visible) or order.strike or order.heal then
@@ -446,6 +504,9 @@ local function outOfRounds(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	local order = Instincts.getAway(m, w, b, c)
 	order.heal, order.target = false, nil
+	if order.move == nil and c.visible then
+		return Instincts.empty(m, w, b, c) or order -- nowhere to hide
+	end
 	return order
 end
 
@@ -464,7 +525,7 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	m.search, m.patrolTo, m.post = nil, nil, nil
 	m.wary = w.now + 60
 	if c.visible then
-		f.role, f.post = nil, nil
+		f.role, f.post, f.saw = nil, nil, b.position
 		Squad.stopFlanking(m.squad, m)
 	end
 
@@ -519,6 +580,16 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 			order = inTheOpen(m, w, b, f, c)
 			if not c.visible and order then
 				order.target = nil
+				-- Lost them by a step of its own: takes it back.
+				local saw = f.saw
+				local gone = w.now - c.seenAt
+				if saw and gone > LOOKS[1] and distance < LOOKS[2] and b.rounds > 0 and not b.reloading then
+					if flat(saw, b.position) < 1 or b.stuck then
+						f.saw = nil -- they really are gone
+					elseif not leashed(m, saw) then
+						order.move, order.pace = saw, "jog"
+					end
+				end
 			end
 		else
 			order = lost(m, w, b, f, c)
@@ -532,6 +603,7 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		end
 	end
 	assert(order, "no decision")
+	unblock(m, w, b, f, order, c)
 	keepApart(w, b, order, c)
 	if far and distance > far then
 		order.target, order.blind = nil, false
