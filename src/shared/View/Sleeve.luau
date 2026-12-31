@@ -36,11 +36,17 @@ function Sleeve.solve(
 		for _, mesh in if shape then shape.pieces else {} do
 			if mesh.body == side .. part.body then
 				local c = mesh.centre
-				local offset = Vector3.new(c.X * wide, (part.at + c.Y - middle) * long, c.Z * wide)
+				local at, length = (part.at + c.Y - middle) * long, mesh.size.Y * long
+				if which == "upper" and length > block.size.Z / 2 then
+					-- Down to the elbow, or a straight arm shows the bare block there.
+					local short = math.max(0, at - length / 2 + block.size.Z / 2)
+					at, length = at - short / 2, length + short
+				end
+				local offset = Vector3.new(c.X * wide, at, c.Z * wide)
 				table.insert(pieces, {
 					name = mesh.name,
 					cframe = block.cframe * TURN * CFrame.new(offset),
-					size = Vector3.new(mesh.size.X * wide, mesh.size.Y * long, mesh.size.Z * wide),
+					size = Vector3.new(mesh.size.X * wide, length, mesh.size.Z * wide),
 				})
 			end
 		end
