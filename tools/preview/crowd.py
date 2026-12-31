@@ -11,6 +11,14 @@ SHOTS = dict(
     fire=[dict(**{"from": 0}, at=[46, 5, -34], look=[4, 3, 3], to=[38, 5, -28], then=[0, 3, 1], time=8, fov=26),
           dict(**{"from": 8}, at=[-12.5, 5.4, -4.5], look=[.8, 3.1, .3], to=[-13, 5.2, .5], then=[.8, 3.1, .3], time=11, fov=36),
           dict(**{"from": 18}, at=[-24, 6, -22], look=[-3, 3, 1], fov=30)],
+    night=[dict(**{"from": 0}, at=[-4.2, 3.9, -5.6], look=[1.6, 2.2, -.4], to=[-5, 4.6, -4.4], then=[1.4, 2, 0], time=5, fov=44),
+           dict(**{"from": 5}, at=[-6, 7.5, -6], look=[.9, 1.6, .3], to=[-7, 7.6, -4.6], then=[.9, 1.6, .5], time=3, fov=36),
+           dict(**{"from": 8}, at=[-11, 4.4, 7.5], look=[-5, 3.2, 16], to=[-10.4, 4.2, 7], then=[-5, 3.2, 16], time=4, fov=50),
+           dict(**{"from": 12}, at=[-11.5, 3.9, 19.5], look=[-3, 3.6, 12], to=[-12, 3.9, 18.8], then=[-3, 3.6, 12], time=5, fov=44),
+           dict(**{"from": 17}, at=[16.8, 4.8, -15.6], look=[10.4, 3.6, -7.8], to=[16.2, 4.6, -16.4], then=[10.6, 3.6, -8.2], time=4.4, fov=46),
+           dict(**{"from": 21.4}, at=[5.4, 4.5, -2.6], look=[11.1, 3.7, -8.8], to=[5, 4.5, -3.2], then=[10.4, 3.7, -9.2], time=3.1, fov=46),
+           dict(**{"from": 24.5}, at=[-6.5, 5.2, -11], look=[.6, 2.4, 1], to=[-7, 5, -10], then=[.6, 2.8, 0], time=4, fov=42),
+           dict(**{"from": 28.5}, at=[9, 6.5, 14], look=[-6, 2.6, -14], to=[8, 6, 13], then=[-6, 2.8, -14], time=5, fov=50)],
     round=[dict(**{"from": 0}, at=[-6, 5, -30], look=[31, 3, -2], then=[1, 3, -2], time=4.6, fov=30),
            dict(**{"from": 4.6}, at=[-34, 4.4, -9], look=[0, 3.2, -3.4], fov=28)],
     foreman=[dict(**{"from": 0}, at=[-6.6, 5, .1], look=[1.2, 3.9, 1.7], to=[-5, 4.7, .2], then=[.6, 4, 1.5], time=7.5, fov=46),
@@ -20,12 +28,32 @@ SHOTS = dict(
     search=[dict(**{"from": 0}, at=[-8, 6.4, -10.5], look=[1.2, 2.7, -2.6], to=[-7.4, 5.6, -8.6], time=11, fov=46)],
 )
 
+# Which seconds of a long night the film shows.
+CUTS = dict(night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
+
+def cut(data, cuts):
+    """Keeps only these seconds, one after the other."""
+    fps, start, times = data["fps"], 0, []
+    def pick(frames):
+        return [f for a, b in cuts for f in frames[int(a * fps):int(b * fps)]]
+    for p in data["people"]:
+        p["frames"] = pick(p["frames"])
+    data["doors"], data["swings"] = pick(data["doors"]), pick(data["swings"])
+    for a, b in cuts:
+        times.append((a, b, start - a))
+        start += b - a
+    def moved(t):
+        return next((t + by for a, b, by in times if a <= t < b), None)
+    data["foe"] = [t for t in map(moved, data["foe"]) if t is not None]
+
 def main():
     items, out, scene, seconds = sys.argv[1:5]
     seed, every, size = (sys.argv[5:] + ["1", "0", "1280x720"][len(sys.argv) - 5:])[:3]
     os.makedirs(out, exist_ok=True)
     subprocess.run(["lune", "run", os.path.join(HERE, "crowd.luau"), out + "/frames.json", scene, seconds, seed], check=True)
     data = json.load(open(out + "/frames.json"))
+    if scene in CUTS:
+        cut(data, CUTS[scene])
     data["shots"] = SHOTS[scene]
     worn = {i: soldiers.worn(items, i, out) for i in {w for p in data["people"] for w in p["wears"]}}
     for p in data["people"]:
@@ -34,7 +62,8 @@ def main():
             p["worn"].append(dict(item=h, name=worn[h][0]["name"], body="Head", cframe=[0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], size=[1.2] * 3))
     guns = {g: moves.model(items, soldiers.newest(items, g), out) for g in {p["gun"] for p in data["people"]}}
     json.dump(data, open(out + "/frames.json", "w"))
-    items_ = dict(hammer=moves.model(items, "melee_ram30", out)) if scene == "foreman" else {}
+    held = dict(foreman="melee_ram30", night="stew_can").get(scene)
+    items_ = dict(held=moves.model(items, held, out)) if held else {}
     json.dump(dict(guns=guns, worn=worn, items=items_), open(out + "/model.json", "w"))
     subprocess.run(["node", HERE + "/moves.js", out, size, every, "crowd_scene.js"], check=True, cwd=HERE)
 

@@ -79,6 +79,8 @@ export type Enemy = {
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
+	swungAt: number,
+	steps: boolean, -- on a step straight to somebody it fights with a blade
 	meal: string?, -- eats this right now
 	raps: boolean, -- has the hammer for the iron in its hands
 	lootTill: number?, -- when it's done searching a body
@@ -219,6 +221,8 @@ function Enemy.new(spec: Spec): Enemy
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
+		swungAt = 0,
+		steps = false,
 		meal = nil,
 		raps = false,
 		lootTill = nil,
@@ -459,6 +463,7 @@ local function swing(e: Enemy, now: number)
 	end
 	local heavy = Enemy.random() < 0.3
 	local attack = if heavy then blade.heavy else blade.quick
+	e.swungAt = now
 	e.swingTill = now + attack.time
 	showHands(e, now, `{if heavy then "heavy" else "swing"} {blade.id}`)
 	task.delay(attack.time * Melee.IMPACT, function()
@@ -533,6 +538,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		},
 		stuck = e.walker.stuck,
 		armed = arms ~= nil,
+		swung = now - e.swungAt,
 		reach = if arms then Gunner.reach(arms.gun.caliber) else nil,
 	})
 	e.order = order
@@ -791,7 +797,17 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	stepOut(e, now)
 	if e.out == nil then
 		e.walker.storms = order.pace ~= "walk" and Mind.inFight(e.mind, now)
-		Walker.step(e.walker, if e.healTill then nil else order.move, now)
+		local to = if e.healTill then nil else order.move
+		if to and order.near then
+			Walker.stop(e.walker)
+			e.humanoid:MoveTo(to)
+		else
+			if e.steps then
+				e.humanoid:MoveTo(e.root.Position) -- not on to where the last step went
+			end
+			Walker.step(e.walker, to, now)
+		end
+		e.steps = to ~= nil and order.near == true
 	end
 	if e.far then
 		e.humanoid.AutoRotate, e.turn.Enabled = true, false

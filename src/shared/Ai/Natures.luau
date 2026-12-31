@@ -16,10 +16,13 @@ type Order = Thoughts.Order
 local flat, plain, about, between, leashed =
 	Thoughts.flat, Thoughts.plain, Thoughts.about, Thoughts.between, Thoughts.leashed
 local REACH, ARRIVE, HURT = Thoughts.REACH, Thoughts.ARRIVE, Thoughts.HURT
+local CAUGHT = 45 -- studs at which a lookout fights like anybody
 
 local Natures = {}
 
-local BLADE = 6.5 -- studs at which a swing can land
+local DUEL = 7 -- studs at which someone with a blade stops running
+local ARM, APART = 3.3, 5.2 -- studs from middle to middle, for a blow and between two
+local LANDS, RESTS = 0.45, 1.15 -- seconds after a swing began: it has landed, and the next may come
 local RUSH = 70 -- studs from which someone with a blade comes running
 local AT_ARMS = 13 -- studs at which a charge stops and just shoots
 local ROOM = 60 -- studs the Dispatcher likes around him
@@ -378,15 +381,45 @@ local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	return overwatch(w, b, f, c)
 end
 
--- Shoots from where it is. When it gets hit it ducks, like anybody.
-local function post(m: Mind, w: World, _b: Body, c: Memory.Contact): Order?
-	if w.now - m.hurtAt < HURT then
+-- Shoots from where it is. When it gets hit it ducks, like anybody, and it
+-- doesn't lie there either once somebody stands right in front of it.
+local function post(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	if w.now - m.hurtAt < HURT or (c.visible and flat(c.position, b.position) < CAUGHT) then
 		return nil
 	end
-	local order = plain("watch")
+	local order = plain(if c.visible then "shoot" else "watch")
 	order.look = c.position + REACH
 	order.target = if c.visible then c else nil
 	return if w.now - c.knownAt < 25 then order else nil
+end
+
+-- At arm's length nobody pushes on into somebody's face: in for the blow, out of
+-- reach again, a step round them, and in once more.
+local function duel(m: Mind, w: World, b: Body, c: Memory.Contact, distance: number): Order
+	local order = plain("charge")
+	order.look, order.pace, order.near = c.position + REACH, "jog", true
+	local swung = b.swung or math.huge
+	local away = (b.position - c.position) * Vector3.new(1, 0, 1)
+	away = if away.Magnitude > 0.1 then away.Unit else -b.look
+	if swung < LANDS or swung > RESTS then
+		order.move = c.position + away * ARM
+		order.strike = swung > RESTS and distance <= ARM + 0.9
+		if math.abs(distance - ARM) < 0.4 then
+			order.move = nil
+		end
+		return order
+	end
+	-- Which way round stays the same for a few seconds.
+	local side = if math.floor(w.now / 5 + m.home.X) % 2 == 0 then 1 else -1
+	for _, turn in { 0.5 * side, -0.5 * side, 0 } do
+		local to = c.position + CFrame.Angles(0, turn, 0):VectorToWorldSpace(away) * APART
+		local at = w.ground(to)
+		if at and w.clear(b.position + Cover.LOW, at + Cover.LOW) then
+			order.move = at
+			break
+		end
+	end
+	return order
 end
 
 local function blade(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
@@ -394,10 +427,12 @@ local function blade(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if distance > RUSH or w.now - c.knownAt > 10 then
 		return nil
 	end
+	if c.visible and distance < DUEL and not leashed(m, c.position) then
+		return duel(m, w, b, c, distance)
+	end
 	local order = goAt(m, w, b, c, 3)
 	if order then
 		order.target, order.pace = nil, "run"
-		order.strike = c.visible and distance <= BLADE
 	end
 	return order
 end
