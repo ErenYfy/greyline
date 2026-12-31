@@ -445,7 +445,7 @@ end
 
 -- With `dark` it's night: only who stands in somebody's light is seen well.
 function arena.lit(self: any, who: any): number
-	local most = if who.lamp then 0.9 else 0.12
+	local most = if who.lamp then 0.9 else 0.02
 	for _, other in self.people do
 		if other.alive and other.lamp and other ~= who then
 			local offset = chestOf(who) - eyeOf(other)

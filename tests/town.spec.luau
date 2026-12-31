@@ -5,6 +5,14 @@ local instances = require("./instances")
 local Server = require("./server")
 local Sky = harness.shared("Sky")
 local Town = harness.shared("Sky/Town")
+local Gunsmith = harness.shared("Gunsmith")
+local HeadLight = harness.shared("Wear/HeadLight")
+local Kinds = harness.shared("Ai/Kinds")
+local Kit = harness.shared("Ai/Kit")
+local Lamps = harness.shared("Guns/Lamps")
+local Senses = harness.shared("Ai/Senses")
+local Worn = harness.shared("Wear/Worn")
+local arena = require("./arena")
 local Vector3 = harness.Vector3
 
 local function near(a: { number }, b: { number }): boolean
@@ -37,6 +45,43 @@ local function start(): any
 end
 
 return {
+	["in the dark an enemy without a light is as blind as a player, and by day nothing changed"] = function()
+		local eyes = { range = 200, angle = 120, close = 4, ears = 1 }
+		local function seen(light: number, far: number, crouched: boolean): number
+			return Senses.notice(eyes, Vector3.zero, Vector3.new(0, 0, -1), {
+				position = Vector3.new(0, 0, -far),
+				speed = 10,
+				crouched = crouched,
+				light = light,
+				reach = 110,
+			})
+		end
+		local dark = Town.daylight(1)
+		assert(seen(dark, 13, false) == 0 and seen(dark, 8, true) == 0, "sees in the dark")
+		assert(seen(dark, 5, false) > 0 and seen(0.9, 60, false) > 0.5, "blind in the light too")
+		assert(Town.daylight(12) == 1)
+	end,
+	["nearly everybody with a gun has a light at night, those with none do without by day"] = function()
+		local function share(kind: string, night: boolean): number
+			local with = 0
+			for seed = 1, 60 do
+				local made = 0
+				local person, gun = Kit.make(Kinds.get(kind), 0.5, arena.random(seed), function()
+					made += 1
+					return `n{made}`
+				end, night)
+				if
+					(gun and #Lamps.of(gun, Gunsmith.gun(gun)) > 0)
+					or HeadLight.of(Worn.list(person)) ~= nil
+				then
+					with += 1
+				end
+			end
+			return with / 60
+		end
+		assert(share("drifter", true) > 0.85 and share("drifter", false) < 0.75)
+		assert(share("mole", true) == 0, "a mole with a light")
+	end,
 	["two in the afternoon is the town as it was made"] = function()
 		local look = Town.look(14, Sky.kind("cloudy"))
 		assert(near(look.fog, { 160, 165, 156 }) and near(look.outdoor, { 126, 129, 123 }))
@@ -44,7 +89,7 @@ return {
 		assert(math.abs(look.fogEnd - 230) < 1e-6 and look.windows > 0.99 and look.sky == "dry_12")
 		assert(math.abs(look.reach - 110) < 1e-6)
 	end,
-	["the night is dark, but not black, and the change is soft"] = function()
+	["the night is black without a light, whatever the screen is set to, and comes softly"] = function()
 		for _, kind in { "clear", "cloudy", "overcast", "rain", "fog" } do
 			local weather = Sky.kind(kind)
 			local before = Town.look(0, weather)
@@ -52,11 +97,21 @@ return {
 				local look = Town.look(minute / 60 % 24, weather)
 				for i = 1, 3 do
 					assert(math.abs(look.fog[i] - before.fog[i]) < 2.5, `{kind} {minute}`)
-					assert(look.outdoor[i] > 25, `{kind} {minute} is black`)
-					assert(look.fog[i] < look.outdoor[i] * 2.1, "mist brighter than all else")
+					assert(look.fog[i] < look.outdoor[i] * 2.1 + 1, "mist brighter than all else")
 				end
 				before = look
 			end
+			-- A white wall in what is left of the light, after contrast and `black`.
+			local night = Town.look(1, weather)
+			for _, light in { night.ambient, night.outdoor, night.fog } do
+				local drawn = math.max(light[1], light[2], light[3]) / 255 * 2 ^ (night.exposure / 2.2)
+				assert(drawn < 0.03, `{kind}: too bright by itself`)
+				assert(
+					(drawn - 0.5) * (1 + night.contrast) + 0.5 - night.black < 0,
+					`{kind}: can be brought back`
+				)
+			end
+			assert(night.brightness == 0, "moonlight")
 			assert(Town.look(1, weather).windows == 0 and string.match(Town.look(1, weather).sky, "_0$"))
 		end
 		local night, day = Town.look(1, Sky.kind("cloudy")), Town.look(12, Sky.kind("cloudy"))

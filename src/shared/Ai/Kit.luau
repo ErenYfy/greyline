@@ -7,6 +7,7 @@ local Builds = require("./Builds")
 local Grenades = require("../Grenades")
 local GunLoad = require("../Inventory/GunLoad")
 local Gunsmith = require("../Gunsmith")
+local HeadLight = require("../Wear/HeadLight")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
@@ -35,6 +36,11 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 }
 local BELONGINGS = 3
 local WORST_GUN = 55 -- condition
+-- In the dark nearly everybody with a gun has a light, on it or on the head.
+local NIGHT_LIGHTS =
+	{ "tac_light_pointer", "tac_light", "tac_light_compact", "tac_scout_mini", "tac_pistol_harbor_s" }
+local NIGHT_HAT = "helmet_miner"
+local WITHOUT = 0.1
 local GUN_SHARE = 0.7 -- of what someone's gear is worth
 
 -- Something around this price. Cheaper is common, dearer is rare.
@@ -177,6 +183,27 @@ local function dress(
 	end
 end
 
+local function light(person: Items.Item, gun: Items.Item, newUid: Inventory.NewUid)
+	local function lit(): boolean
+		return #Lamps.of(gun, assert(Gunsmith.gun(gun))) > 0
+	end
+	if lit() or HeadLight.of(Worn.list(person)) then
+		return
+	end
+	Builds.one(gun, NIGHT_LIGHTS, newUid)
+	if lit() then
+		return
+	end
+	local parts = person.parts :: { [string]: Items.Item }
+	local own = parts.helmet
+	parts.helmet = nil
+	if Rules.clash(Worn.list(person), NIGHT_HAT) == nil then
+		parts.helmet = Inventory.new(NIGHT_HAT, newUid())
+	else
+		parts.helmet = own
+	end
+end
+
 local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
 	local looks = kind.looks
 	if looks == nil then
@@ -211,12 +238,13 @@ local function pickStyle(styles: { Kinds.Style }, danger: number, random: () -> 
 end
 
 -- Returns the person, the gun item they hold (nil for someone with a blade),
--- their clothes, and their face if they have one of their own.
+-- their clothes, and their face if they have one of their own. `night`: they go out in the dark.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
-	newUid: Inventory.NewUid
+	newUid: Inventory.NewUid,
+	night: boolean?
 ): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
@@ -266,6 +294,9 @@ function Kit.make(
 				})
 			end
 		end
+	end
+	if night and gun and not kind.eyes.owl and random() >= WITHOUT then
+		light(person, gun, newUid)
 	end
 	-- First what it is known for, so that always fits.
 	for _, belonging in kind.carries or {} do
