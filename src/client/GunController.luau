@@ -625,8 +625,8 @@ function GunController.step(dt: number)
 	end
 	stepRest(camera, now)
 	local shown = Ease.smooth(aim)
-	camera.FieldOfView = field * (1 + (h.gun.aimZoom - 1) * shown) * kick.zoom
-	Settings.look(1 + (h.gun.aimZoom - 1) * shown, shown)
+	camera.FieldOfView = field * (1 + (h.gun.aimZoom * GunPose.irons(h.gun) - 1) * shown) * kick.zoom
+	Settings.look(1 + (h.gun.aimZoom * GunPose.irons(h.gun) - 1) * shown, shown)
 
 	local pose = GunPose.solve(h.gun, {
 		aim = aim,

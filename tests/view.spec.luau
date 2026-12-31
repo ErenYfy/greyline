@@ -72,6 +72,15 @@ return {
 		-- Its aim is approved as it is.
 		assert(away(Guns.get("ar556_sentry")) > 0.4, "the AR-556 came closer")
 	end,
+	["the view comes closer for irons, not for a red dot, a pistol or the AR-556"] = function()
+		local gun = Guns.get("vk47_bastion") :: any
+		assert(GunPose.irons(gun) < 0.95)
+		local dotted = table.clone(gun)
+		dotted.optic = true
+		for _, same in { dotted, Guns.get("ar556_sentry"), Guns.get("hn9_regent") } :: { any } do
+			assert(GunPose.irons(same) == 1, same.id)
+		end
+	end,
 	["shots land on the middle of the screen, aimed and from the hip"] = function()
 		each(function(gun)
 			for _, case in { { aim = 1, at = GunPose.ZERO }, { aim = 0, at = 60 } } do
