@@ -133,6 +133,7 @@ return {
 		local state, w = Mail.new(), world()
 		Mail.sync(state, w)
 		for _, quest in Quests.list do
+			assert(quest.thanks, `nobody says anything after {quest.name}`)
 			w.progress.quests[quest.id] = { counts = {}, done = true }
 			w.progress.xp += 3000
 			Mail.sync(state, w)
