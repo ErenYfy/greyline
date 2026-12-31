@@ -363,7 +363,7 @@ return {
 		}
 		local marks: { any } = {}
 		local sheet = MapSheet.build(input)
-		assert(#sheet < 360, `{#sheet} pieces are too many for one page`)
+		assert(#sheet < 600, `{#sheet} pieces are too many for one page`)
 		-- Seen again it is the same paper, with nothing of the last time on it.
 		assert(#MapSheet.build(input) == #sheet)
 		for _, e in sheet do

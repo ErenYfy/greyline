@@ -52,11 +52,11 @@ export type Kinds = { x: number, y: number, w: number, h: number, most: number, 
 local MarketLayout = {}
 
 local TREE, START = 320, 340 -- how wide the kinds are, and where the table starts
-local TABS_W = 720
+local TABLE, OFFERS = 1508, 1848 -- how wide both tables are at 1920; on a wide screen their columns move apart
 local TITLES, FOOT = 40, 44 -- how high: the strip over a table, and what is under it
 local SHELF, KIND = 46, 34 -- one line of the kinds
-local COLUMNS, LINES = 6, 6 -- of tiles
-local TILES_W, SALE_W = 1160, 648
+local LINES, TILE = 6, 193 -- lines of tiles, and how wide one is about
+local SALE_W, BESIDE = 648, 40
 local NUDGES = { -0.25, -0.05, 0.05, 0.25 }
 local OTHERS = 5 -- shown under your price
 
@@ -107,14 +107,33 @@ local function thing(
 	)
 end
 
-local function tabs(sheet: Sheet.Sheet, area: Page.Area, view: View): number
-	local places = Market.places(view.level)
+-- In the strip along the top.
+local function tabs(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local names: { Tab } = { "browse", "mine", "add" }
-	return Page.tabs(sheet, area.x, area.y, area.px(TABS_W), area.s, {
+	Page.chips(sheet, area.x, area.s, "Market", {
 		{ text = "Browse", action = { name = "tab", arg = "browse" } },
-		{ text = `My offers  {#view.mine} / {places}`, action = { name = "tab", arg = "mine" } },
+		{
+			text = `My offers  {#view.mine} / {Market.places(view.level)}`,
+			action = { name = "tab", arg = "mine" },
+		},
 		{ text = "Add offer", action = { name = "tab", arg = "add" } },
-	}, table.find(names, view.tab) or 1) + area.px(14)
+	}, table.find(names, view.tab) or 1)
+end
+
+-- Where columns start on a table of this width, and where they start when they end
+-- at their right side. Both are given as at 1920.
+local function spread(
+	area: Page.Area,
+	w: number,
+	usual: number
+): ((number) -> number, (number, number) -> number)
+	local px = area.px
+	local k = w / px(usual)
+	return function(from: number): number
+		return math.floor(px(from) * k)
+	end, function(from: number, wide: number): number
+		return math.floor(px(from + wide) * k) - px(wide)
+	end
 end
 
 -- Every sort of thing with how many offers there are, and the kinds of things
@@ -211,32 +230,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 	local w = area.x + area.w - x
 	local money = Money.has(view.stash :: Items.Item)
 
-	-- Over the table, beside the tabs.
-	local boxW, box = px(262), px(28)
-	table.insert(
-		sheet,
-		{
-			x = area.x + area.w - boxW,
-			y = area.y,
-			w = boxW,
-			h = px(54),
-			fill = Look.cell,
-			fade = 1,
-			over = Look.cell,
-			action = { name = "afford", arg = not view.afford },
-		} :: Sheet.Element
-	)
-	Page.tick(sheet, area, area.x + area.w - boxW + px(14), area.y + px(13), box, view.afford)
-	Page.word(
-		sheet,
-		area.x + area.w - boxW + px(58),
-		area.y,
-		boxW - px(60),
-		px(54),
-		s,
-		"Only what I can afford"
-	)
-
+	local from, ends = spread(area, w, TABLE)
 	local function title(
 		at: number,
 		wide: number,
@@ -246,7 +240,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 	): Page.Title
 		local on = sort ~= nil and sort == view.sort
 		return {
-			at = px(at),
+			at = if align == "right" then ends(at, wide) else from(at),
 			w = px(wide),
 			text = text,
 			align = align,
@@ -270,6 +264,24 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 	for i = 1, Market.ROWS do
 		Page.row(sheet, x, y + (i - 1) * h, w, h, i % 2 == 1)
 	end
+	-- Beside how many there are.
+	local boxW, box = px(270), px(26)
+	local tick = x + px(170)
+	table.insert(
+		sheet,
+		{
+			x = tick,
+			y = foot,
+			w = boxW,
+			h = px(FOOT),
+			fill = Look.cell,
+			fade = 1,
+			over = Look.cell,
+			action = { name = "afford", arg = not view.afford },
+		} :: Sheet.Element
+	)
+	Page.tick(sheet, area, tick + px(12), foot + (px(FOOT) - box) // 2, box, view.afford)
+	Page.word(sheet, tick + px(52), foot, boxW - px(54), px(FOOT), s, "Only what I can afford")
 	local found = view.found
 	if found == nil or #found.rows == 0 then
 		local why = if found == nil
@@ -294,8 +306,8 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			colour = if own then Look.text else Look.dim,
 			bold = own,
 		})
-		thing(sheet, area, x + px(206), top, px(470), h, each.item)
-		Page.word(sheet, x + px(690), top, px(120), h, s, state(each.item))
+		thing(sheet, area, x + from(206), top, from(676) - from(206), h, each.item)
+		Page.word(sheet, x + from(690), top, px(120), h, s, state(each.item))
 		local price: Look.Words = {
 			size = Look.head,
 			bold = true,
@@ -304,26 +316,26 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 		}
 		if count > 1 then
 			local up = (h - px(56)) // 2
-			Look.words(sheet, x + px(800), top + up, px(150), s, Sheet.number(each.price), price)
+			Look.words(sheet, x + ends(800, 150), top + up, px(150), s, Sheet.number(each.price), price)
 			local one = each.price / count
 			local text = if one < 10
 				then string.format("%.1f each", one)
 				else `{Sheet.number(one + 0.5)} each`
-			Look.words(sheet, x + px(800), top + up + px(31), px(150), s, text, {
+			Look.words(sheet, x + ends(800, 150), top + up + px(31), px(150), s, text, {
 				size = Look.small,
 				colour = Look.dim,
 				align = "right",
 			})
 		else
-			Page.word(sheet, x + px(800), top, px(150), h, s, Sheet.number(each.price), price)
+			Page.word(sheet, x + ends(800, 150), top, px(150), h, s, Sheet.number(each.price), price)
 		end
-		Page.word(sheet, x + px(960), top, px(130), h, s, Sheet.number(value), {
+		Page.word(sheet, x + ends(960, 130), top, px(130), h, s, Sheet.number(value), {
 			colour = Look.dim,
 			align = "right",
 		})
 		local share, how = shareOf(each.price, value)
-		Page.word(sheet, x + px(1106), top, px(104), h, s, share, how)
-		Page.word(sheet, x + px(1210), top, px(116), h, s, Page.time(each.till - view.unix), {
+		Page.word(sheet, x + ends(1106, 104), top, px(104), h, s, share, how)
+		Page.word(sheet, x + ends(1210, 116), top, px(116), h, s, Page.time(each.till - view.unix), {
 			size = Look.small,
 			colour = Look.dim,
 			align = "right",
@@ -346,7 +358,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 		sheet,
 		x,
 		foot,
-		px(700),
+		px(160),
 		px(FOOT),
 		s,
 		`{Sheet.number(found.count)} {if found.count == 1 then "offer" else "offers"}`,
@@ -362,8 +374,14 @@ end
 local function mine(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	local s, px = area.s, area.px
 	local x, w = area.x, area.w
+	local from, ends = spread(area, w, OFFERS)
 	local function title(at: number, wide: number, text: string, align: "left" | "right"): Page.Title
-		return { at = px(at), w = px(wide), text = text, align = align }
+		return {
+			at = if align == "right" then ends(at, wide) else from(at),
+			w = px(wide),
+			text = text,
+			align = align,
+		}
 	end
 	Page.titles(sheet, area, x, y, w, px(TITLES), {
 		title(16, 500, "Item", "left"),
@@ -388,26 +406,26 @@ local function mine(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 		if own then
 			local value = Market.value(own.item)
 			total += own.price
-			thing(sheet, area, x + px(16), y, px(650), h, own.item)
-			Page.word(sheet, x + px(690), y, px(140), h, s, state(own.item))
-			Page.word(sheet, x + px(850), y, px(170), h, s, Sheet.number(own.price), {
+			thing(sheet, area, x + px(16), y, from(666), h, own.item)
+			Page.word(sheet, x + from(690), y, px(140), h, s, state(own.item))
+			Page.word(sheet, x + ends(850, 170), y, px(170), h, s, Sheet.number(own.price), {
 				size = Look.head,
 				bold = true,
 				align = "right",
 			})
-			Page.word(sheet, x + px(1030), y, px(150), h, s, Sheet.number(value), {
+			Page.word(sheet, x + ends(1030, 150), y, px(150), h, s, Sheet.number(value), {
 				colour = Look.dim,
 				align = "right",
 			})
 			local share, how = shareOf(own.price, value)
-			Page.word(sheet, x + px(1190), y, px(150), h, s, share, how)
+			Page.word(sheet, x + ends(1190, 150), y, px(150), h, s, share, how)
 			if own.fee then
-				Page.word(sheet, x + px(1350), y, px(130), h, s, Sheet.number(own.fee), {
+				Page.word(sheet, x + ends(1350, 130), y, px(130), h, s, Sheet.number(own.fee), {
 					colour = Look.dim,
 					align = "right",
 				})
 			end
-			Page.word(sheet, x + px(1490), y, px(160), h, s, Page.time(own.till - view.unix), {
+			Page.word(sheet, x + ends(1490, 160), y, px(160), h, s, Page.time(own.till - view.unix), {
 				align = "right",
 			})
 			Look.button(sheet, left, top, buttonW, buttonH, s, {
@@ -457,17 +475,18 @@ end
 
 local function tiles(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	local s, px = area.s, area.px
-	local x, w = area.x, px(TILES_W)
+	local x, w = area.x, area.w - px(SALE_W + BESIDE)
+	local columns = math.max(1, math.floor(w / px(TILE)))
 	local list = Market.sellable(view.stash :: Items.Item)
 	y = Look.heading(sheet, x, y, w, s, "What you can sell", "Found in a raid and now in your stash")
-	local each = COLUMNS * LINES
+	local each = columns * LINES
 	local pages = math.max(1, math.ceil(#list / each))
 	local page = math.clamp(view.sellPage, 1, pages)
 	local foot = area.bottom - px(FOOT)
-	local cellW, cellH = w // COLUMNS, (foot - px(10) - y) // LINES
+	local cellW, cellH = w // columns, (foot - px(10) - y) // LINES
 	for i = 1, each do
 		local item = list[(page - 1) * each + i]
-		local left, top = x + (i - 1) % COLUMNS * cellW, y + (i - 1) // COLUMNS * cellH
+		local left, top = x + (i - 1) % columns * cellW, y + (i - 1) // columns * cellH
 		table.insert(
 			sheet,
 			{
@@ -498,12 +517,12 @@ local function tiles(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	if #list == 0 then
 		local top = y + cellH * (LINES // 2 - 1)
 		-- Over the empty cells, so no line goes through it.
-		Look.surface(sheet, x + cellW, top + px(20), cellW * (COLUMNS - 2), cellH - px(40))
+		Look.surface(sheet, x + cellW, top + px(20), cellW * (columns - 2), cellH - px(40))
 		Page.word(
 			sheet,
 			x + cellW,
 			top,
-			cellW * (COLUMNS - 2),
+			cellW * (columns - 2),
 			cellH,
 			s,
 			"Nothing in your stash was found in a raid",
@@ -703,7 +722,7 @@ function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)
 	elseif view.level < Market.LEVEL then
 		closed(sheet, area, view)
 	else
-		local y = tabs(sheet, area, view)
+		local y = area.y
 		if view.tab == "mine" then
 			mine(sheet, area, view, y)
 		elseif view.tab == "add" then
@@ -720,6 +739,9 @@ function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)
 		marks = if stash then Money.has(stash) else nil,
 		news = view.news,
 	})
+	if stash and view.level >= Market.LEVEL then
+		tabs(sheet, area, view)
+	end
 	return sheet, kinds
 end
 

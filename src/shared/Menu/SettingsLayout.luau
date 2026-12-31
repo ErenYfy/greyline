@@ -30,7 +30,6 @@ SettingsLayout.TABS = {
 
 local BAR, NUMBER = 440, 96 -- what is at a row's right end, and the number there
 local ROW = 98
-local WIDEST = 2300 -- of the page, on a very wide screen
 local GAP, UNDER = 44, 34 -- between lists side by side, and one over the other
 
 -- Where a list goes.
@@ -213,8 +212,7 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 	local sheet, area = Page.start(view.width, view.height, nil, if view.raid then nil else Page.VEIL)
 	local s, px = area.s, area.px
 	local tab: Tab = view.tab or "game"
-	local w = math.min(view.width - px(Look.EDGE) * 2, px(WIDEST))
-	local x = (view.width - w) // 2
+	local x, w = area.x, area.w
 	if tab == "game" then
 		local half = (w - px(GAP)) // 2
 		local left: Column, right: Column = { x = x, w = half }, { x = x + w - half, w = half }
@@ -252,7 +250,6 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 		marks = view.marks,
 		notes = view.notes,
 		news = { view.notice } :: { string },
-		side = x,
 	})
 	local tabs, active = {}, 1
 	for i, each in SettingsLayout.TABS do

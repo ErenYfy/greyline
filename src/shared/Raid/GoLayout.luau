@@ -284,7 +284,17 @@ local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		Page.word(sheet, x, y, w, row, s, value, { bold = true, align = "right" })
 	end
 	for _, each in Grounds.facts(ground) do
-		fact(each.name, each.value)
+		-- What is too long for one line goes on under it.
+		local room = w - Look.width(each.name, Look.body, s) - px(30)
+		local lines = Look.lines(each.value, room, Look.body * 1.06, s)
+		for i = 1, #lines - 1 do
+			Page.word(sheet, x, y, w, row, s, lines[i], { bold = true, align = "right" })
+			if i == 1 then
+				Page.word(sheet, x, y, w, row, s, each.name, { colour = Look.dim })
+			end
+			y += px(34)
+		end
+		fact(if #lines == 1 then each.name else "", lines[#lines])
 		y += row
 	end
 	local danger = ground.danger
@@ -432,7 +442,7 @@ end
 function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
 	local step = Going.step(view, screen) or "who"
 	-- How much of the tunnel is seen, and where.
-	local clear = if step == "ready" and view.queue == nil then { 560, 1360 } else nil
+	local clear = if step == "ready" and view.queue == nil then { 560, -560 } else nil
 	local veil = if step == "where" then Page.VEIL elseif clear then nil else 1
 	local sheet, area = Page.start(screen.width, screen.height, clear, veil)
 	if view.queue then

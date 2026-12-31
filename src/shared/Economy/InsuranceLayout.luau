@@ -35,7 +35,7 @@ local FROM: { [string]: string } = {
 }
 
 local LEFT, RIGHT_W = 840, 504 -- how wide both sides are
-local CLEAR = { 880, 1376 } -- where the soldier is seen, on the whole screen
+local CLEAR = { 880, -544 } -- where the soldier is seen, from the left and the right side
 local TITLES, ROW, FOOT = 40, 58, 206 -- how high: the strip over the table, a row, what is under it
 local SHOWN = 5 -- pictures on a parcel
 

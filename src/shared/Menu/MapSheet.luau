@@ -214,10 +214,12 @@ local function paper(input: Input): Paper.Plot
 		return math.floor(x0), math.floor(y0), math.floor(x1), math.floor(y1)
 	end
 
+	-- A whole town has more woods, and they are smaller on the paper.
+	local lobes, trees = if small(plot) < 1 then 3 else LOBES, if small(plot) < 1 then 2 else 3
 	for _, wood in chart.woods do
-		for i = 0, LOBES do
+		for i = 0, lobes do
 			-- Round its middle, each a little bigger or smaller: the edge is uneven.
-			local turn, r = i * 2 * math.pi / LOBES + wood[1], wood[3] * (0.5 + (i * 7 + wood[3]) % 5 * 0.04)
+			local turn, r = i * 2 * math.pi / lobes + wood[1], wood[3] * (0.5 + (i * 7 + wood[3]) % 5 * 0.04)
 			local far = if i == 0 then 0 else wood[3] * 0.62
 			r = if i == 0 then wood[3] * 0.8 else r
 			local x, y = at(wood[1] + math.cos(turn) * far, wood[2] + math.sin(turn) * far)
@@ -229,7 +231,7 @@ local function paper(input: Input): Paper.Plot
 		plot.box(x0, y0, x1, y1, { fill = Paper.garden, line = Paper.faint })
 	end
 	for _, wood in chart.woods do
-		for i = 1, 3 do
+		for i = 1, trees do
 			local turn = i * 2.2 + wood[2]
 			local x, y =
 				at(wood[1] + math.cos(turn) * wood[3] * 0.55, wood[2] + math.sin(turn) * wood[3] * 0.55)

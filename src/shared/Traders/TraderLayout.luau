@@ -59,13 +59,13 @@ local TraderLayout = {}
 -- At 1920 x 1080. The stash is where the inventory page has it.
 local TOP, FOOT = 80, 74
 local CELL = 60
-local ACROSS = 10 -- cells of their goods next to each other
+local ACROSS = 10 -- cells of their goods next to each other; a wide screen has more
 local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
 local TABS = { x = 190, w = 250 } -- the traders, in the strip at the top
 local DEAL = { x = 680, w = 564 }
 local STASH = { x = 1284, y = 120 }
-local WIDE = ACROSS * CELL
+local STASHED = 10 -- cells of your stash next to each other
 local GIVEN = 9 -- cells of what you sell next to each other
 local ICON = 54 -- a button that shows only one kind of thing
 local HEAD = 34 -- over the goods of one level
@@ -215,8 +215,8 @@ type Shelf = { kinds: { string }, levels: { { places: { Packed }, rows: number }
 -- is laid out in every frame.
 local filled: { [string]: Shelf } = {}
 
-local function shelfOf(trader: string, filter: string?): Shelf
-	local id = `{trader} {filter or ""}`
+local function shelfOf(trader: string, filter: string?, across: number): Shelf
+	local id = `{trader} {filter or ""} {across}`
 	if filled[id] then
 		return filled[id]
 	end
@@ -245,7 +245,7 @@ local function shelfOf(trader: string, filter: string?): Shelf
 		for _, offer in offers do
 			table.insert(sizes, (Items.get(offer.item) :: Types.Def).size)
 		end
-		local spots, rows = pack(sizes, ACROSS)
+		local spots, rows = pack(sizes, across)
 		local places: { Packed } = {}
 		for i, spot in spots do
 			table.insert(
@@ -278,7 +278,10 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local function add(element: any)
 		table.insert(sheet, element :: Sheet.Element)
 	end
-	local left = math.floor((view.width - 1920 * s) / 2)
+	-- What a wide screen has more of goes to their goods.
+	local wider = Page.wider(view.width, view.height)
+	local left = math.floor((view.width - (1920 + wider) * s) / 2)
+	local across = ACROSS + wider // CELL
 	local top, bottom = px(TOP), view.height - px(FOOT)
 	local cell = px(CELL)
 	local trader = Traders.get(view.trader) or Traders.list[1]
@@ -351,7 +354,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local function filters(x: number, y: number, kinds: { string }, chosen: string?, action: string)
 		local buttons = { "" }
 		table.move(kinds, 1, #kinds, 2, buttons)
-		local step = math.min(cell, (px(WIDE) + px(6)) // #buttons)
+		local step = math.min(cell, (across * cell + px(6)) // #buttons)
 		for i, kind in buttons do
 			local on = (chosen or "") == kind
 			local picture = ICONS[kind]
@@ -380,11 +383,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	end
 
 	-- Left: what they sell, level by level.
-	local shelf = shelfOf(trader.id, view.filter)
+	local shelf = shelfOf(trader.id, view.filter, across)
 	local goods: List = {
 		x = hole.x,
 		y = px(GOODS.y),
-		w = ACROSS * cell,
+		w = across * cell,
 		h = bottom - px(GOODS.y),
 		most = 0,
 	}
@@ -409,7 +412,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			end
 		end
 		y += px(HEAD)
-		cells(goods, y, ACROSS, part.rows)
+		cells(goods, y, across, part.rows)
 		for _, place in part.places do
 			local tileY, h = y + place.y * cell, place.h * cell
 			if tileY + h <= goods.y or tileY >= bottom then
@@ -469,7 +472,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		for i, bar in bars do
 			local at = x + (i - 1) * (wide + gap)
 			local met = bar.have >= bar.need
-			local value = if met then "Done" else `{short(bar.have)} / {short(bar.need)}`
+			local have, need = short(bar.have), short(bar.need)
+			if string.sub(have, -1) == "k" and string.sub(need, -1) == "k" then
+				have = string.sub(have, 1, -2)
+			end
+			local value = if met then "Done" else `{have} / {need}`
 			Look.meter(
 				sheet,
 				at,
@@ -492,9 +499,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 
 	-- Right: your stash, as the inventory page lays it out.
 	local stash: List = {
-		x = left + px(STASH.x),
+		x = left + px(STASH.x + wider),
 		y = px(STASH.y),
-		w = ACROSS * cell,
+		w = STASHED * cell,
 		h = bottom - px(STASH.y),
 		most = 0,
 	}
@@ -542,7 +549,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	Look.heading(sheet, stash.x, top - px(2), stash.w, s, "Stash", InventoryLayout.used(view.stash))
 
 	-- The middle: the deal.
-	local dealX, dealW = left + px(DEAL.x), px(DEAL.w)
+	local dealX = goods.x + goods.w + px(DEAL.x - GOODS.x - ACROSS * CELL)
+	local dealW = stash.x - px(STASH.x - DEAL.x - DEAL.w) - dealX
 	local dealY = Page.tabs(sheet, dealX, top, dealW, s, {
 		{ text = "Buy", action = { name = "mode", arg = "buy" } },
 		{ text = "Sell", action = { name = "mode", arg = "sell" } },
@@ -829,7 +837,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		`{TraderLayout.amount(Deals.has(view.stash, "crowns"), "crowns")}   ·   {TraderLayout.amount(
 			Deals.has(view.stash, "marks"),
 			"marks"
-		)}`
+		)}`,
+		left + px(GOODS.x)
 	)
 	-- All traders, on the strip.
 	for i, other in Traders.list do
