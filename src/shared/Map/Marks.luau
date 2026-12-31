@@ -58,7 +58,7 @@ way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the 
 
 -- The town's main switch, on the wall of the relay room under the signal box, and
 -- the electric lock of the wages room upstairs in the post office (server/Mains).
-mark("MainsSwitch", TOWN, Vector3.new(-54, 4.7, -54.6), {})
+mark("MainsSwitch", TOWN, Vector3.new(-54.8, 4.7, -55.35), {})
 mark("MainsDoor", TOWN, Vector3.new(-8.9, 9.2, 113.4), {})
 
 -- Railway station

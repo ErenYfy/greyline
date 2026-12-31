@@ -2,6 +2,8 @@
 -- A raid full of pretend players who do everything a player can, at random and
 -- partly as cheaters, on the real server. It keeps count of every item, so
 -- anything lost or doubled shows up at once.
+local fs = require("@lune/fs")
+
 local arena = require("./arena")
 local field = require("./field")
 local harness = require("./harness")
@@ -49,40 +51,12 @@ local SLOTS = {
 	"secure",
 	"magazine",
 }
-local REMOTES = {
-	"GunFire",
-	"GunReload",
-	"GunMode",
-	"Stance",
-	"Look",
-	"HealthUse",
-	"HealthCancel",
-	"GrenadePick",
-	"GrenadePull",
-	"GrenadeThrow",
-	"MeleeSwing",
-	"MeleeStrike",
-	"InventoryAsk",
-	"RaidUse",
-	"RaidLeave",
-	"QuestPlace",
-	"DoorUse",
-	"MainsThrow",
-	"WearSwing",
-	"QuickKeys",
-	"Wanted",
-	"GunLamps",
-	"SquadCall",
-	"Settings",
-	"Callout",
-	"Tripwire",
-	"RaidWatch",
-	"RaidReturn",
-	"QuestTake",
-	"Climb",
-	"Models",
-	"Soldier",
-}
+-- All that a client can send, from the list in the shared code.
+local REMOTES: { string } = {}
+local list = assert(string.match(fs.readFile("src/shared/Net.luau"), "FROM_CLIENT[^=]*= (%b{})"))
+for name in string.gmatch(list, "(%w+) = true") do
+	table.insert(REMOTES, name)
+end
 local ACTIONS = {
 	"move",
 	"merge",
@@ -443,7 +417,8 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 			{
 				"grenade_frag",
 				"grenade_frag",
-				"grenade_frag",
+				"light_flare",
+				"light_stick",
 				"key_freight_gate",
 				"field_radio",
 				"marks",
@@ -496,6 +471,7 @@ function crowd.join(self: any, id: number)
 	self.world.workspace:SetAttribute("TestDrifter", self.random() < 0.3)
 	local player = self.world.join(id)
 	player.thinkAt = self.world.now + self.random() * ACT
+	player.blind = self.random() < 0.1 -- never says that they see the raid
 	self.players[id] = player
 end
 
@@ -572,6 +548,8 @@ local function cheat(self: any, player: any)
 		self.world.ask(player, name, junk(self, 0), junk(self, 0), junk(self, 0))
 	end
 end
+
+crowd.cheat = cheat
 
 -- Roots this player can use: their own and what lies next to them.
 local function reachable(self: any, player: any, person: any): { any }
@@ -798,7 +776,13 @@ local function act(self: any, player: any)
 			end
 		end
 	elseif roll < 0.76 then
+		if self.random() < 0.3 then
+			world.ask(player, "GrenadePick")
+		end
 		world.ask(player, "GrenadePull")
+		if character:GetAttribute("HoldsLight") then
+			crowd.note(self, "lights in hand")
+		end
 	elseif roll < 0.82 then
 		local way = Vector3.new(self.random() - 0.5, 0.2, self.random() - 0.5).Unit
 		world.ask(player, "GrenadeThrow", way, self.random() < 0.5)
@@ -845,7 +829,7 @@ local function act(self: any, player: any)
 			player,
 			"QuickKeys",
 			tostring(math.floor(4 + self.random() * 6)),
-			pick(self, { "bandage", "coffee_can", "grenade_frag", "marks" })
+			pick(self, { "bandage", "coffee_can", "grenade_frag", "light_flare", "marks" })
 		)
 	end
 end
@@ -976,7 +960,9 @@ function crowd.check(self: any)
 	-- What the insurance sends back isn't also with whoever carried it out.
 	for key, data in world.saved do
 		for _, parcel in data.parcels do
-			for _, sent in if parcel.from == "insurance" then parcel.items else {} do
+			-- Whoever isn't there reads later that somebody carried it out.
+			local waits = #(world.messages[key] or {}) > 0
+			for _, sent in if parcel.from == "insurance" and not waits then parcel.items else {} do
 				Inventory.walk(sent, function(item)
 					assert(
 						not home[item.uid],
@@ -995,6 +981,21 @@ function crowd.check(self: any)
 	end
 	self.known = now
 	rummage.check(self)
+	-- A burning light in a hand is gone with its hand.
+	local burning: { [any]: number } = {}
+	for _, light in world.tagged("Lit") do
+		local id = light:GetAttribute("Holder")
+		if id then
+			local holder = self.players[id]
+			local character = holder and holder.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid == nil or humanoid.Health <= 0 then
+				burning[light] = (self.burning or {})[light] or world.now
+				assert(world.now - burning[light] < 0.5, `a light burns in the hand of {id}, who is gone`)
+			end
+		end
+	end
+	self.burning = burning
 	-- Whatever hands do comes to an end; only a grenade can be held for ever.
 	for _, player in self.players do
 		local character = player.Character

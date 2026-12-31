@@ -66,7 +66,13 @@ local function watch(door: Instance)
 	door:GetAttributeChangedSignal("Locked"):Connect(function()
 		if not door:GetAttribute("Locked") and turned ~= door then
 			local electric = door:GetAttribute("Mains")
-			at(door, "doors/unlock", if electric then 1 else 0.6, if electric then BELL else LOCK)
+			if electric then
+				-- The bell and the bolt in one, or the bolt alone as long as that isn't uploaded.
+				local takes = Sounds.either("power/unlock", "doors/unlock")
+				Sfx.at(takes, door:GetPivot().Position, 0.8, BELL)
+			else
+				at(door, "doors/unlock", 0.6, LOCK)
+			end
 		end
 	end)
 end

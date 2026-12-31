@@ -18,6 +18,16 @@ function Mains.after(far: number, roll: number): number
 	return START + far / SPEED + UNEVEN * roll
 end
 
+-- The five small lamps on the switchboard, one for each part of the town: Area1
+-- is the square. Each comes on as the power gets to the middle of its part.
+Mains.AREAS = {
+	Vector3.new(10, 5, 70), -- square
+	Vector3.new(5, 5, -40), -- station
+	Vector3.new(105, 5, -20), -- goods yard
+	Vector3.new(15, 5, 270), -- main street
+	Vector3.new(320, 5, -30), -- miners' flats
+}
+
 Mains.FLICKER = 1.3 -- seconds until a lamp burns steadily
 local STEPS = {
 	{ 0, 0.7 },

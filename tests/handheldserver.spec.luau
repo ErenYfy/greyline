@@ -222,6 +222,16 @@ return {
 		world.ask(player, "GrenadeThrow", FORWARD, false)
 		assert(world.last(player, "GrenadeFly") == nil, "threw an empty one")
 	end,
+	["getting out with a burning flare leaves no light behind"] = function()
+		local world, player, person = start()
+		pocket(person, { "light_flare" })
+		world.ask(player, "GrenadePull")
+		world.pass(Grenades.get("light_flare").ready + 0.5)
+		assert(#world.tagged("Lit") == 1)
+		world.load("Characters").remove(player)
+		world.pass(0.2)
+		assert(#world.tagged("Lit") == 0, "it hangs in the air")
+	end,
 	["the key goes through the kinds someone carries"] = function()
 		local world, player, person = start()
 		pocket(person, { "grenade_smoke", "grenade_frag" })

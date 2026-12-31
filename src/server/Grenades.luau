@@ -295,7 +295,14 @@ function Grenades.start()
 			end
 		end
 		for player, hold in table.clone(held) do
-			if hold.lit and not Lit.carry(hold.lit, hold.character) then
+			if hold.character.Parent == nil then
+				-- They got out of the raid with it.
+				letGo(player)
+				if hold.lit then
+					Lit.out(hold.lit)
+				end
+				Hands.free(player, "grenade")
+			elseif hold.lit and not Lit.carry(hold.lit, hold.character) then
 				letGo(player) -- burnt down in the hand
 				Hands.free(player, "grenade")
 			end
