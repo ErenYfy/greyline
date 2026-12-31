@@ -32,6 +32,7 @@ local HideoutPlace = {}
 
 local ABOVE = CFrame.lookAt(Place.above.eye, Place.above.at)
 local ABOVE_FIELD, FIELD = Place.above.field, 66
+local BACK: { [string]: number } = { kitchen = 16, still = 14 } -- steps back from those with a bare wall behind
 local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
@@ -354,7 +355,7 @@ local function into(id: string): (CFrame, number)
 	-- A small one is seen from a few steps back.
 	local eye, to = -2.4, 12
 	if spot.wide then
-		eye, to = deep * 0.7 - math.max(11, wide * 1.15), deep * 0.7
+		eye, to = deep * 0.7 - (BACK[id] or math.max(11, wide * 1.15)), deep * 0.7
 	end
 	local ex, ez = Place.at(spot, wide / 4, eye)
 	local tx, tz = Place.at(spot, 0, to)

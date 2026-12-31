@@ -223,8 +223,8 @@ levels.vents = {
 -- Stove -----------------------------------------------------------------------
 
 bare.heat = function(room: Room)
-	put(room, "rubble", -1, 3, 30)
-	put(room, "junk_heap", 1, 3.4, 60, 0, 0.8)
+	put(room, "junk_heap", 1.4, 4, 60, 0, 0.7)
+	Draw.plan(room, -1, 2, 3.4, 2.6)
 end
 
 levels.heat = {
@@ -357,8 +357,8 @@ levels.still = {
 -- Bookshelf and map table ---------------------------------------------------------
 
 bare.library = function(room: Room)
-	put(room, "carton_pile", -3, 3.2, 12)
-	put(room, "carton_pile", 2.6, 3, 170, 0, 0.8)
+	put(room, "carton_pile", 4, 3, 170, 0, 0.8)
+	Draw.plan(room, -1, 2.8, 6, 2)
 	put(room, "plank_loose", 0, 1.6, 80, 0, 0.6)
 end
 
@@ -630,8 +630,8 @@ levels.wall = {
 -- Washroom ------------------------------------------------------------------------
 
 bare.washroom = function(room: Room)
-	put(room, "junk_heap", -3, 7, 30)
-	put(room, "rubble", 3, 5, 120)
+	put(room, "junk_heap", -5.4, 8.6, 30)
+	Draw.plan(room, 1, 5.4, 6, 4)
 	put(room, "toilet", 4.6, 9.2, 24)
 	stain(room, "dirt", 0, 6, 14, 10)
 	Draw.onWall(room, "leak", "hall", -2, 10.95, 6, 7, 7)
@@ -683,8 +683,8 @@ levels.washroom = {
 -- Air scrubber and hatch --------------------------------------------------------------
 
 bare.filter = function(room: Room)
-	put(room, "rubble", 0, 6, 80)
-	put(room, "junk_heap", 2.6, 7, 200)
+	put(room, "junk_heap", 4, 8, 200)
+	Draw.plan(room, -1.4, 6, 5, 4)
 	put(room, "oil_drum", -4.2, 8, 20)
 	stain(room, "dirt", 0, 5, 12, 10)
 end
@@ -727,8 +727,8 @@ levels.hatch = {
 -- In the tunnel ---------------------------------------------------------------------------
 
 bare.gym = function(room: Room)
-	put(room, "rubble", -3, 6, 10)
-	put(room, "junk_heap", 4, 8, 100, 0, 1.2)
+	put(room, "junk_heap", 5.4, 9.6, 100, 0, 1.2)
+	Draw.plan(room, -1.6, 6.4, 7, 5)
 	put(room, "pallet", -4.6, 9.6, 5)
 	stain(room, "dirt", 0, 6, 15, 11)
 end
