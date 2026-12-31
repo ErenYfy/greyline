@@ -122,6 +122,9 @@ local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): C
 end
 
 local CLOSEST = 0.3 -- studs from the eye to a sight
+-- A rear sight far down the gun (AKs, old rifles) leaves the receiver right under
+-- the eye, where it fills the view: the head goes back then, this far at most.
+local FAR_SIGHT, HEAD_BACK = 0.95, 0.22
 
 local function aimedHold(rig: Guns.Rig, hold: Holds.Hold): CFrame
 	local rear, front = rig.points.RearAperture, rig.points.FrontPost
@@ -129,6 +132,7 @@ local function aimedHold(rig: Guns.Rig, hold: Holds.Hold): CFrame
 	if hold.pull then
 		-- Never so close that the sight is in the eye.
 		eyeRelief = math.max(CLOSEST, rig.max.Z - hold.eyeRelief - rear.Z)
+		eyeRelief += math.clamp(eyeRelief - FAR_SIGHT, 0, HEAD_BACK)
 	end
 	local look = CFrame.lookAt(Vector3.zero, front - rear)
 	return CFrame.new(0, 0, -eyeRelief) * look:Inverse() * CFrame.new(-rear)
