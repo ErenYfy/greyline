@@ -33,7 +33,7 @@ local HideoutPlace = {}
 
 local ABOVE = CFrame.lookAt(View.EYE, View.AT)
 local ABOVE_FIELD, FIELD = View.FIELD, 66
-local GLOW = 9 -- how fast a lamp over a room gets brighter or darker
+local GLOW = 9 -- how fast a pane before a room gets clearer or darker
 local BACK: { [string]: number } = { kitchen = 16, still = 14 } -- steps back from those with a bare wall behind
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
@@ -54,8 +54,9 @@ local AIR: { [string]: any } = {
 	FogEnd = 4000,
 }
 local DARK = Color3.fromRGB(122, 120, 128) -- Ambient without power: gloomy, but one finds the way
--- From above the rooms have lamps of their own (Hideout/View), so the rest can be dim.
-local HIGH_UP = Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
+local SHADE_COLOUR = Color3.fromRGB(6, 8, 12)
+local HIGH_UP = -- from above (Hideout/View)
+	Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
 
 -- What makes a noise, by model: the sound system plays `Sound` for everything
 -- tagged Hum whose `On` isn't false.
@@ -105,8 +106,8 @@ local way: Way = "above"
 local target = "" -- which view the camera is at or flying to
 local from, fromField, flown = ABOVE, ABOVE_FIELD, 1
 
--- The lamps over the rooms, there only from above.
-type Over = { id: string, light: SpotLight, bright: number, now: number }
+-- The dark panes before the rooms, there only from above.
+type Over = { id: string?, part: Part, clear: number, now: number }
 local over: { Over } = {}
 local overLook = ""
 
@@ -156,28 +157,22 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 	changed = true
 end
 
--- Hangs the lamps over the rooms, when what they tell has changed.
+-- Hangs the panes before the rooms, when what they tell has changed.
 local function hang(state: Hideout.State, parent: Folder)
-	local list, look = {}, ""
+	local rooms: { [string]: View.Room }, look = {}, ""
 	for _, spot in Place.spots do
-		local lamp = View.lamp(spot.id, {
+		local room = {
 			built = levels[spot.id] or 0,
 			busy = state.work[spot.id] ~= nil,
 			known = Place.known(spot.id, levels),
-		}, state.power.on)
-		if lamp then
-			table.insert(list, lamp)
-			look ..= `{lamp.id} {lamp.bright} {lamp.colour[2]} `
-		end
+		}
+		rooms[spot.id] = room
+		look ..= `{room.built > 0} {room.busy} {room.known} `
 	end
 	if look == overLook then
 		return
 	end
 	overLook = look
-	local before: { [string]: number } = {}
-	for _, each in over do
-		before[each.id] = each.now
-	end
 	table.clear(over)
 	local old = parent:FindFirstChild("over")
 	if old then
@@ -186,27 +181,28 @@ local function hang(state: Hideout.State, parent: Folder)
 	local folder = Instance.new("Folder")
 	folder.Name = "over"
 	folder.Parent = parent
-	for _, lamp in list do
+	for _, pane in View.shade(rooms) do
 		local part = Instance.new("Part")
-		part.Name = lamp.id
+		part.Name = pane.id or "floor"
 		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 		part.CastShadow = false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = SHADE_COLOUR
 		part.Transparency = 1
-		part.Size = Vector3.one * 0.2
-		part.CFrame = CFrame.new(lamp.at[1], lamp.at[2], lamp.at[3])
-		local light = Instance.new("SpotLight")
-		light.Face = Enum.NormalId.Bottom
-		light.Angle, light.Range = lamp.cone, lamp.range
-		light.Color = Color3.fromRGB(lamp.colour[1], lamp.colour[2], lamp.colour[3])
-		light.Brightness = 0
-		light.Shadows = false
-		light.Parent = part
+		part.Size = Vector3.new(pane.size[1], 0.05, pane.size[2])
+		part.CFrame = CFrame.new(pane.at[1], pane.at[2], pane.at[3])
 		part.Parent = folder
-		table.insert(
-			over,
-			{ id = lamp.id, light = light, bright = lamp.bright, now = before[lamp.id] or lamp.bright }
-		)
+		table.insert(over, { id = pane.id, part = part, clear = pane.clear, now = pane.clear })
 	end
+	-- Nothing but black round it all, whatever the sky does.
+	local under = Instance.new("Part")
+	under.Name = "under"
+	under.Anchored, under.CanCollide, under.CanTouch, under.CanQuery = true, false, false, false
+	under.Color = Color3.new()
+	under.Material = Enum.Material.SmoothPlastic
+	under.Size = Vector3.new(2000, 1, 2000)
+	under.CFrame = CFrame.new(View.AT.X, -12, View.AT.Z)
+	under.Parent = folder
 end
 
 -- Whether this room comes as it was drawn in one piece. Nil while it isn't known
@@ -546,18 +542,27 @@ function HideoutPlace.frame(
 		pitch, yaw = camera.CFrame:ToOrientation()
 		pitch, yaw = math.deg(pitch), math.deg(yaw)
 	end
-	-- Ceiling and south wall are in the way from above, and lamps of its own are there.
+	-- Ceiling and south wall are in the way from above, and there is another light.
 	local high = camera.CFrame.Position.Y
 	local open, aloft = high > View.LOW, View.aloft(high)
 	local ambient = (if lit then AIR.Ambient else DARK):Lerp(HIGH_UP, aloft)
 	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
 	air.wants.ExposureCompensation = Ease.lerp(AIR.ExposureCompensation, View.EXPOSURE, aloft)
+	air.wants.Brightness = View.SUN * aloft
+	air.wants.ClockTime = if aloft > 0 then View.HOUR else AIR.ClockTime
 	air:put()
 	for _, each in over do
-		local bright = each.bright * (if each.id == pointed then 1.7 else 1)
-		each.now += (bright - each.now) * (1 - math.exp(-dt * GLOW))
-		each.light.Brightness = each.now * aloft
-		each.light.Enabled = open
+		local clear = if each.id and each.id == pointed then (1 + each.clear) / 2 else each.clear
+		each.now += (clear - each.now) * (1 - math.exp(-dt * GLOW))
+		each.part.Transparency = 1 - (1 - each.now) * aloft
+	end
+	local panes = root and root:FindFirstChild("over")
+	if panes then
+		for _, part in panes:GetChildren() do
+			if part.Name == "under" then
+				(part :: Part).Transparency = if open then 0 else 1
+			end
+		end
 	end
 	for _, each in built do
 		for name, folder in each.layers do

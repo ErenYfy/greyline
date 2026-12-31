@@ -116,9 +116,14 @@ return {
 		assert(top.level == Levels.MAX and top.needed == 0)
 	end,
 	["running to the nearest exit pays less than a real raid"] = function()
-		assert(Levels.out(60, 0) < Levels.out(600, 0))
-		assert(Levels.out(600, 50000) > Levels.out(600, 0))
-		assert(Levels.out(600, 1e9) == Levels.out(600, 1e8), "one rich raid gives no end of experience")
+		assert(Levels.out(true, 0) < Levels.out(false, 0))
+		assert(Levels.out(false, 50000) > Levels.out(false, 0))
+		assert(Levels.out(false, 1e9) == Levels.out(false, 1e8), "one rich raid gives no end of experience")
+		assert(Levels.out(true, 1e6) == Levels.out(true, 0), "running through teaches nothing about loot")
+		assert(Levels.through(200, {}) and Levels.through(419, { "drifter" }), "in and out")
+		assert(not Levels.through(420, {}), "long enough")
+		assert(not Levels.through(60, { "drifter", "drifter" }), "they fought")
+		assert(not Levels.through(60, { "player" }), "they fought another player")
 		assert(Levels.kill("foreman", false) > Levels.kill("player", false))
 		assert(Levels.kill("player", true) > Levels.kill("player", false))
 	end,

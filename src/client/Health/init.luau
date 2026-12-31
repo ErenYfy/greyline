@@ -7,11 +7,14 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Cause = require(ReplicatedStorage.Shared.Health.Cause)
 local GunController = require("./GunController")
 local Input = require("./Input")
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Screen = require("@self/Screen")
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
+local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Treating = require("@self/Treating")
 
 local Health = {}
@@ -29,6 +32,24 @@ end
 
 function Health.onChange(listener: (body: Body.Body) -> ())
 	table.insert(listeners, listener)
+end
+
+-- What you carry that helps most, or helps this part of the body.
+function Health.remedy(zone: Items.Zone?): Items.Item?
+	local person, now = InventoryClient.person(), body
+	if person == nil or now == nil then
+		return nil
+	end
+	local list: { Treat.Choice } = {}
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if def and def.medical then
+			table.insert(list, { medical = def.medical, item = item })
+		end
+		return false
+	end)
+	local choice = Treat.pick(now, list, zone)
+	return if choice then choice.item else nil
 end
 
 -- What is being used right now, and how much of it is done.

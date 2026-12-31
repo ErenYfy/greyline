@@ -26,6 +26,7 @@ export type Result = {
 	enemies: number,
 	kills: { Kills.Kill }?,
 	found: number,
+	through: boolean?, -- only ran through (Progress/Levels)
 	haul: { Haul.Find },
 	loss: Haul.Loss?, -- what dying cost
 	place: string?, -- where that was
@@ -249,7 +250,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		s,
 		result.exit or result.place or "",
 		if out
-			then "SURVIVED"
+			then (if result.through then "RUN THROUGH" else "SURVIVED")
 			elseif result.outcome == "missing" then "MISSING"
 			elseif tale then "KILLED"
 			else "DIED",
@@ -295,6 +296,14 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	end
 	for _, row in rows do
 		y = fact(sheet, x, y, w, s, row[1], row[2], fade)
+	end
+	if result.through then
+		y += px(20, s)
+		local early = `You left in under {Levels.THROUGH // 60} minutes with hardly a fight. You keep everything, but you `
+			.. "learn less and nothing counts as found in a raid."
+		for _, line in Look.lines(early, w, Look.body, s) do
+			y = Look.words(sheet, x, y, w, s, line, { colour = Look.dim, fade = fade }) + px(4, s)
+		end
 	end
 end
 

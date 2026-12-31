@@ -369,16 +369,25 @@ return {
 		local whole = Traders.worth(medic, kit)
 		kit.uses = 30
 		assert(Traders.worth(medic, kit) < whole * 0.5)
+		-- Without quests they pay a little more for what comes from a raid.
+		local bought = Traders.worth(medic, new("bandage"))
+		local found = new("bandage")
+		found.found = true
+		harness.near(Traders.worth(medic, found), bought + 2500 * Traders.ALONE, 1e-6)
 	end,
 	["several things sell in one go, or none do"] = function()
 		local a, b, gun = new("bandage"), new("water_bottle"), new("ar556_sentry")
+		b.found = true
 		local mine = account({ a, b, gun })
 		assert(Deals.sell(mine, "ilse", { a.uid, gun.uid }, NOW, uid) == "unwanted")
 		assert(Deals.sell(mine, "ilse", { a.uid, a.uid }, NOW, uid) == "gone")
 		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
 		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
-		assert(count(mine.stash, "marks") == (2500 + 7000) * 0.5 and count(mine.stash, "bandage") == 0)
-		harness.near(mine.traders.ilse.traded, 4750, 1e-6)
+		assert(
+			count(mine.stash, "marks") == 2500 * 0.5 + 7000 * (0.5 + Traders.ALONE)
+				and count(mine.stash, "bandage") == 0
+		)
+		harness.near(mine.traders.ilse.traded, 4750 + 7000 * Traders.ALONE, 1e-6)
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")
@@ -424,12 +433,13 @@ return {
 	end,
 	["the Broker trades in Crowns and changes money"] = function()
 		local coin = new("silver_coin")
+		coin.found = true
 		local mine = account({ coin, new("marks", 1350) })
 		assert(Deals.buy(mine, "broker", "crowns", 9, NOW, uid) == nil)
 		assert(count(mine.stash, "crowns") == 9 and count(mine.stash, "marks") < 135)
 		assert(mine.traders.broker.traded == 0, "changing money is not trading")
 		assert(Deals.sell(mine, "broker", { coin.uid }, NOW, uid) == nil)
-		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * 0.6 / 130))
+		assert(count(mine.stash, "crowns") == 9 + math.floor(18000 * (0.6 + Traders.ALONE) / 130))
 		local crowns: any = nil
 		Inventory.walk(mine.stash, function(item: any)
 			crowns = if item.id == "crowns" then item else crowns

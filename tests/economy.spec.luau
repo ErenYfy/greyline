@@ -76,7 +76,7 @@ return {
 	["no place is worth many times the others"] = function()
 		for kind in LootRoll.places do
 			local worth = yield(kind)
-			assert(worth > 1000 and worth < 40000, `{kind}: {worth}`)
+			assert(worth > 1000 and worth < 44000, `{kind}: {worth}`)
 		end
 	end,
 	["harder quests pay more, and today's tasks can't be bought"] = function()

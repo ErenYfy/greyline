@@ -6,6 +6,8 @@ local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
 local Zoom = require("../Menu/Zoom")
+local Inventory = require("../Inventory")
+local Items = require("../Items")
 local Levels = require("../Progress/Levels")
 local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
@@ -124,33 +126,63 @@ local function you(sheet: Sheet.Sheet, screen: Screen, at: Column): number
 	return y + 40 * s
 end
 
--- Somebody who has never been in a raid: the way in that costs nothing.
-local function first(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number): number
+type Card = { title: string, text: string, button: string?, action: Sheet.Action? }
+
+local function given(item: Items.Item): boolean
+	local def = Items.get(item.id)
+	return item.issued == true and def ~= nil and def.gun ~= nil
+end
+
+-- The one thing worth knowing now, for whoever wouldn't find it: what a drifter
+-- brought, why there is gear again after losing it all, or the way in that costs
+-- nothing for somebody who has never been in a raid.
+local function advice(view: View, screen: Screen): Card?
 	local ready = view.drifter ~= nil and view.drifter.readyAt <= screen.now
-	if screen.xp ~= 0 or not ready or not Going.alone(view) or view.queue then
-		return y
+	local brought = screen.brought or 0
+	if view.queue then
+		return nil
+	elseif brought > 0 then
+		return {
+			title = "Your drifter got out",
+			text = if brought == 1
+				then "One thing they carried is yours now."
+				else `{brought} things they carried are yours now.`,
+			button = "See what it is",
+			action = { name = "letter", arg = "drifter" },
+		}
+	elseif screen.fell and screen.person and Inventory.walk(screen.person, given) then
+		return {
+			title = "You have gear again",
+			text = "A rifle, a vest and medicine, free whenever you have no gun left.",
+		}
+	elseif screen.xp == 0 and ready and Going.alone(view) then
+		return {
+			title = "Your first raid",
+			text = "Go in as a drifter. The gear is theirs, so you have nothing to lose, and what you bring out is yours.",
+			button = "Try it as a drifter",
+			action = { name = "first", arg = nil },
+		}
 	end
+	return nil
+end
+
+local function card(sheet: Sheet.Sheet, it: Card, at: Column, y: number): number
 	local s = at.s
-	local h = 226 * s
-	Look.surface(sheet, at.x, y, at.w, h)
 	local x, w = at.x + 18 * s, at.w - 36 * s
-	local under = Look.words(sheet, x, y + 12 * s, w, s, "Your first raid", { size = 28, bold = true })
-		+ 4 * s
-	for _, line in
-		Look.lines(
-			"Go in as a drifter. The gear is theirs, so you have nothing to lose, and what you bring out is yours.",
-			w,
-			23,
-			s
-		)
-	do
+	local lines = Look.lines(it.text, w, 23, s)
+	local h = (66 + #lines * 30 + (if it.button then 80 else 10)) * s
+	Look.surface(sheet, at.x, y, at.w, h)
+	local under = Look.words(sheet, x, y + 12 * s, w, s, it.title, { size = 28, bold = true }) + 4 * s
+	for _, line in lines do
 		under = Look.words(sheet, x, under, w, s, line, { size = 23, colour = Look.dim })
 	end
-	Look.button(sheet, x, y + h - 68 * s, w, 54 * s, s, {
-		text = "Try it as a drifter",
-		middle = true,
-		action = { name = "first", arg = nil },
-	})
+	if it.button then
+		Look.button(sheet, x, y + h - 68 * s, w, 54 * s, s, {
+			text = it.button,
+			middle = true,
+			action = it.action,
+		})
+	end
 	return y + h + 20 * s
 end
 
@@ -180,7 +212,8 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	end
 	local y = you(sheet, screen, right)
 	if view then
-		y = first(sheet, view, screen, right, y)
+		local it = advice(view, screen)
+		y = if it then card(sheet, it, right, y) else y
 		SquadLayout.invites(sheet, view, right.x, y, right.w, right.bottom, s)
 	end
 	return sheet

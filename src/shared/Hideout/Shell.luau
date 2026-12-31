@@ -23,7 +23,7 @@ local function shape(p: Part, stage: number)
 	local s = p.main
 	local ground, raw = FLOORS[stage + 1], WALLS_RAW[stage + 1]
 	-- Ground cut open all round, as high as the walls.
-	local soil: Colour = { 92, 84, 72 }
+	local soil: Colour = { 24, 22, 20 }
 	for _, run in
 		{
 			{ -110, -100, 170, HALL.north - 1 },
@@ -35,7 +35,7 @@ local function shape(p: Part, stage: number)
 	do
 		s:box("soil", soil, { run[1], -4, run[2] }, { run[3], CUT, run[4] })
 	end
-	s:box("soil", { 30, 28, 25 }, { -110, -8, HALL.south + 1 }, { 170, -5, 110 })
+	s:box("soil", { 14, 13, 12 }, { -110, -8, HALL.south + 1 }, { 170, -5, 110 })
 	p.near:box("soil", soil, { -110, -5, HALL.south + 1 }, { 170, CUT, 100 })
 	-- Floors. The platform and the deck are solid down to the ground.
 	s:box("concrete", ground, { -48, -4, -8 }, { 48, 0, 6 })

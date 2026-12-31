@@ -172,6 +172,8 @@ local function press(action: Sheet.Action)
 		go("market", action.arg)
 	elseif action.name == "shop" then
 		go("traders", action.arg)
+	elseif action.name == "letter" then
+		go("messages", action.arg)
 	elseif action.name == "quest" then
 		go("quests", action.arg)
 	elseif page then
@@ -212,6 +214,7 @@ end
 -- What the main menu and the pages before a raid have to know.
 local function asked(width: number, height: number): Going.Screen
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
+	local last = progress and progress.record.last[1]
 	return {
 		width = width,
 		height = height,
@@ -227,6 +230,8 @@ local function asked(width: number, height: number): Going.Screen
 		step = step,
 		place = pin,
 		drifts = drifts,
+		brought = InsuranceScreen.brought(),
+		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
 	}
 end
@@ -234,6 +239,7 @@ end
 function LobbyScreen.start()
 	InventoryScreen.pages(go, notes)
 	SetsScreen.pages(go)
+	IntroScreen.start()
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
 	-- Over the soldier's place, under everything that is written, until it is lit.

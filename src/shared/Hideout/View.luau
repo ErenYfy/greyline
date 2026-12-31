@@ -1,20 +1,18 @@
 --!strict
--- The hideout seen from above: where the camera stands, what is cut away, and the
--- light that tells the rooms apart. What is built glows, what isn't lies in the
--- dark. None of this is there once you are down in it.
+-- The hideout seen from above: where the camera stands, what is cut away, and what
+-- tells the rooms apart. What is built lies in the light, what isn't in the shade.
+-- None of this is there once you are down in it.
+--
+-- The engine draws no lamp that is this far from the eye (seen in Studio, copy 26).
+-- So all light here is Ambient and the sun, which reach everywhere, and the shade
+-- comes from dark panes that hang in front of the rooms.
 local Sketch = require("../Map/Sketch")
 local Spots = require("./Spots")
 
 type Colour = Sketch.Colour
 
-export type Lamp = {
-	id: string, -- of its station
-	at: { number },
-	range: number,
-	bright: number,
-	colour: Colour,
-	cone: number, -- degrees, straight down
-}
+-- A dark pane between the eye and a piece of floor. `id` is of the station it dims.
+export type Pane = { id: string?, at: { number }, size: { number }, clear: number }
 
 -- `built`: how many levels it has. `busy`: somebody works on its next one.
 export type Room = { built: number, busy: boolean, known: boolean }
@@ -27,19 +25,22 @@ View.EYE = Vector3.new(16, 232, 172)
 View.AT = Vector3.new(16, 0, -1.5)
 View.FIELD = 20
 
--- What there is besides the lamps: just enough to see that a dark room is one.
-View.AMBIENT = { 92, 98, 110 } :: Colour
-View.EXPOSURE = 0.35
+-- In Studio Ambient 92/98/110 at 0.35 left a floor at 19 of 255: this is about five times as bright.
+View.AMBIENT = { 205, 208, 214 } :: Colour
+View.EXPOSURE = 1.8
+View.SUN = 1 -- Brightness
+View.HOUR = 10.4 -- so it comes from the side a little and walls look like walls
 
 local CUT = 17 -- where the walls end (Shell)
 local TOP: Colour = { 246, 240, 226 } -- the cut through a wall
 local LIP = 1 -- what is left of the south wall
 local HALL, RANGE, WING, PIT = Spots.HALL, Spots.RANGE, Spots.WING, Spots.PIT
 
-local POWER: Colour = { 255, 226, 184 } -- the generator runs
-local CANDLE: Colour = { 255, 178, 104 } -- it doesn't
-local BUSY: Colour = { 255, 190, 84 }
-local COLD: Colour = { 128, 156, 196 } -- nobody has touched it
+-- How clear the pane is before each: 1 is no pane at all.
+local OPEN = 0.6 -- the hall while none of its small stations is built
+local BARE = 0.36 -- nobody has touched it
+local BUSY = 0.8 -- somebody works on it
+local HANG = 40 -- how high they hang, above everything
 
 -- Above this one looks in from outside: no ceilings, no south wall. Everybody who
 -- stands anywhere in it has their eyes below.
@@ -77,30 +78,126 @@ function View.time(from: Vector3, to: Vector3): number
 	return math.clamp(0.45 + (from - to).Magnitude / 320, 0.6, 1.3)
 end
 
--- The lamp over a station.
-function View.lamp(id: string, room: Room, power: boolean): Lamp?
-	if not room.known then
-		return nil
-	end
-	local spot = Spots.spot(id)
-	local wide, deep = Spots.size(spot)
-	local x, z = Spots.at(spot, 0, deep / 2)
-	local long = math.max(wide * 2, deep)
-	local high = math.clamp(long * 0.75, 9, 17)
-	local colour, bright = COLD, 0.4
-	if room.busy then
-		colour, bright = BUSY, 1.1
-	elseif room.built > 0 then
-		colour, bright = if power then POWER else CANDLE, if power then 1.2 else 1.5
-	end
-	return {
-		id = id,
-		at = { x, spot.y + high, z },
-		range = high + 9,
-		bright = bright,
-		colour = colour,
-		cone = math.clamp(math.deg(math.atan(long * 0.62 / high)) * 2.7, 90, 140),
+-- Where a point is on the floor (y = 0) as the eye sees it.
+local function seen(x: number, y: number, z: number): (number, number)
+	local k = View.EYE.Y / (View.EYE.Y - y)
+	return View.EYE.X + (x - View.EYE.X) * k, View.EYE.Z + (z - View.EYE.Z) * k
+end
+
+type Box = { x0: number, x1: number, z0: number, z1: number }
+type Area = Box & { high: number, back: number, near: number } -- its walls, the north one, the south one
+
+-- The panes. Rooms that aren't in `rooms` are not known yet.
+function View.shade(rooms: { [string]: Room }): { Pane }
+	local wide = HALL.x
+	local low = Spots.HIGH -- of the range's walls
+	local areas: { Area } = {
+		{ x0 = -wide, x1 = wide, z0 = HALL.north, z1 = HALL.south, high = CUT, back = CUT, near = 0 },
+		{ x0 = WING.from, x1 = WING.to, z0 = WING.south, z1 = HALL.south, high = CUT, back = low, near = 0 },
+		{ x0 = RANGE.from, x1 = RANGE.to, z0 = -RANGE.z, z1 = RANGE.z, high = low, back = low, near = low },
 	}
+	if rooms.gym and rooms.gym.known then
+		local north: Area = {
+			x0 = WING.from,
+			x1 = WING.to,
+			z0 = HALL.north,
+			z1 = WING.north,
+			high = CUT,
+			back = CUT,
+			near = low,
+		}
+		table.insert(areas, north)
+	end
+	-- The hall gets lighter with every small station in it. Panes of their own would
+	-- only make it a chessboard.
+	local small, done = 0, 0
+	for _, spot in Spots.spots do
+		if spot.wide and spot.x < wide then
+			local room = rooms[spot.id]
+			small, done = small + 1, done + (if room and room.built > 0 then 1 else 0)
+		end
+	end
+	local open = OPEN + (0.92 - OPEN) * done / small
+	local list: { Pane } = {}
+	local k = (View.EYE.Y - HANG) / View.EYE.Y
+	for _, area in areas do
+		-- The walls round it count as its own, up to where they are cut.
+		local left, right = seen(area.x0, area.high, 0), seen(area.x1, area.high, 0)
+		local _, back = seen(0, area.back, area.z0)
+		local _, front = seen(0, area.near, area.z1)
+		local cuts: { [string]: { number } } = { x = { left, right }, z = { back, front } }
+		local boxes: { { id: string, clear: number, box: Box } } = {}
+		for _, spot in Spots.spots do
+			local room = rooms[spot.id]
+			local half, deep = Spots.size(spot)
+			local ax, az = Spots.at(spot, -half, 0)
+			local bx, bz = Spots.at(spot, half, deep)
+			local mx, mz = (ax + bx) / 2, (az + bz) / 2
+			-- The range is a hall of its own, seen from its door.
+			if spot.id == "range" then
+				if area.high ~= low then
+					continue
+				end
+				ax, bx, az, bz = area.x0, area.x1, area.z0, area.z1
+			elseif mx < area.x0 or mx > area.x1 or mz < area.z0 or mz > area.z1 then
+				continue
+			end
+			if room == nil or not room.known or (spot.wide and spot.x < wide and spot.id ~= "range") then
+				continue
+			end
+			local x0, z0 = seen(math.min(ax, bx), spot.y, math.min(az, bz))
+			local x1, z1 = seen(math.max(ax, bx), spot.y, math.max(az, bz))
+			local box = {
+				x0 = if math.min(ax, bx) <= area.x0 + 0.5 then left else x0,
+				x1 = if math.max(ax, bx) >= area.x1 - 0.5 then right else x1,
+				z0 = if math.min(az, bz) <= area.z0 + 0.5 then back else z0,
+				z1 = if math.max(az, bz) >= area.z1 - 0.5 then front else z1,
+			}
+			for _, x in { box.x0, box.x1 } do
+				table.insert(cuts.x, math.clamp(x, left, right))
+			end
+			for _, z in { box.z0, box.z1 } do
+				table.insert(cuts.z, math.clamp(z, back, front))
+			end
+			local clear = if room.built > 0 then 1 elseif room.busy then BUSY else BARE
+			table.insert(boxes, { id = spot.id, clear = clear, box = box })
+		end
+		table.sort(cuts.x)
+		table.sort(cuts.z)
+		-- Cell by cell, those next to each other in one. No two panes may overlap.
+		for j = 1, #cuts.z - 1 do
+			local z0, z1 = cuts.z[j], cuts.z[j + 1]
+			local from, id, clear = left, nil :: string?, 1
+			local function finish(to: number)
+				if clear < 1 and to - from > 0.01 and z1 - z0 > 0.01 then
+					local x, z = (from + to) / 2, (z0 + z1) / 2
+					table.insert(list, {
+						id = id,
+						at = { View.EYE.X + (x - View.EYE.X) * k, HANG, View.EYE.Z + (z - View.EYE.Z) * k },
+						size = { (to - from) * k, (z1 - z0) * k },
+						clear = clear,
+					})
+				end
+				from = to
+			end
+			for i = 1, #cuts.x - 1 do
+				local x, z = (cuts.x[i] + cuts.x[i + 1]) / 2, (z0 + z1) / 2
+				local now, much: any = nil, open
+				for _, each in boxes do
+					local b = each.box
+					if x > b.x0 and x < b.x1 and z > b.z0 and z < b.z1 then
+						now, much = each.id, each.clear
+					end
+				end
+				if now ~= id or much ~= clear then
+					finish(cuts.x[i])
+					id, clear = now, much
+				end
+			end
+			finish(right)
+		end
+	end
+	return list
 end
 
 -- The pale edge along everything that was cut, so one sees where a room ends, and

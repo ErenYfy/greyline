@@ -512,7 +512,7 @@ levels.range = {
 local function buried(room: Room)
 	room.part.main:box(
 		"soil",
-		{ 92, 84, 72 },
+		{ 24, 22, 20 },
 		{ WING.from, 13.1, HALL.north - 1 },
 		{ WING.to + 1, 17, WING.north },
 		{ solid = false }

@@ -290,6 +290,11 @@ export type No =
 	| "issued"
 	| "filled" -- there is something in it
 
+-- Quests paid for more than half of what a player owns. While there are none the
+-- traders give this much more of the price (tools/career), but only for what was
+-- found in a raid: else buying, swapping and crafting in circles would pay.
+Traders.ALONE = 0.08
+
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.
 function Traders.worth(trader: Trader, item: Item): (number?, No?)
@@ -297,7 +302,8 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 	if def == nil or def.id == "marks" or table.find(def.slots, "secure" :: Types.Slot) then
 		return nil, "unwanted"
 	end
-	local share = trader.buys[Traders.kind(def)] or trader.buys.any
+	local kind = Traders.kind(def)
+	local share = trader.buys[kind] or trader.buys.any
 	if share == nil then
 		return nil, "unwanted"
 	elseif item.issued then
@@ -308,6 +314,7 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 			return nil, "filled"
 		end
 	end
+	share += if item.found and kind ~= "money" and not Features.quests then Traders.ALONE else 0
 	return Traders.value(item) * share, nil
 end
 

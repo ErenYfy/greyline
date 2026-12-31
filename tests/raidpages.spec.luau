@@ -88,6 +88,25 @@ local function through(me: any, player: any): { string }
 end
 
 return {
+	["in the first raids a key shows up when it's needed, once"] = function()
+		local me, world, player, other = start()
+		assert(string.find(me.words(), "Treat your wounds") == nil, me.words())
+		shoot(world, player, other, 40, "leftArm")
+		me.pass(1)
+		assert(string.find(me.words(), "Treat your wounds"), me.words())
+		me.pass(25)
+		assert(string.find(me.words(), "Treat your wounds") == nil, "it nags")
+		assert(string.find(me.words(), "Time and ways out"), me.words())
+		me.key("O")
+		me.pass(12)
+		assert(string.find(me.words(), "Time and ways out") == nil, "they know it by now")
+		-- Who has been here often needs none of it.
+		local me2, world2, player2, other2 = start()
+		me2.load("ProgressClient").get().record.raids = 3
+		shoot(world2, player2, other2, 40, "leftArm")
+		me2.pass(1)
+		assert(string.find(me2.words(), "Treat your wounds") == nil, me2.words())
+	end,
 	["getting out: every page of it, and home"] = function()
 		local me, world, player = start()
 		stand(world, player, EXIT)
@@ -95,7 +114,7 @@ return {
 		assert(world.last(player, "RaidResult")[1].outcome == "extracted")
 		local pages = through(me, player)
 		assert(#pages >= 4, table.concat(pages, "\n"))
-		assert(string.find(pages[1], "SURVIVED") and string.find(pages[4], "brought out"))
+		assert(string.find(pages[1], "RUN THROUGH") and string.find(pages[4], "brought out"))
 	end,
 	["dying: what happened, what is lost, and home"] = function()
 		local me, world, player, other = start()

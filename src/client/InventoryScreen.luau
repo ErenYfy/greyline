@@ -50,7 +50,6 @@ local SplitLayout = require(ReplicatedStorage.Shared.Menu.SplitLayout)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 local TipLayout = require(ReplicatedStorage.Shared.Menu.TipLayout)
-local Treat = require(ReplicatedStorage.Shared.Health.Treat)
 local Tripwires = require("./Tripwires")
 local Turntable = require("./Turntable")
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
@@ -96,6 +95,8 @@ local gui: ScreenGui
 local page: Frame -- everything on the screen; on a phone it is wider than that
 local pan = 0 -- how far the page is moved to the left
 local backView: SheetView.SheetView
+local below: { ScreenGui } = {} -- under it: the ground, then the soldier, who is drawn all the time
+local layers: { Frame } = {} -- moved like the page
 local fixedView: SheetView.SheetView
 local fixed: Sheet.Sheet = {}
 local over: number? = nil -- what the mouse is on, of the fixed things
@@ -245,24 +246,6 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 		colour = if weight > Stamina.LIGHT then Look.amber else Look.weight,
 	})
 	return list
-end
-
--- What you carry that helps most, or helps this part of the body.
-local function remedy(zone: Zones.Zone?): Items.Item?
-	local person, body = InventoryClient.person(), Health.body()
-	if person == nil or body == nil then
-		return nil
-	end
-	local list: { Treat.Choice } = {}
-	Inventory.walk(person, function(item)
-		local def = Items.get(item.id)
-		if def and def.medical then
-			table.insert(list, { medical = def.medical, item = item })
-		end
-		return false
-	end)
-	local choice = Treat.pick(body, list, zone)
-	return if choice then choice.item else nil
 end
 
 -- Those that are still there.
@@ -473,6 +456,9 @@ local function draw()
 	pan = Zoom.keep(pan, wide, size.X)
 	page.Size = UDim2.fromOffset(wide, size.Y)
 	page.Position = UDim2.fromOffset(-math.floor(pan), 0)
+	for _, layer in layers do
+		layer.Position = page.Position
+	end
 	local around, cash = others(), money()
 	local chart = MapPage.chart()
 	if tab == "Map" and chart == nil then
@@ -514,7 +500,7 @@ local function draw()
 	end
 	local health: HealthSheet.Input? = nil
 	if wounds then
-		local best = if cash then nil else remedy()
+		local best = if cash then nil else Health.remedy()
 		local def = best and Items.get(best.id)
 		health = {
 			w = made.columns.worn.w,
@@ -946,7 +932,7 @@ local function press(more: boolean, how: Pointer.Press)
 		elseif action.name == "treat" then
 			Net.event("Injuries"):FireServer(action.arg)
 		elseif action.name == "treatBest" or action.name == "treatZone" then
-			local best = remedy(action.arg)
+			local best = Health.remedy(action.arg)
 			if best then
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()
@@ -1108,7 +1094,7 @@ function InventoryScreen.open(at: BasePart?, on: string?)
 	wanted = if type(uid) == "string" then uid else nil
 	open, tab = true, if on == "Health" or on == "Map" then on else "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
-	gui.Enabled = true
+	gui.Enabled, below[1].Enabled = true, true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
 	Input.setMenu(true)
 	scroll.worn, scroll.carried, scroll.other = 0, 0, 0
@@ -1127,7 +1113,7 @@ function InventoryScreen.close()
 	open = false
 	Interact.stop()
 	MenuSounds.play("loot/bag_close", 0.3)
-	gui.Enabled = false
+	gui.Enabled, below[1].Enabled = false, false
 	UserInputService.MouseIconEnabled = false
 	Input.setMenu(false)
 	stopDrag()
@@ -1144,7 +1130,15 @@ function InventoryScreen.close()
 end
 
 local function build()
-	gui = Own.screen("Inventory", 10)
+	gui = Own.screen("Inventory", 12)
+	for i, name in { "InventoryGround", "InventorySoldier" } do
+		below[i] = Own.screen(name, 9 + i)
+		local layer = box(below[i], 0, 0, 0, 0, Look.back)
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.BackgroundTransparency = 1
+		layers[i] = layer
+	end
+	below[1].Enabled = false
 	gui.Enabled = false
 	-- A first-person camera holds the mouse unless a modal button is showing.
 	local back = Instance.new("TextButton")
@@ -1160,12 +1154,8 @@ local function build()
 	page.Size = UDim2.fromScale(1, 1)
 	page.ZIndex = 2
 	page.Parent = gui
-	local behind = box(page, 0, 0, 0, 0, Look.back)
-	behind.Size = UDim2.fromScale(1, 1)
-	behind.BackgroundTransparency = 1
-	backView = SheetView.new(behind)
-	mirror = Mirror.new(page)
-	mirror.frame.ZIndex = 2
+	backView = SheetView.new(layers[1])
+	mirror = Mirror.new(layers[2])
 	for _, name in { "worn", "carried", "other" } :: { InventoryLayout.Column } do
 		local frame = box(page, 0, 0, 0, 0, Look.back)
 		frame.BackgroundTransparency = 1
@@ -1461,6 +1451,11 @@ function InventoryScreen.start()
 	end)
 	RunService.RenderStepped:Connect(function(dt)
 		if not open then
+			if InventoryClient.stash() == nil and InventoryClient.person() then
+				mirror:rest()
+			else
+				mirror.frame.Visible = false
+			end
 			return
 		end
 		notice.Visible = os.clock() < noticeUntil

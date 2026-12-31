@@ -12,12 +12,14 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rooms = require(ReplicatedStorage.Shared.Hideout.Rooms)
 local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Warm = require("./Warm")
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Fetch = {}
 
 local AT_ONCE = 12 -- pictures
 local PAUSE = 0.1 -- seconds between two lots, so that nothing else has to wait
+local OPEN = 36 -- of each trader: what stands there when their page opens stays ready
 local LEVELS = 2 -- of a trader: what is above that is far down on the shelf
 
 local started = false
@@ -69,12 +71,28 @@ function Fetch.list(): { string }
 	return list
 end
 
+-- What is to be seen first on each trader's page.
+function Fetch.open(): { string }
+	local list: { string } = {}
+	for _, trader in Traders.list do
+		local count = 0
+		for _, offer in Traders.offers(trader.id) do
+			if offer.level == 1 and count < OPEN then
+				count += 1
+				table.insert(list, offer.item)
+			end
+		end
+	end
+	return list
+end
+
 -- Once is enough, it goes on by itself.
 function Fetch.start()
 	if started then
 		return
 	end
 	started = true
+	Warm.keep(Fetch.open())
 	task.spawn(function()
 		local lot: { any } = {}
 		local function get()
