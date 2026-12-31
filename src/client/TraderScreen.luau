@@ -54,12 +54,40 @@ local function stashed(): { [string]: Items.Item }
 	return items
 end
 
+-- Lays something from the stash on the table, or takes it back.
+local function give(uid: string)
+	mode, pick, notice = "sell", nil, nil
+	local at = table.find(given, uid)
+	if at then
+		table.remove(given, at)
+		return
+	end
+	local items, who = stashed(), Traders.get(trader)
+	local item = items[uid]
+	if item == nil or who == nil or #given >= Deals.MOST_SOLD then
+		return
+	end
+	local there: { Items.Item } = {}
+	for _, other in given do
+		table.insert(there, items[other])
+	end
+	local problem = Deals.refuses(who, there, item)
+	if problem then
+		local def = Items.get(item.id)
+		notice = `{if def then def.name else item.id}: {TraderLayout.why(problem)}`
+		noticeUntil = os.clock() + NOTICE
+	else
+		table.insert(given, uid)
+	end
+end
+
 -- How well the traders know you, and their time.
 function TraderScreen.records(): ({ [string]: Deals.Record }, number)
 	return records, os.time() + clock
 end
 
--- With "trader/offer" it opens with that picked.
+-- With "trader/offer" it opens with that picked, with "sell/trader/uid" that thing
+-- of yours already lies on the table.
 function TraderScreen.open(at: string?): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"
@@ -68,6 +96,12 @@ function TraderScreen.open(at: string?): string?
 	clear()
 	mode, filter = "buy", nil
 	scroll.goods, scroll.stash = 0, 0
+	local buyer, thing = string.match(at or "", "^sell/(.-)/(.+)$")
+	if buyer and thing and Traders.get(buyer) then
+		trader = buyer
+		give(thing)
+		at = nil
+	end
 	local who, id = string.match(at or "", "^(.-)/(.*)$")
 	local offer = if who and id then Traders.offer(who, id) else nil
 	if who and Traders.get(who) then
@@ -107,31 +141,7 @@ local actions: { [string]: (arg: any) -> () } = {
 			count = math.max(1, math.min(first, Deals.left(records[trader], offer, os.time() + clock)))
 		end
 	end,
-	give = function(uid: string)
-		mode, pick, notice = "sell", nil, nil
-		local at = table.find(given, uid)
-		if at then
-			table.remove(given, at)
-			return
-		end
-		local items, who = stashed(), Traders.get(trader)
-		local item = items[uid]
-		if item == nil or who == nil or #given >= Deals.MOST_SOLD then
-			return
-		end
-		local there: { Items.Item } = {}
-		for _, other in given do
-			table.insert(there, items[other])
-		end
-		local problem = Deals.refuses(who, there, item)
-		if problem then
-			local def = Items.get(item.id)
-			notice = `{if def then def.name else item.id}: {TraderLayout.why(problem)}`
-			noticeUntil = os.clock() + NOTICE
-		else
-			table.insert(given, uid)
-		end
-	end,
+	give = give,
 	count = function(new: number)
 		count = new
 	end,

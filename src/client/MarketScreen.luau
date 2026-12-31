@@ -181,8 +181,14 @@ local actions: { [string]: (arg: any) -> () } = {
 	end,
 }
 
--- With an item's id it opens at the offers of that.
+-- With an item's id it opens at the offers of that, with "sell/uid" at a price for
+-- that thing of yours.
 function MarketScreen.open(id: string?): string?
+	local thing = string.match(id or "", "^sell/(.+)$")
+	if thing then
+		tab, sure, id = "add", nil, nil
+		actions.pick(thing)
+	end
 	local on = if id then Market.shelf(id) else nil
 	if on then
 		tab, shelf, only, kindsFrom = "browse", on, id, 0

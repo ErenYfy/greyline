@@ -6,6 +6,9 @@ local Grenades = require("../Grenades")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("./InventoryLayout")
 local Items = require("../Items")
+local Market = require("../Economy/Market")
+local Sheet = require("./Sheet")
+local Traders = require("../Traders")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -292,6 +295,18 @@ local function atHome(roots: { [string]: Item }): boolean
 	return false
 end
 
+-- The trader who gives most for it, and how much that is in Marks.
+local function dealer(item: Item): (Traders.Trader?, number)
+	local best: Traders.Trader?, most = nil, 0
+	for _, trader in Traders.list do
+		local worth = Traders.worth(trader, item)
+		if worth and worth > most then
+			best, most = trader, worth
+		end
+	end
+	return best, most
+end
+
 -- The right-click menu.
 function InventoryMoves.choices(
 	roots: { [string]: Item },
@@ -432,6 +447,22 @@ function InventoryMoves.choices(
 	end
 
 	group = 3
+	if home and string.sub(root.id, 1, 6) == "@stash" then
+		-- Only what lies in the stash itself is on their list, not in a case.
+		local lies = false
+		for _, placed in if root.grids then root.grids[1] else {} do
+			lies = lies or placed.item.uid == item.uid
+		end
+		local trader, worth = dealer(item)
+		if lies and trader then
+			local pays = Sheet.number(math.max(1, Traders.pays(trader.currency, worth)))
+			local money = if trader.currency == "crowns" then "Crowns" else "Marks"
+			add(`Sell to {trader.name} ({pays} {money})`, "go", { "traders", `sell/{trader.id}/{item.uid}` })
+		end
+		if lies and Market.refuses(item) == nil then
+			add("Sell on the market", "go", { "market", `sell/{item.uid}` })
+		end
+	end
 	if home then
 		add("Look it up", "go", { "handbook", item.id })
 		if def.gun and Gunsmith.moddable(item.id) then

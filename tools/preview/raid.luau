@@ -393,7 +393,7 @@ local Looks = harness.shared("Wear/Looks")
 save(
 	"create",
 	CreateLayout.solve({ width = width, height = height, look = Looks.DEFAULT, name = "Kessler" }),
-	"#000 url(create.png) center/100% 100%"
+	"#000"
 )
 screen.name = "ErenYfy"
 local MAIN = "#000 url(back-main.png) center/100% 100%"

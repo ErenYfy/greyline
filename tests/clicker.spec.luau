@@ -2,6 +2,7 @@
 -- The whole client on a pretend computer (tests/machine): the lobby's pages
 -- clicked through at random, and what keys and fingers do at the wrong moment.
 local clicker = require("./clicker")
+local harness = require("./harness")
 
 local function lobby(width: number, height: number): any
 	local c = clicker.new(5, width, height, "some")
@@ -362,6 +363,40 @@ return {
 			c.at == "handbook" and button(c, "want", need.action.arg),
 			"the handbook is open somewhere else"
 		)
+	end,
+
+	["what is sold from the stash lies on the right table"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(1)
+		local mine = c.m.client("InventoryClient")
+		local moves = harness.shared("Menu/InventoryMoves")
+		local function lies(id: string): any
+			for _, placed in mine.stash().grids[1] do
+				if placed.item.id == id then
+					return placed.item
+				end
+			end
+			return nil
+		end
+		local item = lies("trail_camera")
+		item.found = true -- as if it came from a raid
+		local ways: { [string]: string } = {}
+		for _, choice in moves.choices(mine.roots(), mine.person().uid, mine.stash().uid, item) do
+			if string.sub(choice.label, 1, 5) == "Sell " then
+				ways[choice.ask.args[1]] = choice.ask.args[2]
+			end
+		end
+		press(c, "go", "market")
+		c.m.client("MarketScreen").open(assert(ways.market, "not for the market"))
+		c:wait(0.2)
+		assert(button(c, "nudge"), "no price to set")
+		press(c, "go", "traders")
+		c.m.client("TraderScreen").open(assert(ways.traders, "nobody buys it"))
+		c:wait(0.2)
+		press(c, "sell")
+		c:wait(1)
+		assert(lies("trail_camera") == nil, "it is still here")
 	end,
 
 	["a trader writes, and the letter leads to the quest"] = function()
