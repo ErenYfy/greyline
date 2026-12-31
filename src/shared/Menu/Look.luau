@@ -4,6 +4,7 @@
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
+local Letters = require("./Letters")
 local LootRoll = require("../Inventory/LootRoll")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
@@ -119,6 +120,31 @@ function Look.lines(text: string, w: number, size: number, s: number): { string 
 		line = longer
 	end
 	table.insert(list, line)
+	return list
+end
+
+-- The same with the real width of the letters (`size` as it is drawn), and no
+-- more than `most` lines: the last one then ends in dots.
+function Look.wrap(text: string, w: number, size: number, most: number): { string }
+	size = math.max(size, math.floor(size + 0.5))
+	local list, line = {}, ""
+	for word in string.gmatch(text, "%S+") do
+		local longer = if line == "" then word else `{line} {word}`
+		if line ~= "" and Letters.width(longer, size) > w then
+			table.insert(list, line)
+			longer = word
+		end
+		line = longer
+	end
+	table.insert(list, line)
+	if #list > most then
+		local last = list[most]
+		while Letters.width(`{last}...`, size) > w and string.find(last, " ") do
+			last = string.gsub(last, "%s+%S+$", "")
+		end
+		list = table.move(list, 1, most, 1, {})
+		list[most] = `{last}...`
+	end
 	return list
 end
 
@@ -398,30 +424,31 @@ export type Tile = {
 	busy: number?, -- rounds go in or out: how full it is, 0 to 1
 }
 
-local WIDE = 0.43 -- of its size, how wide a letter is in a name
-
 -- A name in as many lines as it takes to be read in full, and how big: two at
--- a space in the middle, and smaller letters for one long word.
+-- a space in the middle, and smaller letters for one long word. Smaller ones are
+-- whole numbers, the game rounds the rest up and then a letter is missing.
 function Look.name(text: string, room: number, size: number): ({ string }, number)
-	local function long(part: string): number
-		return (utf8.len(part) or #part) * WIDE * size
-	end
-	if long(text) <= room then
+	size = math.max(size, math.floor(size + 0.5))
+	local whole = Letters.width(text, size)
+	if whole <= room then
 		return { text }, size
 	end
 	-- A little smaller on one line reads better than two lines over the picture.
-	if long(text) * 0.78 <= room then
-		return { text }, size * room / long(text)
+	if whole * 0.78 <= room then
+		return { text }, math.floor(size * room / whole)
 	end
-	local best, longest = { text }, long(text)
+	local best, longest = { text }, whole
 	for at in string.gmatch(text, "() ") do
 		local first, second = string.sub(text, 1, at - 1), string.sub(text, at + 1)
-		local most = math.max(long(first), long(second))
+		local most = math.max(Letters.width(first, size), Letters.width(second, size))
 		if most < longest then
 			best, longest = { first, second }, most
 		end
 	end
-	return best, math.max(size * 0.72, math.min(size, size * room / longest))
+	if longest <= room then
+		return best, size
+	end
+	return best, math.floor(math.max(size * 0.66, size * room / longest))
 end
 
 -- One item. x, y, w and h are the cells it fills.
@@ -441,13 +468,11 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.name
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
-	local top = if name
-			and name ~= ""
-			and (small or tile.apart or h < 100 * s)
-		then px(if #lines > 1 then 20 else 15, s)
-		else 0
-	if #lines > 1 and h > 70 * s then
-		top += px(15, s)
+	local top = 0
+	if name and name ~= "" and (small or tile.apart or h < 100 * s) then
+		-- With a number at the foot too, two lines stand on the picture, or none is left of it.
+		local two = if h > 70 * s then 35 elseif tile.note then 13 else 24
+		top = px(if #lines > 1 then two else 15, s)
 	end
 	add(sheet, {
 		x = x,
@@ -627,7 +652,7 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 	end
 end
 
-local DARK = 0.62
+local DARK = 0.5
 local WIDER, HIGHER = 1.5, 2.1 -- a soft spot is thin at its edge, so it is bigger than the letters
 
 -- A soft dark spot behind letters that stand on the game itself, so they can be

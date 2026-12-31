@@ -3,6 +3,7 @@
 -- the screen, turns it with the mouse and asks the server for each change.
 -- Menu/GunsmithLayout decides what it looks like.
 local Lighting = game:GetService("Lighting")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Air = require("./Air")
@@ -31,11 +32,14 @@ local TraderScreen = require("./TraderScreen")
 
 local GunsmithScreen = {}
 
-local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
+-- Under the place of the main menu (client/MenuPlace), and there before the page is
+-- opened: lamps need seconds before they shine on what is new or was far away.
+local STAGE = CFrame.new(0, -24, 10)
 local START: GunsmithLayout.Turned = { yaw = 8, pitch = -5, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
 local WAIT = 4 -- seconds until what was bought has to be here
+local CLEAR, PATIENCE = 0.97, 2 -- a gun without its pictures: how clear, and seconds at most
 local STILL = 5 -- pixels a click may move
 
 local open = false
@@ -187,10 +191,58 @@ local function build(): Folder
 	local far = Instance.new("DepthOfFieldEffect")
 	far.Name = "Workshop"
 	far.FocusDistance, far.InFocusRadius, far.NearIntensity, far.FarIntensity = 6, 6, 0, 0.6
+	far.Enabled = open
 	far.Parent = Lighting
 	blur = far
 	folder.Parent = workspace
+	stage = folder
+	furnish(folder)
 	return folder
+end
+
+-- The room without a gun, while another page is open.
+function GunsmithScreen.early()
+	if stage == nil then
+		build()
+	end
+end
+
+-- Another part of the world is shown.
+function GunsmithScreen.hide()
+	if stage then
+		stage:Destroy()
+		stage = nil
+	end
+	if blur then
+		blur:Destroy()
+		blur = nil
+	end
+end
+
+-- Its pictures only come for what is in view, and until then it is plain white. So
+-- it is nearly clear for that long.
+local function veil(root: Instance)
+	local parts: { BasePart } = {}
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = CLEAR
+			table.insert(parts, part)
+		end
+	end
+	local done = false
+	local function lift()
+		if not done then
+			done = true
+			for _, part in parts do
+				part.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	task.delay(PATIENCE, lift)
+	task.spawn(function()
+		ContentProvider:PreloadAsync(parts :: any)
+		lift()
+	end)
 end
 
 local function show(gun: Items.Item, view: CFrame, field: number)
@@ -204,10 +256,6 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	end
 	local now = table.concat(ids, " ")
 	local folder = stage or build()
-	if stage == nil then
-		stage = folder
-		furnish(folder)
-	end
 	if now ~= shown then
 		shown = now
 		if model then
@@ -227,6 +275,7 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 		model = made
 		if made then
 			made.root.Parent = folder
+			veil(made.root)
 		end
 	end
 	local made = model
@@ -250,6 +299,9 @@ function GunsmithScreen.open(uid: string?): string?
 		return "You have no gun to build on"
 	end
 	open = true
+	if blur then
+		blur.Enabled = true
+	end
 	sure, coming, sureBuild = nil, nil, nil
 	Net.event("TraderAsk"):FireServer("look")
 	place, hover, over, overGun = nil, nil, nil, nil
@@ -269,13 +321,8 @@ function GunsmithScreen.close()
 		model:destroy()
 		model = nil
 	end
-	if stage then
-		stage:Destroy()
-		stage = nil
-	end
 	if blur then
-		blur:Destroy()
-		blur = nil
+		blur.Enabled = false
 	end
 	air:away()
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom

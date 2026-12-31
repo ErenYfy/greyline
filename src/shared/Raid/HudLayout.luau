@@ -7,6 +7,7 @@ local ArriveLayout = require("./ArriveLayout")
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
@@ -207,28 +208,32 @@ local function spot(sheet: Sheet.Sheet, view: View, s: number)
 	prompt(sheet, view, y, s, text)
 end
 
--- Top right: letters on a soft dark edge, no box.
+-- Top right: letters on a soft dark edge, no box. A long quest takes two lines.
 local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	local left = (view.endsAt or view.now) - view.now
-	local row, gap = px(36, s), px(18, s)
+	local row, line, gap = px(36, s), px(27, s), px(18, s)
+	local counts = px(80, s)
 	-- No wider than what is in it.
-	local w = px(320, s)
+	local w, asked = px(320, s), false
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def and (not exit.open or HudLayout.asks(def) ~= "") then
-			w = px(420, s)
+			w, asked = px(420, s), true
 		end
 	end
+	local quests: { { lines: { string }, count: string } } = {}
+	local h = px(62, s) + (if #view.exits > 0 then gap + #view.exits * row else 0)
 	for i = 1, math.min(#view.quests, QUESTS) do
-		local long = Look.width(view.quests[i].text, Look.body, s) + px(90, s)
-		w = math.clamp(long, w, px(500, s))
+		local quest = view.quests[i]
+		w = math.clamp(math.ceil(Letters.width(quest.text, Look.body * s)) + counts, w, px(500, s))
+		quests[i] = { lines = { quest.text }, count = quest.count }
+	end
+	for i, quest in quests do
+		quest.lines = Look.wrap(quest.lines[1], w - counts, Look.body * s, 2)
+		h += (if i == 1 then gap else 0) + row + (#quest.lines - 1) * line
 	end
 	local edge = px(StatusLayout.EDGE, s)
 	local x, y = view.width - w - edge, edge - px(12, s)
-	local quests = math.min(#view.quests, QUESTS)
-	local h = px(62, s)
-		+ (if #view.exits > 0 then gap + #view.exits * row else 0)
-		+ (if quests > 0 then gap + quests * row else 0)
 	Look.shade(sheet, view.width, 0, (w + edge) * 1.45, y + h + px(50, s), "left")
 	Look.words(sheet, x, y, w, s, Sheet.clock(left), {
 		size = 50,
@@ -242,17 +247,22 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 		if def then
 			local note = if exit.open then HudLayout.asks(def) else "Closed today"
 			local colour = if exit.open then Look.text else Look.dim
-			Look.words(sheet, x, y, w, s, def.name, { colour = colour })
+			-- Names alone stand under the clock.
+			Look.words(sheet, x, y, w, s, def.name, {
+				colour = colour,
+				align = if asked or #quests > 0 then "left" else "right",
+			})
 			Look.words(sheet, x, y, w, s, note, { colour = Look.dim, align = "right" })
 		end
 		y += row
 	end
 	y += gap
-	for i = 1, quests do
-		local quest = view.quests[i]
-		Look.words(sheet, x, y, w - px(80, s), s, quest.text)
+	for _, quest in quests do
 		Look.words(sheet, x, y, w, s, quest.count, { align = "right" })
-		y += row
+		for i, text in quest.lines do
+			Look.words(sheet, x, y + (i - 1) * line, w - counts, s, text)
+		end
+		y += row + (#quest.lines - 1) * line
 	end
 end
 

@@ -387,4 +387,51 @@ return {
 			assert(not open())
 		end
 	end,
+
+	["the rooms of the menus stay where they are, so their lamps shine at once"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(12)
+		local space = c.m.workspace
+		local function rooms(): (number, Instance?)
+			local count = 0
+			for _, thing in space:GetChildren() do
+				count += if thing.Name == "MenuPlace" then 1 else 0
+			end
+			return count, space:FindFirstChild("GunBuilding")
+		end
+		local many, workshop = rooms()
+		assert(many == 5 and workshop, `{many} rooms`)
+		local before = space.CurrentCamera.CFrame.Position
+		press(c, "go", "guns")
+		c:wait(0.5)
+		assert(select(2, rooms()) == workshop, "the workshop was built anew")
+		assert((space.CurrentCamera.CFrame.Position - before).Magnitude < 60, "too far away")
+		press(c, "go", "traders")
+		c:wait(0.5)
+		assert(rooms() == 5 and select(2, rooms()) == workshop)
+		assert((space.CurrentCamera.CFrame.Position - before).Magnitude < 90, "too far away")
+		press(c, "go", "hideout")
+		c:wait(0.5)
+		many, workshop = rooms()
+		assert(many == 0 and workshop == nil, "they stand in the hideout")
+	end,
+
+	["nothing of the main menu shines through the character's pages"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c.m.workspace:SetAttribute("Chart", "station_street")
+		press(c, "go", "stash")
+		for _, tab in { "Health", "Map", "Gear" } do
+			press(c, "tab", tab)
+			c:wait(0.3)
+			for _, shown in c:front() do
+				if shown.gui ~= "Inventory" then
+					for _, e in shown.sheet do
+						assert(e.text ~= "ENTER THE RAID" and e.text ~= "GREYLINE", tab)
+					end
+				end
+			end
+		end
+	end,
 }

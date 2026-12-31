@@ -18,6 +18,7 @@ export type Now = {
 local ReturnLayout = {}
 
 local WIDE, HIGH = 620, 76
+local ROOM = 0.36 -- of the screen's width, for the words
 
 function ReturnLayout.solve(now: Now): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
@@ -45,7 +46,11 @@ function ReturnLayout.solve(now: Now): Sheet.Sheet
 			"Go back before the raid is over, or everything on them is lost.",
 		}
 	do
-		y = Look.words(sheet, x, y, w, s, line, { size = 40, colour = Look.text })
+		-- No further than to the soldier, who stands right of it.
+		for _, part in Look.wrap(line, math.min(w, now.width * ROOM), 32 * s, 3) do
+			y = Look.words(sheet, x, y, w, s, part, { size = 32, colour = Look.text })
+		end
+		y += px(8)
 	end
 	y += px(34)
 	Look.words(sheet, x, y, w, s, Sheet.clock(math.max(0, math.ceil(now.left))), { size = 62, bold = true })

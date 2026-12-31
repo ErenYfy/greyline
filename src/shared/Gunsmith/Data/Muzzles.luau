@@ -603,7 +603,7 @@ local list: { Types.Part } = {
 		kind = "muzzle",
 		brand = "Varnhold",
 		name = "Wintergreen can",
-		short = "Wintergreen",
+		short = "Winter can",
 		codes = { "vm91" },
 		place = Vector3.new(0, 0, -3.1709),
 		points = { Muzzle = Vector3.new(0, 0, -0.7097) },

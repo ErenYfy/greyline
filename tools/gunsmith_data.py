@@ -222,6 +222,24 @@ def short(name):
     return name[:12].strip()
 
 
+# Labels the rule below would cut off in the middle of a word, or that don't fit a cell.
+WHOLE = {
+    "Swing-to-sid": "Swing base",
+    "Grani skelet": "Granit frame",
+    "Palad precis": "Paladin fine",
+    "K-9R 20-roun": "K-9R 20-rd",
+    "Coloss 10-rd": "Colossus mag",
+    "Marsh bipod": "Marshal legs",
+    "Night 20-rd": "Nightjar mag",
+    "Obsid 20-rd": "Obsidian mag",
+    "Obsid light": "Obsidian LT",
+    "Talon retrac": "Talon pull",
+    "Telescoping": "Telescopic",
+    "Wintergreen": "Winter can",
+    "Sentry rd": "Sentry round",
+}
+
+
 def shorts(named):
     """A label of at most 12 letters for every part, no two the same where the words allow it."""
     taken = {}
@@ -232,7 +250,7 @@ def shorts(named):
         best = next((t for t in tries if len(t) > 3 and t.lower() not in taken), tries[0])
         best = best[0].upper() + best[1:]
         taken[best.lower()] = pid
-        named[pid] = best
+        named[pid] = WHOLE.get(best, best)
     return named
 
 
