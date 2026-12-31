@@ -101,7 +101,7 @@ What it looks like comes with the map: a model tagged `MainsBoard` with the piec
 
 In half of the raids a train rolls into the station between minute 11 and 24, waits four minutes and leaves with everyone on board. `Raid/Train` decides when, once at the start of the raid, and says where it is at any moment, so server and clients agree without messages. The list of ways out names it in every raid and never says whether it comes. The server puts the time it stops on the way out's part (`Comes`) 45 seconds before, when its horn is heard, and the time it leaves (`Leaves`) 20 seconds before, when it whistles: a cheat learns nothing that others don't hear. While it stands everyone is told, and enemies keep hearing it. Whoever is inside the part when it leaves is out (`RaidFlow`), and whoever is in its way while it moves dies.
 
-The model comes with the map, tagged `ArmyTrain`, standing where it will stop: its invisible blocks in a folder `Solid`, `wheel_*`, `lamps_front`, `lamps_back`, `lamp_inside`, and `door_*` with how far they slide shut in `Shut`. `server/Train` takes it out of the world until it is needed. Each client moves its own copy.
+The model comes with the map, tagged `ArmyTrain`, standing where it will stop: its invisible blocks in a folder `Solid`, and one model for each piece that moves (listed on top of `client/Train`). A map without the model has no such way out. `server/Train` takes it out of the world until it is needed. Each client moves its own copy.
 
 ## The supply crate
 

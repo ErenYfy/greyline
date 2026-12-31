@@ -27,6 +27,13 @@ local SEEN = 160 -- studs from which a lamp's flicker is shown
 local BESIDE = 9 -- studs from an electric door to the box that shows its state
 local FRESH = 2 -- seconds; one that got its power before that simply burns
 
+local GLOW = 8 -- studs that a small lamp on the board lights up
+local COLORS: { [string]: Color3 } =
+	{ LampRed = Color3.fromRGB(255, 58, 40), LampGreen = Color3.fromRGB(80, 255, 110) }
+local WARM = Color3.fromRGB(255, 190, 110)
+
+-- What a burning lamp looks like when it's off.
+local offs: { [BasePart]: { color: Color3, picture: string, paint: SurfaceAppearance? } } = {}
 local rests: { [PVInstance]: CFrame } = {}
 
 local function thrown(): number?
@@ -51,13 +58,47 @@ local function follow(at: number, takes: number, show: (since: number) -> ())
 	end)
 end
 
+-- A lamp that is off shows its painted glass. That would swallow the glow, so one
+-- that burns loses its picture and lights up what is right beside it.
 local function burn(lamp: Instance?, on: boolean)
-	if lamp and lamp:IsA("BasePart") then
-		lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		local light = lamp:FindFirstChildWhichIsA("Light")
-		if light then
-			light.Enabled = on
+	if not lamp or not lamp:IsA("BasePart") then
+		return
+	end
+	local old = offs[lamp]
+	if on and not old then
+		local paint = lamp:FindFirstChildWhichIsA("SurfaceAppearance")
+		offs[lamp] = {
+			color = lamp.Color,
+			picture = if lamp:IsA("MeshPart") then lamp.TextureID else "",
+			paint = paint,
+		}
+		if paint then
+			paint.Parent = nil
 		end
+		if lamp:IsA("MeshPart") then
+			lamp.TextureID = ""
+		end
+		lamp.Color = COLORS[lamp.Name] or WARM
+	elseif not on and old then
+		offs[lamp] = nil
+		lamp.Color = old.color
+		if lamp:IsA("MeshPart") then
+			lamp.TextureID = old.picture
+		end
+		if old.paint then
+			old.paint.Parent = lamp
+		end
+	end
+	lamp.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	local light = lamp:FindFirstChildWhichIsA("Light")
+	if light == nil and on and COLORS[lamp.Name] then
+		local new = Instance.new("PointLight")
+		new.Range, new.Brightness, new.Shadows, new.Color = GLOW, 1.2, false, COLORS[lamp.Name]
+		new.Parent = lamp
+		light = new
+	end
+	if light then
+		light.Enabled = on
 	end
 end
 

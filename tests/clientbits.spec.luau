@@ -186,6 +186,57 @@ return {
 		frame.fire(1 / 60)
 		assert(not at(86) and not at(90))
 	end,
+	["a burning lamp on the switch board glows instead of showing its painted glass"] = function()
+		local none = instances.signal()
+		local board, switch = instances.new("Model", "MainsBoard"), instances.new("Part", "MainsSwitch")
+		local lamps: { [string]: any } = {}
+		for _, name in { "LampRed", "LampGreen" } do
+			local lamp = instances.new("MeshPart", name, board)
+			lamp.TextureID, lamp.Color = "painted", "white"
+			instances.new("SurfaceAppearance", "Paint", lamp)
+			lamps[name] = lamp
+		end
+		local tagged: { [string]: { any } } = { MainsSwitch = { switch }, MainsBoard = { board } }
+		local Mains = load("Mains", {
+			Players = {},
+			RunService = { RenderStepped = none },
+			CollectionService = {
+				GetTagged = function(_, tag)
+					return tagged[tag] or {}
+				end,
+				GetInstanceAddedSignal = function()
+					return none
+				end,
+			},
+		}, {
+			["./FreeHand"] = {},
+			["./Interact"] = { onOffer = function() end },
+			["./Sfx"] = { ready = function() end },
+			Net = {},
+		}, {
+			Color3 = roblox.Color3,
+			Enum = roblox.Enum,
+			Instance = { new = instances.new },
+			workspace = {
+				GetServerTimeNow = function()
+					return 1000
+				end,
+			},
+		})
+		local function burns(name: string, on: boolean)
+			local lamp = lamps[name]
+			local light = lamp:FindFirstChildWhichIsA("Light")
+			assert((light ~= nil and light.Enabled) == on, name)
+			assert((lamp.TextureID == "") == on and (lamp.Color ~= "white") == on, name)
+			assert((lamp:FindFirstChildWhichIsA("SurfaceAppearance") == nil) == on, name)
+		end
+		Mains.start()
+		burns("LampRed", true)
+		burns("LampGreen", false)
+		switch:SetAttribute("On", 900)
+		burns("LampRed", false)
+		burns("LampGreen", true)
+	end,
 	["small things that lie about are drawn when they are near, big ones from far"] = function()
 		local told, frame = instances.signal(), instances.signal()
 		local drawn: { [string]: boolean? } = {}

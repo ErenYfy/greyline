@@ -183,6 +183,7 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 			{}
 		)
 	end
+	instances.new("Model", "Train", world.workspace):AddTag("ArmyTrain")
 	for id, at in EXITS do
 		field.marker(world, "Extract", at, { Id = id })
 	end

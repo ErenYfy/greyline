@@ -190,7 +190,11 @@ local function readMap()
 	zones = {}
 	for _, part in CollectionService:GetTagged("Extract") do
 		local id = part:GetAttribute("Id")
-		if part:IsA("BasePart") and type(id) == "string" and Extracts.get(id) then
+		local def = Extracts.get(id :: any)
+		if def and def.train and #CollectionService:GetTagged("ArmyTrain") == 0 then
+			continue -- a map without the train itself has no such way out
+		end
+		if part:IsA("BasePart") and type(id) == "string" and def then
 			table.insert(zones, { id = id, at = part.CFrame, size = part.Size })
 		else
 			warn(`[RaidFlow] {part.Name} is an extract without a known Id`)

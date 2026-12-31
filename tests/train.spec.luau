@@ -13,7 +13,7 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 local AT, SIZE = Vector3.new(200, 7, 0), Vector3.new(32, 16, 8.4)
 
 -- `roll` is what every dice shows: 0 and the train comes as early as it can.
-local function start(roll: number?): any
+local function start(roll: number?, bare: boolean?): any
 	local world = Server.new()
 	world.roll = roll or 0
 	local function part(tag: string, at: any, size: any): any
@@ -27,7 +27,9 @@ local function start(roll: number?): any
 	local zone = part("Extract", AT, SIZE)
 	zone:SetAttribute("Id", "army_train")
 	local model = instances.new("Model", "Wagon", world.workspace)
-	model:AddTag("ArmyTrain")
+	if not bare then
+		model:AddTag("ArmyTrain")
+	end
 	local folder = instances.new("Folder", "Solid", model)
 	local floor = instances.new("Part", "Floor", folder)
 	floor.CFrame, floor.Position, floor.Size = CFrame.new(AT), AT, Vector3.new(32, 1, 8)
@@ -169,6 +171,26 @@ return {
 		to(s, plan.leaves - Train.WHISTLE + 1)
 		assert(zone:GetAttribute("Leaves") == plan.leaves and s.heard[#s.heard] == Train.LOUD)
 		assert(#s.heard >= 6 and #s.heard <= 8, #s.heard)
+	end,
+	["a map that doesn't bring the train has no such way out"] = function()
+		local s = start(0, true)
+		assert(s.plan == nil)
+		assert(#s.world.last(s.a, "RaidState")[1].exits == 0)
+		to(s, s.world.now + 15 * 60)
+		assert(#s.heard == 0 and solid(s) == nil and s.zone:GetAttribute("Comes") == nil)
+	end,
+	["its doors are open while people can get on, and shut while it moves"] = function()
+		local plan = { stands = 100, leaves = 340 }
+		local function is(t: number, shut: number, fold: number)
+			local a, b = Train.shut(plan, t)
+			assert(math.abs(a - shut) < 1e-6 and math.abs(b - fold) < 1e-6, `{t}: {a} {b}`)
+		end
+		is(90, 1, 1)
+		is(100, 1, 1)
+		is(103, 0, 0)
+		is(337, 0, 0)
+		is(340 + Train.PULLS + 0.2, 1, 1)
+		is(400, 1, 1)
 	end,
 	["in a raid without one nobody is told, and the list doesn't say it either"] = function()
 		local s = start(0.6)
