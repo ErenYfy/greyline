@@ -42,6 +42,7 @@ local EDGE = 0.35 -- how much of that is left at the edge of view
 local WALL = 0.55 -- what one wall leaves of a sound
 local SILENT = 1.5 -- studs per second
 local SOFTER = 1.3 -- how quickly steps get quieter below the usual walk
+local GLOOM = 0.5 -- light below which it starts to be dark
 local LADEN = 0.25 -- a full load makes them this much louder
 
 -- How fast someone is noticed: 0 is not at all, 1 takes a second. The caller
@@ -53,6 +54,10 @@ function Senses.notice(eyes: Eyes, eye: Vector3, look: Vector3, seen: Seen): num
 		return QUICKEST
 	end
 	local range = math.min(eyes.range, seen.reach or math.huge) * (0.3 + 0.7 * seen.light)
+	-- In the dark one sees what moves and what stands out against the sky.
+	local dark = math.clamp(1 - seen.light / GLOOM, 0, 1)
+	local low, still = if seen.crouched then 0.25 else 0, if seen.speed < SILENT then 0.2 else 0
+	range *= 1 - dark * (0.25 + low + still)
 	if distance >= range then
 		return 0
 	end
