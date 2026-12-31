@@ -242,6 +242,9 @@ local CATCH = 5 -- studs per second the wish may be ahead of the body
 local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3, top: number, dt: number)
 	local _, yaw = camera.CFrame:ToOrientation()
 	local wanted = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(way) * top * Movement.askew(way.X, -way.Z)
+	if Input.shut() then
+		wanted = Vector3.zero
+	end
 	-- Against a wall no speed builds up.
 	local real = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	if going.Magnitude > real.Magnitude + CATCH then
