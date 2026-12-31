@@ -62,7 +62,8 @@ return {
 			},
 			{ id = "x2", seller = 2, name = "z", price = 5, till = FAR, item = gone("f") },
 		}
-		data.hideout.rooms = { guns = 1, gear = 1, trophies = 1, gone_room = 2 }
+		data.hideout.rooms = { guns = 1, gear = 1, trophies = 1, gone_room = 2, wall = 6 }
+		data.hideout.work = { wall = 1 }
 		data.hideout.guns = { gone("g") }
 		data.hideout.stands = { { head = gone("h") } }
 		data.hideout.shown = { "gone_trophy" }
@@ -82,6 +83,7 @@ return {
 			world.ask(player, ...)
 			world.pass(2)
 		end
+		assert(data.hideout.rooms.wall == 4 and data.hideout.work.wall == nil, "more levels than there are")
 		local had = count(data.stash, "tea_tin")
 		ask("InsuranceAsk", "collect", "p1")
 		ask("InsuranceAsk", "collect", "p1")

@@ -243,7 +243,7 @@ return {
 		for _, spot in Place.spots do
 			assert((world.place.spots()[spot.id] == nil) == (spot.behind ~= nil), spot.id)
 		end
-		state.rooms = { wall = 6 }
+		state.rooms = { wall = 4 }
 		for _, id in { "door", "gym", "hatch", "solar" } do -- a small one from a few steps back
 			world.place.frame(2, state, "room", id, false)
 			world.place.frame(0.02, state, "room", id, false)
@@ -291,7 +291,7 @@ return {
 	["the way down goes in from the front, and from room to room under the ceiling"] = function()
 		local world = start()
 		local state = Hideout.new()
-		state.rooms = { wall = 6 }
+		state.rooms = { wall = 4 }
 		world.place.frame(0.02, state, "above", nil, false)
 		for _, spot in Place.spots do
 			local way = {}

@@ -103,7 +103,7 @@ return {
 			end
 		end
 		assert(Hideout.words("door", 1)[1] == "Drifter runs 5% sooner")
-		assert(table.find(Hideout.words("wall", 6), "Fuel lasts 25% longer"))
+		assert(table.find(Hideout.words("wall", 4), "Fuel lasts 25% longer"))
 		-- And what it says is so.
 		local state, recipe = Hideout.new(), Hideout.recipes[1]
 		local slow = Hideout.time(state, recipe)
@@ -240,7 +240,7 @@ return {
 		assert(Hideout.build(state, stash, "vents", NOW, who) == "Needs Strength level 2")
 		who.skills.strength.points = Skills.start(2)
 		assert(Hideout.build(state, stash, "vents", NOW, who) == nil)
-		state.rooms = { wall = 6, light = 2 }
+		state.rooms = { wall = 4, light = 2 }
 		assert(Hideout.blocked(state, "gear", who) == "Needs level 2 with Quartermaster")
 		level = 2
 		assert(Hideout.blocked(state, "gear", who) == nil)
