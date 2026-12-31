@@ -17,7 +17,9 @@ function HitSounds.start()
 		Sfx.at((HandSounds :: any)[what] or {}, position, volume, reach)
 		if what == "flesh" then
 			-- Boots and kit of whoever is knocked off their balance.
-			task.delay(STAGGERS, Sfx.at, HandSounds.stagger, position, 0.6 * volume, reach)
+			task.delay(STAGGERS, function()
+				Sfx.at(HandSounds.stagger, position, 0.6 * volume, reach)
+			end)
 		end
 	end)
 end

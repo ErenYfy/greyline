@@ -62,6 +62,7 @@ export type Name =
 	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "Dog" -- server to those near: a dog barks here, because someone moved
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
@@ -137,6 +138,7 @@ local NAMES: { Name } = {
 	"Boards",
 	"Injuries",
 	"Thunder",
+	"Dog",
 	"Models",
 	"LootNear",
 	"ContainerShows",
