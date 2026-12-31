@@ -52,6 +52,7 @@ export type How = {
 	sort: Sort?, -- price
 	down: boolean?, -- the most first
 	most: number?, -- nothing dearer than this
+	people: boolean?, -- without the traders
 }
 
 -- One page of a shelf. `kinds` says how many offers there are of every kind of

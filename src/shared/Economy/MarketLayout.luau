@@ -12,6 +12,7 @@ local Money = require("./Money")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 local Shown = require("../Inventory/Shown")
+local TraderShelf = require("./TraderShelf")
 
 export type Tab = "browse" | "mine" | "add"
 
@@ -34,6 +35,7 @@ export type View = {
 	sort: Market.Sort,
 	down: boolean, -- the most first
 	afford: boolean, -- nothing dearer than what you have
+	people: boolean, -- nothing from traders
 	kindsFrom: number, -- how many kinds are scrolled away
 	sure: string?, -- the offer whose Purchase button was clicked once
 
@@ -286,23 +288,31 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 		Page.row(sheet, x, y + (i - 1) * h, w, h, i % 2 == 1)
 	end
 	-- Beside how many there are.
-	local boxW, box = px(270), px(26)
-	local tick = x + px(170)
-	table.insert(
-		sheet,
+	local box, tick = px(26), x + px(170)
+	for _, each in
 		{
-			x = tick,
-			y = foot,
-			w = boxW,
-			h = px(FOOT),
-			fill = Look.cell,
-			fade = 1,
-			over = Look.cell,
-			action = { name = "afford", arg = not view.afford },
-		} :: Sheet.Element
-	)
-	Page.tick(sheet, area, tick + px(12), foot + (px(FOOT) - box) // 2, box, view.afford)
-	Page.word(sheet, tick + px(52), foot, boxW - px(54), px(FOOT), s, "Only what I can afford")
+			{ name = "afford", on = view.afford, text = "Only what I can afford" },
+			{ name = "people", on = view.people, text = "Only from players" },
+		}
+	do
+		local wide = px(70) + math.ceil(Look.width(each.text, Look.body, s))
+		table.insert(
+			sheet,
+			{
+				x = tick,
+				y = foot,
+				w = wide,
+				h = px(FOOT),
+				fill = Look.cell,
+				fade = 1,
+				over = Look.cell,
+				action = { name = each.name, arg = not each.on },
+			} :: Sheet.Element
+		)
+		Page.tick(sheet, area, tick + px(12), foot + (px(FOOT) - box) // 2, box, each.on)
+		Page.word(sheet, tick + px(52), foot, wide - px(52), px(FOOT), s, each.text)
+		tick += wide + px(20)
+	end
 	local found = view.found
 	if found == nil or #found.rows == 0 then
 		local why = if found == nil
@@ -324,7 +334,7 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			Sheet.box(sheet, x, top, px(5), h - 1, Look.bone)
 		end
 		Page.fit(sheet, x + px(16), top, px(180), h, s, if own then "You" else each.name, {
-			colour = if own then Look.text else Look.dim,
+			colour = if own or each.seller == TraderShelf.SELLER then Look.text else Look.dim,
 			bold = own,
 		})
 		thing(sheet, area, x + from(206), top, from(676) - from(206), h, each.item)
