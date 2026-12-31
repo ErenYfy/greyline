@@ -19,7 +19,7 @@ local loaded: { [string]: boolean } = {}
 -- first two seconds. Each thing is drawn ahead, a pixel or two big, at the
 -- lower edge of the picture.
 local SPECK = 0.004 -- studs
-local WARM = 5 -- seconds
+local WARM = 12 -- seconds
 local EDGE = CFrame.new(0, -0.67, -1)
 
 local function warm(models: { Instance })
@@ -111,19 +111,16 @@ local function get()
 		return
 	end
 	Models.with(new, function()
-		local models: { Instance }, things: { Instance } = {}, {}
+		local models: { Instance } = {}
 		for _, name in new do
 			local way = string.split(name, "/")
 			local model = Models.find(way[1], way[2])
 			if model then
 				table.insert(models, model)
-				if way[1] == "Items" then
-					table.insert(things, model)
-				end
 			end
 		end
 		ContentProvider:PreloadAsync(models) -- their shapes; surfaces come when they are drawn
-		warm(things)
+		warm(models) -- guns too: they were plain grey for their first ten seconds in the hands
 	end)
 end
 
