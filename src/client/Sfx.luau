@@ -13,13 +13,15 @@ local LAST = 20 -- seconds until it is cleaned up; the longest takes 12, and may
 -- Plays one of the takes. Returns how to stop it early. `dull` ones were
 -- recorded through a floor or a wall already. Within `full` studs it is at its
 -- loudest, more for what is loud itself.
+-- `pitch` is how many times as high.
 function Sfx.at(
 	takes: { string },
 	position: Vector3,
 	volume: number,
 	range: number,
 	dull: boolean?,
-	full: number?
+	full: number?,
+	pitch: number?
 ): () -> ()
 	if #takes == 0 then
 		return function() end
@@ -34,7 +36,7 @@ function Sfx.at(
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = full or 10
 	sound.RollOffMaxDistance = range
-	sound.PlaybackSpeed = 0.97 + math.random() * 0.06
+	sound.PlaybackSpeed = (pitch or 1) * (0.97 + math.random() * 0.06)
 	sound.SoundGroup = Ears.group
 	if not dull then
 		Walls.muffle(sound, position)

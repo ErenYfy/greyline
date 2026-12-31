@@ -25,6 +25,7 @@ export type Squad = {
 	most: number, -- how many they were
 	outing: any?, -- what they are doing together in peace (Outings)
 	nextOuting: number,
+	roll: any?, -- the Foreman counts his men (Rollcall)
 }
 
 local Squad = {}
@@ -63,6 +64,7 @@ function Squad.new(radio: boolean?): Squad
 		most = 0,
 		outing = nil,
 		nextOuting = 0,
+		roll = nil,
 	}
 end
 

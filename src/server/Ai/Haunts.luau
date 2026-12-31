@@ -1,6 +1,7 @@
 --!strict
 -- The places where enemies spend their time in peace (shared/Ai/Outings): fires in
--- a drum (tag `Fire`) and the furniture that can be searched (Map/Containers).
+-- a drum (tag `Fire`), the furniture that can be searched (Map/Containers) and the
+-- rail the Foreman strikes (tag `Iron`).
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -42,6 +43,15 @@ local function furniture(model: Instance)
 	end
 end
 
+local function iron(part: Instance)
+	if part:IsA("BasePart") then
+		local high = part:GetAttribute("High")
+		local up = if type(high) == "number" then high else 0
+		local foot = part.Position - Vector3.new(0, up, 0)
+		known[part] = { kind = "iron", at = foot, way = flat(-part.CFrame.LookVector), high = up }
+	end
+end
+
 function Haunts.near(at: Vector3, reach: number): { Haunt }
 	local list = {}
 	for _, haunt in known do
@@ -53,7 +63,7 @@ function Haunts.near(at: Vector3, reach: number): { Haunt }
 end
 
 function Haunts.start()
-	for tag, add in { Fire = fire, [Layout.TAG] = furniture } do
+	for tag, add in { Fire = fire, Iron = iron, [Layout.TAG] = furniture } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(add)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(thing)
 			known[thing] = nil

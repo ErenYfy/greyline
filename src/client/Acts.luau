@@ -40,6 +40,7 @@ local FAR = 450 -- studs; beyond this a body stands the way the server put it
 local AGAIN = 0.5 -- seconds between looks for bodies that weren't complete
 local WIDER = math.rad(12) -- a body can stick into the picture from beside it
 local HEARD = 60
+local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how far
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
 local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and are gone
@@ -47,7 +48,7 @@ local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
 local SIGNALS: { [string]: "wave" | "radio" | "point" } =
-	{ charge = "wave", go = "wave", call = "radio", there = "point" }
+	{ charge = "wave", go = "wave", here = "wave", call = "radio", there = "point" }
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -532,7 +533,11 @@ local function add(character: Model): boolean
 	end)
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")
-		local said = if type(words) == "string" then SIGNALS[string.split(words, " ")[1]] else nil
+		local word = if type(words) == "string" then string.split(words, " ")[1] else ""
+		if word == "here" then
+			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, nil, nil, 1.25) -- on the gun
+		end
+		local said = SIGNALS[word]
 		if said then
 			a.signal, a.signalAt = said, os.clock()
 		end
