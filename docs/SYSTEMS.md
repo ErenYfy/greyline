@@ -218,7 +218,7 @@ Guns without a magazine (shotguns, the revolver, the coach gun, the clip-loaded 
 
 How long a reload takes is worked out, too. `Guns/Loading` makes a gun's times from its feed, where the well is (behind the grip, in it, or ahead) and whether the magazine is hooked in; `gun.reloadTime` is for a magazine of the usual weight, and the one that goes in makes it longer or shorter: `state.hefts`, one for every spare, counted by `GunLoad.heft` on the server and sent along, so both sides plan the same end. Others see a reload's real length in the attribute `ReloadTime`. A second press within `GunState.HURRY` turns "loaded" into "fast": the old magazine is handed to `GunServer.onUse` and lies on the ground. `Wear.kind` says how a gun jams (dud, case, feed, stuck) from its cause; `Wear.roll` draws when and which ahead of time, on the server only.
 
-`Items/Ammo` has every round. Its price follows from what it does. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
+`Items/Ammo` has every round. Its price follows from what it does. After a change to a gun's price, a round, armor or a helmet, look at who wins between players: `lune run tools/gear measure <folder>`, then `lune run tools/gear show <folder>`. What to keep: the best kit loses to a cheap rifle with armor-piercing rounds that shoots first about every second time nearby, and nearly never to plain rounds; hollow points are best against bare bodies, plain ones against light armor, piercing ones against plates. SUB rounds are slower than sound, which makes a silenced gun quieter still (`Ballistics.loud`).
 
 How fast a bullet slows down belongs to its caliber (`Make.rounds`, `gun.drag`): small light ones lose their force soonest, and below the speed of sound there is much less to lose. A round's damage and penetration both follow its speed.
 
@@ -392,6 +392,26 @@ Films without Studio: `python tools/preview/soldiers.py <claude-items> <out> <na
 - `tests/crowd.luau` plays whole raids at random and counts every item. New remotes go in its `REMOTES` list, new places in its map.
 - Run `lune run tests/run`, StyLua, Selene and the type check before every push.
 
+## What players and enemies hear
+
+One table says how far a noise carries: `Senses.LOUDNESS` in `shared/Ai/Senses`. An enemy with usual ears notices it up
+to that many studs; a player's sound ends at twice that (`Senses.carries`), and in wind or rain it drowns a good deal
+earlier. Something new that makes a noise gets a line there, `Ai.hear` on the server and `Sfx.at` with
+`Senses.carries(...)` on the screen, so nobody hears what the others can't.
+
+- **Ground** (`Senses.ground`): glass, iron stairs, metal and gravel carry further, carpet and grass less. Only the
+  distance changes, because the recordings are louder there already.
+- **Hands**: reloading, treating, searching, drawing a gun, lying down, goggles and a kicked bottle are heard by both.
+  All of them are quieter than walking.
+- **Walls** (`shared/Muffling`) are counted for both sides. Each takes high tones and three tenths of the distance.
+- **Where from** (`client/Walls`): left and right is Roblox's; behind is a little duller; a storey below booms; above
+  has its own recordings; in a house, heard from the street, it rings like a room.
+- **Shots**: enemies come from as far as the gun is big. Behind a silencer an enemy hears half of what a player does.
+- **Measure it**: `lune run tools/hearing` prints the numbers; hearing.py in the project folder (design/feel/hearing)
+  measures them against the recordings of wind and rain.
+
+Roblox's own acoustic simulation for `Sound` is a Studio beta (31 Dec 2026). Keep it off, or every wall counts twice.
+
 ## Two players on a slow connection
 
 Everybody sees the others late: by the way there and back, and about a tenth of a second that Roblox needs to draw them smoothly. So with every shot and blow the client says who it aimed at and where its screen drew that body (`client/Aimed`). `server/Rewind` keeps half a second of how each body stood and looks that place up in what it saw itself. The bullet then flies against the bodies as they stood in that picture. Rules, all in `shared/Guns/Rewind`:
@@ -405,3 +425,7 @@ Everybody sees the others late: by the way there and back, and about a tenth of 
 Two more rules in `GunServer`: a shot that comes at most 0.15 s after its shooter died still goes if it was on its way (`GunServer.fall`), so the faster connection doesn't win every time. And rounds that arrive in a bunch after a lost packet wait until the gun can fire again, for at most 0.6 s, instead of being thrown away.
 
 `lune run tools/versus [shots] [now|then] [clean|wall|burst|duel]` measures all of this with the real server code; `now` leaves the looking back out.
+
+How late Roblox really draws the others isn't known yet (`Rewind.DRAWN` is a guess, only used when a shot can't say it itself). With the attribute `LogRewind` on Workspace the server prints one `GLFEEL looked back` line for each player and minute, without names.
+
+How far one sees in the town depends on the weather (`far` in `shared/Sky`): 380 studs when it's clear, 280 overcast, 230 usually, 165 in rain, 115 in fog. Enemies see a bit less than half of that. The attribute `SkyFar` on Workspace sets it for a try.

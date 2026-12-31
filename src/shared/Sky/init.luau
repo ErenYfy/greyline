@@ -11,6 +11,7 @@ export type Weather = {
 	fog: number,
 	wind: number,
 	sun: number, -- how much of its light gets through
+	far: number, -- studs to the end of the mist in the town
 }
 
 export type Shade = { number } -- red, green, blue
@@ -37,11 +38,29 @@ local TURN = 6 * 60 -- of them, seconds in which it changes to the next
 local kinds: { { often: number, weather: Weather } } = {
 	{
 		often = 22,
-		weather = { kind = "clear", cover = 0.38, thick = 0.35, rain = 0, fog = 0, wind = 0.25, sun = 1.15 },
+		weather = {
+			kind = "clear",
+			cover = 0.38,
+			thick = 0.35,
+			rain = 0,
+			fog = 0,
+			wind = 0.25,
+			sun = 1.15,
+			far = 380,
+		},
 	},
 	{
 		often = 32, -- just after rain, a low sun through thin cloud
-		weather = { kind = "cloudy", cover = 0.78, thick = 0.62, rain = 0, fog = 0.1, wind = 0.35, sun = 1 },
+		weather = {
+			kind = "cloudy",
+			cover = 0.78,
+			thick = 0.62,
+			rain = 0,
+			fog = 0.1,
+			wind = 0.35,
+			sun = 1,
+			far = 230,
+		},
 	},
 	{
 		often = 20,
@@ -53,15 +72,34 @@ local kinds: { { often: number, weather: Weather } } = {
 			fog = 0.2,
 			wind = 0.6,
 			sun = 0.62,
+			far = 280, -- grey, but the air is dry
 		},
 	},
 	{
 		often = 17,
-		weather = { kind = "rain", cover = 1, thick = 0.95, rain = 1, fog = 0.35, wind = 0.8, sun = 0.45 },
+		weather = {
+			kind = "rain",
+			cover = 1,
+			thick = 0.95,
+			rain = 1,
+			fog = 0.35,
+			wind = 0.8,
+			sun = 0.45,
+			far = 165,
+		},
 	},
 	{
 		often = 9,
-		weather = { kind = "fog", cover = 0.9, thick = 0.5, rain = 0, fog = 1, wind = 0.05, sun = 0.55 },
+		weather = {
+			kind = "fog",
+			cover = 0.9,
+			thick = 0.5,
+			rain = 0,
+			fog = 1,
+			wind = 0.05,
+			sun = 0.55,
+			far = 115,
+		},
 	},
 }
 
@@ -222,6 +260,7 @@ local function between(a: Weather, b: Weather, share: number): Weather
 		cover = mix(a.cover, b.cover, share),
 		thick = mix(a.thick, b.thick, share),
 		rain = mix(a.rain, b.rain, share),
+		far = mix(a.far, b.far, share),
 		fog = mix(a.fog, b.fog, share),
 		wind = mix(a.wind, b.wind, share),
 		sun = mix(a.sun, b.sun, share),

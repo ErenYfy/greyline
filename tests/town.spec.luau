@@ -132,6 +132,9 @@ return {
 		local thick = Town.look(12, Sky.kind("fog"))
 		assert(wet.fogEnd < dry.fogEnd * 0.75 and thick.fogEnd < wet.fogEnd and thick.fogEnd > 100)
 		assert(thick.reach < thick.fogEnd / 2 and wet.sky == "wet_12")
+		-- On a clear day long sights are worth carrying.
+		local clear = Town.look(12, Sky.kind("clear"))
+		assert(clear.fogEnd > dry.fogEnd * 1.5 and clear.reach > dry.reach * 1.5)
 	end,
 	["the server lights the town, and its lamps count and break"] = function()
 		local s = start()

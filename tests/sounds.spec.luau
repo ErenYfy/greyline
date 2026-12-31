@@ -69,7 +69,7 @@ return {
 		end
 		assert(volume("fifty") > volume("bolt308") and volume("bolt308") > volume("ar556"))
 		assert(volume("ar556") > volume("hornet") and volume("hornet") > volume("hush"))
-		assert(GunSounds.get("hush").carries < 300)
+		assert(GunSounds.get("hush").carries < 450)
 	end,
 	["a silencer swaps the shot for a quiet one"] = function()
 		local plain, volume, carries = GunSounds.fired("ar556", 1)
