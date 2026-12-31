@@ -327,6 +327,7 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			parts = moving,
 			light = scene.torch
 					and who.order ~= nil
+					and not who.order.dark
 					and (who.order.lights or not Reflex.CALM[who.order.state])
 				or nil,
 			lamp = not (body.person.order and body.person.order.dark),

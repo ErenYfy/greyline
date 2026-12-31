@@ -8,7 +8,8 @@ const ask = new URLSearchParams(location.search);
 const W = Number(ask.get("w")), H = Number(ask.get("h"));
 const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) => fetch(f).then((r) => r.json())));
 const yard = data.scene === "foreman";
-const night = data.scene === "fire" || yard, indoors = data.scene === "search";
+const camp = data.scene === "night";
+const night = data.scene === "fire" || camp || yard, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
@@ -223,6 +224,31 @@ function flashLight() {
   };
 }
 
+// The light on a gun.
+function gunLamp() {
+  const beam = new THREE.SpotLight(0xf0f4ff, 900, 110, 0.4, 0.6, 1.35), glow = halo(0xe6eeff);
+  beam.castShadow = true, beam.shadow.mapSize.set(1024, 1024), beam.shadow.normalBias = 0.06;
+  scene.add(beam, beam.target);
+  return (f) => {
+    const gun = matrix(f.gun), at = new THREE.Vector3(0, 0, -2.6).applyMatrix4(gun), way = new THREE.Vector3(...f.look);
+    beam.intensity = f.light ? 900 : 0;
+    glow.visible = !!f.light;
+    beam.position.copy(at), beam.target.position.copy(at).addScaledVector(way, 20);
+    glow.position.copy(at);
+    glow.scale.setScalar(0.4 + 1.2 * Math.max(0, camera.position.clone().sub(at).normalize().dot(way)) ** 3);
+  };
+}
+// Somebody out in the dark, of whom only the gun flash shows.
+const stranger = camp && (() => {
+  const light = new THREE.PointLight(0xffb060, 0, 60, 1.4), glow = halo(0xffa850);
+  light.position.set(-20, 4.4, -58), glow.position.copy(light.position), glow.scale.setScalar(4);
+  scene.add(light);
+  return (now) => {
+    const on = data.foe.some((t) => now >= t && now < t + 0.05);
+    light.intensity = on ? 260 : 0, glow.visible = on;
+  };
+})();
+
 async function soldier(person) {
   const cloth = paint(0x4d5340, 0.95), body = {};
   for (const [name, size] of Object.entries(data.body)) {
@@ -248,13 +274,15 @@ async function soldier(person) {
   const bigger = new THREE.Matrix4().makeScale(...Array(3).fill(data.scale));
   const pivot = new THREE.Matrix4().makeTranslation(...person.pivot).invert();
   const lamp = yard && hatLamp(data.people.indexOf(person));
-  const hammer = yard && data.people.indexOf(person) === 0 && (await build(scene, models.items.hammer));
-  const fire = yard && flashLight();
+  const held = (camp || (yard && data.people.indexOf(person) === 0)) && (await build(scene, models.items.held));
+  const fire = (yard || camp) && flashLight();
+  const torch = camp && gunLamp();
   return (i) => {
     const f = person.frames[i];
     if (lamp) lamp(f);
     if (fire) fire(f);
-    for (const ob of Object.values(hammer || {})) ob.visible = !!f.item, f.item && ob.matrix.copy(matrix(f.item));
+    if (torch) torch(f);
+    for (const ob of Object.values(held || {})) ob.visible = !!f.item, f.item && ob.matrix.copy(matrix(f.item));
     const stowed = !!f.item;
     for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
     for (const w of worn) w.ob.matrix.copy(matrix(f.body[w.body])).multiply(w.own);
@@ -274,6 +302,7 @@ window.count = data.people[0].frames.length;
 window.draw = (i, small) => {
   const now = i / data.fps;
   for (const draw of people) draw(i);
+  if (stranger) stranger(now);
   for (const f of flames) {
     const t = (now / f.life + f.off) % 1;
     f.s.position.set(f.x * (1 - 0.6 * t) + (f.spark ? Math.sin(now * 3 + f.off * 9) * 0.4 * t : 0), 2.7 + t * (f.spark ? 5 : 2.1), f.z * (1 - 0.6 * t));

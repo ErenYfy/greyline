@@ -434,6 +434,14 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 end
 
 local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
+	if goal and p.order.near then
+		local offset = (goal - p.position) * Vector3.new(1, 0, 1)
+		local step = if offset.Magnitude > speed * dt then offset.Unit * (speed * dt) else offset
+		p.steps, p.goal, p.stuck = {}, nil, false
+		p.position += step
+		p.velocity = step / dt
+		return
+	end
 	if goal == nil then
 		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
 		return
@@ -686,6 +694,7 @@ function arena.step(self: any)
 				},
 				stuck = p.stuck == true,
 				armed = p.armed,
+				swung = if p.swingAt > 0 then self.now - p.swingAt + 1 else nil,
 				reach = if p.side == "enemy" then Gunner.reach(p.gun.caliber) else nil,
 			})
 			if p.plan then
