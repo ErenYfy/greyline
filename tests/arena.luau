@@ -472,9 +472,14 @@ end
 local GLOWS = 20 -- studs a burning drum lights
 
 -- `torch` is a light they only use when they want to.
+-- On whenever something is up and on their rounds, like in server/Ai/Enemy.
+local CALM = { post = true, loot = true }
 local function shines(p: any): boolean
+	local order = p.order
 	return p.lamp == true
-		or p.torch == true and p.order ~= nil and (p.order.lights == true or p.order.target ~= nil)
+		or p.torch == true
+			and order ~= nil
+			and (order.lights == true or order.target ~= nil or CALM[order.state] == nil)
 end
 
 -- With `dark` it's night: only who stands in somebody's light is seen well.
@@ -837,7 +842,8 @@ function arena.step(self: any)
 	-- Footsteps, twice a second.
 	if self.now % 0.5 < dt then
 		for _, p in self.people do
-			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched) else nil
+			local floor = if self.floor then self.floor(p.position) else nil
+			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched, nil, floor) else nil
 			if loud then
 				arena.noise(self, p, p.position, loud)
 			end

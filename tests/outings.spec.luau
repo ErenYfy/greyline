@@ -58,6 +58,27 @@ return {
 		assert(night > 8 * 25, `only {night} s of warm hands in eight nights`)
 		assert(day < night * 0.8 and day > 0, `{day} s by day, {night} s at night`)
 	end,
+	["once they know of somebody out in the dark they leave the light of the fire"] = function()
+		local tried, inside = 0, 0
+		for seed = 1, 8 do
+			local a, people = watch(seed, 3, true, { DRUM }, { fire() }, 45)
+			local outing = people[1].mind.squad.outing
+			if outing == nil or outing.since == nil then
+				continue
+			end
+			local other = a:add({ side = "a", at = Vector3.new(0, 0, 45), brain = false, lamp = true })
+			a:run(6, function()
+				other.health, other.alive = 100, true
+				return false
+			end)
+			for _, p in people do
+				tried += 1
+				inside += if p.position.Magnitude < 12 then 1 else 0
+			end
+		end
+		assert(tried >= 12, `only {tried}`)
+		assert(inside <= tried * 0.2, `{inside} of {tried} still at the fire`)
+	end,
 	["round a fire nobody stands in another or in the flames, and one watches"] = function()
 		for seed = 1, 6 do
 			local a, people = watch(seed, 4, true, { DRUM }, { fire() }, 5)

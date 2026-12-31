@@ -404,6 +404,17 @@ function fights.camp(
 ): any
 	local a = arena.new(WIDE, seed, 440)
 	a.dark = dark
+	-- Bits of rubble, boards and broken glass, as in the town.
+	a.floor = function(at: any): string
+		local cell = math.sin(math.floor(at.X / 6) * 12.9898 + math.floor(at.Z / 6) * 78.233 + seed)
+			* 43758.5453
+		cell -= math.floor(cell)
+		return if cell < 0.03
+			then "glass"
+			elseif cell < 0.15 then "rubble"
+			elseif cell < 0.3 then "wood"
+			else "concrete"
+	end
 	local fire
 	repeat
 		fire = Vector3.new(-60 + a.random() * 120, 0, -60 + a.random() * 120)
@@ -468,8 +479,11 @@ function fights.camp(
 					end
 				end
 			end
-			if seen or near < from or p.mind.hurtAt > 0 then
-				p.starts, result.seen = true, if seen then (p.position - fire).Magnitude else nil
+			-- Found out before it was ready: takes a moment to see that.
+			p.caught = p.caught or (if seen then self.now else nil)
+			local ready = near < from or p.mind.hurtAt > 0
+			if ready or p.caught and self.now - p.caught > 0.7 then
+				p.starts, result.seen = true, if p.caught then (p.position - fire).Magnitude else nil
 				result.from = (p.position - fire).Magnitude
 				for _, other in self.people do
 					result.slept += if other.order and other.order.idle == "sleep" then 1 else 0

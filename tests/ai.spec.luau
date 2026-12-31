@@ -129,6 +129,10 @@ return {
 		assert(Senses.landing(24, 1) > Senses.landing(24, 0))
 		assert(Senses.steps(18, false) > Senses.steps(11, false))
 		assert(Senses.steps(11, false) > Senses.steps(6, true))
+		-- Creeping over stone isn't heard next door, over broken glass it is.
+		local eyes = Kinds.get("drifter").eyes
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "concrete"), 15, 0) == 0)
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "glass"), 15, 0) > 0)
 		assert(Senses.doubt(0.1, 300) > Senses.doubt(0.9, 20))
 	end,
 	["a bullet is only noticed where it passes"] = function()

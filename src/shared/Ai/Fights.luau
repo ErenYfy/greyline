@@ -40,6 +40,7 @@ local REMEMBERS = 4 -- seconds since they knew where they are
 local SHIFT = 2 -- times up from one place before it thinks of another
 local HOP = 14 -- studs forward or back to the next cover
 local SHUT = 0.5 -- seconds it takes them to see that the gun points into something
+local GLOW = 15 -- studs round a fire where everybody sees them
 local LOOKS = { 0.7, 45 } -- seconds after which, and studs within which it steps back to where it saw them
 local OUT = { 2.5, 5, 9 } -- studs they go for a free way
 local BARREL = Vector3.new(0, 3.6, 0) -- from the feet to a gun at the shoulder
@@ -244,6 +245,30 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		order.crouch = true -- steadier, and smaller
 	end
 	return order
+end
+
+-- The dark next to the fire they sat at: everybody out there sees them, and they
+-- see nobody.
+local function outOfLight(m: Mind, w: World, b: Body, c: Memory.Contact): Vector3?
+	if w.dark ~= true or w.haunts == nil then
+		return nil
+	end
+	for _, haunt in w.haunts(b.position, GLOW) do
+		if haunt.kind == "fire" then
+			local way = (b.position - haunt.at) * Vector3.new(1, 0, 1)
+			way = if way.Magnitude > 0.5 then way.Unit else Vector3.xAxis
+			local from = (c.position - haunt.at) * Vector3.new(1, 0, 1)
+			from = if from.Magnitude > 0.5 then from.Unit else -way
+			-- Behind it first, seen from them, else to the side.
+			for _, to in { way - from, way:Cross(Vector3.yAxis), -way:Cross(Vector3.yAxis), way } do
+				local at = to.Magnitude > 0.1 and w.ground(haunt.at + to.Unit * (GLOW + 5)) or nil
+				if at and not leashed(m, at) then
+					return at
+				end
+			end
+		end
+	end
+	return nil
 end
 
 -- The best way back from somebody who is too close: as far away from them as the
@@ -562,7 +587,8 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 			f.nextCover = w.now -- an empty gun can't wait for the next look round
 		end
 		f.dry = dry
-		local wants = hurt or dry or (c.visible and distance > CLOSE)
+		local dark = outOfLight(m, w, b, c)
+		local wants = hurt or dry or dark ~= nil or (c.visible and distance > CLOSE)
 		if wants and w.now >= f.nextCover then
 			f.nextCover = w.now + between(w, 1.5, 3)
 			local taken = avoided(m, f)
@@ -573,6 +599,12 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 				takeCover(f, found)
 				order = fromCover(m, w, b, f, found, c)
 			end
+		end
+		if order == nil and dark and not b.stuck and distance > KEEPS then
+			local out = plain("shoot")
+			out.move, out.pace, out.look, out.target =
+				dark, "run", c.position + REACH, if c.visible then c else nil
+			order = out
 		end
 	end
 	if order == nil then
