@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
-local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -31,21 +30,18 @@ local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
 local START: GunsmithLayout.Turned = { yaw = 8, pitch = -5, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
-local SLIDE = 0.28 -- seconds the list takes to come in
 local STILL = 5 -- pixels a click may move
 
 local open = false
 local gunUid: string? = nil
 local place: GunsmithLayout.Place? = nil
-local listed: GunsmithLayout.Place? = nil -- the last one, while its list slides out
-local adding = false -- the places with nothing on them are shown
-local listing = false -- the list on the right is about those, also while it slides out
 local over: GunsmithLayout.Place? = nil -- under the mouse
-local side, sideAt = 0, 0 -- how far the list is in, and when that was
-local pressedAt: Vector2? = nil -- on nothing, to turn the gun or to close the list
-local hover: string? = nil
+local overGun: string? = nil
+local pressedAt: Vector2? = nil -- on nothing, to turn the gun or to leave the place
+local hover: GunsmithLayout.Loose? = nil
 local all = false
 local scroll, most = 0, 0
+local gunScroll, mostGuns = 0, 0
 local look = table.clone(START)
 local notice: string? = nil
 local noticeUntil = 0
@@ -59,11 +55,12 @@ local air = Air.new(Set.AIR)
 local fieldBefore = 70
 
 -- What there is to build with, worked out again when something changes.
-local guns: { Items.Item } = {}
+local guns: { { item: Items.Item, worn: boolean } } = {}
 local owned: { [string]: number } = {}
 local where: { [string]: { root: string, uid: string } } = {}
-local fits: { [string]: number } = {} -- parts for each free place
-local fitsFor = "" -- which gun and parts that was counted with
+local loose: { GunsmithLayout.Loose } = {} -- parts that fit the gun
+local fits: { [string]: number } = {} -- how many of them go on each free place
+local looseFor = "" -- which gun and parts that was worked out with
 local sheet: Sheet.Sheet = {}
 local drawn = ""
 local version = 0
@@ -94,7 +91,8 @@ local function gather()
 	version += 1
 	guns, owned, where = {}, {}, {}
 	local roots: { Items.Item } = {}
-	for _, root in { InventoryClient.person() or false, stash() or false } :: { any } do
+	local person = InventoryClient.person()
+	for _, root in { person or false, stash() or false } :: { any } do
 		if root then
 			table.insert(roots, root)
 		end
@@ -103,7 +101,7 @@ local function gather()
 		Inventory.walk(root, function(item)
 			local def = Items.get(item.id)
 			if def and def.gun and Gunsmith.moddable(item.id) then
-				table.insert(guns, item)
+				table.insert(guns, { item = item, worn = root == person })
 			end
 			for _, grid in item.grids or {} do
 				for _, placed in grid do
@@ -120,13 +118,13 @@ local function gather()
 	end
 end
 
-local function current(): (Items.Item?, number)
-	for i, gun in guns do
-		if gun.uid == gunUid then
-			return gun, i
+local function current(): Items.Item?
+	for _, gun in guns do
+		if gun.item.uid == gunUid then
+			return gun.item
 		end
 	end
-	return guns[1], 1
+	return if guns[1] then guns[1].item else nil
 end
 
 -- The bench behind the gun, as soon as its models are here.
@@ -232,8 +230,8 @@ function GunsmithScreen.open(uid: string?): string?
 		return "You have no gun to build on"
 	end
 	open = true
-	place, hover, scroll, look = nil, nil, 0, table.clone(START)
-	listed, side, adding, listing, over = nil, 0, false, false, nil
+	place, hover, over, overGun = nil, nil, nil, nil
+	scroll, gunScroll, look = 0, 0, table.clone(START)
 	fieldBefore = workspace.CurrentCamera.FieldOfView
 	return nil
 end
@@ -279,7 +277,7 @@ function GunsmithScreen.grab()
 end
 
 function GunsmithScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet?
-	local gun, index = current()
+	local gun = current()
 	if not open or gun == nil then
 		return nil
 	end
@@ -292,13 +290,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	local under = Sheet.at(sheet, mouse.X, mouse.Y)
 	hover = if under and under.name == "part" and grabbed == nil then under.arg else nil
 	over = if under and under.name == "place" and grabbed == nil then under.arg else nil
-	if place or adding then
-		listed, listing = place, adding
-	end
-	local now = os.clock()
-	local step = math.min(now - sideAt, 0.1) / SLIDE
-	side = math.clamp(side + (if place or adding then step else -step), 0, 1)
-	sideAt = now
+	overGun = if under and under.name == "gun" and grabbed == nil then under.arg else nil
 	local says = if os.clock() < noticeUntil then notice else nil
 	local orders: { GunsmithLayout.Order }, taken = {}, {}
 	local progress = ProgressClient.get()
@@ -318,12 +310,12 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			height,
 			gun.uid,
 			if place then place.holder .. place.slot else "",
-			side,
 			if over then over.holder .. over.slot else "",
-			tostring(adding),
-			hover or "",
+			overGun or "",
+			if hover then hover.part .. hover.holder .. hover.slot else "",
 			tostring(all),
 			scroll,
+			gunScroll,
 			look.yaw,
 			look.pitch,
 			look.near,
@@ -337,9 +329,9 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	)
 	if key ~= drawn then
 		drawn = key
-		if adding and fitsFor ~= `{version} {gun.uid}` then
-			fitsFor = `{version} {gun.uid}`
-			fits = GunsmithLayout.fits(gun, owned)
+		if looseFor ~= `{version} {gun.uid}` then
+			looseFor = `{version} {gun.uid}`
+			loose, fits = GunsmithLayout.loose(gun, owned)
 		end
 		local home = stash()
 		local out = GunsmithLayout.solve({
@@ -347,35 +339,38 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			height = height,
 			gun = gun,
 			owned = owned,
-			place = listed,
-			side = Ease.smooth(side),
+			guns = guns,
+			gunScroll = gunScroll,
+			overGun = overGun,
+			place = place,
+			loose = loose,
 			fits = fits,
-			adding = listing and side > 0,
 			over = over,
 			hover = hover,
 			all = all,
 			scroll = scroll,
 			look = look,
 			notice = says,
-			guns = #guns,
-			index = index,
+			keys = Pointer.kind() == "mouse",
 			money = home and Money.has(home),
 			notes = notes,
 			orders = orders,
 		})
-		sheet, most = out.sheet, out.most
+		sheet, most, mostGuns = out.sheet, out.most, out.mostGuns
 		show(gun, out.camera, out.field)
 	end
 	return sheet
 end
 
-local function change(part: string?)
-	local gun, at = current(), place
+-- Puts a part of yours on, or takes the one off that is at the chosen place.
+local function change(new: GunsmithLayout.Loose?)
+	local gun = current()
+	local at: GunsmithLayout.Place? = if new then { holder = new.holder, slot = new.slot } else place
 	local to = gun and rootOf(gun.uid)
 	if gun == nil or at == nil or to == nil then
 		return
 	end
-	if part == nil then
+	if new == nil then
 		local problem = Gunsmith.check(gun, at.holder, at.slot)
 		local home = stash() or InventoryClient.person()
 		if problem then
@@ -385,12 +380,12 @@ local function change(part: string?)
 		end
 		return
 	end
-	local mine = where[part]
+	local mine = where[new.part]
 	if mine == nil then
 		say("You don't have that part")
 		return
 	end
-	local problem = Gunsmith.check(gun, at.holder, at.slot, Inventory.new(part, mine.uid))
+	local problem = Gunsmith.check(gun, at.holder, at.slot, Inventory.new(new.part, mine.uid))
 	if problem then
 		say(InventoryScreen.why(problem))
 	else
@@ -398,14 +393,10 @@ local function change(part: string?)
 	end
 end
 
--- From a place to the free ones if it came from there, then the list goes, then the page.
+-- From a place to the whole gun, then off the page.
 function GunsmithScreen.back(): boolean
-	local was = place ~= nil or adding
-	if place and adding then
-		place = nil
-	else
-		place, adding = nil, false
-	end
+	local was = place ~= nil
+	place, scroll = nil, 0
 	return was
 end
 
@@ -417,17 +408,11 @@ function GunsmithScreen.click(action: Sheet.Action): boolean
 		local to = action.arg
 		local same = place and place.holder == to.holder and place.slot == to.slot
 		place, scroll = if same then nil else to, 0
-	elseif action.name == "add" then
-		-- From a place back to all of them, and from those out again.
-		adding = place ~= nil or not adding
-		place, scroll = nil, 0
 	elseif action.name == "all" then
 		all, scroll = action.arg, 0
-	elseif action.name == "next" then
-		local _, index = current()
-		gunUid = guns[index % #guns + 1].uid
-		place, listed, side, scroll, look = nil, nil, 0, 0, table.clone(START)
-		adding, listing = false, false
+	elseif action.name == "gun" then
+		gunUid = action.arg
+		place, scroll, look = nil, 0, table.clone(START)
 	elseif action.name == "part" then
 		change(action.arg)
 	elseif action.name == "off" then
@@ -454,15 +439,19 @@ function GunsmithScreen.start()
 		local from = pressedAt
 		grabbed, pressedAt = nil, nil
 		if open and from and (Pointer.at() - from).Magnitude < STILL then
-			place, adding = nil, false -- a click beside everything
+			place, scroll = nil, 0 -- a click beside everything
 		end
 	end)
 	Pointer.onScrolled(function(pixels)
 		if not open then
 			return false
 		end
-		if place and GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, Pointer.at()) then
+		local column = GunsmithLayout.column(workspace.CurrentCamera.ViewportSize, Pointer.at().X)
+		if column == "parts" then
 			scroll = math.clamp(scroll + pixels, 0, most)
+			return true
+		elseif column == "guns" then
+			gunScroll = math.clamp(gunScroll + pixels, 0, mostGuns)
 			return true
 		elseif Pointer.kind() == "mouse" then
 			look.near = math.clamp(look.near * 1.12 ^ (-pixels / 90), 0.7, 4)

@@ -30,7 +30,7 @@ Uniforms.list = {
 	{ id = "uniform_miner_br", group = "Street", name = "Brown Miner" },
 	{ id = "uniform_miner_or", group = "Street", name = "Orange Miner" },
 	{ id = "uniform_nightshift", group = "Street", name = "Night Shift" },
-	{ id = "uniform_foreman", group = "Street", name = "Foreman's Coat" },
+	{ id = "uniform_foreman", group = "Street", name = "Foreman's Coat", enemy = true },
 	{ id = "uniform_cordon_coat", group = "Street", name = "Cordon Coat", enemy = true },
 	{ id = "uniform_cordon_coat_gy", group = "Street", name = "Grey Cordon Coat", enemy = true },
 } :: { Uniform }

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local MapPage = require("./MapPage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
@@ -46,6 +47,7 @@ function QuestScreen.solve(width: number, height: number, notes: { [string]: str
 		gun = gun,
 		sure = sure,
 		notes = notes,
+		chart = MapPage.chart(),
 		news = ProgressClient.news(),
 	})
 	return sheet

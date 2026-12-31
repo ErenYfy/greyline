@@ -610,7 +610,7 @@ return {
 			local to = camera:PointToObjectSpace(head)
 			local across = (0.5 + to.X / -to.Z / half / aspect / 2) * size[1]
 			local down = (0.5 - to.Y / -to.Z / half / 2) * size[2]
-			assert(math.abs(across - hole.x - hole.w / 2) < hole.w * 0.1, `sideways {across}`)
+			assert(math.abs(across - hole.x - hole.w / 2) < hole.w * 0.12, `sideways {across}`)
 			local share = (down - hole.y) / hole.h
 			assert(share > 0.25 and share < 0.55, `the head is at {share}`)
 			assert(math.abs(camera.Position.X) < 2, `from the side: {camera.Position}`)

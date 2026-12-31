@@ -811,7 +811,7 @@ return {
 				local at = eye:PointToObjectSpace(Vector3.new(0, y, 0))
 				return (1 + at.X / -at.Z / (half * w / h)) / 2 * w, (1 - at.Y / -at.Z / half) / 2 * h
 			end
-			local left = (w - 1920 * s) / 2 + 1144 * s
+			local left = w - (36 + 740) * s
 			for _, y in { 3.2, 5.4 } do
 				local px, py = seen(y)
 				assert(px > left + 60 * s and px < left + 140 * s, `{px} at {w}`)

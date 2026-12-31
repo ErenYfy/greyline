@@ -1,13 +1,13 @@
 --!strict
--- The settings page: three lists behind tabs, as rows with the name on the left
--- and what it is set to on the right.
+-- The settings page: everything one drags or switches on one page, and the keys
+-- on a second one. In rows, the name on the left and what it is set to on the right.
 local Keys = require("../Keys")
 local Look = require("./Look")
 local Page = require("./Page")
 local Settings = require("../Settings")
 local Sheet = require("./Sheet")
 
-export type Tab = "game" | "sound" | "keys"
+export type Tab = "game" | "keys"
 
 export type View = {
 	width: number,
@@ -24,23 +24,25 @@ export type View = {
 local SettingsLayout = {}
 
 SettingsLayout.TABS = {
-	{ id = "game", name = "Game" },
-	{ id = "sound", name = "Sound" },
+	{ id = "game", name = "Game and sound" },
 	{ id = "keys", name = "Controls" },
 } :: { { id: Tab, name: string } }
 
-local WIDE, BAR, NUMBER = 1340, 600, 96 -- a row, what is at its right end, and the number there
-local ROW, TABS = 96, 660
-local GAP = 44 -- between the lists of keys
+local BAR, NUMBER = 440, 96 -- what is at a row's right end, and the number there
+local ROW = 98
+local GAP, UNDER = 44, 34 -- between lists side by side, and one over the other
 
-local function rowOf(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, name: string, hint: string?)
+-- Where a list goes.
+type Column = { x: number, w: number }
+
+local function rowOf(sheet: Sheet.Sheet, area: Page.Area, at: Column, y: number, name: string, hint: string?)
 	local s, px = area.s, area.px
 	local h = px(ROW)
-	Look.surface(sheet, x, y, px(WIDE), h - px(6))
-	local left, w = x + px(22), px(WIDE - BAR - 60)
+	Look.surface(sheet, at.x, y, at.w, h - px(6))
+	local left, w = at.x + px(22), at.w - px(BAR + 60)
 	if hint then
-		Look.words(sheet, left, y + px(14), w, s, name, { size = 27, bold = true })
-		Look.words(sheet, left, y + px(49), w, s, hint, { size = 21, colour = Look.dim })
+		Look.words(sheet, left, y + px(15), w, s, name, { size = 27, bold = true })
+		Look.words(sheet, left, y + px(51), w, s, hint, { size = 21, colour = Look.dim })
 	else
 		Page.word(sheet, left, y, w, h - px(6), s, name, { size = 27, bold = true })
 	end
@@ -98,43 +100,58 @@ local function bars(
 	sheet: Sheet.Sheet,
 	view: View,
 	area: Page.Area,
-	x: number,
+	at: Column,
 	y: number,
+	title: string,
 	list: { Settings.Range }
 ): number
 	local px = area.px
+	y = Look.heading(sheet, at.x, y, at.w, area.s, title) + px(6)
 	for _, range in list do
-		rowOf(sheet, area, x, y, range.name, range.hint)
-		bar(sheet, view, area, x + px(WIDE - BAR - 22), y, range, px(BAR))
+		rowOf(sheet, area, at, y, range.name, range.hint)
+		bar(sheet, view, area, at.x + at.w - px(BAR + 22), y, range, px(BAR))
 		y += px(ROW)
 	end
-	return y
+	return y + px(UNDER - 6)
 end
 
 -- One of two, side by side.
-local function switch(
-	sheet: Sheet.Sheet,
-	view: View,
-	area: Page.Area,
-	x: number,
-	y: number,
-	each: Settings.Switch
-)
+local function switches(sheet: Sheet.Sheet, view: View, area: Page.Area, at: Column, y: number, title: string)
 	local s, px = area.s, area.px
-	rowOf(sheet, area, x, y, each.name, each.hint)
-	local on = (view.settings :: any)[each.id] == true
-	local w = px(BAR) // 2
-	local from = x + px(WIDE - BAR - 22)
-	for i, text in { each.off, each.on } do
-		local mine = on == (i == 2)
-		Look.button(sheet, from + (i - 1) * w, y + px(14), w - px(4), px(ROW - 34), s, {
-			text = text,
-			middle = true,
-			main = mine,
-			quiet = not mine,
-			action = { name = "set", arg = { id = each.id, value = i == 2 } },
-		})
+	y = Look.heading(sheet, at.x, y, at.w, s, title) + px(6)
+	for _, each in Settings.SWITCHES do
+		rowOf(sheet, area, at, y, each.name, each.hint)
+		local on = (view.settings :: any)[each.id] == true
+		local w = px(BAR) // 2
+		local from = at.x + at.w - px(BAR + 22)
+		for i, text in { each.off, each.on } do
+			local mine = on == (i == 2)
+			Look.button(sheet, from + (i - 1) * w, y + px(18), w - px(4), px(ROW - 42), s, {
+				text = text,
+				middle = true,
+				main = mine,
+				quiet = not mine,
+				action = { name = "set", arg = { id = each.id, value = i == 2 } },
+			})
+		end
+		y += px(ROW)
 	end
+end
+
+-- What a bar is dragged to: the value of the place next to `x` in the page as it
+-- is drawn.
+function SettingsLayout.slide(sheet: Sheet.Sheet, id: string, x: number): number?
+	local nearest, value = math.huge, nil
+	for _, e in sheet do
+		local action = e.action
+		if action and action.name == "set" and action.arg.id == id then
+			local off = math.abs(e.x + e.w / 2 - x)
+			if off < nearest then
+				nearest, value = off, action.arg.value
+			end
+		end
+	end
+	return value
 end
 
 local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, y: number, w: number)
@@ -153,7 +170,7 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 	local gap, button = px(GAP), px(170)
 	local columnW = (w - gap * (#Keys.GROUPS - 1)) // #Keys.GROUPS
 	local top = y + px(48)
-	local step = math.min((area.bottom - px(84) - top) // most, px(54))
+	local step = math.min((area.bottom - px(76) - top) // most, px(58))
 	for g, group in Keys.GROUPS do
 		local left, at = x + (g - 1) * (columnW + gap), top
 		Look.heading(sheet, left, y, columnW, s, group.name)
@@ -195,52 +212,33 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 	local sheet, area = Page.start(view.width, view.height, nil, if view.raid then nil else Page.VEIL)
 	local s, px = area.s, area.px
 	local tab: Tab = view.tab or "game"
-	local tabs, active = {}, 1
-	for i, each in SettingsLayout.TABS do
-		table.insert(tabs, { text = each.name, action = { name = "tab", arg = each.id } })
-		active = if each.id == tab then i else active
-	end
-	local middle = area.x + area.w // 2
-	local y = Page.tabs(sheet, middle - px(TABS) // 2, area.y, px(TABS), s, tabs, active) + px(28)
-	local x = middle - px(WIDE) // 2
-	if tab == "sound" then
-		bars(sheet, view, area, x, y, Settings.VOLUME)
-	elseif tab == "game" then
-		y = bars(sheet, view, area, x, y, Settings.VIEW)
-		y = bars(sheet, view, area, x, y, Settings.MOUSE)
-		for _, each in Settings.SWITCHES do
-			switch(sheet, view, area, x, y, each)
-			y += px(ROW)
-		end
+	local x, w = area.x, area.w
+	if tab == "game" then
+		local half = (w - px(GAP)) // 2
+		local left: Column, right: Column = { x = x, w = half }, { x = x + w - half, w = half }
+		local y = bars(sheet, view, area, left, area.y, "What you see", Settings.VIEW)
+		bars(sheet, view, area, left, y, "Mouse", Settings.MOUSE)
+		y = bars(sheet, view, area, right, area.y, "Sound", Settings.VOLUME)
+		switches(sheet, view, area, right, y, "Hold or press")
 	else
-		keys(sheet, view, area, area.x, y - px(6), area.w)
+		keys(sheet, view, area, x, area.y, w)
 	end
 	-- At the bottom, away from everything one drags at.
-	local h, w = px(56), px(300)
+	local h, wide = px(56), px(300)
 	local foot = area.bottom - h
-	Look.button(sheet, area.x, foot, w, h, s, {
+	Look.button(sheet, x, foot, wide, h, s, {
 		text = "Reset everything",
 		middle = true,
 		quiet = true,
 		action = { name = "reset", arg = nil },
 	})
 	if tab == "keys" then
-		local from = area.x + w + px(24)
-		Page.word(
-			sheet,
-			from,
-			foot,
-			area.w - 2 * (from - area.x),
-			h,
-			s,
-			"Click a key, then press the new one",
-			{
-				colour = Look.dim,
-				align = "middle",
-			}
-		)
+		Page.word(sheet, x + wide, foot, w - 2 * wide, h, s, "Click a key, then press the new one", {
+			colour = Look.dim,
+			align = "middle",
+		})
 	end
-	Look.button(sheet, area.x + area.w - w, foot, w, h, s, {
+	Look.button(sheet, x + w - wide, foot, wide, h, s, {
 		text = if view.raid then "Back to the raid" else "How it works",
 		main = view.raid,
 		middle = true,
@@ -253,6 +251,12 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 		notes = view.notes,
 		news = { view.notice } :: { string },
 	})
+	local tabs, active = {}, 1
+	for i, each in SettingsLayout.TABS do
+		table.insert(tabs, { text = each.name, action = { name = "tab", arg = each.id } })
+		active = if each.id == tab then i else active
+	end
+	Page.chips(sheet, x, s, "Settings", tabs, active)
 	return sheet
 end
 

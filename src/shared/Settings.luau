@@ -31,12 +31,37 @@ export type Switch = { id: string, name: string, hint: string?, off: string, on:
 local Settings = {}
 
 Settings.MOUSE = {
-	{ id = "mouse", name = "Mouse speed", from = 0.1, to = 3, step = 0.1, usual = 1 },
-	{ id = "aim", name = "Mouse speed while aiming", from = 0.1, to = 2, step = 0.1, usual = 1 },
+	{
+		id = "mouse",
+		name = "Mouse speed",
+		hint = "How fast you turn",
+		from = 0.1,
+		to = 3,
+		step = 0.1,
+		usual = 1,
+	},
+	{
+		id = "aim",
+		name = "While aiming",
+		hint = "On top of that, with the gun up",
+		from = 0.1,
+		to = 2,
+		step = 0.1,
+		usual = 1,
+	},
 } :: { Range }
 
 Settings.VOLUME = {
-	{ id = "all", name = "Everything", from = 0, to = 1, step = 0.05, usual = 1, unit = "%" },
+	{
+		id = "all",
+		name = "Everything",
+		hint = "All sounds together",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
 	{
 		id = "world",
 		name = "The world",
@@ -83,8 +108,20 @@ Settings.VIEW = {
 } :: { Range }
 
 Settings.SWITCHES = {
-	{ id = "aimPress", name = "Aim", off = "Hold", on = "Press once" },
-	{ id = "leanPress", name = "Lean", off = "Hold", on = "Press once" },
+	{
+		id = "aimPress",
+		name = "Aim",
+		hint = "Press once: until you press it again",
+		off = "Hold",
+		on = "Press once",
+	},
+	{
+		id = "leanPress",
+		name = "Lean",
+		hint = "Press once: until you press it again",
+		off = "Hold",
+		on = "Press once",
+	},
 } :: { Switch }
 
 local function fit(range: Range, value: unknown): number

@@ -9,9 +9,11 @@ local Uniforms = require("./Uniforms")
 
 local UniformLayout = {}
 
-local LEFT = 1190 -- how wide the tiles are together
-local GAP, BETWEEN = 8, 16 -- between tiles, and between groups
+local LEFT = 1190 -- how wide the tiles are together, and more on a wide screen
+local GAP, BETWEEN = 8, 22 -- between tiles, and between groups
 local HEADING = 40
+local TALL = 1.34 -- a tile, against how wide it is
+local MOST = 190 -- how wide one gets
 
 function UniformLayout.solve(
 	picked: string,
@@ -20,10 +22,7 @@ function UniformLayout.solve(
 	money: number?,
 	notes: { [string]: string }?
 ): Sheet.Sheet
-	local sheet, area = Page.start(width, height, { 1230, 1920 + 4000 })
-	local s, px = area.s, area.px
 	local groups: { { name: string, list: { Uniforms.Uniform } } } = {}
-	local most = 0
 	for _, uniform in Uniforms.list do
 		if uniform.enemy then
 			continue
@@ -34,20 +33,32 @@ function UniformLayout.solve(
 			table.insert(groups, last)
 		end
 		table.insert(last.list, uniform)
-		most = math.max(most, #last.list)
 	end
-	-- As big as fits, and never wider than a person is.
-	local gap = px(GAP)
-	local w = (px(LEFT) - gap * (most - 1)) // most
-	local h = math.floor(math.min((area.bottom - area.y) / #groups - px(HEADING + BETWEEN), w * 1.6))
-	local nameH = px(54)
+	local wide = LEFT + Page.wider(width, height) * 0.6
+	local sheet, area = Page.start(width, height, { wide + 40, 1920 + 4000 })
+	local s, px = area.s, area.px
+	-- As big as they fit all together, in as many lines as that takes.
+	local gap, nameH, all = px(GAP), px(54), px(wide)
+	local columns, w, h = 0, 0, 0
+	repeat
+		columns += 1
+		w = (all - gap * (columns - 1)) // columns
+		h = math.floor(w * TALL)
+		local tall = -px(BETWEEN)
+		for _, group in groups do
+			tall += px(HEADING + BETWEEN) + math.ceil(#group.list / columns) * (h + gap) - gap
+		end
+	until w <= px(MOST) and tall <= area.bottom - area.y or w < px(60)
 	local y = area.y
 	for _, group in groups do
-		Look.heading(sheet, area.x, y, px(LEFT), s, group.name)
+		Look.heading(sheet, area.x, y, all, s, group.name)
 		y += px(HEADING)
 		for i, uniform in group.list do
 			local mine = uniform.id == picked
-			local x = area.x + (i - 1) * (w + gap)
+			local x = area.x + (i - 1) % columns * (w + gap)
+			if i > 1 and (i - 1) % columns == 0 then
+				y += h + gap
+			end
 			table.insert(
 				sheet,
 				{

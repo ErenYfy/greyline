@@ -20,14 +20,20 @@ export type Area = {
 local Page = {}
 
 Page.WIDTH = 1920 - 2 * Look.EDGE -- of the area, at 1920 x 1080
+local WIDER = 420 -- as much more a page gets on a wide screen, like the stash
 Page.VEIL = 0.16 -- for a page in the tunnel: enough to tell where one is
 local HEAD, FOOT = 24, 20 -- free space under the top strip and above the bottom one
 local SOFT = 150 -- how wide the edge is where the dark ends
 
+-- How much wider than usual a page is on this screen, at 1920 x 1080.
+function Page.wider(width: number, height: number): number
+	return math.clamp(width / math.min(width / 1920, height / 1080) - 1920, 0, WIDER)
+end
+
 -- An empty page with both strips still missing: `finish` draws them last, so
--- they lie over anything that scrolls. With `clear`, two places counted from the
--- left at 1920, the world behind the page is seen between them. `veil` is how
--- much of it is to be seen elsewhere. Through a `hole` (x, y, width and height at
+-- they lie over anything that scrolls. With `clear` the world behind the page is
+-- seen between two places, counted from the left side of the page, or from its
+-- right side when they are below zero. `veil` is how much of it is to be seen elsewhere. Through a `hole` (x, y, width and height at
 -- 1920) it is seen as it is, and nowhere else.
 function Page.start(
 	width: number,
@@ -42,8 +48,13 @@ function Page.start(
 		return math.floor(length * s + 0.5)
 	end
 	local left = math.floor((width - 1920 * s) / 2)
+	local wider = Page.wider(width, height)
+	local start = left - math.floor(wider / 2 * s)
 	if clear then
-		local first, last, soft = left + px(clear[1]), left + px(clear[2]), px(SOFT)
+		local function place(at: number): number
+			return if at < 0 then width - start + px(at) else start + px(at)
+		end
+		local first, last, soft = place(clear[1]), place(clear[2]), px(SOFT)
 		local function edge(x: number, fades: string)
 			table.insert(
 				sheet,
@@ -69,9 +80,9 @@ function Page.start(
 	end
 	return sheet,
 		{
-			x = left + px(Look.EDGE),
+			x = start + px(Look.EDGE),
 			y = px(Look.NAV + HEAD),
-			w = px(Page.WIDTH),
+			w = px(Page.WIDTH + wider),
 			bottom = height - px(Look.NAV + FOOT),
 			s = s,
 			px = px,
@@ -85,13 +96,15 @@ export type Finish = {
 	marks: number?, -- the same, for what you have
 	notes: { [string]: string }?, -- page id: something waits there
 	news: { string }?, -- the newest is shown
-	side: number?, -- how far the top strip's words stay away from the sides, on a page that is wider than usual
+	side: number?, -- how far the top strip's words stay away from the sides, if not as far as the page
 }
 
 function Page.finish(sheet: Sheet.Sheet, width: number, height: number, look: Finish)
 	local s = math.min(width / 1920, height / 1080)
 	local fact = look.fact or if look.marks then `{Sheet.number(look.marks)} Marks` else nil
-	Look.top(sheet, width, s, look.title, fact, look.side)
+	local side = math.floor((width - (1920 + Page.wider(width, height)) * s) / 2)
+		+ math.floor(Look.EDGE * s + 0.5)
+	Look.top(sheet, width, s, look.title, fact, look.side or side)
 	local news = look.news and look.news[#look.news]
 	if news then
 		local w = math.floor(760 * s)
@@ -143,6 +156,37 @@ function Page.tabs(
 		)
 	end
 	return y + h
+end
+
+-- The same choice in the strip along the top, right of the page's name, as on the
+-- stash. Call it after `finish`, which draws that strip.
+function Page.chips(sheet: Sheet.Sheet, x: number, s: number, title: string, tabs: { Tab }, active: number)
+	local pad, gap, top = math.floor(26 * s), math.floor(6 * s), math.floor(8 * s)
+	x += math.ceil(Look.width(title, 34, s) + 44 * s)
+	for i, tab in tabs do
+		local on = i == active
+		local w = math.ceil(Look.width(tab.text, Look.body, s)) + pad * 2
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = top,
+				w = w,
+				h = math.floor(Look.NAV * s) - top * 2,
+				fill = if on then Look.bone else Look.cell,
+				over = if on then nil else Look.line,
+				text = tab.text,
+				look = true,
+				flat = on,
+				size = Look.body * s,
+				bold = true,
+				colour = if on then Look.ink else Look.text,
+				align = "middle",
+				action = if on then nil else tab.action,
+			} :: Sheet.Element
+		)
+		x += w + gap
+	end
 end
 
 -- An item's picture on its tile. `note` is a count or condition on it.

@@ -114,8 +114,19 @@ return {
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 33)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 22)
 		end
+	end,
+	["a bar can be dragged, past its ends too"] = function()
+		local sheet = SettingsLayout.solve({ width = 1920, height = 1080, settings = Settings.clean(nil) })
+		assert(SettingsLayout.slide(sheet, "fov", 0) == 60 and SettingsLayout.slide(sheet, "fov", 1900) == 90)
+		for _, e in sheet do
+			if e.action and e.action.name == "set" and type(e.action.arg.value) == "number" then
+				local arg = e.action.arg
+				assert(SettingsLayout.slide(sheet, arg.id, e.x + e.w / 2) == arg.value)
+			end
+		end
+		assert(SettingsLayout.slide(sheet, "aimless", 500) == nil)
 	end,
 	["settings are saved and come back in the next raid"] = function()
 		local together = Server.shared()
