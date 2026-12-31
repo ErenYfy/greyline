@@ -23,12 +23,12 @@ function QuestDesk.onTrust(listener: (player: Player, trader: Quests.Trader, amo
 	table.insert(trustListeners, listener)
 end
 
-local actions: { [string]: (player: Player, id: string, data: Saves.Data) -> string? } = {
+local actions: { [string]: (player: Player, id: string, data: Saves.Data, uid: string?) -> string? } = {
 	take = function(_, id, data)
 		return if Quests.take(data.progress, id, os.time()) then nil else "This quest can't be taken now"
 	end,
-	give = function(player, id, data)
-		if data.stash == nil or Quests.give(data.progress, id, data.stash) == 0 then
+	give = function(player, id, data, uid)
+		if data.stash == nil or Quests.give(data.progress, id, data.stash, uid) == 0 then
 			return "Nothing in your stash that fits"
 		end
 		InventoryServer.lobby(player) -- shows the stash as it is now
@@ -57,21 +57,24 @@ local actions: { [string]: (player: Player, id: string, data: Saves.Data) -> str
 }
 
 function QuestDesk.start()
-	Net.event("ProgressAsk").OnServerEvent:Connect(function(player: Player, name: unknown, id: unknown)
-		local action = if type(name) == "string" then actions[name] else nil
-		local data = Saves.data(player)
-		if action == nil or data == nil or not Validate.string(id, 40) then
-			return
-		elseif not limit:allow(player, os.clock()) then
-			return
-		end
-		local why = action(player, id :: string, data)
-		if why then
-			Progress.say(player, why)
-		else
-			Progress.send(player)
-		end
-	end)
+	Net.event("ProgressAsk").OnServerEvent
+		:Connect(function(player: Player, name: unknown, id: unknown, uid: unknown)
+			local action = if type(name) == "string" then actions[name] else nil
+			local data = Saves.data(player)
+			if action == nil or data == nil or not Validate.string(id, 40) then
+				return
+			elseif uid ~= nil and not Validate.string(uid, 64) then
+				return
+			elseif not limit:allow(player, os.clock()) then
+				return
+			end
+			local why = action(player, id :: string, data, uid :: string?)
+			if why then
+				Progress.say(player, why)
+			else
+				Progress.send(player)
+			end
+		end)
 	Players.PlayerRemoving:Connect(function(player)
 		limit:forget(player)
 	end)

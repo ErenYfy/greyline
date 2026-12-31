@@ -14,6 +14,10 @@ local Models = {}
 -- can arrive a little after it.
 Models.COUNT = "Count"
 
+-- On the folder everyone gets: whether there is a shelf Sleeves. It has the arms
+-- of a uniform once more, drawn for the slim first-person arm.
+Models.SLEEVES = "Sleeves"
+
 local whole: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function complete(model: Instance): boolean

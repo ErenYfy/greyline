@@ -5,10 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Returning = require("./Returning")
 local Rosters = require(ServerScriptService.Common.Rosters)
 local Saves = require(ServerScriptService.Common.Saves)
 local Squads = require(ReplicatedStorage.Shared.Raid.Squads)
@@ -26,12 +29,24 @@ local LOOK = 2 -- seconds between looks at how full the raid is
 
 local book: Squads.Book = Squads.new()
 local names: { [number]: string } = {} -- also of those away in a raid
+local soldiers: { [number]: string } = {} -- the same, what their soldiers are called
+local levels: { [number]: number } = {}
 local trips: { [Squads.Squad]: Trip } = {}
 local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
 local limit = RateLimiter.new(4, 8)
 
 local function say(player: Player, why: string)
 	Net.event("LobbyNo"):FireClient(player, why)
+end
+
+-- Kept for those who are away in a raid too.
+local function levelOf(id: number): number?
+	local player = Players:GetPlayerByUserId(id)
+	local data = player and Saves.data(player)
+	if data then
+		levels[id] = Quests.level(data.progress)
+	end
+	return levels[id]
 end
 
 local function view(player: Player): View?
@@ -42,18 +57,28 @@ local function view(player: Player): View?
 	end
 	local members: { LobbyLayout.Member } = {}
 	for _, member in squad.members do
+		local here = Players:GetPlayerByUserId(member.id)
+		local soldier = here and here:GetAttribute(Names.ATTRIBUTE)
+		if type(soldier) == "string" then
+			soldiers[member.id] = soldier
+		end
 		table.insert(members, {
 			id = member.id,
 			name = names[member.id] or "?",
+			soldier = soldiers[member.id],
 			ready = member.ready,
 			away = member.awaySince ~= nil,
+			level = levelOf(member.id),
 		})
 	end
 	local invites: { LobbyLayout.Person } = {}
 	local asked: { [number]: boolean } = {}
 	for _, invite in book.invites do
 		if invite.to == me then
-			table.insert(invites, { id = invite.from, name = names[invite.from] or "?" })
+			table.insert(
+				invites,
+				{ id = invite.from, name = names[invite.from] or "?", level = levelOf(invite.from) }
+			)
 		elseif invite.from == me then
 			asked[invite.to] = true
 		end
@@ -62,7 +87,10 @@ local function view(player: Player): View?
 	for _, other in Players:GetPlayers() do
 		local id = other.UserId
 		if id ~= me and Squads.of(book, id) ~= squad and names[id] and not leaving[id] then
-			table.insert(others, { id = id, name = names[id], asked = asked[id] == true })
+			table.insert(
+				others,
+				{ id = id, name = names[id], asked = asked[id] == true, level = levelOf(id) }
+			)
 		end
 	end
 	local trip = trips[squad]
@@ -274,7 +302,19 @@ end
 
 function Lobby.start()
 	Net.event("LobbyAsk").OnServerEvent:Connect(onAsk)
+	-- Back to where their soldier waits; not a word of it is in their squad's plans.
+	Saves.onWoken(function(player)
+		local away = Returning.going(player)
+		if away then
+			leaving[player.UserId] = true
+			Travel.toRaid({ player }, away.raid)
+		end
+	end)
 	Travel.onFailed(function(player)
+		if Saves.data(player) == nil then
+			player:Kick("Couldn't get you back to the raid. Join again")
+			return
+		end
 		leaving[player.UserId] = nil
 		local squad = Squads.of(book, player.UserId)
 		if squad then
@@ -284,8 +324,10 @@ function Lobby.start()
 		tellAll()
 	end)
 	Travel.start()
+	Returning.start()
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
+	Saves.onLoaded(tellAll) -- level and drifters are known from here on
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end

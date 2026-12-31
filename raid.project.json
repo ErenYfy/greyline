@@ -57,6 +57,7 @@
 		"Workspace": {
 			"$properties": {
 				"FallenPartsDestroyHeight": -6000,
+				"PlayerCharacterDestroyBehavior": "Disabled",
 				"SignalBehavior": "Immediate",
 				"StreamingEnabled": true,
 				"StreamingTargetRadius": 768,

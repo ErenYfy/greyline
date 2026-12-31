@@ -13,6 +13,8 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
+local Climb = harness.shared("Climb")
+local ClimbPose = harness.shared("View/ClimbPose")
 local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
@@ -20,6 +22,7 @@ local Fit = harness.shared("Wear/Fit")
 local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Melee = harness.shared("Melee")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
@@ -65,7 +68,7 @@ local TIME: { [string]: number } =
 
 local function film(job: string): any
 	local words = string.split(job, ":")
-	local gun = if words[1] ~= "" then assert(Guns.get(words[1])) else nil
+	local gun = if words[1] ~= "" then Size.gun(assert(Guns.get(words[1]))) else nil
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion = BodyMotion.new()
 	local how = { ahead = 0, side = 0, crouch = 0, prone = false, lean = 0, pitch = 0, low = true }
@@ -74,12 +77,36 @@ local function film(job: string): any
 	local actAt, item: string?, held = 0, nil, Vector3.zero
 	local ground, height, frames, nextFrame = Vector3.zero, 0, {}, 0
 	local label, holding = "", gun
+	local over: { way: any, since: number, thick: number }? = nil
+	local wall: { number }? = nil -- how far ahead its face is, how thick and how high it is
+	local base = 0 -- what they stand on
 
 	local function step()
 		local velocity = Vector3.new(how.side, rise, -how.ahead)
+		local climb: any = nil
+		if over then
+			local way = over.way
+			local since = motion.now - over.since
+			local at = Climb.at(way, since / way.time) - way.from
+			local before = Climb.at(way, math.max(0, since - STEP) / way.time) - way.from
+			velocity = (at - before) / STEP
+			height = at.Y
+			local up, across = ClimbPose.shares(since, way.up, way.time)
+			climb = {
+				kind = way.kind,
+				edge = way.edge - way.from - at - Vector3.new(0, 3, 0),
+				up = up,
+				over = across,
+			}
+		end
 		ground += Vector3.new(motion.velocity.X, 0, motion.velocity.Z) * STEP
-		height = math.max(0, height + rise * STEP)
-		rise = if height > 0 then rise - 90 * STEP else 0
+		if wall then
+			wall[1] += velocity.Z * STEP
+		end
+		if over == nil then
+			height = math.max(base, height + rise * STEP)
+			rise = if height > base then rise - 90 * STEP else 0
+		end
 		local pose = if act then act(motion.now - actAt) else nil
 		local solved = BodyMotion.step(motion, {
 			velocity = velocity,
@@ -90,10 +117,11 @@ local function film(job: string): any
 			aside = 0,
 			pitch = math.rad(how.pitch),
 			gun = holding,
-			low = how.low or stow,
+			low = how.low or stow or climb ~= nil,
 			reload = reload,
 			act = pose,
-			stow = stow,
+			stow = stow or (climb ~= nil and climb.kind ~= "vault"),
+			climb = climb,
 		}, STEP)
 		if motion.now < nextFrame then
 			return
@@ -109,6 +137,7 @@ local function film(job: string): any
 			body = parts,
 			ground = { ground.X, ground.Z },
 			height = height,
+			wall = if wall then { wall[1], wall[2], wall[3] } else nil,
 			flash = motion.now - motion.shotAt < 0.03,
 		}
 		if holding and solved.gun then
@@ -186,6 +215,36 @@ local function film(job: string): any
 			rise = 24
 			height = 0.01
 			wait(0.9)
+		elseif verb == "over" then
+			-- over=3 at the speed they have; walls thinner than a stud
+			local high, thick = tonumber(id) :: number, if tonumber(id) > 4 then 6 else 0.7
+			local ahead = 1.6
+			local function cast(from: any, move: any): any
+				-- One box across the way.
+				local lo, hi = Vector3.new(-20, 0, -ahead - thick), Vector3.new(20, high, -ahead)
+				if move.Y == 0 then
+					if from.Y < high and from.Z > hi.Z and from.Z + move.Z < hi.Z then
+						return { at = Vector3.new(from.X, from.Y, hi.Z), normal = Vector3.new(0, 0, 1) }
+					end
+					return nil
+				end
+				local top = if from.Z < hi.Z and from.Z > lo.Z and from.Y > high then high else 0
+				if move.Y < 0 and from.Y > top and from.Y + move.Y < top then
+					return { at = Vector3.new(from.X, top, from.Z), normal = Vector3.new(0, 1, 0) }
+				end
+				return nil
+			end
+			local way =
+				assert(Climb.find(cast, Vector3.zero, Vector3.new(0, 0, -1), how.ahead, 0), "no way over")
+			over = { way = way, since = motion.now, thick = thick }
+			wall = { ahead, thick, high }
+			wait(way.time)
+			over = nil
+			how.ahead, base = way.leave, if thick > 1 then high else 0
+			wait(0.6)
+			how.ahead = 0
+			wait(0.5)
+			base, wall = 0, nil
 		elseif word == "draw" then
 			holding = nil
 			wait(0.05)
@@ -237,6 +296,7 @@ local function film(job: string): any
 	end
 	return {
 		gun = if gun then gun.id else nil,
+		scale = Size.SCALE,
 		pivot = if gun
 			then { gun.rig.pivots.Magazine.X, gun.rig.pivots.Magazine.Y, gun.rig.pivots.Magazine.Z }
 			else nil,

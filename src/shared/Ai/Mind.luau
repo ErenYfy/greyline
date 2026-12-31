@@ -26,6 +26,7 @@ local Mind = {}
 
 local NOTICE = 0.35 -- seconds until it understands what just landed there
 local DUD = 5 -- seconds it stays away from one that never goes off
+local FIGHT = 25 -- seconds without a round until it is over
 local BLAST = 48 -- studs from a grenade at which it runs
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character: Kinds.Character?): Mind
@@ -71,6 +72,7 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		low = 0,
 		left = false,
 		firedAt = -math.huge,
+		shotAt = -math.huge,
 		loads = false,
 		needs = 0,
 		pause = nil,
@@ -257,6 +259,18 @@ end
 -- On edge it notices people sooner.
 function Mind.sharpness(m: Mind, now: number): number
 	return if now < m.wary then 1.6 else 1
+end
+
+-- Rounds have gone either way between them and somebody: nobody is surprised any
+-- more, and nobody gets a warning.
+function Mind.inFight(m: Mind, now: number): boolean
+	for _, member in m.squad.members do
+		local mind = member.mind
+		if now - math.max(mind.hurtAt, mind.shotAt) < FIGHT then
+			return true
+		end
+	end
+	return false
 end
 
 -- It died.

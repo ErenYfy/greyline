@@ -9,6 +9,8 @@ local Bodies = require("@self/Bodies")
 local Director = require("@self/Director")
 local Enemy = require("@self/Enemy")
 local Eyes = require("@self/Eyes")
+local Climb = require(ReplicatedStorage.Shared.Climb)
+local Containers = require("./Containers")
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
@@ -29,6 +31,7 @@ local THINK_FAR = 1
 local FAR = 480 -- studs from every player: nobody can see it closely
 local RAYS = 220 -- per frame, for all of them together
 local STEPS = 0.5
+local RISES = 0.05 -- seconds between looks at who gets over something
 local BULLET = 1500 -- studs a passing shot is followed
 local FEW = 6 -- foes looked at in one thought
 local DEAFENS = 45 -- studs at which a flash still rings in the ears
@@ -44,9 +47,14 @@ local lastDeath: { at: Vector3, when: number }? = nil
 
 local function prey(): { Enemy.Prey }
 	local list = {}
+	local models = Health.sleepers()
 	for _, player in Players:GetPlayers() do
-		local model = player.Character
-		if model and Health.alive(model) then
+		if player.Character then
+			table.insert(models, player.Character)
+		end
+	end
+	for _, model in models do
+		if Health.alive(model) then
 			local head = model:FindFirstChild("Head") :: BasePart?
 			local chest = model:FindFirstChild("UpperTorso") :: BasePart?
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -194,12 +202,40 @@ end
 local function footsteps(list: { Enemy.Prey })
 	for _, p in list do
 		local speed = (p.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
-		local loudness = Senses.steps(speed, p.model:GetAttribute("Crouched") == true)
+		local loudness = Senses.steps(
+			speed,
+			p.model:GetAttribute("Crouched") == true,
+			p.model:GetAttribute("LoadShare") :: number?
+		)
 		if loudness then
 			Ai.hear(p.root.Position, loudness, p.model)
 		end
 		if p.model:GetAttribute("Reloading") then
 			Ai.hear(p.root.Position, Senses.LOUDNESS.reload, p.model)
+		end
+	end
+end
+
+local rises: { [Model]: { rise: Climb.Rise, at: Vector3 } } = {}
+
+-- Getting over a wall is heard too, and coming down, by how fast the body really moves.
+local function climbs(list: { Enemy.Prey }, dt: number)
+	local before = rises
+	rises = {}
+	for _, p in list do
+		local at = p.root.Position
+		local last = before[p.model] or { rise = Climb.rise(), at = at }
+		local way = at - last.at
+		last.at = at
+		rises[p.model] = last
+		local loud = Climb.noise(last.rise, way.Y, (way * Vector3.new(1, 0, 1)).Magnitude, dt)
+		if loud then
+			Ai.hear(at, loud, p.model)
+		end
+		local fell = Climb.landed(last.rise, way.Y, dt)
+		local lands = fell and Senses.landing(fell, p.model:GetAttribute("LoadShare") :: number?)
+		if lands then
+			Ai.hear(at, lands, p.model)
 		end
 	end
 end
@@ -277,6 +313,9 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 	end
 end
 
+-- The raid goes on after its server went down, see RaidFlow.
+Ai.quiet = Director.quiet
+
 function Ai.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Enemies"
@@ -297,8 +336,11 @@ function Ai.start()
 	end)
 	Health.onDeath(onDeath)
 	Grenades.onBang(onBang)
-	Doors.onUse(function(position, by)
-		Ai.hear(position, Senses.LOUDNESS.door, by)
+	Doors.onUse(function(position, by, eased)
+		Ai.hear(position, if eased then Senses.LOUDNESS.doorEased else Senses.LOUDNESS.door, by)
+	end)
+	Containers.onOpen(function(position)
+		Ai.hear(position, Senses.LOUDNESS.door)
 	end)
 	InventoryServer.onBody(function(body, _, at)
 		Bodies.add(body.uid, at)
@@ -317,7 +359,7 @@ function Ai.start()
 			task.wait(1)
 		end
 	end)
-	local stepAt = 0
+	local stepAt, risen = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		Eyes.rays = 0
@@ -325,6 +367,11 @@ function Ai.start()
 		if now >= stepAt then
 			stepAt = now + STEPS
 			footsteps(list)
+		end
+		risen += dt
+		if risen >= RISES then
+			climbs(list, risen)
+			risen = 0
 		end
 		thinkAll(list, now)
 		for _, e in alive do

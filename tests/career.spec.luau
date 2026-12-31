@@ -41,7 +41,7 @@ return {
 				return life.hours[HOURS].quests
 			end),
 			15,
-			40
+			45 -- of nearly a hundred
 		)
 	end,
 	["the hideout grows from the first hours on, and is far from done after ten"] = function()

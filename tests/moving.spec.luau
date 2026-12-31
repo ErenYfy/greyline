@@ -1,0 +1,150 @@
+--!strict
+-- The player's own body from the keys to the camera, with the real client/Mover
+-- in a world of boxes.
+local Legs = require("./legs")
+local harness = require("./harness")
+local near = harness.near
+local Vector3 = harness.Vector3
+local Movement = harness.shared("Movement")
+
+local FLOOR = Legs.box(-200, -1, -200, 400, 1, 400)
+local AHEAD = Vector3.new(0, 0, -1)
+
+-- Runs at a wall this high, 20 studs away, and presses jump just before it.
+local function over(height: number, run: boolean, dt: number, load: number?): any
+	local wall = Legs.box(-10, 0, -20.6, 20, height, 0.6)
+	local legs = Legs.new({ FLOOR, wall }, { LoadShare = load })
+	legs.controls.way, legs.held.sprint = AHEAD, run
+	local before = legs.camera.CFrame
+	legs.slowest, legs.climbs, legs.jerk = math.huge, 0, 0
+	local pressed = false
+	for i = 1, 6 / dt do
+		if legs.root.Position.Z < (if run then -17.2 else -18.3) and not pressed then
+			pressed = true
+			legs.breath = legs.mover.stamina().legs
+			legs.jump()
+			legs.kind = legs.mover.climbing()
+			legs.breath -= legs.mover.stamina().legs
+		end
+		local climbing = legs.mover.climbing()
+		legs.step(dt)
+		if climbing then
+			legs.climbs += dt
+			legs.slowest = math.min(legs.slowest, legs.speed)
+		elseif pressed and legs.after == nil and legs.climbs > 0 then
+			legs.after = legs.speed
+		end
+		local now = legs.camera.CFrame
+		if i > 1 then
+			local turned = math.acos(math.clamp(now.LookVector:Dot(before.LookVector), -1, 1))
+			legs.jerk = math.max(legs.jerk, turned / dt)
+		end
+		before = now
+	end
+	return legs
+end
+
+return {
+	["a run goes over a wall and on, a walk takes its time"] = function()
+		for _, dt in { 1 / 30, 1 / 60, 1 / 144 } do
+			local run, walk = over(3, true, dt), over(3, false, dt)
+			assert(run.kind and walk.kind, "never got over")
+			assert(run.root.Position.Z < -30 and walk.root.Position.Z < -23, "on the other side")
+			assert(run.root.Position.Y < 3.1 and walk.root.Position.Y < 3.1, "on the ground again")
+			assert(run.climbs < 0.65 and walk.climbs > run.climbs * 1.2, `{run.climbs} {walk.climbs}`)
+			assert(run.slowest > 4.5, `{run.slowest} studs a second on the way`)
+			assert(run.after > 8 and walk.after < 7, `{run.after} {walk.after} studs a second behind it`)
+			assert(run.jerk < math.rad(120), `turned the view at {math.deg(run.jerk)} degrees a second`)
+			assert(run.reached[1].kind == "brace" and not run.reached[1].still(), "the hand let go")
+			local heard = 0
+			for _, sound in run.heard do
+				heard += if sound.what == "climb" then 1 else 0
+			end
+			assert(heard == 1)
+		end
+	end,
+	["a full load makes it slow, and a wall as high as the head slower"] = function()
+		local light, heavy, high = over(3, true, 1 / 60), over(3, true, 1 / 60, 1), over(5.4, false, 1 / 60)
+		assert(heavy.climbs > light.climbs * 1.25 and high.climbs > 1.8, `{heavy.climbs} {high.climbs}`)
+		assert(high.root.Position.Z < -23)
+		assert(not over(6, false, 1 / 60).kind, "too high")
+	end,
+	["the wheel creeps and a run puts it back"] = function()
+		local legs = Legs.new({ FLOOR })
+		legs.controls.way = AHEAD
+		legs.go(1)
+		near(legs.speed, Movement.WALK, 0.05)
+		for _ = 1, 9 do
+			legs.wheel(-1)
+		end
+		legs.go(1)
+		near(legs.speed, Movement.WALK * Movement.PACE_LEAST, 0.05)
+		legs.held.sprint = true
+		legs.go(2)
+		near(legs.speed, Movement.SPRINT, 0.05)
+		legs.held.sprint = false
+		legs.go(1)
+		near(legs.speed, Movement.WALK, 0.05)
+		assert(legs.mover.pace() == 1)
+		-- With the crouch key it is the height, as before.
+		legs.press("crouch")
+		legs.wheel(1)
+		assert(legs.mover.pace() == 1 and legs.sent[#legs.sent][3] == 0.75)
+	end,
+	["nobody stands up under a table, they come up as far as it goes"] = function()
+		local legs = Legs.new({ FLOOR, Legs.box(-5, 4.6, -5, 10, 1, 10) })
+		legs.press("crouch")
+		legs.go(0.5)
+		legs.press("crouch")
+		legs.go(0.5)
+		assert(legs.mover.stance() == "crouch")
+		assert(legs.camera.CFrame.Position.Y < 4.5, `eyes at {legs.camera.CFrame.Position.Y}`)
+		legs.controls.way, legs.held.sprint = AHEAD, true
+		legs.go(2)
+		assert(legs.mover.stance() == "stand", "out from under it they run")
+	end,
+	["crouching in the air waits for the ground"] = function()
+		local legs = Legs.new({ FLOOR })
+		legs.go(0.1)
+		legs.jump()
+		legs.go(0.05)
+		legs.press("crouch")
+		assert(legs.mover.stance() == "stand")
+		legs.go(0.5)
+		assert(legs.mover.stance() == "crouch")
+	end,
+	["a jump out of a run costs speed for a moment"] = function()
+		local legs = Legs.new({ FLOOR })
+		legs.controls.way, legs.held.sprint = AHEAD, true
+		legs.go(2)
+		legs.jump()
+		local slowest = math.huge
+		legs.go(0.6, nil, function()
+			slowest = math.min(slowest, legs.speed)
+		end)
+		assert(slowest < 16.5 and slowest > 12, `{slowest}`)
+		legs.go(1)
+		near(legs.speed, Movement.SPRINT, 0.05)
+	end,
+	["leaning and getting down take longer with a load"] = function()
+		local function time(load: number, action: string): number
+			local legs = Legs.new({ FLOOR }, { LoadShare = load })
+			legs.go(0.1)
+			local from, took = legs.camera.CFrame.Position, 0
+			if action == "crouch" then
+				legs.press("crouch")
+			else
+				legs.held[action] = true
+			end
+			while (legs.camera.CFrame.Position - from).Magnitude < 0.75 do
+				legs.step(1 / 120)
+				took += 1 / 120
+				assert(took < 2, action)
+			end
+			return took
+		end
+		for _, action in { "crouch", "leanLeft" } do
+			assert(time(1, action) > time(0, action) * 1.35, action)
+		end
+	end,
+}

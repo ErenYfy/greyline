@@ -17,8 +17,23 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Saves = require("./Saves")
 local Sight = require(ReplicatedStorage.Shared.Sight)
+local Types = require(ReplicatedStorage.Shared.Items.Types)
 
 type Item = Items.Item
+
+-- Furniture: somebody gets to one of its spaces. Opens it if it's shut and says
+-- how many seconds pass until they see in. Without a grid they are through.
+export type Visit = (grid: number?) -> number
+
+-- Somebody has only two hands: of all they look into, one thing is searched at a time.
+type Hands = {
+	looks: { Root }, -- in the order they looked
+	job: number, -- goes up when the hands do something else
+	busy: boolean,
+	root: Root?, -- what is searched right now
+	thing: string?, -- and what is just turning up
+	wish: Root?, -- where they asked for something to be searched first
+}
 
 -- `at` is where it is in the world. Your own things have no place.
 type Root = {
@@ -27,7 +42,11 @@ type Root = {
 	at: (() -> Vector3?)?,
 	viewers: { [Player]: boolean },
 	seen: { [Player]: Search.Seen }, -- what each one found in it so far
-	searching: { [Player]: boolean },
+	finding: { [Player]: Types.Finding }, -- what turns up next
+	first: { [Player]: string }, -- the holder in it they want to go through first
+	visit: Visit?,
+	order: { number }?, -- with `visit`: the grids as they get searched
+	been: { [Player]: { [number]: boolean } }, -- grids they have looked into
 	safe: boolean?, -- in the lobby: no gun in the hands, nothing on the ground
 }
 
@@ -51,49 +70,232 @@ local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> ()
 local roundListeners: { (player: Player) -> () } = {}
 local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
+local changedListeners: { (uid: string) -> () } = {}
 local examinedListeners: { (player: Player, item: Item) -> () } = {}
 local emptyListeners: { (uid: string) -> () } = {}
 
+local searching: { [Player]: Hands } = {}
+-- Bags taken along before they were gone through: what in them their new owner
+-- hasn't seen yet, by uid.
+local unseen: { [Player]: { [string]: boolean } } = {}
+-- Who puts down what is opened right now, and what in it they never found.
+local laid: { by: Player, unknown: { string } }? = nil
+
 local reach: (player: Player, uid: unknown) -> Root?
 
--- What a player sees of something. Their own things and single things on the
--- ground at once; anything else turns up bit by bit.
-local function show(player: Player, root: Root)
-	if root.owner or root.item.id == "@ground" then
-		Net.event("InventoryRoot"):FireClient(player, root.item.uid, root.item, people[player] == root)
+-- What others do with it is no longer theirs to see.
+local function walkedAway(player: Player, root: Root)
+	root.viewers[player] = nil
+	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
+end
+
+local function new(item: Item, owner: Player?): Root
+	return {
+		item = item,
+		owner = owner,
+		viewers = if owner then { [owner] = true } else {},
+		seen = {},
+		finding = {},
+		first = {},
+		been = {},
+	}
+end
+
+local function handsOf(player: Player): Hands
+	local hands: Hands = searching[player]
+		or { looks = {}, job = 0, busy = false, root = nil, thing = nil, wish = nil }
+	searching[player] = hands
+	return hands
+end
+
+-- Everything in it that this player knows of.
+local function knowledge(player: Player, root: Root): Search.Seen
+	if root.owner == nil then
+		local seen = root.seen[player] or {}
+		root.seen[player] = seen
+		for _, item in Search.plain(root.item) do
+			seen[item.uid] = true
+		end
+		return seen
+	end
+	local seen: Search.Seen, own = {}, unseen[player] or {}
+	Inventory.walk(root.item, function(item)
+		seen[item.uid] = not own[item.uid]
+		return false
+	end)
+	-- What was used meanwhile, like a magazine that is in a gun now, was seen.
+	local left: { [string]: boolean } = {}
+	for _, holder in { root.item, table.unpack(Search.plain(root.item)) } do
+		for _, uid in Search.unknown(holder, seen) do
+			left[uid] = true
+		end
+	end
+	for uid in own do
+		seen[uid] = not left[uid]
+	end
+	unseen[player] = if next(left) then left else nil :: any
+	return seen
+end
+
+-- What a player sees of something. Anything they haven't found yet is left out.
+local function tell(player: Player, root: Root)
+	local uid = root.item.uid
+	if roots[uid] ~= root then
 		return
 	end
-	local seen = root.seen[player] or {}
-	root.seen[player] = seen
-	Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
-	if root.searching[player] or Search.next(root.item, seen) == nil then
+	local all = root.safe or (root.owner ~= nil and unseen[player] == nil)
+	local seen: Search.Seen = if all then {} else knowledge(player, root)
+	if all or (root.owner and unseen[player] == nil) then
+		Net.event("InventoryRoot"):FireClient(player, uid, root.item, people[player] == root)
 		return
 	end
-	root.searching[player] = true
-	local searcher = player.Character
-	if searcher then
-		searcher:SetAttribute("Searching", true) -- some come up from behind just then (Ai/Stalk)
+	local view = Search.view(root.item, seen, root.finding[player])
+	for _, grid in root.order or {} do
+		view.searching = view.searching or not (root.been[player] or {})[grid]
 	end
+	Net.event("InventoryRoot"):FireClient(player, uid, view, people[player] == root)
+end
+
+-- What this player finds next in it, or the next space of furniture to open.
+local function following(player: Player, root: Root): (Item?, number?)
+	local seen, first = knowledge(player, root), root.first[player]
+	if root.owner then
+		-- Their own bags only when they ask for it.
+		local holder = if first then Inventory.holder(root.item, first) else nil
+		return if holder then Search.inside(holder, seen) else nil, nil
+	elseif root.order then
+		local been = root.been[player] or {}
+		root.been[player] = been
+		return Search.within(root.item, seen, root.order, been)
+	end
+	return Search.next(root.item, seen, first), nil
+end
+
+-- Whether they still have their hands on it.
+local function holds(player: Player, root: Root): boolean
+	return root.viewers[player] and reach(player, root.item.uid) == root
+end
+
+-- What the hands do next: where they were asked to, where they are, or the next
+-- thing they look into.
+local function due(player: Player, hands: Hands): (Root?, Item?, number?)
+	for i = #hands.looks, 1, -1 do
+		local root = hands.looks[i]
+		if roots[root.item.uid] ~= root or not root.viewers[player] then
+			table.remove(hands.looks, i)
+		end
+	end
+	local list: { Root } = {}
+	for _, root in { hands.wish or hands.root, hands.root } :: { Root? } do
+		table.insert(list, root :: Root)
+	end
+	table.move(hands.looks, 1, #hands.looks, #list + 1, list)
+	for _, root in list do
+		if holds(player, root) then
+			local thing, grid = following(player, root)
+			if thing or grid then
+				return root, thing, grid
+			end
+		end
+	end
+	return nil, nil, nil
+end
+
+-- Some come up from behind just then (Ai/Stalk).
+local function rummages(player: Player, does: boolean?)
+	if player.Character then
+		player.Character:SetAttribute("Searching", does)
+	end
+end
+
+local function halt(hands: Hands, player: Player)
+	rummages(player, nil)
+	hands.job += 1
+	hands.busy, hands.thing = false, nil
+	if hands.root then
+		hands.root.finding[player] = nil
+	end
+end
+
+-- Goes through everything they look into, one thing after the other. Called
+-- again it drops what it was at and starts with what is due now.
+local function seek(player: Player)
+	local hands = handsOf(player)
+	halt(hands, player)
+	hands.busy = true
+	rummages(player, true)
+	local job = hands.job
 	task.spawn(function()
-		while true do
-			local character = player.Character
-			local skill = character and character:GetAttribute("SkillSearch") :: number?
-			task.wait(Search.TIME * (skill or 1))
-			local thing = Search.next(root.item, seen)
-			if thing == nil or not root.viewers[player] or reach(player, root.item.uid) ~= root then
+		while hands.job == job do
+			local before = hands.root
+			local root, thing, grid = due(player, hands)
+			hands.root = root
+			if before and before ~= root and before.viewers[player] and not holds(player, before) then
+				walkedAway(player, before)
+			elseif before and before ~= root and before.viewers[player] then
+				tell(player, before)
+				local more, shut = following(player, before)
+				if before.visit and not more and not shut and holds(player, before) then
+					before.visit(nil)
+				end
+			end
+			if root == nil then
+				hands.busy = false
+				rummages(player, nil)
 				break
 			end
-			seen[thing.uid] = true
+			if thing then
+				local character = player.Character
+				local skill = character and character:GetAttribute("SkillSearch") :: number?
+				local time = Search.time(thing) * (skill or 1)
+				root.finding[player] = Search.finding(root.item, thing, time, workspace:GetServerTimeNow())
+				hands.thing = thing.uid
+				tell(player, root)
+				task.wait(time)
+			else
+				tell(player, root)
+				task.wait(if grid and root.visit then root.visit(grid) else 0)
+			end
+			if hands.job ~= job then
+				break
+			end
+			root.finding[player], hands.thing = nil, nil
+			if not holds(player, root) then
+				continue
+			elseif thing == nil then
+				root.been[player][grid :: number] = true
+				continue
+			end
+			local own = unseen[player]
+			if root.owner then
+				if own then
+					own[thing.uid] = nil
+					unseen[player] = if next(own) then own else nil :: any
+				end
+			else
+				root.seen[player][thing.uid] = true
+			end
 			for _, listener in foundListeners do
 				task.spawn(listener, player)
 			end
-			Net.event("InventoryRoot"):FireClient(player, root.item.uid, Search.view(root.item, seen), false)
-		end
-		root.searching[player] = nil
-		if searcher then
-			searcher:SetAttribute("Searching", nil)
 		end
 	end)
+end
+
+-- Something in it changed, or they just began to look.
+local function show(player: Player, root: Root)
+	local hands = handsOf(player)
+	local finding = root.finding[player]
+	if finding and hands.thing and Search.gone(root.item, hands.thing, finding) then
+		seek(player) -- somebody was quicker
+		return
+	elseif not hands.busy and due(player, hands) then
+		seek(player)
+		if hands.root == root then
+			return -- they were told
+		end
+	end
+	tell(player, root)
 end
 
 local function send(root: Root)
@@ -102,23 +304,41 @@ local function send(root: Root)
 		if reach(viewer, root.item.uid) then
 			show(viewer, root)
 		else
-			-- Walked away: what others do with it is no longer theirs to see.
-			root.viewers[viewer] = nil
-			Net.event("InventoryRoot"):FireClient(viewer, root.item.uid, nil)
+			walkedAway(viewer, root)
 		end
 	end
 end
 
--- Whoever put something there knows it's there.
-local function know(player: Player, root: Root, uid: string)
-	local seen = root.seen[player]
+-- Something went to another place: whoever moved it still knows what they knew of
+-- it, and no more. `unknown` is what they hadn't found in it before.
+local function know(player: Player, root: Root, uid: string, unknown: { string }?)
 	local place = Inventory.find(root.item, uid)
-	if seen and place then
+	if place == nil or root.safe then
+		return
+	end
+	local hidden: { [string]: boolean } = {}
+	for _, inner in unknown or {} do
+		hidden[inner] = true
+	end
+	if root.owner then
+		local own = unseen[player] or {}
 		Inventory.walk(place.item, function(inner)
-			seen[inner.uid] = true
+			own[inner.uid] = hidden[inner.uid]
 			return false
 		end)
+		unseen[player] = if next(own) then own else nil :: any
+		return
 	end
+	local seen = knowledge(player, root)
+	Inventory.walk(place.item, function(inner)
+		seen[inner.uid] = seen[inner.uid] or not hidden[inner.uid]
+		return false
+	end)
+end
+
+local function unknownIn(player: Player, root: Root, uid: string): { string }
+	local place = Inventory.find(root.item, uid)
+	return if place then Search.unknown(place.item, knowledge(player, root)) else {}
 end
 
 local function middle(player: Player): BasePart?
@@ -153,6 +373,15 @@ function reach(player: Player, uid: unknown): Root?
 	return if Sight.reaches(body.Position, at) then root else nil
 end
 
+-- Whether they may touch this thing: nothing in a crate, a drawer, a pocket or a
+-- bag they took along before it turned up, whatever a client asks for.
+local function knows(player: Player, root: Root, uid: string): boolean
+	if root.safe or uid == root.item.uid or (root.owner and unseen[player] == nil) then
+		return true
+	end
+	return Inventory.contains(Search.view(root.item, knowledge(player, root)), uid)
+end
+
 -- Something in these roots changed.
 local function changed(...: Root)
 	local done: { [Root]: boolean } = {}
@@ -160,6 +389,9 @@ local function changed(...: Root)
 		if not done[root] then
 			done[root] = true
 			send(root)
+			for _, listener in changedListeners do
+				task.spawn(listener, root.item.uid)
+			end
 			if root.owner then
 				InventoryServer.checkHands(root.owner)
 			elseif root.item.id == "@ground" and #(root.item.grids :: any)[1] == 0 then
@@ -199,9 +431,8 @@ function InventoryServer.wear(player: Player, person: Item)
 	if old then
 		roots[old.item.uid] = nil
 	end
-	local root: Root =
-		{ item = person, owner = player, viewers = { [player] = true }, seen = {}, searching = {} }
-	roots[person.uid], people[player] = root, root
+	local root = new(person, player)
+	roots[person.uid], people[player], unseen[player] = root, root, nil
 	send(root)
 	InventoryServer.checkHands(player)
 end
@@ -214,14 +445,8 @@ function InventoryServer.lobby(player: Player)
 		return
 	end
 	for _, item in { data.person, data.stash } do
-		local root: Root = {
-			item = item,
-			owner = player,
-			viewers = { [player] = true },
-			seen = {},
-			searching = {},
-			safe = true,
-		}
+		local root = new(item, player)
+		root.safe = true
 		roots[item.uid] = root
 		if item == data.person then
 			people[player] = root
@@ -251,9 +476,22 @@ function InventoryServer.touched(player: Player)
 end
 
 -- Puts something in the world that can be searched: a crate, a body, a drop.
-function InventoryServer.open(item: Item, at: () -> Vector3?)
+-- Furniture has spaces to open one after another, in this order.
+function InventoryServer.open(item: Item, at: () -> Vector3?, visit: Visit?, order: { number }?)
 	assert(roots[item.uid] == nil, "already open")
-	roots[item.uid] = { item = item, at = at, viewers = {}, seen = {}, searching = {} }
+	local root = new(item)
+	root.at, root.visit, root.order = at, visit, order
+	roots[item.uid] = root
+	if laid then
+		for _, thing in Search.plain(item) do
+			know(laid.by, root, thing.uid, laid.unknown)
+		end
+	end
+end
+
+-- Called after something in it was moved, taken or put there.
+function InventoryServer.onChanged(listener: (uid: string) -> ())
+	table.insert(changedListeners, listener)
 end
 
 -- Runs once, when the first player looks into it.
@@ -327,10 +565,12 @@ function InventoryServer.onBody(listener: (body: Item, character: Model?, at: ()
 	table.insert(bodyListeners, listener)
 end
 
-local function dropAt(item: Item, at: CFrame)
+local function dropAt(item: Item, at: CFrame, by: Player?, unknown: { string }?)
+	laid = if by then { by = by, unknown = unknown or {} } else nil
 	for _, listener in dropListeners do
 		task.spawn(listener, item, at)
 	end
+	laid = nil
 end
 
 -- Puts something down in front of them, like dropping it.
@@ -346,16 +586,32 @@ function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	if root == nil then
 		return nil
 	end
-	people[player], roots[root.item.uid] = nil, nil
+	people[player], roots[root.item.uid], unseen[player] = nil, nil, nil
 	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
 	local body = Saves.die(player)
 	if body then
-		InventoryServer.open(body, at)
-		for _, listener in bodyListeners do
-			listener(body, player.Character, at)
-		end
+		InventoryServer.layBody(body, player.Character, at)
 	end
 	return body
+end
+
+-- Their connection is gone. Nobody reaches into their things any more, and what
+-- their hands were doing stops.
+function InventoryServer.let(player: Player)
+	working[player] = nil
+	GunServer.take(player)
+	local root = people[player]
+	if root then
+		people[player], roots[root.item.uid], unseen[player] = nil, nil, nil
+	end
+end
+
+-- A body that can be searched.
+function InventoryServer.layBody(body: Item, character: Model?, at: () -> Vector3?)
+	InventoryServer.open(body, at)
+	for _, listener in bodyListeners do
+		listener(body, character, at)
+	end
 end
 
 -- Out of the raid alive, with everything.
@@ -364,7 +620,7 @@ function InventoryServer.extract(player: Player)
 	GunServer.take(player)
 	local root = people[player]
 	if root then
-		people[player], roots[root.item.uid] = nil, nil
+		people[player], roots[root.item.uid], unseen[player] = nil, nil, nil
 		Saves.extract(player)
 	end
 end
@@ -422,10 +678,16 @@ local actions: { [string]: Action } = {
 		end
 		if count ~= nil and type(count) ~= "number" then
 			return "count"
+		elseif not (knows(player, from, args[2]) and knows(player, to, target.holder)) then
+			return "gone"
 		end
-		local problem = Inventory.move(from.item, args[2], to.item, target, count, Saves.newUid)
+		local uid, unknown = args[2], unknownIn(player, from, args[2])
+		local problem = Inventory.move(from.item, uid, to.item, target, count, function()
+			uid = Saves.newUid() -- of the half that goes
+			return uid
+		end)
 		if problem == nil then
-			know(player, to, args[2])
+			know(player, to, uid, unknown)
 			changed(from, to)
 		end
 		return problem
@@ -438,6 +700,8 @@ local actions: { [string]: Action } = {
 		end
 		if count ~= nil and type(count) ~= "number" then
 			return "count"
+		elseif not (knows(player, from, args[2]) and knows(player, to, args[4])) then
+			return "gone"
 		end
 		local problem = Inventory.merge(from.item, args[2], to.item, args[4], count)
 		if problem == nil then
@@ -452,15 +716,17 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		local place = Inventory.find(from.item, args[2])
-		if place == nil then
+		if place == nil or not knows(player, from, args[2]) then
 			return "gone"
 		end
 		local spot = Inventory.quickSpot(me.item, place.item)
 		if spot == nil then
 			return "space"
 		end
+		local unknown = unknownIn(player, from, args[2])
 		local problem = Inventory.move(from.item, args[2], me.item, spot, nil, Saves.newUid)
 		if problem == nil then
+			know(player, me, args[2], unknown)
 			changed(from, me)
 		end
 		return problem
@@ -476,7 +742,9 @@ local actions: { [string]: Action } = {
 		end
 		local function step(): string?
 			local from, to = reach(player, args[1]), reach(player, args[3])
-			if from == nil or to == nil then
+			if from == nil or to == nil or not knows(player, to, holder) then
+				return "gone"
+			elseif uid and not knows(player, from, uid) then
 				return "gone"
 			end
 			local problem = Inventory.fit(from.item, uid, to.item, holder, slot)
@@ -510,15 +778,16 @@ local actions: { [string]: Action } = {
 		if me == nil or me.safe or body == nil or type(args[1]) ~= "string" then
 			return "gone"
 		end
+		local unknown = unknownIn(player, me, args[1])
 		local item = Inventory.remove(me.item, args[1])
 		if item == nil then
 			return "gone"
 		end
 		changed(me)
-		dropAt(item, body.CFrame * CFrame.new(0, 0, -2))
+		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
 		return nil
 	end,
-	-- root, magazine, ammo stack, count
+	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else
 	load = function(player, args)
 		local root, mag, ammo, count = args[1], args[2], args[3], args[4]
 		if type(mag) ~= "string" or type(ammo) ~= "string" or type(count) ~= "number" then
@@ -529,12 +798,19 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, math.floor(count), function()
 			local now = reach(player, root)
-			if now == nil then
+			local from = if args[5] == nil then now else reach(player, args[5])
+			if now == nil or from == nil then
+				return "gone"
+			elseif not (knows(player, now, mag) and knows(player, from, ammo)) then
 				return "gone"
 			end
-			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1)
+			local problem = Inventory.loadMagazine(now.item, mag, ammo, 1, from.item)
 			if problem == nil then
-				changed(now)
+				if from == now then
+					changed(now)
+				else
+					changed(now, from)
+				end
 				for _, listener in roundListeners do
 					task.spawn(listener, player)
 				end
@@ -560,7 +836,7 @@ local actions: { [string]: Action } = {
 		end
 		return nil
 	end,
-	-- magazine that is on me
+	-- magazine that is on me, or in my stash: then with the stash
 	unload = function(player, args)
 		local mag = args[1]
 		if type(mag) ~= "string" then
@@ -568,6 +844,10 @@ local actions: { [string]: Action } = {
 		end
 		byHand(player, 200, function()
 			local me = people[player]
+			if args[2] ~= nil then
+				local other = reach(player, args[2])
+				me = if other and other.safe then other else nil
+			end
 			if me == nil then
 				return "gone"
 			end
@@ -595,15 +875,18 @@ local actions: { [string]: Action } = {
 	-- root, closed box
 	unpack = function(player, args)
 		local root = reach(player, args[1])
-		if root == nil or type(args[2]) ~= "string" then
+		if root == nil or type(args[2]) ~= "string" or not knows(player, root, args[2]) then
 			return "gone"
 		end
-		local seen = root.seen[player]
-		if seen and not seen[args[2]] then
-			return "gone"
-		end
-		local problem = Inventory.unpack(root.item, args[2], Saves.newUid)
+		local made: { string } = {}
+		local problem = Inventory.unpack(root.item, args[2], function()
+			table.insert(made, Saves.newUid())
+			return made[#made]
+		end)
 		if problem == nil then
+			for _, uid in made do
+				know(player, root, uid)
+			end
 			changed(root)
 		end
 		return problem
@@ -617,8 +900,7 @@ local actions: { [string]: Action } = {
 		byHand(player, 1, function()
 			local root = reach(player, args[1])
 			local place = root and Inventory.find(root.item, uid)
-			local seen = root and root.seen[player]
-			if root == nil or place == nil or (seen and not seen[uid]) then
+			if root == nil or place == nil or not knows(player, root, uid) then
 				return "gone"
 			end
 			for _, listener in examinedListeners do
@@ -630,6 +912,33 @@ local actions: { [string]: Action } = {
 	end,
 	stop = function(player)
 		working[player] = nil
+		-- The bags on them wait until they look again.
+		local me, hands = people[player], handsOf(player)
+		if me and me.first[player] then
+			me.first[player] = nil
+			if hands.busy and hands.root == me then
+				seek(player)
+			end
+		end
+		return nil
+	end,
+	-- root, holder: go through this pocket, rig or bag before the rest
+	search = function(player, args)
+		local root, uid = reach(player, args[1]), args[2]
+		if root == nil or root.safe or root.order or not root.viewers[player] or type(uid) ~= "string" then
+			return "gone"
+		end
+		local seen, holder = knowledge(player, root), Inventory.holder(root.item, uid)
+		if holder == nil or not (holder == root.item or seen[uid]) then
+			return "gone"
+		end
+		if Search.inside(holder, seen) then
+			root.first[player], handsOf(player).wish = uid, root
+			local finding = root.finding[player]
+			if finding == nil or finding.holder ~= uid then -- not what the hands are at anyway
+				seek(player)
+			end
+		end
 		return nil
 	end,
 	-- root: start looking into it
@@ -639,6 +948,10 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		root.viewers[player] = true
+		local looks = handsOf(player).looks
+		if root.owner == nil and table.find(looks, root) == nil then
+			table.insert(looks, root)
+		end
 		show(player, root)
 		local first = firstLooks[root.item.uid]
 		if first then
@@ -651,6 +964,10 @@ local actions: { [string]: Action } = {
 		local root = if type(args[1]) == "string" then roots[args[1]] else nil
 		if root and root.owner == nil then
 			root.viewers[player] = nil
+			local hands = handsOf(player)
+			if hands.busy and hands.root == root then
+				seek(player)
+			end
 		end
 		return nil
 	end,
@@ -691,8 +1008,14 @@ function InventoryServer.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		for _, root in roots do
-			root.viewers[player], root.seen[player] = nil, nil
+			root.viewers[player], root.seen[player], root.finding[player], root.been[player] =
+				nil, nil, nil, nil
+			root.first[player] = nil
 		end
+		if searching[player] then
+			halt(searching[player], player)
+		end
+		searching[player], unseen[player] = nil, nil
 		working[player] = nil
 		limiter:forget(player)
 	end)

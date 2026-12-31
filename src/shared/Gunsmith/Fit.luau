@@ -3,6 +3,7 @@
 -- bring slots of their own. Works on real items (`item.parts`), so the saved gun
 -- is the only truth.
 local GunData = require("./Data/Guns")
+local GunTypes = require("../Guns/Types")
 local ItemTypes = require("../Items/Types")
 local Numbers = require("./Numbers")
 local Parts = require("./Parts")
@@ -53,6 +54,13 @@ end
 function Fit.zoom(id: string): number
 	local numbers = Numbers[id]
 	return numbers and numbers.zoom or 1
+end
+
+-- How far a sight can be turned, nil when it always magnifies the same.
+function Fit.magnifies(id: string): GunTypes.Magnifies?
+	local numbers = Numbers[id]
+	local least = numbers and numbers.least
+	return if least then { least = least, most = numbers.zoom or 1, lever = numbers.lever == true } else nil
 end
 
 -- Whether a part's own kind and connections suit a slot, whatever else is on.
@@ -226,7 +234,7 @@ function Fit.spot(gun: Item, holder: string, slot: string): Spot?
 end
 
 -- Whether a part is what a rule talks about.
-local function means(rule: string, part: Part): boolean
+function Fit.means(rule: string, part: Part): boolean
 	if rule == "@suppressor" then
 		return part.kind == "muzzle" and string.sub(part.id, 1, 5) == "supp_"
 	elseif rule == "@dot" then
@@ -278,7 +286,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 		end
 		for _, rule in part.blocks or {} do
 			for _, other in on do
-				if other ~= part and means(rule, other) then
+				if other ~= part and Fit.means(rule, other) then
 					return "blocked", part, other
 				end
 			end
@@ -287,7 +295,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 			local met = false
 			for _, rule in part.needs do
 				for _, other in on do
-					met = met or means(rule, other)
+					met = met or Fit.means(rule, other)
 				end
 			end
 			if not met then

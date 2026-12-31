@@ -3,6 +3,8 @@
 -- modelled around these blocks.
 local Soldier = {}
 
+Soldier.SKIN = Color3.fromRGB(201, 160, 130)
+
 -- Studs. Every spawned body must have exactly these parts.
 Soldier.SIZES = {
 	Head = Vector3.new(1.2, 1.2, 1.2),

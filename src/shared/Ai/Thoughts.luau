@@ -168,7 +168,8 @@ export type Mind = {
 	fury: number, -- until when it comes for whoever killed a friend
 	low: number, -- until when it stays down after that
 	left: boolean, -- has thought about going home
-	firedAt: number,
+	firedAt: number, -- when it last had somebody to shoot at
+	shotAt: number, -- when a round last left its gun
 	loads: boolean, -- puts a new magazine in right now
 	needs: number, -- until when friends should cover it
 	pause: Pause?,

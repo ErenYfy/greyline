@@ -3,12 +3,19 @@
 -- Raid/HudLayout decides what it looks like. The other systems only say what
 -- there is: Hud the gun, Health the body, Interact what the key does here.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
+local Ending = require("./Ending")
+local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grenades = require("./Grenades")
+local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
+local GunController = require("./GunController")
 local Health = require("./Health")
 local Hud = require("./Hud")
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
@@ -16,26 +23,36 @@ local Input = require("./Input")
 local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
+local MapPage = require("./MapPage")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
+local MenuSounds = require("./MenuSounds")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local Outlook = require("./Outlook")
+local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
+local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local Sky = require(ReplicatedStorage.Shared.Sky)
 local Treating = require("./Health/Treating")
 local Tripwires = require("./Tripwires")
 local Watching = require("./Watching")
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local StatusLayout = require(ReplicatedStorage.Shared.Raid.StatusLayout)
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
 
 local RaidHud = {}
 
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
 local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
-local DYING = 1.2 -- seconds until the end is all there
+local FALLING = 0.75 -- seconds you still see yourself go down
+local DYING = 0.8 -- seconds until the end is all there
 
 type State = {
 	phase: "waiting" | "running" | "over",
@@ -48,9 +65,14 @@ type State = {
 
 local player = Players.LocalPlayer
 local state: State = { phase = "waiting", here = 0, expected = 1, endsAt = nil, exits = {}, squad = {} }
+local told = false -- the server said how it stands
+local waitedSince = os.clock()
+local arrivedAt: number? = nil -- when you stood there and could see it
+local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
 local resultAt = 0
+local page, turnedAt = 1, 0 -- of the result (Raid/EndLayout)
 local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
@@ -109,7 +131,13 @@ local function questRows(): { { text: string, count: string } }
 		for i, task in quest.tasks do
 			local count, needed = taken.counts[i] or 0, Quests.needed(task)
 			if count < needed then
-				table.insert(rows, { text = Quests.words(task), count = `{count}/{needed}` })
+				local held = task.kind == "fetch" and Quests.holds(progress :: any, quest.id, i)
+				table.insert(rows, {
+					text = if held and task.kind == "fetch"
+						then `Get out with {task.name}`
+						else Quests.words(task),
+					count = `{count}/{needed}`,
+				})
 			end
 		end
 	end
@@ -120,17 +148,17 @@ local function tag(mate: Player, head: BasePart): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "SquadTag"
 	gui.AlwaysOnTop = true
-	gui.Size = UDim2.fromOffset(160, 18)
+	gui.Size = UDim2.fromOffset(240, 28)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
 	gui.Adornee = head
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.FontFace = Font.new(Style.font, Enum.FontWeight.Bold)
-	label.TextSize = 16
-	label.TextColor3 = Color3.fromRGB(Style.good[1], Style.good[2], Style.good[3])
+	label.FontFace = Font.new(Look.font, Enum.FontWeight.Bold)
+	label.TextSize = 23
+	label.TextColor3 = Color3.fromRGB(Look.good[1], Look.good[2], Look.good[3])
 	label.TextStrokeTransparency = 0.6
-	label.Text = mate.DisplayName
+	label.Text = Names.of(mate)
 	label.Parent = gui
 	gui.Parent = player:FindFirstChild("PlayerGui")
 	return gui
@@ -164,6 +192,37 @@ local function tagSquad()
 	end
 end
 
+-- You, then the others of the squad. Who isn't here yet has no name.
+local function mates(): { { name: string, here: boolean } }
+	local list = { { name = Story.player(player), here = true } }
+	for _, id in state.squad do
+		if id ~= player.UserId then
+			local mate = Players:GetPlayerByUserId(id)
+			table.insert(
+				list,
+				{ name = if mate then Story.player(mate) else "Squad mate", here = mate ~= nil }
+			)
+		end
+	end
+	return list
+end
+
+-- "Evening, 16:49, rain"
+local function when(): string
+	local hour = Lighting.ClockTime
+	return `{Going.daytime(hour)}, {Sky.clock(hour)}, {string.lower(Going.sky(now()))}`
+end
+
+-- The first words wait until the loading screen (src/first) is gone.
+local function arrive(there: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	if state.phase ~= "running" or result then
+		arrivedAt = nil
+	elseif there and arrivedAt == nil and gui and gui:FindFirstChild("Loading") == nil then
+		arrivedAt = os.clock()
+	end
+end
+
 local function showFor(seconds: number)
 	showUntil = math.max(showUntil, os.clock() + seconds)
 end
@@ -182,20 +241,63 @@ local function status(): StatusLayout.Status
 		body = body,
 		bodyFade = math.clamp((os.clock() - hurtAt - HURT_SHOW) / 0.8, 0, 1),
 		stance = Mover.stance(),
+		pace = Mover.pace(),
 		legs = breath.legs,
 		arms = breath.arms,
 		gun = Hud.gun(),
 		grenade = Grenades.label(),
-		prompt = Interact.text(),
+		-- Nothing stands under the sight.
+		prompt = if GunController.aimShare() > 0.5 then nil else Interact.text(),
 		using = Health.using() or Tripwires.using(),
 	}
 end
 
-local function death(): { reason: string, shown: number }?
+local function death(): EndLayout.Death?
 	local how = Health.death()
 	local at = if how then how.at elseif result and result.outcome == "died" then resultAt else nil
 	return at
-		and { reason = if how then how.reason else "", shown = math.clamp((os.clock() - at) / DYING, 0, 1) }
+		and {
+			reason = if how then how.reason else "",
+			zone = if how then how.zone else nil,
+			tale = if how then how.tale else nil,
+			shown = math.clamp((os.clock() - at - FALLING) / DYING, 0, 1),
+		}
+end
+
+-- From one page of the result to the next or back. Past the last one it goes home.
+local function turn(by: number)
+	if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
+		return
+	end
+	local pages = if Watching.name() then {} else ResultLayout.pages(result)
+	if page + by > #pages or #pages == 0 then
+		if by > 0 then
+			Net.event("RaidLeave"):FireServer()
+		end
+	elseif page + by >= 1 then
+		page, turnedAt = page + by, os.clock()
+		Ending.turn(pages[page])
+		MenuSounds.play("menu/click")
+	end
+end
+
+local function watch()
+	if result and (Watching.name() or result.mates > 0) then
+		Watching.next()
+	end
+end
+
+-- The result is the only thing here that is clicked.
+local function click(sheet: Sheet.Sheet)
+	local at = Pointer.at()
+	local action = Sheet.at(sheet, at.X, at.Y)
+	if action == nil or result == nil then
+		return
+	elseif action.name == "watch" then
+		watch()
+	else
+		turn(if action.name == "back" then -1 else 1)
+	end
 end
 
 -- Whether the raid still waits for others to arrive.
@@ -203,9 +305,22 @@ function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
 end
 
+-- And whether the page about it is on the screen.
+function RaidHud.outlook(): boolean
+	return told and state.phase == "waiting" and screen ~= nil and screen.Enabled
+end
+
 function RaidHud.start()
 	local gui = Own.screen("Raid", 20) -- the result covers an open inventory
+	screen = gui
+	-- A first-person camera holds the mouse unless a modal button is showing.
+	local free = Instance.new("TextButton")
+	free.Modal, free.Visible = true, false
+	free.Text, free.BackgroundTransparency = "", 1
+	free.Size, free.ZIndex = UDim2.fromScale(1, 1), 0
+	free.Parent = gui
 	local view = SheetView.new(gui)
+	local sheet: Sheet.Sheet = {}
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
 		if new.phase == "running" and #new.exits > 0 and (state.phase ~= "running" or result) then
@@ -214,7 +329,11 @@ function RaidHud.start()
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
-		state, result = new, nil
+		if new.phase == "waiting" and (state.phase ~= "waiting" or not told) then
+			waitedSince = os.clock()
+		end
+		state, result, told = new, nil, true
+		MapPage.exits(if new.phase == "running" then new.exits else {})
 		Watching.stop()
 	end)
 	Net.event("RaidExit").OnClientEvent:Connect(function(new: any)
@@ -230,6 +349,7 @@ function RaidHud.start()
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
 		exit, result, resultAt = nil, new, os.clock()
+		page, turnedAt = EndLayout.first(new), resultAt
 		InventoryScreen.close()
 	end)
 
@@ -240,14 +360,20 @@ function RaidHud.start()
 			showFor(SHOW)
 		end
 	end)
-	Input.onPressed("reload", function()
-		if result and (Watching.name() or result.mates > 0) then
-			Watching.next()
+	Input.onPressed("reload", watch)
+	Pointer.onPressed(function(more, how)
+		if result and not more and how ~= "hold" then
+			click(sheet)
+		end
+	end)
+	Input.onPressed("leanLeft", function()
+		if result then
+			turn(-1)
 		end
 	end)
 	Input.onPressed("interact", function()
 		if result then
-			Net.event("RaidLeave"):FireServer()
+			turn(1)
 		elseif exit and not Interact.busy() and carries() then
 			Net.event("RaidUse"):FireServer()
 		elseif hidingTill then
@@ -271,22 +397,38 @@ function RaidHud.start()
 		end
 		before = left
 		local root = middle()
+		arrive(root ~= nil)
+		Input.setOver((result ~= nil or Health.death() ~= nil) and Watching.name() == nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
-		view:draw(HudLayout.solve({
+		if free.Visible ~= (result ~= nil) then
+			free.Visible = result ~= nil
+			UserInputService.MouseIconEnabled = free.Visible and Pointer.kind() == "mouse"
+		end
+		sheet = HudLayout.solve({
 			width = size.X,
 			height = size.Y,
+			keys = Input.show,
 			now = now(),
 			phase = state.phase,
 			here = state.here,
 			expected = state.expected,
+			place = Grounds.called(workspace:GetAttribute("Chart")),
+			when = when(),
+			waited = os.clock() - waitedSince,
+			mates = if state.phase == "waiting" then mates() else {},
+			arrived = if arrivedAt and not Input.inMenu() then os.clock() - arrivedAt else nil,
+			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = state.exits,
 			showing = os.clock() < showUntil and not Input.inMenu(),
-			me = root and root.Position,
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,
+			since = os.clock() - resultAt,
+			page = page,
+			turned = os.clock() - turnedAt,
+			name = Story.player(player),
 			watching = Watching.name(),
 			quests = if os.clock() < showUntil then questRows() else {},
 			news = ProgressClient.news(),
@@ -294,8 +436,14 @@ function RaidHud.start()
 			gained = ProgressClient.gained(),
 			xp = if progress then progress.xp else 0,
 			death = death(),
+			open = Ending.open(),
+			ride = Ending.ride(),
+			mark = Ending.mark(),
 			status = status(),
-		}))
+		})
+		local at = Pointer.at()
+		local _, hover = Sheet.at(sheet, at.X, at.Y)
+		view:draw(sheet, if result then hover else nil)
 		waited += dt
 		if waited >= 0.5 then
 			waited = 0

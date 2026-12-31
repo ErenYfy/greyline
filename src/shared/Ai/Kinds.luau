@@ -3,6 +3,7 @@
 -- here; who comes with whom, where and when is in Bosses.
 local Characters = require("./Characters")
 local Items = require("../Items/Types")
+local Pockets = require("./Pockets")
 local Senses = require("./Senses")
 
 export type Character = Characters.Character
@@ -17,6 +18,9 @@ export type Skill = {
 	burst: number, -- most rounds in one go
 	pause: number, -- seconds between bursts
 	head: number, -- how often it goes for the head, 0 to 1
+	-- Seconds between the rounds of a burst, for someone who pulls the trigger for
+	-- each one. Whoever is shot at hears every single one and can still move.
+	tap: number?,
 }
 
 -- How someone fights when it's not like everybody else (Natures).
@@ -70,6 +74,7 @@ export type Kind = {
 	-- isn't here stays empty; without `wears` everything is picked by price.
 	wears: { [Items.Slot]: { string } }?,
 	carries: { Belonging }?, -- what it has on it for whoever gets that far
+	pockets: Pockets.Pockets, -- and what else, by chance
 	grenades: { number }, -- how many it carries on average, quiet to dangerous
 	throws: string?, -- only this sort of grenade
 	price: { number }, -- what its gear is worth, quiet to dangerous
@@ -101,27 +106,43 @@ export type Style = {
 export type Belonging = { id: string, count: number?, chance: number? }
 
 local skills: { [string]: Skill } = {
+	-- Drifters give whoever they find a moment, and shoot one round at a time:
+	-- being found is bad, but it isn't the end yet (tools/duels).
 	rookie = {
-		reaction = 1,
+		reaction = 1.5,
 		wild = 7,
-		steady = 1.7,
-		settle = 1.1,
-		kick = 0.55,
+		steady = 1.45,
+		settle = 1,
+		kick = 0.5,
 		turn = 170,
 		burst = 3,
 		pause = 1.1,
 		head = 0.01,
+		tap = 0.46,
 	},
 	regular = {
-		reaction = 0.75,
-		wild = 5.5,
-		steady = 1.15,
-		settle = 0.9,
-		kick = 0.4,
+		reaction = 1.25,
+		wild = 6,
+		steady = 1.05,
+		settle = 0.85,
+		kick = 0.42,
 		turn = 220,
 		burst = 4,
-		pause = 0.85,
+		pause = 0.8,
+		head = 0.02,
+		tap = 0.38,
+	},
+	seasoned = {
+		reaction = 1.05,
+		wild = 5.2,
+		steady = 0.8,
+		settle = 0.75,
+		kick = 0.34,
+		turn = 260,
+		burst = 5,
+		pause = 0.7,
 		head = 0.03,
+		tap = 0.31,
 	},
 	veteran = {
 		reaction = 0.55,
@@ -170,6 +191,73 @@ local skills: { [string]: Skill } = {
 		pause = 0.35,
 		head = 0.04,
 	},
+}
+
+-- Lives off what lies around.
+local SCAVENGER: Pockets.Pockets = {
+	many = { 1, 3 },
+	what = {
+		food = 4,
+		medical = 2,
+		round = 3,
+		marks = 2.5,
+		tool = 1.4,
+		valuable = 0.7,
+		brass_lighter = 0.8,
+		key = 0.12,
+	},
+	cash = { 150, 2500 },
+	haul = { 0, 2 },
+	spoils = { tool = 4, food = 3, other = 0.5, worn = 1, ammo = 1, magazine = 0.7, part = 0.7 },
+}
+-- Came up from the mine with what was in the locker: a tin, lamp fuel, tools.
+local MINER: Pockets.Pockets = {
+	many = { 1, 3 },
+	what = {
+		food = 4,
+		tool = 3,
+		lamp_fuel = 1.2,
+		medical = 1,
+		round = 2,
+		marks = 1.5,
+		valuable = 0.5,
+		key = 0.3,
+	},
+	cash = { 100, 1500 },
+	haul = { 0, 2 },
+	spoils = { tool = 5, food = 3 },
+}
+-- Gets paid and fed by a boss.
+local HIRED: Pockets.Pockets = {
+	many = { 1, 3 },
+	what = {
+		medical = 4,
+		round = 4,
+		food = 1.5,
+		marks = 1.2,
+		crowns = 0.8,
+		tool = 0.8,
+		valuable = 0.6,
+		key = 0.2,
+	},
+	cash = { 500, 5000 },
+	haul = { 0, 2 },
+	spoils = { food = 3, ammo = 2, medical = 2, tool = 1, part = 1 },
+}
+local SOLDIER: Pockets.Pockets = {
+	many = { 2, 3 },
+	what = { medical = 5, round = 4, food = 1, ration_frp2 = 1, energy_bar = 0.6, crowns = 0.5 },
+	cash = { 1000, 5000 },
+	haul = { 1, 2 },
+	spoils = { medical = 3, ammo = 3, food = 2, ration_frp2 = 2, magazine = 0.6 },
+}
+-- Besides what each of them is known for.
+local BOSS: Pockets.Pockets = {
+	many = { 1, 3 },
+	what = { medical = 4, round = 2, valuable = 2, food = 1, key = 0.8 },
+	cash = { 2000, 10000 },
+	haul = { 1, 2 },
+	spoils = { valuable = 2, medical = 2, tool = 2, ammo = 1 },
 }
 
 local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
@@ -274,7 +362,7 @@ local kinds: { [string]: Kind } = {
 		name = "drifter",
 		side = "halvard",
 		folk = "drifter",
-		skills = { "rookie", "regular", "veteran" },
+		skills = { "rookie", "regular", "seasoned" },
 		loots = true,
 		eyes = { range = 360, angle = 120, close = 7, ears = 1 },
 		bold = 0.4,
@@ -319,6 +407,7 @@ local kinds: { [string]: Kind } = {
 				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
 		},
+		pockets = SCAVENGER,
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},
@@ -352,6 +441,7 @@ local kinds: { [string]: Kind } = {
 			face = { "face_mole_wrap" },
 			backpack = { "pack_mole_roll" },
 		},
+		pockets = MINER,
 		grenades = { 0, 0 },
 		price = { 15000, 30000 },
 	},
@@ -383,6 +473,7 @@ local kinds: { [string]: Kind } = {
 			helmet = { "hat_watchcap", "hat_bandana", "hat_ballcap" },
 			backpack = { "pack_hollowmere_sling", "daypack", "none" },
 		},
+		pockets = SCAVENGER,
 		grenades = { 0, 0 },
 		price = { 8000, 40000 },
 	},
@@ -415,6 +506,7 @@ local kinds: { [string]: Kind } = {
 			helmet = { "hat_boonie_wd", "hat_watchcap" },
 			backpack = { "daypack", "none" },
 		},
+		pockets = SCAVENGER,
 		grenades = { 0, 0 },
 		price = { 20000, 50000 },
 	},
@@ -462,6 +554,7 @@ local kinds: { [string]: Kind } = {
 			rig = { "carrier_rook_rg", "rig_grimwald_lifchik" },
 		},
 		carries = { { id = "medkit_field", chance = 0.5 }, { id = "crowns", count = 40, chance = 0.4 } },
+		pockets = SOLDIER,
 		grenades = { 1.5, 2 },
 		price = { 90000, 120000 },
 	},
@@ -512,6 +605,7 @@ local kinds: { [string]: Kind } = {
 			{ id = "gas_analyser", chance = 0.5 },
 			{ id = "lab_flask", chance = 0.4 },
 		},
+		pockets = BOSS,
 		grenades = { 3, 3 },
 		price = { 160000, 160000 },
 	},
@@ -551,6 +645,7 @@ local kinds: { [string]: Kind } = {
 				},
 			},
 		},
+		pockets = HIRED,
 		grenades = { 0.4, 0.6 },
 		price = { 60000, 90000 },
 	},
@@ -592,6 +687,7 @@ local kinds: { [string]: Kind } = {
 			{ id = "data_drive", chance = 0.5 },
 			{ id = "relay_board", chance = 0.6 },
 		},
+		pockets = BOSS,
 		grenades = { 2, 2 },
 		throws = "smoke",
 		price = { 140000, 140000 },
@@ -623,6 +719,7 @@ local kinds: { [string]: Kind } = {
 			armor = { "armor_flak9", "armor_gatekeeper_bk" },
 			rig = { "rig_grimwald_harrier", "rig_strap" },
 		},
+		pockets = HIRED,
 		grenades = { 0.5, 1 },
 		price = { 40000, 60000 },
 	},
@@ -658,6 +755,7 @@ local kinds: { [string]: Kind } = {
 			armband = { "armband_red" },
 		},
 		carries = { { id = "gold_chain" }, { id = "crowns", count = 120 }, { id = "brass_lighter" } },
+		pockets = BOSS,
 		grenades = { 1, 1 },
 		price = { 120000, 120000 },
 	},
@@ -697,6 +795,7 @@ local kinds: { [string]: Kind } = {
 			{ id = "crowns", count = 120 },
 			{ id = "old_watch", chance = 0.5 },
 		},
+		pockets = BOSS,
 		grenades = { 2, 2 },
 		price = { 120000, 120000 },
 	},
@@ -738,13 +837,14 @@ local kinds: { [string]: Kind } = {
 			{ id = "pocket_compass" },
 			{ id = "hp_nvg_b7", chance = 0.5 },
 		},
+		pockets = BOSS,
 		grenades = { 5, 5 },
 		throws = "smoke",
 		price = { 140000, 140000 },
 	},
 	deckhand = {
 		id = "deckhand",
-		name = "deckhand of the Ferryman",
+		name = "helper of the Ferryman",
 		side = "halvard",
 		folk = "crew",
 		stance = "worker",
@@ -769,6 +869,7 @@ local kinds: { [string]: Kind } = {
 			rig = { "rig_fieldman_od", "rig_grimwald_t56" },
 			backpack = { "daypack_bk", "none" },
 		},
+		pockets = HIRED,
 		grenades = { 0.6, 1 },
 		price = { 40000, 60000 },
 	},
@@ -812,12 +913,16 @@ local kinds: { [string]: Kind } = {
 			{ id = "crowns", count = 180 },
 			{ id = "grey_star_medal", chance = 0.35 },
 		},
+		pockets = BOSS,
 		grenades = { 1, 1 },
 		price = { 140000, 140000 },
 	},
 }
 
 local Kinds = {}
+
+-- Who wears one of these has the pockets of somebody else than their kind.
+Kinds.dressed = { helmet_miner = MINER, rig_miner = MINER } :: { [string]: Pockets.Pockets }
 
 Kinds.skills = skills
 Kinds.all = kinds

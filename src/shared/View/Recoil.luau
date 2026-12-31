@@ -35,7 +35,7 @@ function Recoil.shot(
 	local steady = (1 + (recoil.aimed - 1) * aimed) * STEADY[stance] * (skill or 1)
 	local lean = LEANT + FIRST * math.exp(-(shotInBurst - 1) / OVER)
 	-- Slowly over to one side and back, with every shot a little off that way.
-	local drift = math.sin(shotInBurst * 0.45) * 0.55 + noise(shotInBurst) * 0.45
+	local drift = math.sin(shotInBurst * 0.45 + recoil.grain * 2 * math.pi) * 0.55 + noise(shotInBurst) * 0.45
 	return {
 		climb = math.rad(recoil.climb * steady * lean * (1 + 0.15 * noise(shotInBurst + 50))),
 		side = math.rad(recoil.side * steady * drift),

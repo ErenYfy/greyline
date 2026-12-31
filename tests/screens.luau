@@ -74,27 +74,30 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 		page(TraderLayout, `trader {trader.id}`, {
 			records = data.traders,
 			trader = trader.id,
+			mode = if random() < 0.5 then "buy" else "sell",
 			pick = if random() < 0.7 then any(Traders.offers(trader.id)).id else nil,
 			count = 1,
-			table = sold,
-			shelfScroll = 0,
-			stashScroll = 0,
+			given = sold,
+			scroll = { goods = 0, given = 0, stash = 0 },
 		})
-		page(QuestLayout, `quests of {trader.id}`, { tab = trader.id })
+		page(QuestLayout, `quests of {trader.id}`, { filter = "all", trader = trader.id, scroll = 0 })
 	end
-	page(QuestLayout, "quests of today", { tab = "today" })
+	local filter = any(QuestLayout.filters).id
+	page(QuestLayout, `{filter} quests`, { filter = filter, scroll = math.floor(random() * 2000) })
 
-	local selling: any = { level = 10, page = 1, pages = 1, mine = data.offers, price = 100, sellPage = 1 }
+	local selling: any = { level = 10, mine = data.offers, count = 1, price = 100, sellPage = 1 }
+	selling.tab, selling.counts, selling.sort, selling.kindsFrom = "browse", {}, "price", 0
 	for _, shelf in Market.SHELVES do
 		local view = table.clone(selling)
-		view.tab = shelf.id
-		view.rows, view.page, view.pages = Market.page(shelves[shelf.id] or {}, nil, 1, now)
+		view.shelf, view.found = shelf.id, Market.page(shelves[shelf.id] or {}, nil, 1, now)
 		page(MarketLayout, `market {shelf.id}`, view)
 	end
 	local mine = any(Market.sellable(data.stash))
-	selling.tab, selling.pick = "sell", mine and mine.uid
-	page(MarketLayout, "market, selling", selling)
-	page(InsuranceLayout, "insurance", { parcels = data.parcels })
+	selling.shelf, selling.tab, selling.pick = "gun", "add", mine and mine.uid
+	page(MarketLayout, "market, selling", table.clone(selling))
+	selling.tab = "mine"
+	page(MarketLayout, "market, my offers", selling)
+	page(InsuranceLayout, "insurance", { parcels = data.parcels, off = {}, page = 1 })
 	page(PlayerLayout, "player", { name = "Player", marks = Deals.has(data.stash, "marks") })
 	look(
 		LobbyLayout.solve(lobby, {
@@ -132,8 +135,7 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 					all = true,
 					scroll = 0,
 					look = { yaw = 0, pitch = 0, near = 1 },
-					guns = GUNS,
-					index = 1,
+					guns = { { item = item, worn = true } },
 				})
 				look(out.sheet, `building {item.id}`)
 			end

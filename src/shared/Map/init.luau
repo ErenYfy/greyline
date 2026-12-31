@@ -73,6 +73,17 @@ Map.fields = Fields :: Area
 -- Everything between the areas, over the whole map. The server builds it too.
 Map.between = { Roads, Fields, Woods, Border } :: { Area }
 
+-- What the part of the map is called that somebody is in, if it has a name.
+function Map.where(at: Vector3): string?
+	for _, area in Map.areas do
+		local b = area.bounds
+		if at.X >= b.x0 and at.X <= b.x1 and at.Z >= b.z0 and at.Z <= b.z1 then
+			return area.zone
+		end
+	end
+	return nil
+end
+
 -- Player spawns and extracts belong to the whole map, not to one area.
 function Map.edges(): Sketch.Sketch
 	local s = Sketch.new(0, 0, 0)

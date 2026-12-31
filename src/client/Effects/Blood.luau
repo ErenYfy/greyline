@@ -11,6 +11,7 @@ local Pool = require("./Pool")
 
 local Blood = {}
 
+local SELF = 4 -- studs from the eye: the player's own jacket would hide the view
 local FLOOR = 8 -- studs below a hit where drops still land
 local SIZE = 0.6 -- studs across
 local STAYS = 8 -- seconds until the drops are gone
@@ -52,6 +53,10 @@ local function struck(what: string, position: Vector3, direction: Vector3?)
 		return
 	end
 	Pool.play("blood", towards, 0.7)
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - position).Magnitude > SELF then
+		Pool.play("cloth", towards, 1)
+	end
 	drops(position + way * 0.5)
 end
 

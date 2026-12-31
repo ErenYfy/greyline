@@ -25,6 +25,7 @@ local Effects = {
 	shot = Shots.own,
 	barrel = Shots.barrel,
 	brass = Brass.throw,
+	caught = Brass.caught,
 	-- Everybody else's.
 	shotBy = Shots.other,
 	-- A bullet on its way, own or not.

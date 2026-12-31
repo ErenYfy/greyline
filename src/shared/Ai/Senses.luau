@@ -1,6 +1,8 @@
 --!strict
 -- What an enemy can see and hear, as plain maths. Walls are looked up by the
 -- caller, who knows the map.
+local Movement = require("../Movement")
+
 export type Eyes = {
 	range: number, -- studs in daylight
 	angle: number, -- degrees, side to side
@@ -13,6 +15,7 @@ export type Seen = {
 	speed: number, -- studs per second
 	crouched: boolean,
 	light: number, -- 0 pitch dark, 1 daylight
+	reach: number?, -- studs one sees at most through the mist
 }
 
 local Senses = {}
@@ -21,11 +24,12 @@ local Senses = {}
 Senses.LOUDNESS = {
 	shot = 750,
 	quietShot = 170, -- with a suppressor
-	sprint = 44,
+	sprint = 44, -- at a full run, and less the slower they go (Senses.steps)
 	walk = 20,
 	crouch = 7,
 	reload = 16,
 	door = 40,
+	doorEased = 9,
 	shout = 90,
 	frag = 900,
 	flash = 650,
@@ -36,6 +40,9 @@ local QUICKEST = 3.4 -- full notices per second, up close in the open
 local SHARP = 20 -- degrees from the middle where eyes are at their best
 local EDGE = 0.35 -- how much of that is left at the edge of view
 local WALL = 0.55 -- what one wall leaves of a sound
+local SILENT = 1.5 -- studs per second
+local SOFTER = 1.3 -- how quickly steps get quieter below the usual walk
+local LADEN = 0.25 -- a full load makes them this much louder
 
 -- How fast someone is noticed: 0 is not at all, 1 takes a second. The caller
 -- has checked that nothing is in the way.
@@ -45,7 +52,7 @@ function Senses.notice(eyes: Eyes, eye: Vector3, look: Vector3, seen: Seen): num
 	if distance < eyes.close then
 		return QUICKEST
 	end
-	local range = eyes.range * (0.3 + 0.7 * seen.light)
+	local range = math.min(eyes.range, seen.reach or math.huge) * (0.3 + 0.7 * seen.light)
 	if distance >= range then
 		return 0
 	end
@@ -72,14 +79,35 @@ function Senses.doubt(strength: number, distance: number): number
 	return 3 + distance * 0.25 * (1 - strength)
 end
 
--- The noise someone makes by moving, or nil when they're quiet.
-function Senses.steps(speed: number, crouched: boolean): number?
-	if speed < 1.5 then
+-- The noise someone makes by moving, or nil when they're quiet. It grows with
+-- every bit of speed. `load` is 0 to 1.
+function Senses.steps(speed: number, crouched: boolean, load: number?): number?
+	if speed < SILENT then
 		return nil
-	elseif crouched then
-		return Senses.LOUDNESS.crouch
 	end
-	return if speed > 13 then Senses.LOUDNESS.sprint else Senses.LOUDNESS.walk
+	local loud = Senses.LOUDNESS
+	local heavy = 1 + LADEN * (load or 0)
+	if crouched then
+		return math.min(loud.walk, loud.crouch * (speed / Movement.CROUCH) ^ SOFTER) * heavy
+	elseif speed < Movement.WALK then
+		return loud.walk * (speed / Movement.WALK) ^ SOFTER * heavy
+	end
+	local running = math.min(1, (speed - Movement.WALK) / (Movement.SPRINT - Movement.WALK))
+	return (loud.walk + (loud.sprint - loud.walk) * running) * heavy
+end
+
+-- Coming down from something, at `fell` studs per second. Off a kerb it's a
+-- step; from a roof it carries further than a run.
+Senses.LANDS = 15 -- studs per second; anything slower is walking down
+local ROOF, HARD = 48, 1.4 -- studs per second, and how far it carries next to a run
+
+function Senses.landing(fell: number, load: number?): number?
+	if fell < Senses.LANDS then
+		return nil
+	end
+	local loud = Senses.LOUDNESS
+	local share = math.min(1, (fell - Senses.LANDS) / (ROOF - Senses.LANDS))
+	return (loud.walk + (HARD * loud.sprint - loud.walk) * share) * (1 + LADEN * (load or 0))
 end
 
 -- How close a shot passed by, or nil if it never came near on its way.

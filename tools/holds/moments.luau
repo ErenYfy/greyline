@@ -18,6 +18,7 @@ local HandPose = harness.shared("View/HandPose")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local Reloads = harness.shared("View/Reloads")
+local Size = harness.shared("Guns/Size")
 local Soldier = harness.shared("Wear/Soldier")
 local Spots = harness.shared("Progress/Spots")
 local UsePose = harness.shared("View/UsePose")
@@ -63,7 +64,7 @@ end
 
 -- The first-person arm: its forearm is the hand.
 local function fore(arm: any, hand: any): Block
-	return ArmPose.solve(arm.shoulder, hand, arm.pole).fore
+	return ArmPose.solve(arm.shoulder, hand, arm.pole, arm.back).fore
 end
 
 -- The soldier's arm in chest space. The block is the lower arm and the hand together.
@@ -82,10 +83,12 @@ local function lower(side: string, hand: any): Block
 end
 
 -- Places next to the gun, where a hand touches nothing unless it brings something.
-local AIR = { below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
+local AIR =
+	{ mouth = true, below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
 local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = true }
 
-local function gunFrames(gun: any)
+local function gunFrames(real: any)
+	local gun, own = Size.own(real)
 	local rig = gun.rig
 	local function first(name: string, input: any, on: string?, trigger: string?, only: string?)
 		input.aim, input.sprint, input.wall = input.aim or 0, input.sprint or 0, input.wall or 0
@@ -112,6 +115,7 @@ local function gunFrames(gun: any)
 			table.insert(hands, { side = "left", block = fore(pose.left, pose.support), on = on })
 		end
 		add("gun", gun.id, "first person", name, pose.gun, hands, {
+			scale = own,
 			parts = parts,
 			magazine = if pose.magazine
 				then numbers(pose.magazine * CFrame.new(-rig.pivots.Magazine))
@@ -133,7 +137,13 @@ local function gunFrames(gun: any)
 	for kind, timeline in Reloads[gun.reload] do
 		local done = {}
 		local function sample(p: number, hand: "left" | "right", place: string)
+			local stowed, tossed = timeline.stowed, timeline.tossed
 			local inHand = p >= timeline.carry[1] and p < timeline.carry[2]
+			if stowed and p >= stowed[1] and p < stowed[2] then
+				inHand = false
+			elseif tossed and p >= tossed[1] and p < tossed[2] then
+				inHand = true
+			end
 			if done[place] or (not inHand and AIR[place]) then
 				return -- an empty hand on its way
 			end
@@ -164,15 +174,17 @@ local function gunFrames(gun: any)
 		end
 	end
 
+	-- Seen from outside it is bigger (Guns/Size).
+	local big = Size.gun(real).rig
 	local function third(name: string, how: string, pitch: number, prone: boolean)
-		local frame = CarryPose.gun(rig, body, math.rad(pitch), how, prone)
+		local frame = CarryPose.gun(big, body, math.rad(pitch), how, prone)
 		add("gun", gun.id, "soldier", name, frame, {
-			{ side = "right", block = lower("right", frame * CarryPose.trigger(rig, how)) },
+			{ side = "right", block = lower("right", frame * CarryPose.trigger(big, how)) },
 			{
 				side = "left",
-				block = lower("left", frame * CarryPose.support(rig, body, frame, how)),
+				block = lower("left", frame * CarryPose.support(big, body, frame, how)),
 			},
-		})
+		}, { scale = Size.SCALE })
 	end
 	third("idle", "low", 0, false)
 	third("aim", "aimed", 0, false)

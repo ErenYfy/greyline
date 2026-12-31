@@ -24,11 +24,15 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local MarketDesk = {}
 
 local OFTEN = 15 -- seconds between looks for what is still open
+local COUNTED = 60 -- seconds the numbers next to the shelves may be old
 
 local limit = RateLimiter.new(5, 10)
 local busy: { [Player]: boolean } = {} -- one deal at a time
 local unsure: { [Player]: boolean } = {} -- the store didn't answer, so look again
-local looking: { [Player]: { shelf: string, only: string?, page: number } } = {}
+type Look = { shelf: string, only: string?, page: number, how: Market.How? }
+local looking: { [Player]: Look } = {}
+local counts: { [string]: number } = {} -- offers on each shelf
+local countedAt = -math.huge
 
 local function send(player: Player)
 	local data = Saves.data(player)
@@ -118,13 +122,21 @@ local function clear(player: Player, data: Saves.Data)
 	end
 end
 
-local function sell(player: Player, data: Saves.Data, uid: string, price: number): string?
+-- `count` is how much of a stack goes up for sale, all of it without one.
+local function sell(player: Player, data: Saves.Data, uid: string, price: number, count: number?): string?
 	local stash = data.stash
 	local spot = if stash then Inventory.find(stash, uid) else nil
 	if stash == nil or spot == nil then
 		return "This isn't in your stash"
 	end
 	local item = spot.item
+	local all = Inventory.count(item)
+	if count and count > all then
+		return "You don't have that many"
+	elseif count and count < all then
+		item = Inventory.copy(item)
+		item.uid, item.count = Saves.newUid(), count
+	end
 	local why = Market.refuses(item)
 	if why then
 		return why
@@ -135,7 +147,11 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 	if not Money.take(stash, fee) then
 		return "You can't pay the fee"
 	end
-	Inventory.remove(stash, uid)
+	if item == spot.item then
+		Inventory.remove(stash, uid)
+	else
+		spot.item.count = all - Inventory.count(item)
+	end
 	-- The buyer's one: nobody sells it on.
 	local copy = Inventory.copy(item)
 	Inventory.walk(copy, function(inner)
@@ -149,6 +165,7 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 		price = price,
 		till = os.time() + Market.LASTS,
 		item = item,
+		fee = fee,
 	}
 	table.insert(data.offers, own)
 	InventoryServer.lobby(player)
@@ -204,12 +221,27 @@ local function buy(player: Player, data: Saves.Data, shelfId: string, id: string
 	return if item then nil else "Somebody was quicker, or it isn't for sale any more"
 end
 
+-- How much lies on every shelf, for all who look at the market. Reads the
+-- shelves one by one, so only now and then.
+local function count()
+	countedAt = os.clock()
+	for _, shelf in Market.SHELVES do
+		local offers = MarketStore.read(shelf.id)
+		if offers then
+			counts[shelf.id] = Market.count(offers, os.time())
+		end
+	end
+	for player in looking do
+		Net.event("MarketCounts"):FireClient(player, counts)
+	end
+end
+
 local function look(player: Player)
 	local at = looking[player]
 	if at == nil then
 		return
 	end
-	local shelfId, only = at.shelf, at.only
+	local shelfId = at.shelf
 	local shelf = MarketStore.read(shelfId)
 	if player.Parent ~= Players then
 		return
@@ -217,8 +249,8 @@ local function look(player: Player)
 		Progress.say(player, "The market can't be reached now")
 		return
 	end
-	local rows, page, pages = Market.page(shelf, only, at.page, os.time())
-	Net.event("MarketRows"):FireClient(player, shelfId, only, rows, page, pages)
+	local found = Market.page(shelf, at.only, at.page, os.time(), at.how)
+	Net.event("MarketRows"):FireClient(player, shelfId, at.only, found)
 end
 
 local function deal(player: Player, work: (data: Saves.Data) -> string?)
@@ -298,7 +330,19 @@ local function isShelf(id: unknown): boolean
 	return false
 end
 
-local function ask(player: Player, what: unknown, a: any, b: any, c: any)
+-- What they want to see of a shelf, as far as it makes sense.
+local function how(asked: any): Market.How?
+	if type(asked) ~= "table" then
+		return nil
+	end
+	return {
+		sort = if Market.isSort(asked.sort) then asked.sort else nil,
+		down = asked.down == true,
+		most = if Validate.number(asked.most, 0, math.huge) then asked.most else nil,
+	}
+end
+
+local function ask(player: Player, what: unknown, a: any, b: any, c: any, d: any)
 	if not limit:allow(player, os.clock()) or Saves.data(player) == nil then
 		return
 	elseif Progress.level(player) < Market.LEVEL then
@@ -306,8 +350,14 @@ local function ask(player: Player, what: unknown, a: any, b: any, c: any)
 	end
 	if what == "look" then
 		if isShelf(a) and (b == nil or Validate.string(b, 64)) and Validate.number(c, 1, 1000) then
-			looking[player] = { shelf = a, only = b, page = math.floor(c) }
+			if looking[player] == nil then
+				Net.event("MarketCounts"):FireClient(player, counts)
+			end
+			looking[player] = { shelf = a, only = b, page = math.floor(c), how = how(d) }
 			look(player)
+			if os.clock() - countedAt > COUNTED then
+				count()
+			end
 		end
 	elseif what == "buy" then
 		if isShelf(a) and Validate.string(b, 64) and Validate.integer(c, 1, Market.MOST) then
@@ -317,9 +367,14 @@ local function ask(player: Player, what: unknown, a: any, b: any, c: any)
 			look(player)
 		end
 	elseif what == "sell" then
-		if Validate.string(a, 64) and Validate.number(b, 1, Market.MOST) and Market.isPrice(b) then
+		if
+			Validate.string(a, 64)
+			and Validate.number(b, 1, Market.MOST)
+			and Market.isPrice(b)
+			and (c == nil or Validate.integer(c, 1, Market.MOST))
+		then
 			deal(player, function(data)
-				return sell(player, data, a, b)
+				return sell(player, data, a, b, c)
 			end)
 		end
 	elseif what == "close" and Validate.string(a, 64) then

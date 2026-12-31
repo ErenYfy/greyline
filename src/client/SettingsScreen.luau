@@ -14,6 +14,7 @@ local Own = require("./Own")
 local Pointer = require("./Pointer")
 local Settings = require("./Settings")
 local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
@@ -23,20 +24,44 @@ local SettingsScreen = {}
 local NOTICE = 4 -- seconds
 
 local waiting: string? = nil
+local tab: SettingsLayout.Tab = "game"
 local notice: string? = nil
 local noticeUntil = 0
+local drawn: Sheet.Sheet = {} -- the page as it was last shown
+local mouse = Vector2.zero -- and where the mouse was on it
+local dragged: string? = nil -- the bar the mouse holds
 
 local function stopWaiting()
 	waiting = nil
 	Input.grab(nil)
 end
 
+local function say(why: string)
+	notice, noticeUntil = why, os.clock() + NOTICE
+end
+
 local function ask(id: string)
+	if Input.device() ~= "mouse" then
+		say("Only a keyboard can change this")
+		return
+	end
 	waiting = id
 	Input.grab(function(key)
 		if key == "Escape" then
 			stopWaiting()
 			return true
+		elseif Input.device() ~= "mouse" then
+			stopWaiting() -- a finger or a controller took over
+			return false
+		end
+		if key == "MouseButton1" or key == "Touch" then
+			-- The left button is a key too, but only on the box that waits for one.
+			-- Anywhere else it's a click like any other.
+			local on = Sheet.at(drawn, mouse.X, mouse.Y)
+			if on == nil or on.name ~= "key" or on.arg ~= id then
+				stopWaiting()
+				return false
+			end
 		end
 		local new = Keys.set(Settings.get().keys, id, key)
 		if new then
@@ -44,28 +69,50 @@ local function ask(id: string)
 			-- Let go a moment later, or the same click also counts for the page.
 			task.defer(stopWaiting)
 		elseif key ~= "MouseMovement" and key ~= "MouseWheel" then
-			notice, noticeUntil = `{Keys.name(key)} can't be used for this`, os.clock() + NOTICE
+			say(`{Keys.name(key)} can't be used for this`)
 		end
 		return true
 	end)
 end
 
-local function solve(width: number, height: number, raid: boolean, notes: { [string]: string }?): Sheet.Sheet
+local function solve(
+	width: number,
+	height: number,
+	at: Vector2,
+	raid: boolean,
+	notes: { [string]: string }?
+): Sheet.Sheet
+	if dragged and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+		dragged = nil
+	elseif dragged and at.X ~= mouse.X then
+		local value = SettingsLayout.slide(drawn, dragged, at.X)
+		if value and value ~= (Settings.get() :: any)[dragged] then
+			Settings.change(dragged, value)
+		end
+	end
 	local stash = InventoryClient.stash()
-	return SettingsLayout.solve({
+	mouse = at
+	drawn = SettingsLayout.solve({
 		width = width,
 		height = height,
 		settings = Settings.get(),
+		tab = tab,
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,
 		marks = if stash then Money.has(stash) else nil,
 		notes = notes,
 	})
+	return drawn
 end
 
 function SettingsScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
-	return solve(width, height, false, notes)
+	return solve(width, height, Pointer.onPage(), false, notes)
+end
+
+-- The tunnel without anybody in it.
+function SettingsScreen.soldier(): (Set.Shot?, boolean?)
+	return Set.MENU, true
 end
 
 function SettingsScreen.click(action: Sheet.Action)
@@ -73,11 +120,11 @@ function SettingsScreen.click(action: Sheet.Action)
 		return -- this click is the new key
 	elseif action.name == "set" then
 		Settings.change(action.arg.id, action.arg.value)
+		dragged = if type(action.arg.value) == "number" then action.arg.id else nil
+	elseif action.name == "tab" then
+		tab = action.arg
 	elseif action.name == "key" then
 		ask(action.arg)
-	elseif action.name == "hints" then
-		Settings.change("hints", 0)
-		notice, noticeUntil = "You get the hints again in your next raid", os.clock() + NOTICE
 	elseif action.name == "reset" then
 		Settings.reset()
 	end
@@ -116,7 +163,7 @@ function SettingsScreen.start()
 	Input.onPressed("settings", function()
 		if gui.Enabled then
 			show(false)
-		elseif not Input.inMenu() then
+		elseif not Input.inMenu() and not Input.over() then
 			show(true)
 		end
 	end)
@@ -147,18 +194,19 @@ function SettingsScreen.start()
 			SettingsScreen.click(action)
 		end
 	end)
-	RunService.RenderStepped:Connect(function()
-		if gui.Enabled then
+	RunService.RenderStepped:Connect(function(dt)
+		if Input.over() then
+			show(false)
+		elseif gui.Enabled then
 			local whole = gui.AbsoluteSize
 			local width, height = Zoom.page(whole.X, whole.Y)
-			pan = Vector2.new(
-				math.floor(Zoom.keep(pan.X, width, whole.X)),
-				math.floor(Zoom.keep(pan.Y, height, whole.Y))
-			)
+			local roams = Pointer.kind() == "mouse"
+			pan = Zoom.follow(pan, Vector2.new(width, height), whole, Pointer.at(), if roams then dt else 0)
+			local moved = Vector2.new(math.floor(pan.X), math.floor(pan.Y))
 			paper.Size = UDim2.fromOffset(width, height)
-			paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
-			sheet = solve(width, height, true)
-			local at = Pointer.at() + pan
+			paper.Position = UDim2.fromOffset(-moved.X, -moved.Y)
+			local at = Pointer.at() + moved
+			sheet = solve(width, height, at, true)
 			local _, hover = Sheet.at(sheet, at.X, at.Y)
 			view:draw(sheet, hover)
 		end

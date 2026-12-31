@@ -16,6 +16,34 @@ export type Award = {
 
 local Awards = {}
 
+-- The item whose picture stands for each of them.
+Awards.pictures = {
+	out_1 = "ferry_token",
+	out_25 = "pocket_compass",
+	out_200 = "burial_ledger",
+	streak_5 = "bandage",
+	streak_15 = "energy_voltra",
+	found_250 = "case_money",
+	found_1000 = "pack_grimwald_bergen",
+	hours_20 = "old_watch",
+	enemies_50 = "ar556_sentry",
+	enemies_500 = "hn76_paladin",
+	players_10 = "brother_tags",
+	players_100 = "melee_k4",
+	heads_50 = "helmet_steelpot",
+	far_150 = "optic_10x_longwatch",
+	far_300 = "optic_25x_farwatch",
+	raid_10 = "mag_ar556_30",
+	boss_1 = "helmet_foreman",
+	boss_all = "grey_star_medal",
+	runs_10 = "hat_watchcap",
+	level_15 = "hat_boonie",
+	level_40 = "hat_beret",
+	quests_20 = "field_radio",
+	quests_60 = "dispatcher_log",
+	skill_25 = "multitool",
+} :: { [string]: string }
+
 local function count(
 	id: string,
 	name: string,
