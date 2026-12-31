@@ -160,7 +160,10 @@ local function chips(view: View, state: Hideout.State, area: Page.Area): { Chip 
 			continue
 		end
 		local h = px(CHIP)
-		local w = h + math.ceil(Look.width(TILES[room.id].name, Look.small, s)) + px(18)
+		local level, what = Hideout.level(state, room.id), going(view, state, room.id)
+		-- A name for what is there or can be: with all of them one sees no floor any more.
+		local named = level > 0 or what ~= nil
+		local w = if named then h + math.ceil(Look.width(TILES[room.id].name, Look.small, s)) + px(18) else h
 		local x = math.floor(math.clamp(spot.x - w / 2, 0, view.width - w))
 		local y = math.floor(spot.y - h / 2)
 		local function free(at: number): boolean
@@ -178,16 +181,12 @@ local function chips(view: View, state: Hideout.State, area: Page.Area): { Chip 
 				break
 			end
 		end
-		local level = Hideout.level(state, room.id)
-		table.insert(
-			list,
-			{ room = room, x = x, y = y, w = w, h = h, what = going(view, state, room.id), level = level }
-		)
+		table.insert(list, { room = room, x = x, y = y, w = w, h = h, what = what, level = level })
 	end
 	return list
 end
 
--- The room's own picture and name where it is, with the colour of what goes on
+-- The room's own picture where it is, its name once it is there or can be, with the colour of what goes on
 -- there under it, and more about the one the mouse is on.
 local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: Page.Area)
 	local s, px = area.s, area.px
@@ -222,11 +221,13 @@ local function marks(sheet: Sheet.Sheet, view: View, state: Hideout.State, area:
 				fade = if built then 0 else 0.35,
 			} :: Sheet.Element
 		)
-		Page.word(sheet, x + h + px(6), y, w - h - px(6), h, s, TILES[chip.room.id].name, {
-			size = Look.small,
-			bold = built,
-			colour = if built or on then Look.text else Look.dim,
-		})
+		if w > h then
+			Page.word(sheet, x + h + px(6), y, w - h - px(6), h, s, TILES[chip.room.id].name, {
+				size = Look.small,
+				bold = built,
+				colour = if built or on then Look.text else Look.dim,
+			})
+		end
 		if what then
 			Sheet.box(sheet, x, y + h - px(4), w, px(4), COLOURS[what])
 		end

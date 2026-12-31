@@ -79,14 +79,17 @@ function Injuries.left(state: State, now: number, speed: number): number
 	return math.max(0, longest / speed - math.max(0, now - state.at))
 end
 
--- Marks to have everything treated at once. 0 when there is nothing.
-function Injuries.price(state: State): number
+-- Marks to have one part treated at once, or everything. 0 when there is nothing.
+function Injuries.price(state: State, only: Zone?): number
 	local price = 0
 	for zone, injury in state.parts do
-		price += (1 - injury.share) * Body.MAX[zone] * PER_HEALTH
-		price += if injury.broken then PER_BONE else 0
+		if only == nil or zone == only then
+			local part = (1 - injury.share) * Body.MAX[zone] * PER_HEALTH
+			part += if injury.broken then PER_BONE else 0
+			price += math.ceil(part / 10) * 10 -- each by itself, so they add up
+		end
 	end
-	return math.ceil(price / 10) * 10
+	return price
 end
 
 -- The body somebody starts a raid with.

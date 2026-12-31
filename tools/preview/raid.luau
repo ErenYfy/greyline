@@ -408,7 +408,7 @@ local screen: any = {
 	person = person,
 	money = 61500,
 	late = false,
-	notes = { quests = "1 done", hideout = "2 ready", messages = "3 new" },
+	notes = { stash = "Injured", quests = "1 done", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
 save(
@@ -767,6 +767,9 @@ do
 			have = if id == "copper_wire" then 3 else 0,
 			progress = grown,
 			home = Hideout.new(),
+			lately = if id == "copper_wire"
+				then { count = 86, mean = 1.12, low = 0.8, high = 1.4, days = {} }
+				else nil,
 			money = 61500,
 			keys = true,
 		}).sheet,
@@ -931,6 +934,8 @@ for _, tab in SettingsLayout.TABS do
 			height = height,
 			settings = settings,
 			tab = tab.id,
+			level = 3,
+			frames = 60,
 			waiting = if tab.id == "keys" then "melee" else nil,
 			marks = 184300,
 		}),

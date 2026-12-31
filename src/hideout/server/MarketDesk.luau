@@ -11,6 +11,7 @@ local Home = require(ServerScriptService.Common.Home)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require(ServerScriptService.Common.InventoryServer)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Lately = require(ReplicatedStorage.Shared.Economy.Lately)
 local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local MarketStore = require("./MarketStore")
@@ -250,6 +251,7 @@ local function buy(player: Player, data: Saves.Data, shelfId: string, id: string
 	finish(player, deal, item)
 	if item and seller then
 		Post.note(seller, { kind = "sold", offer = id })
+		task.spawn(MarketStore.sold, shelfId, item.id, price / Market.value(item))
 	end
 	return if item then nil else "Somebody was quicker, or it isn't for sale any more"
 end
@@ -394,6 +396,13 @@ end
 
 local function ask(player: Player, what: unknown, a: any, b: any, c: any, d: any)
 	if not limit:allow(player, os.clock()) or Saves.data(player) == nil then
+		return
+	elseif what == "lately" then
+		local shelf = if Validate.string(a, 64) then Market.shelf(a) else nil
+		if shelf then
+			Net.event("MarketLately")
+				:FireClient(player, a, Lately.seen(MarketStore.lately(shelf), a, os.time()))
+		end
 		return
 	elseif what ~= "look" and Progress.level(player) < Market.LEVEL then
 		return -- everybody may see what there is

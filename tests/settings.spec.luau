@@ -74,6 +74,8 @@ return {
 		local new =
 			Settings.clean({ mouse = 99, aim = 0.34, keys = { fire = "W", aim = "R", reload = 7 }, x = 1 })
 		assert(new.mouse == 3 and near(new.aim, 0.3) and next(new.keys) == nil and (new :: any).x == nil)
+		assert(Settings.clean({ detail = 2, grass = 7, shadows = 1.5 }).detail == 2)
+		assert(Settings.clean({ grass = 7 }).grass == 0 and Settings.clean({ shadows = 1.5 }).shadows == 0)
 		assert(next(Settings.clean({ keys = { "a", fire = {} } }).keys) == nil)
 	end,
 	["mouse speed counts everywhere, the aiming one only with the gun up"] = function()
@@ -114,11 +116,17 @@ return {
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 26)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 39)
+			assert(seen.detail == 4 and seen.grass == 4 and seen.speedShown == 2)
 		end
 	end,
 	["a bar can be dragged, past its ends too"] = function()
-		local sheet = SettingsLayout.solve({ width = 1920, height = 1080, settings = Settings.clean(nil) })
+		local sheet = SettingsLayout.solve({
+			width = 1920,
+			height = 1080,
+			settings = Settings.clean(nil),
+			tab = "graphics",
+		})
 		assert(SettingsLayout.slide(sheet, "fov", 0) == 60 and SettingsLayout.slide(sheet, "fov", 1900) == 90)
 		for _, e in sheet do
 			if e.action and e.action.name == "set" and type(e.action.arg.value) == "number" then

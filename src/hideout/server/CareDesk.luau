@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require(ServerScriptService.Common.Progress)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
+local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 
 local CareDesk = {}
 
@@ -30,24 +31,31 @@ function CareDesk.send(player: Player)
 	end
 end
 
-local function treat(player: Player, data: Saves.Data)
-	local price = Injuries.price(Injuries.now(data.injuries, os.time(), Home.help(player, "mend")))
+-- One part of the body, or all of them.
+local function treat(player: Player, data: Saves.Data, zone: Zones.Zone?)
+	local now = Injuries.now(data.injuries, os.time(), Home.help(player, "mend"))
+	local price = Injuries.price(now, zone)
 	if price == 0 then
 		return
 	elseif data.stash == nil or not Money.take(data.stash, price) then
 		Progress.say(player, "You don't have enough Marks in your stash")
 		return
 	end
-	data.injuries = Injuries.new()
+	if zone then
+		data.injuries.parts[zone] = nil -- the others go on healing from when they were hurt
+	else
+		data.injuries = Injuries.new()
+	end
 	InventoryServer.lobby(player)
 end
 
 function CareDesk.start()
 	Saves.onLoaded(send)
-	Net.event("Injuries").OnServerEvent:Connect(function(player)
+	Net.event("Injuries").OnServerEvent:Connect(function(player, zone: unknown)
 		local data = Saves.data(player)
-		if data and limit:allow(player, os.clock()) then
-			treat(player, data)
+		local fine = zone == nil or type(zone) == "string" and Zones.name[zone :: any] ~= nil
+		if data and fine and limit:allow(player, os.clock()) then
+			treat(player, data, zone :: any)
 			send(player, data)
 		end
 	end)

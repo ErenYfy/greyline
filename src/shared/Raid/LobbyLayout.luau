@@ -6,8 +6,8 @@ local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
 local Zoom = require("../Menu/Zoom")
-local Injuries = require("../Health/Injuries")
 local Levels = require("../Progress/Levels")
+local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 
@@ -62,23 +62,26 @@ local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 		end
 		y += 76 * s
 	end
-	local wide = 134 * s
+	local left = x
 	y = at.bottom - 48 * s
-	for i, page in Look.more do
+	for _, page in Look.more do
+		-- As wide as its word in the game's letters, or the longest is cut off.
+		local wide = math.ceil(Letters.width(page.text, 26 * s) * 1.04 + 46 * s)
 		local waits = screen.notes[page.page]
 		if waits then
-			Look.words(sheet, x + (i - 1) * wide + 18 * s, y - 24 * s, wide, s, waits, {
+			Look.words(sheet, left + 18 * s, y - 24 * s, wide, s, waits, {
 				size = Look.small,
 				colour = Look.amber,
 			})
 		end
-		Look.button(sheet, x + (i - 1) * wide, y, wide - 6 * s, 48 * s, s, {
+		Look.button(sheet, left, y, wide, 48 * s, s, {
 			text = page.text,
 			size = 26,
 			bare = true,
 			quiet = true,
 			action = { name = "go", arg = page.page },
 		})
+		left += wide
 	end
 end
 
@@ -119,40 +122,6 @@ local function you(sheet: Sheet.Sheet, screen: Screen, at: Column): number
 		)
 	end
 	return y + 40 * s
-end
-
-local HEALTH = 216 -- how tall the block for injuries is
-local SHOWN = 3 -- injuries in words, the worst
-
-local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
-	local hurt = screen.injuries
-	if hurt == nil then
-		return false
-	end
-	local state = Injuries.now(hurt.state, screen.now, hurt.speed)
-	local words = Injuries.words(state)
-	if #words == 0 then
-		return false
-	end
-	local s = at.s
-	local minutes = math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)
-	local x, y, w = at.x, at.bottom - HEALTH * s, at.w
-	Look.surface(sheet, x, y, w, HEALTH * s)
-	x, w = x + 18 * s, w - 36 * s
-	y = Look.heading(sheet, x, y + 12 * s, w, s, "Injured", `Heals in {minutes} min`)
-	local line = table.concat(words, ", ", 1, math.min(SHOWN, #words))
-	y = Look.words(sheet, x, y, w, s, line, { size = 23, colour = Look.bad })
-	local more = #words - SHOWN
-	local rest = if more > 0 then `and {more} more. You go in like this` else "You go into the raid like this"
-	Look.words(sheet, x, y + 2 * s, w, s, rest, { size = 22, colour = Look.dim })
-	local price = Injuries.price(state)
-	local can = screen.money ~= nil and screen.money >= price
-	Look.button(sheet, x, at.bottom - 74 * s, w, 56 * s, s, {
-		text = "Treat everything",
-		note = `{Sheet.number(price)} Marks`,
-		action = if can then { name = "treat", arg = nil } else nil,
-	})
-	return true
 end
 
 -- Somebody who has never been in a raid: the way in that costs nothing.
@@ -210,9 +179,6 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		Look.words(sheet, left.x, 216 * s, left.w, s, screen.notice, { colour = Look.bad })
 	end
 	local y = you(sheet, screen, right)
-	if health(sheet, screen, right) then
-		right.bottom -= (HEALTH + 28) * s
-	end
 	if view then
 		y = first(sheet, view, screen, right, y)
 		SquadLayout.invites(sheet, view, right.x, y, right.w, right.bottom, s)

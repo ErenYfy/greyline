@@ -72,6 +72,29 @@ Speed.LEVELS = {
 	},
 } :: { Level }
 
+-- What the parts of the settings page (Settings.DRAWN) are made of.
+local PARTS: { [string]: { string } } = {
+	grass = { "grass" },
+	shadows = { "shadows", "gearShadows" },
+	effects = { "puffs", "marks", "cases", "rain" },
+	distance = { "trees", "lamps", "pictures", "pixels", "hits" },
+}
+
+-- What is drawn at `level`, with the parts a player wants at another one. In
+-- `wants` 0 is no wish.
+function Speed.mix(level: number, wants: { [string]: number }): Level
+	local mixed = table.clone(Speed.LEVELS[level]) :: any
+	for part, names in PARTS do
+		local other: any = Speed.LEVELS[wants[part] or 0]
+		if other then
+			for _, name in names do
+				mixed[name] = other[name]
+			end
+		end
+	end
+	return mixed
+end
+
 local WINDOW = 2 -- seconds that are looked at together
 local SLOW, FAST = 40, 56 -- frames per second
 local DOWN, UP = 2, 10 -- windows in a row before something changes

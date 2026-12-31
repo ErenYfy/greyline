@@ -190,12 +190,12 @@ function Set.workshop(): Sketch.Sketch
 end
 
 -- The lamps on that gun: over the camera's shoulder, from the other side, and
--- from behind along its edges. They don't reach the wall, and are nearly white, or
--- a gun's colours aren't its own. Weak in front, or black metal looks like pale
+-- from behind along its edges. They don't reach the wall. A bit cold: the game's
+-- light makes browns redder, and a sand gun came out orange (seen in Studio). Weak in front, or black metal looks like pale
 -- plastic: a black receiver should be about 45 to 60 of 255 on the screen.
 Set.GUN_LAMPS = {
-	{ at = { -4, 5, -1.5 }, range = 14, bright = 0.4, colour = { 255, 248, 240 } },
-	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.2, colour = { 255, 244, 230 } },
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 0.4, colour = { 230, 243, 255 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.2, colour = { 236, 245, 255 } },
 	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 1.1, colour = COLD },
 } :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
 

@@ -517,7 +517,6 @@ return {
 					"invite",
 					"friend",
 					"go",
-					"treat",
 					"way",
 					"drift",
 					"late",
