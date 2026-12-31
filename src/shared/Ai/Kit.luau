@@ -28,7 +28,7 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "rig", low = 0.75, high = 1 },
 	{ slot = "backpack", low = 0.35, high = 0.7 },
 	{ slot = "armor", low = 0.2, high = 0.9 },
-	{ slot = "helmet", low = 0.25, high = 0.9 },
+	{ slot = "helmet", low = 1, high = 1 },
 	{ slot = "headset", low = 0.05, high = 0.4 },
 	{ slot = "eyes", low = 0.15, high = 0.4 },
 	{ slot = "face", low = 0.3, high = 0.5 },
@@ -192,6 +192,24 @@ local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
 	return nil
 end
 
+local function pickStyle(styles: { Kinds.Style }, danger: number, random: () -> number): Kinds.Style
+	local function weight(style: Kinds.Style): number
+		return style.chance[1] + (style.chance[2] - style.chance[1]) * danger
+	end
+	local total = 0
+	for _, style in styles do
+		total += weight(style)
+	end
+	local roll = random() * total
+	for _, style in styles do
+		roll -= weight(style)
+		if roll < 0 then
+			return style
+		end
+	end
+	return styles[1]
+end
+
 -- Returns the person, the gun item they hold (nil for someone with a blade),
 -- their clothes, and their face if they have one of their own.
 function Kit.make(
@@ -219,6 +237,7 @@ function Kit.make(
 	if wears then
 		dress(person, wears, random, newUid)
 	end
+	local style = if kind.styles then pickStyle(kind.styles, danger, random) else nil
 	local picked: typeof(WORN) = if kind.wears or (look and look.chance >= 1) then {} else WORN
 	for _, worn in picked do
 		if look and look.wears[worn.slot] then
@@ -228,7 +247,13 @@ function Kit.make(
 			local choices: { Items.Def } = {}
 			local on = Worn.list(person)
 			for _, def in Items.list do
-				if table.find(def.slots, worn.slot) and not def.trophy and Rules.clash(on, def.id) == nil then
+				local suits = style == nil or table.find(style.wears[worn.slot] or {}, def.id) ~= nil
+				if
+					suits
+					and table.find(def.slots, worn.slot)
+					and not def.trophy
+					and Rules.clash(on, def.id) == nil
+				then
 					table.insert(choices, def)
 				end
 			end
