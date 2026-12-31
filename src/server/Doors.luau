@@ -33,6 +33,7 @@ type Door = {
 	eased: { way: number, at: number }?, -- where to, and when they let go
 	draw: number, -- how much its lock takes, 0 to 1
 	took: number, -- kicks so far
+	lock: number, -- how well it holds, random from 0 to 1
 }
 
 -- How it was moved: by hand, slowly, kicked but still shut, or kicked open.
@@ -139,6 +140,7 @@ local function build(point: BasePart, folder: Instance)
 	model:SetAttribute("Material", material)
 	model:SetAttribute("Locked", key ~= nil)
 	model:SetAttribute("Key", key)
+	model:SetAttribute("Weak", point:GetAttribute("Weak"))
 	model:SetAttribute("Hinge", point.CFrame)
 	local door: Door = {
 		model = model,
@@ -151,12 +153,19 @@ local function build(point: BasePart, folder: Instance)
 		eased = nil,
 		draw = random:NextNumber(),
 		took = 0,
+		lock = random:NextNumber(),
 	}
 	local stands = if type(ajar) == "number" and math.abs(ajar) >= 1 then ajar else 0
 	if key == nil and not (point:GetAttribute("Stays") or Layout.STAY[prop :: string]) then
 		local other = twin(point.CFrame, shape.size[1])
 		door.draw = if other then other.draw else door.draw
+		local built = stands
 		stands = Layout.found(stands, door.draw)
+		if other then
+			other.model:SetAttribute("Locked", false) -- a pair is too wide to bar
+		elseif built ~= 0 and Layout.barred(material, stands, door.draw) then
+			model:SetAttribute("Locked", true)
+		end
 	end
 	turnTo(door, stands)
 	model:AddTag("Door")
@@ -223,10 +232,9 @@ local function land(door: Door, character: Model, root: BasePart)
 	local locked = model:GetAttribute("Locked") == true
 	local toward = turn == 0 and door.swing ~= nil and door.swing ~= Layout.away(door.hinge, root.Position)
 	local material = model:GetAttribute("Material") :: Layout.Material
-	-- An electric lock holds every boot; only power opens it.
-	local takes = if locked and model:GetAttribute("Mains")
+	local takes = if locked and not Layout.gives(model)
 		then nil
-		else Layout.kicks(material, locked, toward, door.draw)
+		else Layout.kicks(material, locked, toward, door.lock)
 	door.took += 1
 	if takes == nil or door.took < takes then
 		count(model, "Kicks")
@@ -290,8 +298,8 @@ end
 -- Unlocks it with a key they carry. False when they have none.
 local function unlock(player: Player, door: Door): boolean
 	local person = InventoryServer.person(player)
-	local kind = door.model:GetAttribute("Key")
-	local key = if person and type(kind) == "string" then Inventory.first(person, kind) else nil
+	local fits = door.model:GetAttribute("Key")
+	local key = if person and type(fits) == "string" then Inventory.first(person, fits) else nil
 	if person == nil or key == nil then
 		return false
 	end
@@ -347,10 +355,11 @@ function Doors.push(position: Vector3, way: Vector3, kicks: Model?): boolean
 			offset.Magnitude < PUSH
 			and offset:Dot(way) > 0
 			and math.abs(door.model:GetAttribute("Turn") :: number) < ASIDE
-			and not door.model:GetAttribute("Locked")
+			and not (door.model:GetAttribute("Locked") and door.model:GetAttribute("Key"))
 			and (door.easing or os.clock() >= door.usableAt)
 		then
 			door.easing = nil -- out of their hand
+			door.model:SetAttribute("Locked", false) -- they know how it was barred
 			if kicks then
 				burst(door, position, kicks)
 				count(kicks, "Kicks")
