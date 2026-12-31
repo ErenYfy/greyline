@@ -9,18 +9,38 @@ export type Room = {
 	free: (from: Vector3, way: Vector3) -> number,
 	-- The floor under a point.
 	floor: (at: Vector3) -> Vector3?,
-	-- What lies near already: where, and half its length.
-	others: { { at: Vector3, reach: number } },
+	-- What lies near already.
+	others: { Lies },
 }
 
-local AHEAD = { 2, 3, 1.3 } -- studs from the middle of the body
+-- Its length is along X.
+export type Lies = { at: CFrame, long: number, wide: number }
+
+local AHEAD = { 2, 3, 3.8, 1.3 } -- studs from the middle of the body
 local TURNS = { 0, 30, -30, 60, -60, 90, -90, 130, -130, 180 } -- degrees from where they look
 local LIES = { 80, 55, 105, 30, 130, 0 } -- degrees from there: rather across than along
 local STEP = 3.6 -- studs the floor can be below the feet
 local FEET = 3 -- and the feet below the middle of the body
 local WALL = 0.25 -- studs it stays away from one
 local LOW = Vector3.new(0, 0.35, 0) -- over the floor, where it lies
-local CLOSE = 0.75 -- things may be this much nearer than their whole lengths
+local CLOSE = 0.9 -- things may touch a little: they aren't boxes
+
+-- How far two things lie in each other, seen from above. Not at all below 0.
+local function inside(a: Lies, b: Lies): number
+	local gap = b.at.Position - a.at.Position
+	if math.abs(gap.Y) > 1 then
+		return -1 -- on another floor, or a table
+	end
+	local least = math.huge
+	for _, axis in { a.at.RightVector, a.at.LookVector, b.at.RightVector, b.at.LookVector } do
+		local size = 0
+		for _, one in { a, b } do
+			size += math.abs(one.at.RightVector:Dot(axis)) * one.long + math.abs(one.at.LookVector:Dot(axis)) * one.wide
+		end
+		least = math.min(least, size / 2 * CLOSE - math.abs(gap:Dot(axis)))
+	end
+	return least
+end
 
 -- `from` is the middle of the body and where it looks, `long` and `wide` how much
 -- room the thing takes up. Returns where on the floor, and turned how, its length along X.
@@ -45,13 +65,6 @@ function Dropped.find(from: CFrame, long: number, wide: number, askew: number, r
 			if drop > STEP then
 				bad += 40 + drop
 			end
-			for _, other in room.others do
-				local gap = other.at - on
-				local near = (other.reach + long / 2) * CLOSE - (gap * Vector3.new(1, 0, 1)).Magnitude
-				if near > 0 and math.abs(gap.Y) < 1 then
-					bad += 8 + near * 3
-				end
-			end
 			if bad >= least then
 				continue
 			end
@@ -69,8 +82,15 @@ function Dropped.find(from: CFrame, long: number, wide: number, askew: number, r
 				end
 			end
 			bad += (1 - clear) * 30
+			local here = CFrame.new(on) * lies
+			for _, other in room.others do
+				local deep = inside({ at = here, long = long, wide = wide }, other)
+				if deep > 0 then
+					bad += 8 + deep * 3
+				end
+			end
 			if bad < least then
-				best, least = CFrame.new(on) * lies, bad
+				best, least = here, bad
 			end
 		end
 	end

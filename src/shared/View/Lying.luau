@@ -60,12 +60,34 @@ local STEEP = 0.8 -- how much a thing that touches with both ends can be tilted,
 local EVEN = 0.6 -- studs the middle may be off the line between the ends, about a step
 local SMALL = 0.9 -- what is shorter than this lies as the floor under its middle does
 
+-- What people walk on over a stairs is a smooth ramp; the steps one sees stand out of it. The ramp can say
+-- how far, in its attribute Treads: numbers from its one end to the other along X.
+-- `share` is where along it, 0 to 1. Returns how far they stand out there.
+local read: { [string]: { number } } = {}
+function Lying.tread(treads: string, share: number): number
+	local list = read[treads]
+	if list == nil then
+		list = {}
+		for i, each in string.split(treads, ",") do
+			list[i] = tonumber(each) or 0
+		end
+		read[treads] = list
+	end
+	return list[math.clamp(math.ceil(share * #list), 1, #list)]
+end
+
 -- Lays something on the ground. `at` is a point of the floor and how it's turned, `size` how big it is
--- then. `height` gives the floor at another point, nil over a hole. It rests on what is highest under it:
--- a rifle across two steps leans on both and doesn't go through the edge between them.
-function Lying.rest(at: CFrame, size: Vector3, normal: Vector3, height: (at: Vector3) -> number?): CFrame
+-- then. `height` gives the floor at another point, nil over a hole, and how far a step stands out of it there.
+-- It rests on what is highest under it: a rifle across two steps leans on both edges.
+function Lying.rest(
+	at: CFrame,
+	size: Vector3,
+	normal: Vector3,
+	height: (at: Vector3) -> (number?, number?)
+): CFrame
 	local spot = at.Position
 	local right, back = at.RightVector, -at.LookVector
+	local _, stands = height(spot)
 	local function tilt(along: Vector3, length: number): number?
 		if length < SMALL then
 			return nil
@@ -79,21 +101,23 @@ function Lying.rest(at: CFrame, size: Vector3, normal: Vector3, height: (at: Vec
 		local middle = (one + other) / 2 - spot.Y
 		return if math.abs(slope) <= STEEP and math.abs(middle) <= EVEN then slope else nil
 	end
-	-- Without two ends to rest on it follows the floor in the middle.
+	-- Without two ends to rest on it follows the floor in the middle. A step is level.
 	local function lean(along: Vector3): number
-		return -normal:Dot(along) / math.max(normal.Y, 0.3)
+		return if stands then 0 else -normal:Dot(along) / math.max(normal.Y, 0.3)
 	end
 	local x, z = tilt(right, size.X) or lean(right), tilt(back, size.Z) or lean(back)
 	local up = Vector3.new(0, 1, 0) - right * x - back * z
 	local lift = 0
-	for i = -2, 2 do
-		for k = -1, 1 do
-			local a, b = size.X * 0.45 * i / 2, size.Z * 0.45 * k
-			local ground = height(spot + right * a + back * b)
+	local many = if stands then math.clamp(math.ceil(size.X / 0.25), 2, 16) else 4
+	local deep = if stands then math.clamp(math.ceil(size.Z / 0.25), 2, 8) else 2
+	for i = 0, many do
+		for k = 0, deep do
+			local a, b = size.X * 0.9 * (i / many - 0.5), size.Z * 0.9 * (k / deep - 0.5)
+			local ground, step = height(spot + right * a + back * b)
 			if ground then
 				local over = ground - (spot.Y + a * x + b * z)
 				if over < EVEN * 1.5 then -- more is a wall or a crate beside it
-					lift = math.max(lift, over)
+					lift = math.max(lift, over + (step or 0))
 				end
 			end
 		end

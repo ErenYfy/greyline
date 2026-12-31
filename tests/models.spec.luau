@@ -228,6 +228,17 @@ return {
 			local under = stairs * Vector3.new(i * 0.45, 0, 0)
 			assert(under.Y > steps(under) - 0.3, `{under.Y} in the step at {steps(under)}`)
 		end
+		-- What one walks on there is a smooth ramp under the steps' edges.
+		local function ramp(at: any): (number, number)
+			local under = at.X * 0.5 - 0.5
+			return under, Lying.tread("0,0.1,0.2,0.3,0.4,0.5", (at.X + 8) % 1) -- not real steps, but their edges
+		end
+		local soft = CFrame.new(0, -0.5, 0)
+		local gun = Lying.rest(soft, size, Vector3.new(-0.447, 0.894, 0), ramp)
+		harness.near(gun.RightVector.Y / gun.RightVector.X, 0.5, 1e-3)
+		assert(gun.Position.Y > -0.05 and gun.Position.Y < 0.05, `{gun.Position.Y}`)
+		local tin = Lying.rest(soft, Vector3.new(0.4, 0.4, 0.4), Vector3.new(-0.447, 0.894, 0), ramp)
+		harness.near(tin.UpVector.Y, 1, 1e-4) -- level on its step
 		-- Half over a deep hole, or beside a crate: it stays flat.
 		for _, side in { -9, 2.5 } do
 			local edge = lay(function(at)

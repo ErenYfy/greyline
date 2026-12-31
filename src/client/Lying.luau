@@ -60,7 +60,16 @@ local function floor(at: CFrame, size: Vector3, turned: boolean?): CFrame
 	end
 	return Pose.rest(turn + spot, size, hit.Normal, function(point)
 		local under = workspace:Raycast(point + OVER, DOWN, params)
-		return under and under.Position.Y
+		if under == nil then
+			return nil, nil
+		end
+		local treads = under.Instance:GetAttribute("Treads")
+		if type(treads) ~= "string" then
+			return under.Position.Y, nil
+		end
+		local ramp = under.Instance :: BasePart
+		local along = ramp.CFrame:PointToObjectSpace(under.Position).X / ramp.Size.X + 0.5
+		return under.Position.Y, Pose.tread(treads, along)
 	end)
 end
 
