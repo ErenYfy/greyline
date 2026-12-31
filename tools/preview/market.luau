@@ -203,6 +203,13 @@ market("market-add", {
 	count = 60,
 	price = 5100,
 	others = Market.page(rounds, nil, 1, NOW, { sort = "worth" }).rows,
+	lately = {
+		count = 212,
+		mean = 0.96,
+		low = 0.78,
+		high = 1.31,
+		days = { 1.2, 1.31, 1.18, 1.05, 0, 0.98, 1.02, 0.9, 0.86, 0.84, 0.92, 0.96, 1.01, 0.94 },
+	},
 })
 market("market-add-none", { tab = "add" })
 

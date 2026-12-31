@@ -200,6 +200,17 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 			align = "middle",
 			action = if on then nil else { name = "tab", arg = tab },
 		})
+		if tab == "Health" and not on and look.notes and look.notes.stash then
+			local dot = math.max(5, math.floor(9 * s))
+			local y = math.floor(14 * s)
+			add(sheet, {
+				x = x + (i - 1) * tabW + tabW - math.floor(20 * s),
+				y = y,
+				w = dot,
+				h = dot,
+				fill = Look.amber,
+			})
+		end
 	end
 	local device = look.device or "mouse"
 	local keys = if look.map or look.set

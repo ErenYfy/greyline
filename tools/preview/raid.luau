@@ -408,7 +408,7 @@ local screen: any = {
 	person = person,
 	money = 61500,
 	late = false,
-	notes = { quests = "1 done", hideout = "2 ready", messages = "3 new" },
+	notes = { stash = "Injured", quests = "1 done", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
 save(
@@ -767,6 +767,9 @@ do
 			have = if id == "copper_wire" then 3 else 0,
 			progress = grown,
 			home = Hideout.new(),
+			lately = if id == "copper_wire"
+				then { count = 86, mean = 1.12, low = 0.8, high = 1.4, days = {} }
+				else nil,
 			money = 61500,
 			keys = true,
 		}).sheet,
@@ -830,6 +833,7 @@ do
 	end
 end
 local Place = harness.shared("Hideout/Place")
+local View = harness.shared("Hideout/View")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local rooms = Hideout.new()
 rooms.rooms = {
@@ -906,12 +910,12 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
 -- Where the game's camera of Hideout/Place sees them from above.
-local above = harness.CFrame.lookAt(Place.above.eye, Place.above.at)
+local above = harness.CFrame.lookAt(View.EYE, View.AT)
 local spots = {}
 for _, spot in Place.spots do
 	local x, z = Place.at(spot, 0, 1.5)
 	local at = above:PointToObjectSpace(Vector3.new(x, spot.y, z))
-	local k = height / 2 / math.tan(math.rad(Place.above.field / 2)) / -at.Z
+	local k = height / 2 / math.tan(math.rad(View.FIELD / 2)) / -at.Z
 	spots[spot.id] = { x = width / 2 + at.X * k, y = height / 2 - at.Y * k }
 end
 hideout("hideout-above", "above", { spots = spots })
@@ -931,6 +935,8 @@ for _, tab in SettingsLayout.TABS do
 			height = height,
 			settings = settings,
 			tab = tab.id,
+			level = 3,
+			frames = 60,
 			waiting = if tab.id == "keys" then "melee" else nil,
 			marks = 184300,
 		}),

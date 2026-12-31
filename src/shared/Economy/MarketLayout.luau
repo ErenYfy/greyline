@@ -5,6 +5,7 @@
 local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
 local Items = require("../Items")
+local Lately = require("./Lately")
 local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
 local Market = require("./Market")
@@ -45,6 +46,7 @@ export type View = {
 	count: number, -- how much of the stack
 	price: number, -- for all of that
 	sellPage: number,
+	lately: Lately.Seen?, -- what that sold for between players
 	others: { Market.Row }?, -- the best offers of the same kind of thing
 }
 
@@ -60,6 +62,7 @@ local SHELF, KIND = 46, 34 -- one line of the kinds
 local LINES, TILE = 6, 193 -- lines of tiles, and how wide one is about
 local SALE_W, BESIDE = 648, 40
 local NUDGES = { -0.25, -0.05, 0.05, 0.25 }
+local CHART = 74 -- how high the days are, under your price
 local OTHERS = 5 -- shown under your price
 
 local function nameOf(id: string): string
@@ -571,6 +574,64 @@ local function tiles(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 	Page.pager(sheet, area, x + w, foot, page, pages, "sellPage")
 end
 
+-- What the same thing sold for, day by day. `value` is what one like it costs new.
+local function sold(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	view: View,
+	x: number,
+	y: number,
+	w: number,
+	value: number
+): number
+	local s, px = area.s, area.px
+	local lately = view.lately
+	y = Look.heading(
+		sheet,
+		x,
+		y,
+		w,
+		s,
+		"Sold lately",
+		if lately then `{lately.count} in {Lately.DAYS} days, for one` else nil
+	)
+	if lately == nil then
+		return Look.words(sheet, x, y, w, s, "Nobody bought one in the last days", { colour = Look.dim })
+	end
+	local function marks(share: number): string
+		return Sheet.number(math.max(1, math.floor(share * value + 0.5)))
+	end
+	local h = px(CHART)
+	Look.surface(sheet, x, y, w, h)
+	local side = px(210)
+	local gap, pad = px(4), px(10)
+	local wide = (w - side - pad * 2 + gap) // Lately.DAYS - gap
+	for i, share in lately.days do
+		local tall = math.max(px(3), math.floor((h - pad * 2) * share / lately.high))
+		local today = i == Lately.DAYS
+		Sheet.box(
+			sheet,
+			x + pad + (i - 1) * (wide + gap),
+			y + h - pad - tall,
+			wide,
+			tall,
+			if share == 0 then Look.line elseif today then Look.bone else Look.dim
+		)
+	end
+	local left = x + w - side
+	Look.words(sheet, left, y + px(8), side - px(14), s, marks(lately.mean), {
+		size = 30,
+		bold = true,
+		align = "right",
+	})
+	Look.words(sheet, left, y + px(43), side - px(14), s, `{marks(lately.low)} to {marks(lately.high)}`, {
+		size = Look.small,
+		colour = Look.dim,
+		align = "right",
+	})
+	return y + h
+end
+
 -- The best offers of the same thing, to know what to ask.
 local function others(sheet: Sheet.Sheet, area: Page.Area, view: View, x: number, y: number, w: number)
 	local s, px = area.s, area.px
@@ -727,7 +788,8 @@ local function sale(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number)
 			then { name = "sell", arg = { uid = item.uid, price = view.price, count = count } }
 			else nil,
 	})
-	others(sheet, area, view, x, under + px(24), w)
+	under = sold(sheet, area, view, x, under + px(24), w, value / count)
+	others(sheet, area, view, x, under + px(20), w)
 end
 
 function MarketLayout.solve(view: View): (Sheet.Sheet, Kinds?)

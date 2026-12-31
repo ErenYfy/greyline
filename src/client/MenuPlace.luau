@@ -16,6 +16,8 @@ local Traders = require(ReplicatedStorage.Shared.Traders)
 local MenuPlace = {}
 
 local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
+local LATE = 6 -- seconds after which they are shown as they are, whatever is still missing
+local FADE = 0.4 -- seconds the dark takes to go
 local FLY = 0.55 -- seconds from one view to the next
 
 -- In a raid it stands far above the map.
@@ -51,10 +53,12 @@ for i, one in Traders.list do
 	stalls[one.id] = empty(STALLS[(i - 1) % #STALLS + 1])
 end
 local setUp = 0 -- when the last stall was
+local dark, darkAt = 1, 0 -- how dark it still is, and since when
 local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
 local shown: Place? = nil
 local air = Air.new(Set.AIR)
+local inside = false
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
@@ -102,12 +106,13 @@ local function build(place: Place, trader: string?): Place
 	end
 	Builder.report("MenuPlace")
 	place.root = made
-	place.figure = Figure.new(made, trader)
+	place.figure = Figure.new(made, trader, not home)
 	return place
 end
 
 local function enter()
-	if air.before == nil then
+	if not inside then
+		inside = true
 		now, from, flown = goal, goal, 1
 	end
 	air:put()
@@ -135,6 +140,23 @@ function MenuPlace.lit(): boolean
 	return shown ~= nil and shown.since ~= nil and os.clock() - shown.since > LAMPS
 end
 
+-- What lies over the place in the lobby while the lamps are out or somebody isn't
+-- dressed yet: 1 is black, 0 nothing.
+function MenuPlace.veil(alone: boolean?): number
+	local place = shown
+	local since = if place then place.since else nil
+	local fine = false
+	if place and since then
+		local figure = place.figure
+		local whole = alone or figure == nil or figure:whole() or os.clock() - since > LATE
+		fine = MenuPlace.lit() and whole
+	end
+	local seconds = os.clock() - darkAt
+	darkAt = os.clock()
+	dark = if fine then math.max(0, dark - seconds / FADE) else 1
+	return dark
+end
+
 -- Whose stall is meant, or nil for your own place. Returns what is there of it,
 -- for what lies on the table.
 function MenuPlace.stall(id: string?): Folder?
@@ -152,9 +174,10 @@ end
 
 -- Another part of the world is shown: all of it goes, and the light is as it was.
 function MenuPlace.hide()
-	if air.before == nil then
+	if not inside then
 		return
 	end
+	inside = false
 	air:away()
 	Stand.place = CFrame.identity
 	local all = { lobby, back }
@@ -222,6 +245,16 @@ function MenuPlace.frame(
 			end
 		end
 	end
+	-- The traders get their clothes and pictures while nobody looks.
+	for _, stall in stalls do
+		local figure = stall.figure
+		if stall ~= place and stall.since and figure and not figure:whole() then
+			Stand.place = stall.at
+			figure:frame(os.clock())
+			figure:show(true)
+		end
+	end
+	Stand.place = place.at
 	if place.figure then
 		place.figure.side = side or 0
 		place.figure.unarmed = turn ~= nil -- whoever is just being made: it would cover the chin

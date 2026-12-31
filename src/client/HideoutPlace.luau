@@ -23,6 +23,7 @@ local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Sfx = require("./Sfx")
 local Steps = require("./Steps")
 local Speed = require("./Speed")
+local View = require(ReplicatedStorage.Shared.Hideout.View)
 local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
@@ -30,10 +31,10 @@ export type Way = "above" | "room" | "walk"
 
 local HideoutPlace = {}
 
-local ABOVE = CFrame.lookAt(Place.above.eye, Place.above.at)
-local ABOVE_FIELD, FIELD = Place.above.field, 66
+local ABOVE = CFrame.lookAt(View.EYE, View.AT)
+local ABOVE_FIELD, FIELD = View.FIELD, 66
+local GLOW = 9 -- how fast a lamp over a room gets brighter or darker
 local BACK: { [string]: number } = { kitchen = 16, still = 14 } -- steps back from those with a bare wall behind
-local FLY = 0.7 -- seconds from one view to the next
 local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
 local stride = 5.2 -- studs between footfalls, longer when running
@@ -48,17 +49,13 @@ local AIR: { [string]: any } = {
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0.2,
 	ExposureCompensation = 0.4,
-	-- From above it is 160 studs away: nothing of it may drown in mist.
+	-- From above it is 290 studs away: nothing of it may drown in mist.
 	FogStart = 400,
 	FogEnd = 4000,
 }
 local DARK = Color3.fromRGB(122, 120, 128) -- Ambient without power: gloomy, but one finds the way
--- From above everything has to be told apart, even with a single lamp. With all
--- of them on, white rooms would be nothing but white.
-local HIGH_UP = {
-	on = { ambient = Color3.fromRGB(110, 108, 104), exposure = -0.1 },
-	off = { ambient = Color3.fromRGB(215, 206, 190), exposure = 0.4 },
-}
+-- From above the rooms have lamps of their own (Hideout/View), so the rest can be dim.
+local HIGH_UP = Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
 
 -- What makes a noise, by model: the sound system plays `Sound` for everything
 -- tagged Hum whose `On` isn't false.
@@ -108,6 +105,11 @@ local way: Way = "above"
 local target = "" -- which view the camera is at or flying to
 local from, fromField, flown = ABOVE, ABOVE_FIELD, 1
 
+-- The lamps over the rooms, there only from above.
+type Over = { id: string, light: SpotLight, bright: number, now: number }
+local over: { Over } = {}
+local overLook = ""
+
 local x, z = Walk.START.x, Walk.START.z
 local yaw, pitch = Walk.START.turn, 0
 local stepped = 0
@@ -152,6 +154,59 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 	end
 	built[name] = { look = look, part = parts[1], layers = layers, drawn = drawn == true }
 	changed = true
+end
+
+-- Hangs the lamps over the rooms, when what they tell has changed.
+local function hang(state: Hideout.State, parent: Folder)
+	local list, look = {}, ""
+	for _, spot in Place.spots do
+		local lamp = View.lamp(spot.id, {
+			built = levels[spot.id] or 0,
+			busy = state.work[spot.id] ~= nil,
+			known = Place.known(spot.id, levels),
+		}, state.power.on)
+		if lamp then
+			table.insert(list, lamp)
+			look ..= `{lamp.id} {lamp.bright} {lamp.colour[2]} `
+		end
+	end
+	if look == overLook then
+		return
+	end
+	overLook = look
+	local before: { [string]: number } = {}
+	for _, each in over do
+		before[each.id] = each.now
+	end
+	table.clear(over)
+	local old = parent:FindFirstChild("over")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "over"
+	folder.Parent = parent
+	for _, lamp in list do
+		local part = Instance.new("Part")
+		part.Name = lamp.id
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Size = Vector3.one * 0.2
+		part.CFrame = CFrame.new(lamp.at[1], lamp.at[2], lamp.at[3])
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Bottom
+		light.Angle, light.Range = lamp.cone, lamp.range
+		light.Color = Color3.fromRGB(lamp.colour[1], lamp.colour[2], lamp.colour[3])
+		light.Brightness = 0
+		light.Shadows = false
+		light.Parent = part
+		part.Parent = folder
+		table.insert(
+			over,
+			{ id = lamp.id, light = light, bright = lamp.bright, now = before[lamp.id] or lamp.bright }
+		)
+	end
 end
 
 -- Whether this room comes as it was drawn in one piece. Nil while it isn't known
@@ -206,6 +261,13 @@ local function refresh(state: Hideout.State)
 	build("shell", tostring(stage), function()
 		return { Place.shell(stage) }
 	end)
+	if built.shell then
+		local north = Place.known("gym", levels)
+		build("above", tostring(north), function()
+			return { { cut = View.cut(north) } :: any }
+		end)
+		hang(state, folder :: Folder)
+	end
 	for _, room in Hideout.list do
 		local level, work = levels[room.id], state.work[room.id] ~= nil
 		local worn: { [number]: boolean }, look = {}, `{level} {work}`
@@ -353,9 +415,9 @@ local function into(id: string): (CFrame, number)
 	end
 	local ex, ez = Place.at(spot, wide / 4, eye)
 	local tx, tz = Place.at(spot, 0, to)
-	return CFrame.lookAt(Vector3.new(ex, spot.y + 6.4, ez), Vector3.new(tx, spot.y + 4.4, tz))
-		* CFrame.Angles(0, math.rad(-20), 0),
-		FIELD
+	local at = Vector3.new(ex, spot.y + 6.4, ez)
+	local side = CFrame.lookAt(at, Vector3.new(tx, spot.y + 4.4, tz)) * CFrame.Angles(0, math.rad(-20), 0)
+	return CFrame.lookAt(at, at + side.LookVector), FIELD -- level again
 end
 
 local function stick(key: Enum.KeyCode): Vector2
@@ -438,7 +500,15 @@ local function shooting(): boolean
 end
 
 -- One frame. `free` is whether keys and mouse walk now.
-function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: string?, free: boolean)
+-- `pointed` is the room under the pointer, from above.
+function HideoutPlace.frame(
+	dt: number,
+	state: Hideout.State,
+	how: Way,
+	room: string?,
+	free: boolean,
+	pointed: string?
+)
 	refresh(state)
 	enter()
 	burn(state.power.on)
@@ -457,12 +527,16 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 		stroll(dt)
 	end
 	feet += (Place.floor(x, z) - feet) * (1 - math.exp(-dt * 14))
-	flown = math.min(1, flown + dt / FLY)
 	local at, field = goal(room)
+	flown = math.min(1, flown + dt / View.time(from.Position, at.Position))
 	local share = Ease.smooth(flown)
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = from:Lerp(at, share)
-	camera.FieldOfView = Ease.lerp(fromField, field, share)
+	if flown < 1 then
+		camera.CFrame = View.way(from, at, share)
+		camera.FieldOfView = Ease.lerp(fromField, field, share)
+	else
+		camera.CFrame, camera.FieldOfView = at, field
+	end
 	shade(camera.CFrame.Position)
 	if how ~= "walk" or not shooting() then
 		HideoutRange.putDown()
@@ -472,17 +546,26 @@ function HideoutPlace.frame(dt: number, state: Hideout.State, how: Way, room: st
 		pitch, yaw = camera.CFrame:ToOrientation()
 		pitch, yaw = math.deg(pitch), math.deg(yaw)
 	end
-	-- Ceiling and south wall are in the way from above.
-	local open = how == "above" or flown < 0.6 and from.Position.Y > Place.TOP
-	local high = if lit then HIGH_UP.on else HIGH_UP.off
-	local ambient = if open then high.ambient elseif lit then AIR.Ambient else DARK
+	-- Ceiling and south wall are in the way from above, and lamps of its own are there.
+	local high = camera.CFrame.Position.Y
+	local open, aloft = high > View.LOW, View.aloft(high)
+	local ambient = (if lit then AIR.Ambient else DARK):Lerp(HIGH_UP, aloft)
 	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
-	air.wants.ExposureCompensation = if open then high.exposure else AIR.ExposureCompensation
+	air.wants.ExposureCompensation = Ease.lerp(AIR.ExposureCompensation, View.EXPOSURE, aloft)
 	air:put()
+	for _, each in over do
+		local bright = each.bright * (if each.id == pointed then 1.7 else 1)
+		each.now += (bright - each.now) * (1 - math.exp(-dt * GLOW))
+		each.light.Brightness = each.now * aloft
+		each.light.Enabled = open
+	end
 	for _, each in built do
 		for name, folder in each.layers do
-			if string.sub(name, 1, 3) == "lid" or string.sub(name, 1, 4) == "near" then
+			local layer = string.match(name, "^%a+")
+			if layer == "lid" or layer == "near" then
 				folder.Parent = if open then nil else root
+			elseif layer == "cut" then
+				folder.Parent = if open then root else nil
 			end
 		end
 	end

@@ -7,6 +7,7 @@ local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local Lately = require(ReplicatedStorage.Shared.Economy.Lately)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local MarketLayout = require(ReplicatedStorage.Shared.Economy.MarketLayout)
@@ -40,6 +41,7 @@ local pick: string? = nil
 local kind: string? = nil -- what that is
 local count, price, sellPage = 1, 0, 1
 local others: { Market.Row }? = nil
+local lately: Lately.Seen? = nil
 
 local seenAt = -math.huge -- the page was open then
 local askedAt = -math.huge
@@ -107,6 +109,7 @@ function MarketScreen.solve(width: number, height: number, notes: { [string]: st
 		price = price,
 		sellPage = sellPage,
 		others = others,
+		lately = lately,
 	})
 	return sheet
 end
@@ -165,6 +168,10 @@ local actions: { [string]: (arg: any) -> () } = {
 		local spot = if stash then Inventory.find(stash, uid) else nil
 		if spot then
 			pick, count, price = uid, Inventory.count(spot.item), Market.value(spot.item)
+			if spot.item.id ~= kind then
+				Net.event("MarketAsk"):FireServer("lately", spot.item.id)
+				lately = nil
+			end
 			kind, others = spot.item.id, nil
 			look()
 		end
@@ -215,6 +222,11 @@ function MarketScreen.start()
 			found, page = new, new.page
 		elseif tab == "add" and item ~= nil and item == kind then
 			others = new.rows
+		end
+	end)
+	Net.event("MarketLately").OnClientEvent:Connect(function(id: string, new: Lately.Seen?)
+		if id == kind then
+			lately = new
 		end
 	end)
 	Net.event("MarketCounts").OnClientEvent:Connect(function(new: { [string]: number })

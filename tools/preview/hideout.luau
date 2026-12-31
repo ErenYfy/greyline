@@ -12,6 +12,7 @@ local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Hideout/HideoutLayout")
 local Place = harness.shared("Hideout/Place")
+local View = harness.shared("Hideout/View")
 
 local folder, icons = process.args[1], process.args[2]
 local width, height = tonumber(process.args[3]) or 1920, tonumber(process.args[4]) or 1080
@@ -72,7 +73,7 @@ full.shown = { "old_watch", "silver_coin" }
 full.guns = { new("vk47_bastion"), new("ar556_sentry") }
 full.stands = { { backpack = new("daypack"), primary = new("ar556_sentry") } }
 
-local eye = harness.CFrame.lookAt(Place.above.eye, Place.above.at)
+local eye = harness.CFrame.lookAt(View.EYE, View.AT)
 local spots: { [string]: { x: number, y: number } } = {}
 for _, spot in Place.spots do
 	if not Place.known(spot.id, half.rooms) then
@@ -80,7 +81,7 @@ for _, spot in Place.spots do
 	end
 	local x, z = Place.at(spot, 0, 1.5)
 	local at = eye:PointToObjectSpace(harness.Vector3.new(x, spot.y, z))
-	local k = height / 2 / math.tan(math.rad(Place.above.field / 2)) / -at.Z
+	local k = height / 2 / math.tan(math.rad(View.FIELD / 2)) / -at.Z
 	spots[spot.id] = { x = width / 2 + at.X * k, y = height / 2 - at.Y * k }
 end
 

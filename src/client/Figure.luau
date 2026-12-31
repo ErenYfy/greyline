@@ -35,7 +35,7 @@ export type Figure = {
 local Figure = {}
 Figure.__index = Figure
 
-local TINY, CLEAR = 0.03, 0.97 -- the copies that fetch pictures: size and transparency
+local CLEAR = 0.97 -- how clear the clothes are that only fetch their pictures
 local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
 
 -- The gun in the hands is the first of these.
@@ -96,6 +96,7 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 		worn = {} :: { { part: BasePart, body: string, at: CFrame } },
 		next = nil :: Instance?, -- what it changes into as soon as its pictures are here
 		trial = nil :: Model?,
+		tried = {} :: { any }, -- the pieces in it
 		since = 0,
 		bare = nil :: number?, -- since when the one it copies has had no gear
 		here = false,
@@ -117,6 +118,23 @@ local function still(part: BasePart)
 	end
 end
 
+type Piece = { part: BasePart, body: string, at: CFrame }
+
+local function copies(gear: Instance?, to: Instance): { Piece }
+	local list: { Piece } = {}
+	for _, source in if gear then gear:GetChildren() else {} do
+		local weld = source:FindFirstChildOfClass("Weld")
+		local on = weld and weld.Part0
+		if weld and on and source:IsA("BasePart") then
+			local part = source:Clone()
+			still(part)
+			part.Parent = to
+			table.insert(list, { part = part, body = on.Name, at = weld.C0 })
+		end
+	end
+	return list
+end
+
 -- The body and what it wears.
 local function dress(self: any, from: Model, gear: Instance?)
 	if self.model then
@@ -136,15 +154,16 @@ local function dress(self: any, from: Model, gear: Instance?)
 			self.body[name] = part
 		end
 	end
-	for _, source in if gear then gear:GetChildren() else {} do
-		local weld = source:FindFirstChildOfClass("Weld")
-		local to = weld and weld.Part0
-		if weld and to and source:IsA("BasePart") then
-			local part = source:Clone()
-			still(part)
-			part.Parent = model
-			table.insert(self.worn, { part = part, body = to.Name, at = weld.C0 })
+	if self.trial and self.next == gear then
+		-- The very ones that have their pictures by now.
+		self.worn = self.tried
+		for _, piece in self.worn do
+			piece.part.LocalTransparencyModifier = 0
+			piece.part.CastShadow = piece.shadow
+			piece.part.Parent = model
 		end
+	else
+		self.worn = copies(gear, model)
 	end
 	if self.body.Head then
 		Heads.plain(self.body.Head)
@@ -153,8 +172,8 @@ local function dress(self: any, from: Model, gear: Instance?)
 end
 
 -- Pictures of new clothes only come once something in view wears them, and until
--- then all of it is white. So small, nearly clear copies are held in front of
--- the old clothes for a moment.
+-- then all of it is white. So they are worn over the old ones for a moment, nearly
+-- clear, and as big as they will be: small ones only get the coarsest pictures.
 local function ask(self: any, gear: Instance)
 	if self.trial then
 		self.trial:Destroy()
@@ -162,18 +181,12 @@ local function ask(self: any, gear: Instance)
 	local trial = Instance.new("Model")
 	trial.Name = "Trial"
 	local pictures: { Instance } = {}
-	local chest = self.body.UpperTorso
-	for _, source in gear:GetChildren() do
-		if source:IsA("BasePart") and chest then
-			local part = source:Clone()
-			still(part)
-			part.Size *= TINY
-			part.Transparency = CLEAR
-			part.CastShadow = false
-			part.CFrame = chest.CFrame * CFrame.new(0, 0, -1.6)
-			part.Parent = trial
-			table.insert(pictures, part)
-		end
+	self.tried = copies(gear, trial)
+	for _, piece in self.tried do
+		piece.shadow = piece.part.CastShadow
+		piece.part.LocalTransparencyModifier = CLEAR
+		piece.part.CastShadow = false
+		table.insert(pictures, piece.part)
 	end
 	trial.Parent = self.parent
 	self.trial, self.next, self.since, self.here = trial, gear, os.clock(), false
@@ -297,8 +310,10 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 	for name, part in self.body do
 		part.CFrame = aside * pose.parts[name]
 	end
-	for _, each in self.worn do
-		each.part.CFrame = aside * pose.parts[each.body] * each.at
+	for _, list in { self.worn, if self.trial then self.tried else {} } do
+		for _, each in list do
+			each.part.CFrame = aside * pose.parts[each.body] * each.at
+		end
 	end
 	for _, piece in self.pieces do
 		if not self.patient then

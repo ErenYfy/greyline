@@ -33,7 +33,15 @@ export type Input = {
 	over: Zone?, -- medicine is held over it
 }
 
-export type Card = { zone: Zone, x: number, y: number, w: number, h: number, chips: { { string } } }
+export type Card = {
+	zone: Zone,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	chips: { { string } },
+	price: number?, -- at home: Marks to have it treated at once
+}
 
 -- One kind of thing that heals, in the list beside the body.
 export type Remedy = {
@@ -58,6 +66,7 @@ local OVER, UNDER = 112, 92 -- free above and below them, for your health and yo
 local GAP = 28
 local LINE = 38 -- between a card and the soldier, at least
 local HIGH, ROW, APART = 74, 34, 12 -- a card, more for each row of signs on it, and free between two
+local PAY = 48 -- more for its button at home
 
 -- Where each part is on the soldier, from their middle and the top of their head
 -- in shares of their height, and how high its card would like to be. They face
@@ -173,12 +182,15 @@ function HealthSheet.cards(input: Input): { Card }
 	local s, all = input.s, {}
 	local at = HealthSheet.places(input.w, input.h, s)
 	local gap = px(APART, s)
+	local hurt = if input.body then nil else input.injuries
+	local home = if hurt then Injuries.now(hurt.state, input.now, hurt.speed) else nil
 	for side, zones in ORDER do
 		local cards: { Card } = {}
 		local y = px(OVER, s)
 		for _, zone in zones do
 			local chips = rows(troubles(body.parts[zone]), at.card - px(20, s), s)
-			local h = px(HIGH + #chips * ROW, s)
+			local price = if home and home.parts[zone] then Injuries.price(home, zone) else nil
+			local h = px(HIGH + #chips * ROW + (if price then PAY else 0), s)
 			local wish = math.floor(at.top + PLACES[zone].card * (at.bottom - at.top) - h / 2)
 			y = math.max(y, wish)
 			table.insert(cards, {
@@ -188,6 +200,7 @@ function HealthSheet.cards(input: Input): { Card }
 				w = at.card,
 				h = h,
 				chips = chips,
+				price = price,
 			})
 			y += h + gap
 		end
@@ -345,6 +358,19 @@ local function card(sheet: Sheet.Sheet, input: Input, place: Card, part: Body.Pa
 			})
 			left += wide + px(6, s)
 		end
+	end
+	local price = place.price
+	if price then
+		local enough = (input.money or 0) >= price
+		local h = px(40, s)
+		Look.button(sheet, x, place.y + place.h - h - px(10, s), w, h, s, {
+			text = "Treat",
+			size = Look.small,
+			note = Sheet.number(price),
+			noteSize = Look.small,
+			noteColour = if enough then Look.text else Look.bad,
+			action = if enough then { name = "treat", arg = place.zone } else nil,
+		})
 	end
 end
 

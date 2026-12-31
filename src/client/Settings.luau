@@ -8,6 +8,7 @@ local Input = require("./Input")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Settings)
+local Speed = require("./Speed")
 
 local Settings = {}
 
@@ -22,6 +23,7 @@ local function apply()
 	UserInputService.MouseDeltaSensitivity = Rules.look(now, zoom, aim)
 	Ears.setVolume(now.all * now.world)
 	MenuSounds.setVolume(now.all * now.menu)
+	Speed.set(now :: any)
 	Input.setKeys(now.keys)
 	Input.latch("aim", now.aimPress)
 	Input.latch("leanLeft", now.leanPress)

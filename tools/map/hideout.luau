@@ -1,7 +1,7 @@
 --!strict
 -- Writes the hideout as JSON for the offline preview (tools/map/render.py):
---   lune run tools/map/hideout <out folder> <name> [room=level ...] [off] [open]
--- "off" is without power, "open" without the ceiling. Stations not named are not built;
+--   lune run tools/map/hideout <out folder> <name> [room=level ...] [off] [open] [above]
+-- "off" is without power, "open" without the ceiling, "above" as the page shows it. Stations not named are not built;
 -- "start", "half" and "full" name them all.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -9,11 +9,12 @@ local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
 local Place = harness.shared("Hideout/Place")
+local View = harness.shared("Hideout/View")
 local Surfaces = harness.shared("Map/Surfaces")
 
 local folder, name = process.args[1], process.args[2]
 local level: { [string]: number } = {}
-local off, open = false, false
+local off, open, above = false, false, false
 local SETS: { [string]: { [string]: number } } = { start = { stash = 1 }, half = {}, full = {} }
 for _, spot in Place.spots do -- all of them half way, but for what lies behind the wall
 	local most = #Place.levels[spot.id]
@@ -36,7 +37,8 @@ for i = 3, #process.args do
 	elseif word == "off" then
 		off = true
 	else
-		open = open or word == "open"
+		above = above or word == "above"
+		open = open or word == "open" or above
 	end
 end
 
@@ -55,6 +57,17 @@ add(Place.shell(Place.stage(level)))
 for _, spot in Place.spots do
 	add(Place.room(spot.id, level[spot.id] or 0, { true, false, true }))
 end
+if above then
+	local known = Place.known("gym", level)
+	add({ cut = View.cut(known) })
+	for _, spot in Place.spots do
+		local room = { built = level[spot.id] or 0, busy = false, known = Place.known(spot.id, level) }
+		local lamp = View.lamp(spot.id, room, not off)
+		if lamp then
+			table.insert(lights, lamp)
+		end
+	end
+end
 fs.writeFile(
 	`{folder}/{name}.json`,
 	serde.encode("json", {
@@ -66,6 +79,15 @@ fs.writeFile(
 		surfaces = Surfaces,
 		inside = true, -- no sky, ground or trees
 		dark = off,
+		view = if above
+			then {
+				eye = { View.EYE.X, View.EYE.Y, View.EYE.Z },
+				at = { View.AT.X, View.AT.Y, View.AT.Z },
+				field = View.FIELD,
+				ambient = View.AMBIENT,
+				exposure = View.EXPOSURE,
+			}
+			else nil,
 	})
 )
 print(`{name}: {#pieces} pieces, {#lights} lights`)

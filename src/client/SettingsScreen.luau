@@ -17,6 +17,7 @@ local SettingsLayout = require(ReplicatedStorage.Shared.Menu.SettingsLayout)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
+local Speed = require("./Speed")
 local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 
 local SettingsScreen = {}
@@ -97,6 +98,8 @@ local function solve(
 		height = height,
 		settings = Settings.get(),
 		tab = tab,
+		level = Speed.level(),
+		frames = Speed.frames(),
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,

@@ -21,6 +21,7 @@ export type Line = {
 	text: string,
 	more: string?, -- at the right end
 	shop: string?, -- "trader/offer", for client/TraderScreen
+	offers: string?, -- an item of the market
 	state: ("done" | "now")?, -- behind you, or wanted at the moment
 }
 

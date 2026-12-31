@@ -7,6 +7,7 @@ local Awards = require("./Awards")
 local Boards = require("./Boards")
 local Items = require("../Items")
 local Levels = require("./Levels")
+local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
 local Mastery = require("./Mastery")
 local Page = require("../Menu/Page")
@@ -650,12 +651,17 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 			{ bold = true, colour = colour }
 		)
 		local next = Mastery.LEVELS[level + 1]
-		Look.words(sheet, x + pad, middle, w, s, if on then `Level {level}` else "Not used", {
+		local count = if next then `{gun.kills} / {next.kills}` else tostring(gun.kills)
+		local known = `Level {level}`
+		-- In a small window there is no room for both.
+		if Letters.width(`{known}  {count}`, Look.small * s) > side - pad then
+			known = tostring(level)
+		end
+		Look.words(sheet, x + pad, middle, w, s, if on then known else "Not used", {
 			size = Look.small,
 			colour = if level > 1 then Look.good else Look.dim,
 		})
 		if on then
-			local count = if next then `{gun.kills} / {next.kills}` else tostring(gun.kills)
 			Look.words(sheet, x, middle, side, s, count, { size = Look.small, align = "right" })
 			local from = Mastery.LEVELS[level].kills
 			bar(sheet, x, y + h - 5 * s, w, s, if next then (gun.kills - from) / (next.kills - from) else 1)

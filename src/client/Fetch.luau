@@ -16,7 +16,7 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Fetch = {}
 
-local AT_ONCE = 6 -- pictures
+local AT_ONCE = 12 -- pictures
 local PAUSE = 0.1 -- seconds between two lots, so that nothing else has to wait
 local LEVELS = 2 -- of a trader: what is above that is far down on the shelf
 

@@ -12,8 +12,11 @@ local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Lately = require(ReplicatedStorage.Shared.Economy.Lately)
+local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
@@ -33,6 +36,8 @@ local seek = false -- the list goes to where the picked one is
 local seenAt = -math.huge
 local grabbed: Vector2? = nil
 local solid: Turntable.Turntable
+local lately: Lately.Seen? = nil -- of the picked one
+local asked: string? = nil
 
 local function pick(id: string)
 	picked = Traders.make(id, function()
@@ -40,6 +45,12 @@ local function pick(id: string)
 	end)
 	solid:show(picked)
 	solid:face()
+	if id ~= asked then
+		asked, lately = id, nil
+		if Market.shelf(id) then
+			Net.event("MarketAsk"):FireServer("lately", id)
+		end
+	end
 end
 
 -- The first thing of what is open now.
@@ -120,6 +131,7 @@ function HandbookScreen.solve(width: number, height: number, notes: { [string]: 
 			have = if stash then Deals.has(stash, item.id) else 0,
 			progress = progress,
 			home = HomeClient.state(),
+			lately = lately,
 			money = stash and Money.has(stash),
 			notes = notes,
 			keys = Pointer.kind() == "mouse",
@@ -160,6 +172,11 @@ end
 
 function HandbookScreen.start()
 	solid = Turntable.new(Own.screen("Handbook", 5))
+	Net.event("MarketLately").OnClientEvent:Connect(function(id: string, new: Lately.Seen?)
+		if id == asked then
+			lately = new
+		end
+	end)
 	Pointer.onReleased(function()
 		grabbed = nil
 	end)

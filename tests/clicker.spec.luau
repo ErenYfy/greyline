@@ -132,6 +132,31 @@ return {
 		end
 	end,
 
+	["it stays dark behind a page until the lamps shine, also after the hideout"] = function()
+		local c = lobby(1920, 1080)
+		local place = c.m.client("MenuPlace")
+		local veil, dark = place.veil, nil
+		place.veil = function(...)
+			dark = veil(...)
+			return dark
+		end
+		press(c, "back")
+		c:wait(4)
+		assert(dark == 0)
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "go", "raid")
+		c:wait(0.5)
+		assert(dark == 1, "somebody black stands there")
+		c:wait(3)
+		assert(dark == 0)
+		press(c, "go", "traders")
+		c:wait(0.2)
+		press(c, "trader", "quartermaster")
+		c:wait(4)
+		assert(dark == 0, "the trader never comes")
+	end,
+
 	["a drifter is only seen once all of them is there"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
@@ -500,6 +525,60 @@ return {
 		c:click(shop)
 		c:wait(0.5)
 		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
+	end,
+
+	["who is hurt is told so in the menu and on the health tab"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		local amber = harness.shared("Menu/Look").amber
+		local function count(right: (e: any) -> boolean): number
+			local found = 0
+			for _, shown in c:front() do
+				for _, e in shown.sheet do
+					found += if right(e) then 1 else 0
+				end
+			end
+			return found
+		end
+		local function told(e: any): boolean
+			return e.text == "Injured"
+		end
+		local function dot(e: any): boolean
+			return e.fill ~= nil
+				and table.concat(e.fill, " ") == table.concat(amber, " ")
+				and e.y < 40
+				and e.w == e.h
+		end
+		local function hurt(share: number?)
+			local parts = if share then { head = { share = share } } else {}
+			c.m.hear("Injuries", { at = c.world.workspace:GetServerTimeNow(), parts = parts }, 1)
+			c:wait(0.2)
+		end
+		hurt()
+		assert(count(told) == 0)
+		hurt(0.4)
+		assert(count(told) > 0)
+		press(c, "go", "stash")
+		c:wait(0.3)
+		assert(count(dot) > 0, "no dot on the tab")
+		press(c, "tab", "Health")
+		c:wait(0.3)
+		assert(count(dot) == 0, "the open tab still has its dot")
+	end,
+
+	["somebody who comes home hurt is asked right away, once"] = function()
+		local c = clicker.new(5, 1920, 1080, "hurt")
+		assert(button(c, "treat") == nil, "over the page for beginners")
+		press(c, "back")
+		c:wait(0.3)
+		assert(button(c, "treat", "head") and button(c, "treat", "leftArm"), "nobody asks")
+		press(c, "treat", "head")
+		c:wait(0.5)
+		assert(button(c, "treat", "head") == nil and button(c, "treat", "leftArm"))
+		assert(next(c.data.injuries.parts) == "leftArm")
+		press(c, "go", "raid")
+		c:wait(0.3)
+		assert(button(c, "treat", "leftArm") == nil and button(c, "go", "stash"), "asked twice")
 	end,
 
 	["traders open with all of them, and back leads there again"] = function()

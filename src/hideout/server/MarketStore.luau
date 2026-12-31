@@ -5,6 +5,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Lately = require(ReplicatedStorage.Shared.Economy.Lately)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 
 local MarketStore = {}
@@ -71,6 +72,23 @@ function MarketStore.change<T>(id: string, change: (shelf: Market.Shelf) -> T): 
 	end
 	seen[id] = { at = os.clock(), shelf = shelf :: any }
 	return result, true
+end
+
+-- What was sold from a shelf in the last days lies beside it, in the same way.
+local function book(shelf: string): string
+	return `lately_{shelf}`
+end
+
+function MarketStore.lately(shelf: string): Lately.Book
+	return (MarketStore.read(book(shelf)) or {}) :: any
+end
+
+-- Lost when the store doesn't answer: one sale less in the numbers.
+function MarketStore.sold(shelf: string, id: string, share: number)
+	MarketStore.change(book(shelf), function(lately: any)
+		Lately.add(lately, id, share, os.time())
+		return nil
+	end)
 end
 
 return MarketStore
