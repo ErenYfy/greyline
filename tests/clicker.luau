@@ -32,6 +32,7 @@ local PAGES = {
 	messages = "MailScreen",
 	player = "PlayerScreen",
 	quests = "QuestScreen",
+	sets = "SetsScreen",
 	settings = "SettingsScreen",
 	traders = "TraderScreen",
 	uniform = "UniformScreen",

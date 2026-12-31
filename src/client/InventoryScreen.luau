@@ -931,7 +931,12 @@ local function press(more: boolean, how: Pointer.Press)
 		action = pressable(x, y)
 	end
 	if action and not more then
-		if action.name == "tab" then
+		if action.name == "tab" and action.arg == "Sets" then
+			if goTo then
+				InventoryScreen.close()
+				goTo("sets")
+			end
+		elseif action.name == "tab" then
 			MenuSounds.play(if action.arg == "Map" then "loot/bag_open" else "menu/click", 0.3)
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
@@ -1092,13 +1097,14 @@ local function lookAround()
 end
 
 -- `at` is what they want to look into, if anything.
-function InventoryScreen.open(at: BasePart?)
+-- `on` is the tab it opens with.
+function InventoryScreen.open(at: BasePart?, on: string?)
 	if open or Input.over() or InventoryClient.person() == nil then
 		return
 	end
 	local uid = at and at:GetAttribute("Root")
 	wanted = if type(uid) == "string" then uid else nil
-	open, tab = true, "Gear"
+	open, tab = true, if on == "Health" or on == "Map" then on else "Gear"
 	MenuSounds.play("loot/bag_open", 0.3)
 	gui.Enabled = true
 	UserInputService.MouseIconEnabled = Pointer.kind() == "mouse"
@@ -1341,7 +1347,9 @@ function InventoryScreen.start()
 			dropAsked = os.clock()
 		end
 	end)
-	Interact.onSearch(InventoryScreen.open)
+	Interact.onSearch(function(at)
+		InventoryScreen.open(at)
+	end)
 	InventoryClient.onChanged(function()
 		countRounds()
 		draw()

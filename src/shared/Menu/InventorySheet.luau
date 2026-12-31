@@ -24,6 +24,7 @@ export type Look = {
 	health: HealthSheet.Input?, -- your health is shown instead of your gear
 	map: MapSheet.Input?, -- or the map, over the whole page
 	chart: boolean?, -- there is a map of this place
+	set: boolean?, -- it's a gear set, on its own page (Menu/SetsLayout)
 	inside: boolean?, -- open furniture or a body is behind the page: it shows through
 	busy: ((uid: string) -> number?)?, -- how far a magazine is that rounds go into or out of
 	dragging: string?, -- uid of the item on the mouse
@@ -168,10 +169,17 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 	})
 	local x = edge + math.floor(190 * s)
 	local tabW = math.floor(112 * s)
-	local shown = if look.map then "Map" elseif look.health then "Health" else "Gear"
+	local shown = if look.map
+		then "Map"
+		elseif look.health then "Health"
+		elseif look.set then "Sets"
+		else "Gear"
 	local tabs = { "Gear", "Health" }
 	if look.chart then
 		table.insert(tabs, "Map")
+	end
+	if look.money then
+		table.insert(tabs, "Sets")
 	end
 	for i, tab in tabs do
 		local on = tab == shown
@@ -193,7 +201,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		})
 	end
 	local device = look.device or "mouse"
-	local keys = if look.map
+	local keys = if look.map or look.set
 		then {}
 		elseif look.health then (if look.health.body then { DRAG } else {})
 		else table.clone(KEYS[device])

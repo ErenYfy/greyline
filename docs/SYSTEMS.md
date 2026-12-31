@@ -278,6 +278,12 @@ Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.bui
 asked for over `GunBuilds` (server/Builds). They hold kinds of parts, never items, and
 leave the magazine alone. `Traders/PartShop` says which trader sells a part.
 
+Gear sets: `Shared/Inventory/Outfits` (`of`, `make`, `wear`), saved in `Data.outfits`,
+asked for over `Outfits` (server/Outfits). They hold kinds of things and their places.
+`Traders/OutfitShop` says what is missing and what it costs, and puts one on, all of it
+or nothing; `Menu/SetsLayout` draws the page, a tab beside the gear. What is never lost
+(`Inventory.KEPT`) isn't part of a set.
+
 ## Keeping it fast
 
 - `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.

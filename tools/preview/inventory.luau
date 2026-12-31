@@ -2,7 +2,7 @@
 -- Draws the inventory screen without Studio, from the same layout and colours
 -- the game uses:
 --
---   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|health|hurt|map] [folder with icons] [width] [height] [pan]
+--   lune run tools/preview/inventory <out.html> [raid|stash|cases|inspect|menu|split|why|health|hurt|map|sets] [folder with icons] [width] [height] [pan]
 --
 -- A small size shows it as on a phone, moved `pan` pixels to the left.
 --
@@ -130,7 +130,7 @@ if wounds then
 	fill(me.parts.backpack, { kit, pills, splint, new("water_bottle"), new("stew_can") })
 end
 local OVER = { inspect = true, menu = true, split = true, why = true }
-if scene == "stash" or scene == "hurt" or OVER[scene] then
+if scene == "stash" or scene == "hurt" or scene == "sets" or OVER[scene] then
 	local stash = new("@stash")
 	fill(stash, {
 		gun("vd54_steppe", 9),
@@ -501,13 +501,75 @@ elseif scene == "why" then
 		)
 	)
 end
+if scene == "sets" then
+	local Outfits = harness.shared("Inventory/Outfits")
+	local OutfitShop = harness.shared("Traders/OutfitShop")
+	local SetsLayout = harness.shared("Menu/SetsLayout")
+	local stash = others[1]
+	local function dressed(worn: { [string]: any }, rig: { any }, pack: { any }, pockets: { any }): any
+		local one = new("@person")
+		one.parts = worn
+		fill(worn.rig, rig)
+		fill(worn.backpack, pack)
+		fill(one, pockets)
+		return assert(Outfits.of(one))
+	end
+	local quiet = build("ar556_sentry", "mag_ar556_30", {
+		{ "optic", "optic_4x_tube" },
+		{ "muzzle", "supp_556" },
+		{ "handguard/bottom", "grip_vert_post" },
+	})
+	local far = dressed({
+		primary = gun("vd54_steppe", 10),
+		holster = gun("k45p_thorn", 7),
+		rig = new("rig_grimwald_t56"),
+		backpack = new("daypack"),
+	}, { new("ammo_762x54_fmj", 20) }, { new("water_bottle"), new("medkit_field") }, { new("bandage") })
+	local night = dressed(
+		{
+			primary = quiet,
+			rig = new("rig_grimwald_harrier"),
+			armor = new("carrier_drift3"),
+			helmet = new("helmet_varrow_hc"),
+			headset = new("headset_strake_freeman"),
+			face = new("face_strake_m50"),
+			backpack = new("pack_grimwald_trizip"),
+		},
+		{ mag(30), mag(30), mag(30), mag(30), new("grenade_flash"), new("grenade_smoke") },
+		{ new("ammo_556_fmj", 60), new("water_bottle"), new("chocolate_bar"), new("medkit_field") },
+		{ new("bandage"), new("tourniquet"), new("painkillers") }
+	)
+	local sets = { assert(Outfits.of(me)), night, far }
+	local account = { stash = stash, traders = {}, progress = harness.shared("Progress/Quests").new() }
+	local plans = {}
+	for i, set in sets do
+		plans[i] = OutfitShop.plan(me, account :: any, set, 1000)
+	end
+	all = SetsLayout.solve({
+		width = screen,
+		height = height,
+		scale = scale,
+		person = me,
+		money = 74370,
+		chart = true,
+		sets = sets,
+		plans = plans,
+		chosen = tonumber(process.args[7]) or 2,
+		asked = nil,
+		notice = nil,
+	}).sheet
+end
 fs.writeFile(
 	process.args[1],
 	draw(
 		all,
 		screen,
 		height,
-		if not lobby then "#69706a url(field.png) center/100% 100%" else "#000 url(gear.png) center/100% 100%",
+		if not lobby
+			then "#69706a url(field.png) center/100% 100%"
+			else if scene == "sets"
+				then "#000 url(empty.png) center/100% 100%"
+				else "#000 url(gear.png) center/100% 100%",
 		icons
 	)
 )

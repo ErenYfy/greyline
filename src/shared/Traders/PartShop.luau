@@ -1,6 +1,6 @@
 --!strict
 -- Which gun parts the traders sell, for the gun building screen: at what price, and
--- what is in the way.
+-- what is in the way. With `every` all kinds of things, for gear sets (OutfitShop).
 local Deals = require("./Deals")
 local Gunsmith = require("../Gunsmith")
 local Items = require("../Items")
@@ -23,7 +23,8 @@ function PartShop.list(
 	stash: Items.Item,
 	records: { [string]: Deals.Record },
 	progress: Quests.Progress?,
-	now: number
+	now: number,
+	every: boolean?
 ): { [string]: Sold }
 	local list: { [string]: Sold } = {}
 	local money = Deals.has(stash, "marks")
@@ -32,7 +33,7 @@ function PartShop.list(
 		local level = Deals.level(record, progress, trader.id)
 		for _, offer in Traders.offers(trader.id) do
 			local price = offer.price
-			if price == nil or offer.currency ~= "marks" or Gunsmith.part(offer.item) == nil then
+			if price == nil or offer.currency ~= "marks" or not (every or Gunsmith.part(offer.item)) then
 				continue
 			end
 			local waits = Deals.waits(progress, offer)

@@ -36,6 +36,7 @@ local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Returning = require("./Returning")
+local SetsScreen = require("./SetsScreen")
 local SettingsScreen = require("./SettingsScreen")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -83,6 +84,7 @@ local PAGES: { [string]: Page } = {
 	messages = MailScreen,
 	player = PlayerScreen,
 	quests = QuestScreen,
+	sets = SetsScreen,
 	settings = SettingsScreen,
 	traders = TraderScreen,
 	uniform = UniformScreen,
@@ -146,7 +148,7 @@ local function go(to: string, uid: string?)
 	if next then
 		page, fresh = to, true
 	elseif to == "stash" then
-		InventoryScreen.open()
+		InventoryScreen.open(nil, uid)
 	end
 end
 
@@ -222,6 +224,7 @@ end
 
 function LobbyScreen.start()
 	InventoryScreen.pages(go)
+	SetsScreen.pages(go)
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
 	local paper = Instance.new("Frame")
