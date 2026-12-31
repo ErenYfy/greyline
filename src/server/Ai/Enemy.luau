@@ -164,6 +164,7 @@ function Enemy.new(spec: Spec): Enemy
 	local character = Kinds.character(kind, uniform)
 	local bladeDef = if bladeItem then Items.get(bladeItem.id) else nil
 	local body = Body.make(spec.kind, spec.at, spec.parent, Enemy.random)
+	body.model:SetAttribute("Stance", Kinds.stance(kind, uniform))
 
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "Facing"

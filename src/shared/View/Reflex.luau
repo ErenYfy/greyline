@@ -7,20 +7,13 @@
 local ActPose = require("./ActPose")
 local BodyPose = require("./BodyPose")
 local Ease = require("../Core/Ease")
+local GunTypes = require("../Guns/Types")
+local CarryPose = require("./CarryPose")
 local Soldier = require("../Wear/Soldier")
+local Stance = require("./Stance")
 
 -- A push that springs back by itself. It can't swing over, at any frame rate.
 type Spring = { at: Vector3, speed: Vector3 }
-
--- How a kind of people stands. All in studs or radians.
-export type Style = {
-	slouch: number, -- the back bent forward; below 0 straighter
-	wide: number, -- each foot further out
-	sink: number, -- softer knees
-	heavy: number, -- how far the weight goes from leg to leg
-	ready: number, -- the muzzle of a carried gun further up
-	restless: number, -- how much of the time the hands find something to do
-}
 
 export type Wants = {
 	speed: number, -- studs a second
@@ -33,6 +26,7 @@ export type Wants = {
 	glance: number, -- radians to the left the head is turned
 	idle: string?, -- what it does with itself while it waits (Ai/Idle)
 	near: number, -- 1 close by, 0 so far away that small moves can't be seen
+	rig: GunTypes.Rig?, -- of the gun in the hands
 }
 
 type Kept = {
@@ -45,7 +39,9 @@ type Kept = {
 export type Reflex = {
 	now: number,
 	seed: number,
-	style: Style,
+	style: Stance.Stance,
+	square: number, -- how far the chest faces ahead
+	carry: number, -- how far the gun is where these people carry it
 	pushes: { [string]: Spring },
 	fold: Spring, -- the chest closes around a hit; X is the turn
 	duck: Spring, -- Y is how much, X to which side
@@ -61,18 +57,6 @@ export type Reflex = {
 }
 
 local Reflex = {}
-
-local PLAIN: Style = { slouch = 0.03, wide = 0, sink = 0, heavy = 1, ready = 0, restless = 0.6 }
-local HEAVY: Style = { slouch = 0.13, wide = 0.13, sink = 0.05, heavy = 1.5, ready = -0.08, restless = 0.65 }
-local TIGHT: Style = { slouch = -0.04, wide = -0.05, sink = 0, heavy = 0.5, ready = 0.16, restless = 0.25 }
--- By the kind of enemy (Ai/Kinds). Everybody else is plain.
-local STYLES: { [string]: Style } = {
-	drifter = HEAVY,
-	cutter = HEAVY,
-	guard = HEAVY,
-	foreman = HEAVY,
-	cordon = TIGHT,
-}
 
 -- What an enemy is up to (its Doing) while nothing is wrong.
 Reflex.CALM = { patrol = true, follow = true, post = true, loot = true } :: { [string]: boolean }
@@ -147,11 +131,8 @@ local function chance(r: Reflex, what: number): number
 	return way - math.floor(way)
 end
 
-function Reflex.style(kind: string?): Style
-	return kind and STYLES[kind] or PLAIN
-end
-
-function Reflex.new(seed: number, kind: string?): Reflex
+-- `stance` is how these people stand (Stance).
+function Reflex.new(seed: number, stance: string?): Reflex
 	local pushes: { [string]: Spring } = {}
 	for _, name in PARTS do
 		pushes[name] = pushes[name] or spring()
@@ -159,7 +140,9 @@ function Reflex.new(seed: number, kind: string?): Reflex
 	return {
 		now = 0,
 		seed = seed,
-		style = Reflex.style(kind),
+		style = Stance.get(stance),
+		carry = 0,
+		square = 0,
 		pushes = pushes,
 		fold = spring(),
 		duck = spring(),
@@ -251,6 +234,24 @@ local function around(cf: CFrame, point: Vector3, turn: CFrame): CFrame
 	return CFrame.new(point) * turn * CFrame.new(-point) * cf
 end
 
+-- The gun and both hands `share` of the way to where these people carry it,
+-- around the grip, so it swings in the hand.
+local function laying(
+	carry: Stance.Carry,
+	rig: GunTypes.Rig,
+	look: CFrame,
+	share: number,
+	gun: CFrame,
+	right: Vector3,
+	left: Vector3
+): (CFrame, Vector3, Vector3)
+	local to, toRight, toLeft = Stance.place(carry, rig, look)
+	local grip = CFrame.new(rig.points.PistolGrip)
+	return (gun * grip):Lerp(to * grip, share) * grip:Inverse(),
+		right:Lerp(toRight, share),
+		left:Lerp(toLeft, share)
+end
+
 -- Bends `solved` by what is going on right now. Changes it and gives it back.
 function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: number): BodyPose.Output
 	r.now += dt
@@ -281,6 +282,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local holds = idle and wants.speed < 9 and wants.wound ~= nil and HOLDS[wants.wound] ~= nil
 	r.hold = toward(r.hold, if holds then 1 else 0, 5)
 	r.shift = toward(r.shift, if still then r.kept.side else 0, 2.2)
+	-- Nobody looks a gun over, runs or holds a wound with it on the shoulder.
+	local rig, carry = wants.rig, style.carry
+	local away = idle and wants.speed < 12.5 and not holds and wants.idle ~= "gun"
+	r.carry = toward(r.carry, if away and carry and rig and Stance.fits(carry, rig) then 1 else 0, 5)
 	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
 
 	local head, chest, belly = kept(r.pushes.head), kept(r.pushes.chest), kept(r.pushes.belly)
@@ -352,7 +357,9 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	bent -= 0.2 * lean
 	local sideways = (0.26 * chest.X + 0.1 * head.X) * much + 0.1 * duck.X - 0.05 * shift
 	local swing = (0.36 * fold.X + r.turned * 0.32 * small) * much
-	local waist = CFrame.Angles((0.3 * chest.Z + 0.08 * head.Z) * much - bent, swing, -sideways)
+	r.square = toward(r.square, if idle then style.square else 0, 4)
+	local face = math.rad(CarryPose.TURN) * r.square * (if up then 1 else 0)
+	local waist = CFrame.Angles((0.3 * chest.Z + 0.08 * head.Z) * much - bent, swing + face, -sideways)
 	joints.Waist = waist * joints.Waist
 
 	-- The head snaps along and the eyes try to stay on what's ahead.
@@ -367,7 +374,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			- 0.3 * looks
 			- 0.12 * math.abs(rolls)
 			- 0.07 * nods * (1 + math.sin(r.now * 7)),
-		-r.turned * 0.32 * small * much - swing * 0.3 + 0.35 * duck.X * duck.Y + 0.25 * looks,
+		-r.turned * 0.32 * small * much - swing * 0.3 - face + 0.35 * duck.X * duck.Y + 0.25 * looks,
 		-0.42 * head.X + 0.15 * chest.X + 0.22 * rolls + 0.06 * speaks * math.sin(r.now * 3.1)
 	)
 	-- The pose itself has the chest turned away from where they look.
@@ -402,6 +409,12 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			move(CFrame.fromAxisAngle(axis, 0.42 * hit) * CFrame.Angles(0, -0.3 * hit, 0), left, true)
 		end
 	end
+	local laid = Ease.smooth(r.carry)
+	local tied = if carry and carry.left then 1 - laid else 1 -- a hand that hangs free stays where it is
+	if gun and rig and carry and laid > 0.001 then
+		gun, right, left =
+			laying(carry, rig, solved.look * CFrame.Angles(0, -face, 0), laid, gun, right, left)
+	end
 	local dropped = inside * (rightArm * 0.3) - Vector3.new(0, 0.18 * rightArm.Magnitude + 0.06 * fold.Y, 0)
 	right += dropped
 	if gun then
@@ -425,7 +438,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		elseif habit > 0 and k.name == "strap" then
 			local tug = 0.09 * math.sin((r.now - k.from) * 7) * habit
 			left = left:Lerp(Vector3.new(0.12, 0.28 + tug, -1), habit)
-		elseif looks > 0 then
+		elseif looks * (1 - laid) > 0.001 then
+			looks *= 1 - laid
 			-- Turns it up to have a look at its side.
 			local axis = (gun :: CFrame).LookVector
 			move(CFrame.fromAxisAngle(axis, -0.5 * looks), right, true)
@@ -439,7 +453,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local reach = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	if gun then
 		gun = CFrame.new(reach - right) * gun
-		left += reach - right
+		left += (reach - right) * tied
 	end
 	right = reach
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
