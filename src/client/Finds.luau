@@ -84,7 +84,7 @@ local function add(key: string, spot: Spots.Spot, item: string, name: string, ma
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.Parent = workspace
 		find.part = part
-		Lying.put(part, item)
+		Lying.put(part, item, nil, {})
 	end
 end
 

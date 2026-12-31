@@ -8,9 +8,11 @@
 -- not aimed), HandsBusy and Reloading.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
 local Models = require(ReplicatedStorage.Shared.Models)
@@ -38,14 +40,19 @@ type Soldier = {
 	held: Held?,
 }
 
+-- A gun beside a dead one. `body` is what is on them, once it can be searched.
+type Fallen = { mount: Part, gun: string, item: Items.Item, look: string, body: Items.Item? }
+
 local Carry = {}
 
 local BEFORE = 1 -- studs a body has to be before the barrel to be shot from its end
 local COARSE = 10 -- degrees they look up or down before the pose follows
+local CHECK_EVERY = 0.25 -- seconds between looks whether a dead one's gun was taken
 
 local soldiers: { [Model]: Soldier } = {}
 -- The gun as an item, with its parts. Set before Holding.
 local arms: { [Model]: Items.Item } = setmetatable({}, { __mode = "k" }) :: any
+local fallen: { [Model]: Fallen } = {}
 local limiter = RateLimiter.new(12, 6)
 
 local function motor(character: Model, name: string, part: string): Motor6D
@@ -60,18 +67,71 @@ local function drop(s: Soldier)
 	end
 end
 
+-- The gun's pieces, welded to its own origin.
+local function furnish(mount: Part, gun: string, item: Items.Item?)
+	for _, piece in Pieces.of(Models.find, gun, item, true) do
+		local part = piece.part:Clone()
+		part.Name = piece.name -- their screens move the magazine and the bolt
+		part.Size *= Size.SCALE
+		part.Anchored = false
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+		local grip = Instance.new("Weld")
+		grip.Part0, grip.Part1 = mount, part
+		grip.C0 = Size.at(piece.rest)
+		grip.Parent = part
+		part.CFrame = mount.CFrame * grip.C0
+		part.Parent = mount
+	end
+	if item then
+		mount:SetAttribute("Build", Written.write(item))
+	end
+end
+
+local function loose(mount: Part)
+	for _, part in mount:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = true
+			part.CollisionGroup = "Debris"
+		end
+	end
+end
+
 -- A dead hand drops the gun next to the body.
 local function letGo(s: Soldier)
 	local held = s.held
 	if held == nil then
 		return
 	end
+	s.held = nil
 	held.weld:Destroy()
-	for _, part in held.mount:GetChildren() do
-		if part:IsA("BasePart") then
-			part.CanCollide = true
-			part.CollisionGroup = "Debris"
+	loose(held.mount)
+	local item = arms[s.character]
+	if item then
+		fallen[s.character] =
+			{ mount = held.mount, gun = held.gun.id, item = item, look = Written.write(item), body = nil }
+	end
+end
+
+-- The gun on the ground is the one on the body: whoever takes that one takes this one away, and
+-- a scope unscrewed from it is gone here too.
+local function check(character: Model, one: Fallen)
+	if one.body == nil then
+		return
+	elseif Inventory.find(one.body, one.item.uid) == nil then
+		fallen[character] = nil
+		one.mount:Destroy()
+		return
+	end
+	local look = Written.write(one.item)
+	if look ~= one.look then
+		one.look = look
+		for _, part in one.mount:GetChildren() do
+			if part:IsA("BasePart") then
+				part:Destroy()
+			end
 		end
+		furnish(one.mount, one.gun, one.item)
+		loose(one.mount)
 	end
 end
 
@@ -88,6 +148,9 @@ local function pose(s: Soldier)
 end
 
 local function take(s: Soldier)
+	if s.humanoid.Health <= 0 then
+		return -- it lies beside them now
+	end
 	drop(s)
 	local id = s.character:GetAttribute("Holding")
 	local def = if type(id) == "string" then Items.get(id) else nil
@@ -105,21 +168,7 @@ local function take(s: Soldier)
 	mount.Size = Vector3.one * 0.1
 	mount.Transparency = 1
 	mount.CanCollide, mount.CanQuery, mount.CanTouch, mount.Massless = false, false, false, true
-	for _, piece in Pieces.of(Models.find, gun.id, item, true) do
-		local part = piece.part:Clone()
-		part.Name = piece.name -- their screens move the magazine and the bolt
-		part.Size *= Size.SCALE
-		part.Anchored = false
-		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
-		local grip = Instance.new("Weld")
-		grip.Part0, grip.Part1 = mount, part
-		grip.C0 = Size.at(piece.rest)
-		grip.Parent = part
-		part.Parent = mount
-	end
-	if item then
-		mount:SetAttribute("Build", Written.write(item))
-	end
+	furnish(mount, gun.id, item)
 	-- Their screens draw the beams from these.
 	for _, lamp in if item then Lamps.of(item, gun) else {} do
 		local point = Instance.new("Attachment")
@@ -151,6 +200,14 @@ function Carry.arm(character: Model, item: Items.Item)
 	local s = soldiers[character]
 	if s and s.held and character:GetAttribute("Holding") == item.id then
 		take(s)
+	end
+end
+
+-- What is on somebody dead can be searched now: `body`.
+function Carry.lay(character: Model, body: Items.Item)
+	local one = fallen[character]
+	if one then
+		one.body = body
 	end
 end
 
@@ -198,7 +255,7 @@ function Carry.add(character: Model)
 		end)
 	end
 	character.Destroying:Connect(function()
-		soldiers[character] = nil
+		soldiers[character], fallen[character] = nil, nil
 	end)
 	s.humanoid.Died:Once(function()
 		letGo(s)
@@ -209,6 +266,16 @@ function Carry.add(character: Model)
 end
 
 function Carry.start()
+	local waited = 0
+	RunService.Heartbeat:Connect(function(dt)
+		waited += dt
+		if waited >= CHECK_EVERY then
+			waited = 0
+			for character, one in fallen do
+				check(character, one)
+			end
+		end
+	end)
 	Net.event("Look").OnServerEvent:Connect(function(player: Player, pitch: unknown)
 		if limiter:allow(player, os.clock()) and Validate.number(pitch, -90, 90) and player.Character then
 			player.Character:SetAttribute("Pitch", math.round(pitch :: number))

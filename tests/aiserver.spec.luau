@@ -323,6 +323,17 @@ return {
 			end
 		end
 		assert(gun and Items.get(gun.id).gun)
+		-- The one beside it is the same: it stays until somebody takes it.
+		local beside = model:FindFirstChild("HeldGun")
+		assert(beside, "it dropped its gun")
+		assert(beside.Parent == model)
+		local person = world.load("InventoryServer").person(player)
+		person.parts.primary, person.parts.secondary = nil, nil
+		world.ask(player, "InventoryAsk", "pick", uid, gun.uid)
+		local mine = person.parts.primary or person.parts.secondary or person.parts.holster
+		assert(mine and mine.uid == gun.uid, "took it")
+		world.pass(0.4)
+		assert(model:FindFirstChild("HeldGun") == nil, "it is there twice")
 	end,
 	["armor on the dead is as battered as the shots left it"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
