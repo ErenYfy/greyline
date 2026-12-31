@@ -25,7 +25,7 @@ local SPECK_TIME = 1 / 24
 local HINGE = 0.45 -- volume of something swinging on the helmet
 
 type Near = { model: Model, far: number }
-type Light = { ambient: Color3, outdoor: Color3, exposure: number }
+type Light = { ambient: Color3, outdoor: Color3, exposure: number, fog: Color3, black: number }
 
 local dice = Random.new()
 local colours: ColorCorrectionEffect
@@ -92,11 +92,20 @@ local function brighter(colour: Color3, least: number): Color3
 	return Color3.new(math.max(colour.R, low), math.max(colour.G, low), math.max(colour.B, low))
 end
 
+-- The server's effect that hides what is too dark to see.
+local function grade(): ColorCorrectionEffect?
+	local found = Lighting:FindFirstChild("Grade")
+	return if found and found:IsA("ColorCorrectionEffect") then found else nil
+end
+
 local function readLight(): Light
+	local dark = grade()
 	return {
 		ambient = Lighting.Ambient,
 		outdoor = Lighting.OutdoorAmbient,
 		exposure = Lighting.ExposureCompensation,
+		fog = Lighting.FogColor,
+		black = if dark then dark.Brightness else 0,
 	}
 end
 
@@ -109,6 +118,8 @@ local function light(device: Rules.Device)
 		ambient = if now.ambient == was.ambient then base.ambient else now.ambient,
 		outdoor = if now.outdoor == was.outdoor then base.outdoor else now.outdoor,
 		exposure = if now.exposure == was.exposure then base.exposure else now.exposure,
+		fog = if now.fog == was.fog then base.fog else now.fog,
+		black = if now.black == was.black then base.black else now.black,
 	}
 	usual = base
 	local look =
@@ -116,6 +127,11 @@ local function light(device: Rules.Device)
 	Lighting.Ambient = brighter(base.ambient, look.lift)
 	Lighting.OutdoorAmbient = brighter(base.outdoor, look.lift)
 	Lighting.ExposureCompensation = base.exposure + look.exposure
+	Lighting.FogColor = brighter(base.fog, look.mist)
+	local dark = grade()
+	if dark then
+		dark.Brightness = 0 -- a tube shows what eyes can't see
+	end
 	lit = readLight()
 	colours.Brightness = look.brightness
 	colours.Contrast = look.contrast
@@ -136,6 +152,11 @@ local function switchOff()
 	if usual then
 		Lighting.Ambient, Lighting.OutdoorAmbient = usual.ambient, usual.outdoor
 		Lighting.ExposureCompensation = usual.exposure
+		Lighting.FogColor = usual.fog
+		local dark = grade()
+		if dark then
+			dark.Brightness = usual.black
+		end
 		usual, lit = nil, nil
 	end
 	colours.Enabled = false

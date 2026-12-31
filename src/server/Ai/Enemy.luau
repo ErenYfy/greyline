@@ -160,11 +160,12 @@ local function armed(person: Items.Item, item: Items.Item): Arms
 	return { item = item, gun = gun, state = state, refills = REFILLS }
 end
 
-local SHINES = 0.6 -- of those with a light
+local SHINES = 0.85 -- of those with a light
 
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
-	local person, gunItem, uniform, head = Kit.make(kind, spec.danger, Enemy.random, newUid)
+	local person, gunItem, uniform, head =
+		Kit.make(kind, spec.danger, Enemy.random, newUid, workspace:GetAttribute("Dark") == true)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
 	local character = Kinds.character(kind, uniform)

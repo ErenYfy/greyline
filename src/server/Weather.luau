@@ -48,6 +48,7 @@ local function town()
 	grade.TintColor = colour(look.tint)
 	grade.Saturation = look.saturation
 	grade.Contrast = look.contrast
+	grade.Brightness = -look.black
 	reach = look.reach
 	workspace:SetAttribute("Windows", look.windows) -- client/Nearby
 	workspace:SetAttribute("Power", look.windows > 0.05) -- TownLamps
@@ -132,6 +133,7 @@ function Weather.start()
 		clouds.Parent = workspace.Terrain
 	end
 	grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "Grade" -- client/Vision
 	grade.Contrast = 0.08
 	grade.Saturation = -0.12
 	grade.Parent = Lighting

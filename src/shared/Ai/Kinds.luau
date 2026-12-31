@@ -260,8 +260,8 @@ local BOSS: Pockets.Pockets = {
 	spoils = { valuable = 2, medical = 2, tool = 2, ammo = 1 },
 }
 
-local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
-local GUARD_EYES = { range = 420, angle = 130, close = 9, ears = 1.1 }
+local FAR_EYES: Senses.Eyes = { range = 460, angle = 150, close = 6, ears = 0.9 }
+local GUARD_EYES: Senses.Eyes = { range = 420, angle = 130, close = 9, ears = 1.1 }
 
 -- How people dress who stayed in the closed town.
 local TOWN: { Style } = {
@@ -421,7 +421,7 @@ local kinds: { [string]: Kind } = {
 		skills = { "rookie", "regular" },
 		nature = "stalk",
 		quiet = true,
-		eyes = { range = 210, angle = 150, close = 9, ears = 1.9 },
+		eyes = { range = 210, angle = 150, close = 9, ears = 1.9, owl = true },
 		bold = 0.5,
 		nerve = 0.3,
 		breaks = 0,
