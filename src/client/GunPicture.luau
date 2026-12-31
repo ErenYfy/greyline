@@ -4,6 +4,9 @@
 -- in front of a camera that sees them like the still ones: flat from the side,
 -- muzzle to the right. The engine only draws such a picture again when something
 -- in it changes, so a stash full of guns costs next to nothing once it is there.
+-- It also forgets one when its page was closed, and then doesn't draw it again by
+-- itself: the slot stays empty (seen in Studio). So one of them after the other is
+-- moved a hair, one in each frame.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -19,6 +22,7 @@ local EDGE = 1.03 -- how much more than the gun is seen, like the still pictures
 local FULL = 230 -- pixels high; smaller ones are made from the light models
 local SPARE = 24 -- pictures nobody shows now, kept for when they come back
 local BUILDS = 2 -- new ones in one frame
+local HAIR = 0.002 -- studs, away from the camera
 local FRAME = 0.008 -- seconds, less than one frame takes
 
 export type Shot = {
@@ -31,8 +35,13 @@ export type Shot = {
 	ready: boolean,
 	dead: boolean,
 	told: (() -> ())?, -- runs once it is there
+	at: CFrame?, -- of the camera, once it is fitted
+	nudged: boolean,
 }
 
+local shown: { Shot } = {}
+local turn = 0 -- whose turn it is of them
+local waking: RBXScriptConnection? = nil
 local free: { Shot } = {} -- the one put away last is at the end
 local line: { Shot } = {} -- their models are here, they wait to be built
 local counted, built = 0, 0
@@ -128,6 +137,8 @@ local function make(text: string, light: boolean): Shot
 		ready = false,
 		dead = false,
 		told = nil,
+		at = nil,
+		nudged = false,
 	}
 	local function here()
 		if shot.dead then
@@ -150,6 +161,24 @@ local function make(text: string, light: boolean): Shot
 	return shot
 end
 
+local function wake()
+	turn = if turn >= #shown then 1 else turn + 1
+	local shot = shown[turn]
+	local at = shot and shot.at
+	if at then
+		shot.nudged = not shot.nudged
+		shot.camera.CFrame = if shot.nudged then at * CFrame.new(0, 0, HAIR) else at
+	end
+end
+
+local function show(shot: Shot): Shot
+	table.insert(shown, shot)
+	if waking == nil then
+		waking = RunService.Heartbeat:Connect(wake)
+	end
+	return shot
+end
+
 local function isLight(w: number, h: number, turned: boolean?): boolean
 	return (if turned then w else h) < FULL
 end
@@ -164,15 +193,23 @@ end
 function GunPicture.take(text: string, w: number, h: number, turned: boolean?): Shot
 	for i = #free, 1, -1 do
 		if GunPicture.suits(free[i], text, w, h, turned) then
-			return table.remove(free, i) :: Shot
+			return show(table.remove(free, i) :: Shot)
 		end
 	end
-	return make(text, isLight(w, h, turned))
+	return show(make(text, isLight(w, h, turned)))
 end
 
 function GunPicture.give(shot: Shot)
 	shot.told = nil
 	shot.frame.Parent = nil
+	local at = table.find(shown, shot)
+	if at then
+		table.remove(shown, at)
+	end
+	if #shown == 0 and waking then
+		waking:Disconnect()
+		waking = nil
+	end
 	table.insert(free, shot)
 	if #free > SPARE then
 		local oldest = table.remove(free, 1) :: Shot
@@ -192,10 +229,12 @@ function GunPicture.fit(shot: Shot, w: number, h: number, turned: boolean?)
 	end
 	local slope = math.tan(math.rad(FIELD / 2)) / EDGE
 	local far = math.max(high, long * h / math.max(1, w)) / 2 / slope + shot.size.X / 2
-	shot.camera.CFrame = CFrame.new(shot.middle)
+	local at = CFrame.new(shot.middle)
 		* CFrame.Angles(0, math.pi / 2, 0)
 		* CFrame.new(0, 0, far)
 		* CFrame.Angles(0, 0, if turned then -math.pi / 2 else 0)
+	shot.at, shot.nudged = at, false
+	shot.camera.CFrame = at
 end
 
 return GunPicture
