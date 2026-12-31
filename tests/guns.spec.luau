@@ -6,6 +6,7 @@ local Ballistics = harness.shared("Guns/Ballistics")
 local Lamps = harness.shared("Guns/Lamps")
 local Guns = harness.shared("Guns")
 local Items = harness.shared("Items")
+local Parts = harness.shared("Gunsmith/Parts")
 local Projectile = harness.shared("Guns/Projectile")
 local Recoil = harness.shared("View/Recoil")
 local Vector3 = harness.Vector3
@@ -344,7 +345,32 @@ return {
 		assert(
 			Lamps.next({}, "off") == "off" and Lamps.on("laser", "both") and not Lamps.on("light", "laser")
 		)
+		assert(not Lamps.on("infrared", "both") and Lamps.on("infrared", "infrared"))
+		assert(Lamps.glint(0, 20) > 0.9 and Lamps.glint(5, 20) == 0 and Lamps.glint(0, 600) == 0)
 		assert(Lamps.glare(0, 20) > 0.9 and Lamps.glare(40, 20) == 0 and Lamps.glare(0, 400) == 0)
+	end,
+	["infrared is only on the switch for eyes behind a tube, and every light has its look"] = function()
+		local lamps = { { kind = "light" }, { kind = "laser" }, { kind = "infrared" } }
+		local function round(night: boolean): string
+			local mode, seen = "off", {}
+			repeat
+				mode = Lamps.next(lamps, mode, night)
+				table.insert(seen, mode)
+			until mode == "off"
+			return table.concat(seen, " ")
+		end
+		assert(round(false) == "light laser both off")
+		assert(round(true) == "infrared light laser both off")
+		-- The tube swung up again with it still on.
+		assert(Lamps.next(lamps, "infrared", false) == "off")
+		-- The server knows it either way.
+		assert(table.find(Lamps.modes(lamps), "infrared"))
+		local usual, plain = Lamps.look("nothing"), Lamps.laser("nothing")
+		for _, part in Parts.list do
+			local points = part.points or {}
+			assert(points.Light == nil or Lamps.look(part.id) ~= usual, `{part.id} looks like any light`)
+			assert(points.Laser == nil or Lamps.laser(part.id) ~= plain, `{part.id} looks like any laser`)
+		end
 	end,
 	["a full gun doesn't reload"] = function()
 		local state = GunState.new(gun, 3)
