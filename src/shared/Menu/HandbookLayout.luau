@@ -157,6 +157,7 @@ local function things(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box):
 					h = h - 1,
 					line = if on then Look.bone else nil,
 					over = if on then nil else Look.bone,
+					fade = Look.GLOW,
 					action = { name = "item", arg = def.id },
 				} :: any
 			)
@@ -285,6 +286,7 @@ local function fits(sheet: Sheet.Sheet, area: Page.Area, at: Box, name: string, 
 				w = w - 1,
 				h = h - 1,
 				over = Look.bone,
+				fade = Look.GLOW,
 				action = { name = "item", arg = def.id },
 			} :: any
 		)

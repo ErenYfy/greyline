@@ -934,6 +934,8 @@ for _, tab in SettingsLayout.TABS do
 			height = height,
 			settings = settings,
 			tab = tab.id,
+			level = 3,
+			frames = 60,
 			waiting = if tab.id == "keys" then "melee" else nil,
 			marks = 184300,
 		}),

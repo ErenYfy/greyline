@@ -7,13 +7,15 @@ local Page = require("./Page")
 local Settings = require("../Settings")
 local Sheet = require("./Sheet")
 
-export type Tab = "game" | "keys"
+export type Tab = "game" | "graphics" | "keys"
 
 export type View = {
 	width: number,
 	height: number,
 	settings: Settings.Settings,
 	tab: Tab?,
+	level: number?, -- how much is drawn now, 1 to 3
+	frames: number?, -- pictures in the last second
 	waiting: string?, -- the action whose new key is asked for
 	notice: string?,
 	raid: boolean?, -- open over a raid, where there are no other pages
@@ -25,11 +27,14 @@ local SettingsLayout = {}
 
 SettingsLayout.TABS = {
 	{ id = "game", name = "Game and sound" },
+	{ id = "graphics", name = "Graphics" },
 	{ id = "keys", name = "Controls" },
 } :: { { id: Tab, name: string } }
 
 local BAR, NUMBER = 440, 96 -- what is at a row's right end, and the number there
+local CHOICE = 520 -- the same for one of more than two
 local ROW = 98
+local LEVELS = { "low", "medium", "high" }
 local GAP, UNDER = 44, 34 -- between lists side by side, and one over the other
 
 -- Where a list goes.
@@ -124,7 +129,7 @@ local function switches(
 	y: number,
 	title: string,
 	list: { Settings.Switch }
-)
+): number
 	local s, px = area.s, area.px
 	y = Look.heading(sheet, at.x, y, at.w, s, title) + px(6)
 	for _, each in list do
@@ -140,6 +145,40 @@ local function switches(
 				main = mine,
 				quiet = not mine,
 				action = { name = "set", arg = { id = each.id, value = i == 2 } },
+			})
+		end
+		y += px(ROW)
+	end
+	return y + px(UNDER - 6)
+end
+
+-- One of some, side by side.
+local function choices(
+	sheet: Sheet.Sheet,
+	view: View,
+	area: Page.Area,
+	at: Column,
+	y: number,
+	title: string,
+	note: string?,
+	list: { Settings.Choice }
+)
+	local s, px = area.s, area.px
+	y = Look.heading(sheet, at.x, y, at.w, s, title, note) + px(6)
+	for _, each in list do
+		rowOf(sheet, area, at, y, each.name, each.hint)
+		local now = (view.settings :: any)[each.id]
+		local w = px(CHOICE) // #each.options
+		local from = at.x + at.w - px(CHOICE + 22)
+		for i, text in each.options do
+			local mine = now == i - 1
+			Look.button(sheet, from + (i - 1) * w, y + px(18), w - px(4), px(ROW - 42), s, {
+				text = text,
+				size = Look.small,
+				middle = true,
+				main = mine,
+				quiet = not mine,
+				action = { name = "set", arg = { id = each.id, value = i - 1 } },
 			})
 		end
 		y += px(ROW)
@@ -224,11 +263,19 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 	if tab == "game" then
 		local half = (w - px(GAP)) // 2
 		local left: Column, right: Column = { x = x, w = half }, { x = x + w - half, w = half }
-		local y = bars(sheet, view, area, left, area.y, "What you see", Settings.VIEW)
-		y = bars(sheet, view, area, left, y, "Mouse", Settings.MOUSE)
+		local y = bars(sheet, view, area, left, area.y, "Mouse", Settings.MOUSE)
 		switches(sheet, view, area, left, y, "On the screen in a raid", Settings.SCREEN)
 		y = bars(sheet, view, area, right, area.y, "Sound", Settings.VOLUME)
 		switches(sheet, view, area, right, y, "Hold or press", Settings.SWITCHES)
+	elseif tab == "graphics" then
+		local half = (w - px(GAP)) // 2
+		local left: Column, right: Column = { x = x, w = half }, { x = x + w - half, w = half }
+		local y = bars(sheet, view, area, left, area.y, "What you see", Settings.VIEW)
+		switches(sheet, view, area, left, y, "How fast it runs", Settings.RATE)
+		local note = if view.level
+			then `Now {LEVELS[view.level]}, {view.frames or 0} frames a second`
+			else nil
+		choices(sheet, view, area, right, area.y, "How much is drawn", note, Settings.DRAWN)
 	else
 		keys(sheet, view, area, x, area.y, w)
 	end

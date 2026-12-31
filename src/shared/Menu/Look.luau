@@ -578,6 +578,9 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	end
 end
 
+-- What lies over a tile only makes it lighter, or the thing in it is gone.
+Look.GLOW = 0.86
+
 -- A click on a thing that is only named somewhere opens the handbook at it
 -- (client/LobbyScreen), so this goes over its tile.
 function Look.lookup(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, id: string)
@@ -587,6 +590,7 @@ function Look.lookup(sheet: Sheet.Sheet, x: number, y: number, w: number, h: num
 		w = w - 1,
 		h = h - 1,
 		over = Look.bone,
+		fade = Look.GLOW,
 		action = { name = "lookup", arg = id },
 	})
 end

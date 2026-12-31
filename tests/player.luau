@@ -370,6 +370,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			now = function()
 				return { pictures = 3 }
 			end,
+			set = nothing,
+			frames = no,
+			level = function()
+				return 3
+			end,
 		},
 		Interact = {
 			nearby = empty,

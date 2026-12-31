@@ -15,6 +15,11 @@ export type Settings = {
 	runPress: boolean,
 	bodyShown: boolean, -- the small body at the bottom left, also when nothing is wrong
 	speedShown: boolean, -- pictures a second
+	detail: number, -- how much is drawn, 1 to 3; 0 is as much as the screen can do
+	grass: number, -- the same for parts of it; 0 is like the rest
+	shadows: number,
+	effects: number,
+	distance: number,
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
@@ -29,6 +34,7 @@ export type Range = {
 	usual: number,
 	unit: "%" | "°" | nil,
 }
+export type Choice = { id: string, name: string, hint: string?, options: { string } } -- counted from 0
 export type Switch = { id: string, name: string, hint: string?, off: string, on: string }
 
 local Settings = {}
@@ -143,6 +149,8 @@ Settings.SCREEN = {
 		off = "When it's hurt",
 		on = "Always",
 	},
+} :: { Switch }
+Settings.RATE = {
 	{
 		id = "speedShown",
 		name = "Frames a second",
@@ -151,6 +159,27 @@ Settings.SCREEN = {
 		on = "Shown",
 	},
 } :: { Switch }
+
+local LEVELS = { "Like the rest", "Low", "Medium", "High" }
+
+-- How much is drawn (shared/Speed).
+Settings.DRAWN = {
+	{
+		id = "detail",
+		name = "All of it",
+		hint = "By itself: less when the game gets slow",
+		options = { "By itself", "Low", "Medium", "High" },
+	},
+	{ id = "grass", name = "Grass", hint = "How far around you it grows", options = LEVELS },
+	{ id = "shadows", name = "Shadows", hint = "Of lamps, and of what people wear", options = LEVELS },
+	{ id = "effects", name = "Effects", hint = "Smoke, sparks, rain, bullet holes", options = LEVELS },
+	{
+		id = "distance",
+		name = "Far away",
+		hint = "Trees, lamps and people in the distance",
+		options = LEVELS,
+	},
+} :: { Choice }
 
 local function fit(range: Range, value: unknown): number
 	if type(value) ~= "number" or value ~= value then
@@ -168,10 +197,15 @@ function Settings.clean(raw: unknown): Settings
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
 	}
-	for _, list in { Settings.SWITCHES, Settings.SCREEN } do
+	for _, list in { Settings.SWITCHES, Settings.SCREEN, Settings.RATE } do
 		for _, switch in list do
 			new[switch.id] = from[switch.id] == true
 		end
+	end
+	for _, choice in Settings.DRAWN do
+		local value = from[choice.id]
+		local fine = type(value) == "number" and value % 1 == 0 and value >= 0 and value < #choice.options
+		new[choice.id] = if fine then value else 0
 	end
 	for _, list in { Settings.MOUSE, Settings.VOLUME, Settings.VIEW } do
 		for _, range in list do

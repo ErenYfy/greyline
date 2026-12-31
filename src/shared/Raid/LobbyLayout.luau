@@ -7,6 +7,7 @@ local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
 local Zoom = require("../Menu/Zoom")
 local Levels = require("../Progress/Levels")
+local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 
@@ -61,23 +62,26 @@ local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 		end
 		y += 76 * s
 	end
-	local wide = 134 * s
+	local left = x
 	y = at.bottom - 48 * s
-	for i, page in Look.more do
+	for _, page in Look.more do
+		-- As wide as its word in the game's letters, or the longest is cut off.
+		local wide = math.ceil(Letters.width(page.text, 26 * s) * 1.04 + 46 * s)
 		local waits = screen.notes[page.page]
 		if waits then
-			Look.words(sheet, x + (i - 1) * wide + 18 * s, y - 24 * s, wide, s, waits, {
+			Look.words(sheet, left + 18 * s, y - 24 * s, wide, s, waits, {
 				size = Look.small,
 				colour = Look.amber,
 			})
 		end
-		Look.button(sheet, x + (i - 1) * wide, y, wide - 6 * s, 48 * s, s, {
+		Look.button(sheet, left, y, wide, 48 * s, s, {
 			text = page.text,
 			size = 26,
 			bare = true,
 			quiet = true,
 			action = { name = "go", arg = page.page },
 		})
+		left += wide
 	end
 end
 
