@@ -156,6 +156,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return tags[tag] == true
 		end,
 		ApplyImpulse = function() end,
+		GetMass = function()
+			return 10
+		end,
 		SetTeleportData = function(me, data)
 			me.data = data
 		end,

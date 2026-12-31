@@ -45,6 +45,8 @@ export type Reflex = {
 	carry: number, -- how far the gun is where these people carry it
 	pushes: { [string]: Spring },
 	fold: Spring, -- the chest closes around a hit; X is the turn
+	reel: Spring, -- the weight goes after the bullet, and a foot has to catch it
+	catch: number, -- which foot: 1 the right one
 	start: Spring, -- Y is how much they start at what they just noticed
 	wary: boolean,
 	duck: Spring, -- Y is how much, X to which side
@@ -75,7 +77,8 @@ Reflex.CALM = {
 	lurk = true,
 } :: { [string]: boolean }
 
-local QUICK, SLOW, DUCK, START = 17, 10, 8, 9 -- how fast a jerk, a fold, a duck and a start come and go
+local QUICK, SLOW, DUCK, START = 17, 9, 8, 9 -- how fast a jerk, a fold, a duck and a start come and go
+local REEL = 6
 local MOST = 1.25 -- of one push, however many hits come at once
 local E = math.exp(1)
 local PARTS: { [string]: string } = {
@@ -159,6 +162,8 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		square = 0,
 		pushes = pushes,
 		fold = spring(),
+		reel = spring(),
+		catch = 1,
 		start = spring(),
 		wary = true, -- nobody starts just because they were put there
 		duck = spring(),
@@ -207,6 +212,16 @@ function Reflex.hit(r: Reflex, part: string, point: Vector3, way: Vector3)
 	kick(r.pushes[what], way.Unit * force, QUICK)
 	-- Further from the middle it turns the body more.
 	local turn = math.clamp(-point.X * way.Unit.Z + point.Z * way.Unit.X, -1, 1) * force
+	local flat = Vector3.new(way.X, 0, way.Z)
+	local weight = if what == "chest" or what == "belly" then 1 elseif what == "head" then 0.6 else 0.45
+	if r.reel.at.Magnitude < 0.15 then
+		-- Pushed to one side the foot there catches them, else the one on the side that was hit.
+		local to = if math.abs(way.Unit.X) > 0.5 then way.X else point.X
+		r.catch = if math.abs(to) > 0.02 then math.sign(to) elseif r.seed % 2 < 1 then 1 else -1
+	end
+	if flat.Magnitude > 1e-3 then
+		kick(r.reel, flat.Unit * force * weight, REEL)
+	end
 	if what == "head" then
 		kick(r.fold, Vector3.new(turn * 0.2, 0.15 * force, 0), SLOW)
 	elseif what == "chest" or what == "belly" then
@@ -280,6 +295,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	settle(r.fold, SLOW, dt)
 	settle(r.duck, DUCK, dt)
+	settle(r.reel, REEL, dt)
 	settle(r.start, START, dt)
 	if wants.calm == r.wary then
 		r.wary = not wants.calm
@@ -318,6 +334,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local leftArm, rightArm = kept(r.pushes.LeftArm), kept(r.pushes.RightArm)
 	local leftLeg, rightLeg = kept(r.pushes.LeftLeg), kept(r.pushes.RightLeg)
 	local fold, duck = kept(r.fold), kept(r.duck)
+	-- Whoever walks has a foot in the air already.
+	local reel = if up then kept(r.reel) * (1 - 0.6 * Ease.clamp01(wants.speed / 6)) else Vector3.zero
+	reel *= math.min(1, 0.9 / math.max(reel.Magnitude, 0.9)) -- never off both feet
+	local caught = Ease.clamp01(1 - wants.speed / 2)
 	local start = kept(r.start).Y * small
 	local quiet = r.quiet * small
 	local k = r.kept
@@ -353,8 +373,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			+ 0.035 * math.abs(shift)
 			+ 0.45 * math.abs(roll)
 			+ 0.12 * lean
+			+ 0.12 * reel.Magnitude
 		local over = Vector3.new(0.13 * shift - 0.08 * duck.X, -down, 0)
 			+ Vector3.new(tip.X, 0, tip.Z + 0.5 * lean) * 0.9
+			+ reel * 0.27
 		hips = CFrame.new(over)
 			* CFrame.new(hipsBefore.Position)
 			* CFrame.Angles(tip.Z, 0, roll - tip.X)
@@ -372,6 +394,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			if side == 1 then
 				ankle += Vector3.new(0, 0.75, 0.75) * lean -- the sole against the wall
 			end
+			if side == r.catch then
+				-- Up on the way out and on the way back.
+				local lift = math.min(0.045 * r.reel.speed.Magnitude, 0.22) * Ease.clamp01(reel.Magnitude * 4)
+				ankle += (reel * 0.8 + Vector3.new(0, lift, 0)) * caught
+			end
 			-- A foot off the ground is thrown along; one on it stays.
 			local free = Ease.clamp01((ankle.Y + BodyPose.HEIGHT - 0.3) * 4)
 			ankle += Vector3.new(push.X, 0, push.Z) * 0.3 * free
@@ -386,7 +413,15 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	-- The back: thrown along with the bullet at first, then closing around it.
 	local much = if up then 1 else 0.35
 	local breath = 0.012 * math.sin(r.now * 2.6) * r.hurt
-	local bent = (0.3 * fold.Y + 0.1 * fold.Z + 0.24 * duck.Y + 0.16 * start + 0.05 * buckle) * much
+	local bent = (
+		0.3 * fold.Y
+		+ 0.1 * fold.Z
+		+ 0.24 * duck.Y
+		+ 0.16 * start
+		+ 0.05 * buckle
+		+ 0.14 * math.min(reel.Magnitude, 0.8)
+	)
+			* much
 		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * eased) + breath else 0)
 	-- Aiming someone keeps the chest up, however they stand.
 	bent *= 0.55 + 0.45 * eased
@@ -442,7 +477,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local lost = leftArm.Magnitude
 	if carried then
 		-- A carried gun hangs lower when they are tired and higher when they're ready.
-		local dip = (0.14 * r.hurt - style.ready) * low + 0.3 * lost + 0.1 * duck.Y * low
+		local dip = (0.14 * r.hurt - style.ready) * low
+			+ 0.3 * lost
+			+ 0.1 * duck.Y * low
+			+ 0.2 * fold.Y * (1 - low)
 		if math.abs(dip) > 1e-3 then
 			move(CFrame.fromAxisAngle((gun :: CFrame).RightVector, -dip), right, true)
 		end

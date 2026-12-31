@@ -59,7 +59,7 @@ def model(data, fall):
                 continue
             limits = kinds[name]
             place = np.array(joint["from"]) + origin
-            inside += (f'<body name="{joint["lower"]}" pos="{numbers(place)}" quat="{numbers(quat(bent(limits["middle"])))}">'
+            inside += (f'<body name="{joint["lower"]}" gravcomp="0.5" pos="{numbers(place)}" quat="{numbers(quat(bent(limits["middle"])))}">'
                        f'<joint name="{name}" type="ball" limited="true" range="0 {limits["cone"]}" '
                        f'frictionloss="{data["stiff"]}" damping="1"/>'
                        + branch(joint["lower"], -np.array(joint["to"])) + "</body>")
@@ -73,12 +73,16 @@ def model(data, fall):
                'contype="0" conaffinity="1"/></body>')
     return f"""<mujoco><compiler angle="degree"/><option gravity="0 -196.2 0" timestep="{STEP}" integrator="implicitfast" cone="elliptic"/>
       <worldbody><geom type="plane" size="200 200 1" pos="0 -3 0" zaxis="0 1 0" contype="1" conaffinity="0" friction="0.6 0.01 0.001"/>
-      <body name="HumanoidRootPart"><freejoint/>{box("HumanoidRootPart", np.zeros(3))}{branch("LowerTorso", hips)}</body>{gun}
+      <body name="HumanoidRootPart" gravcomp="0.5"><freejoint/>{box("HumanoidRootPart", np.zeros(3))}{branch("LowerTorso", hips)}</body>{gun}
       </worldbody></mujoco>"""
 
 
 def let_fall(data, fall, fps, seconds):
+    data = {**data, "limits": {**data["limits"], **fall["limits"][0]}}
     m = mujoco.MjModel.from_xml_string(model(data, fall))
+    pull = data.get("pull", 1)
+    for name in data["body"]:
+        m.body_gravcomp[m.geom(name).bodyid[0]] = 1 - pull
     d = mujoco.MjData(m)
     # The hips lean in the pose; the root part goes with them here.
     at, turned = split(fall["parts"]["LowerTorso"])
@@ -124,7 +128,22 @@ def let_fall(data, fall, fps, seconds):
             if n == int(after / STEP):
                 j = m.joint(name)
                 m.dof_frictionloss[j.dofadr[0]: j.dofadr[0] + 3] = data["stiff"]
+        slot = int(round(now / 0.05, 6))
+        if n % round(0.05 / STEP) == 0 and 0 < slot < len(fall["limits"]):
+            for name in ORDER:
+                kind = name.replace("Left", "").replace("Right", "")
+                if kind in fall["limits"][slot]:
+                    was, to = fall["limits"][slot - 1][kind], fall["limits"][slot][kind]
+                    joint = fall["joints"][name]
+                    j, body = m.joint(name), m.body(joint["lower"]).id
+                    m.body_quat[body] = quat(bent(to["middle"]))
+                    a = j.qposadr[0]
+                    turn = np.zeros(9)
+                    mujoco.mju_quat2Mat(turn, d.qpos[a: a + 4])
+                    d.qpos[a: a + 4] = quat(bent(to["middle"]).T @ bent(was["middle"]) @ turn.reshape(3, 3))
+                    m.jnt_range[j.id] = [0, np.radians(to["cone"])]
         if n == int(data["rests"] / STEP):
+            m.body_gravcomp[:] = 0
             for name in ORDER:
                 j = m.joint(name)
                 m.dof_frictionloss[j.dofadr[0]: j.dofadr[0] + 3] = data["heavy"]
@@ -148,7 +167,9 @@ def let_fall(data, fall, fps, seconds):
         mujoco.mj_step(m, d)
     up = d.geom_xpos[m.geom("UpperTorso").id][1] + 3
     way = frames[-1]["body"]["UpperTorso"]
-    print(f"{fall['name']:8} still after {still} s, deepest {lowest:.2f}, chest {up:.2f} high, "
+    head, feet = np.array(frames[-1]["body"]["Head"][:3]), [np.array(frames[-1]["body"][f"{k}Foot"][:3]) for k in ("Left", "Right")]
+    stretched = np.linalg.norm((head - sum(feet) / 2)[[0, 2]])
+    print(f"{fall['name']:8} {stretched:.1f} from head to feet, still after {still} s, deepest {lowest:.2f}, chest {up:.2f} high, "
           f"{way[0]:.1f} right {-way[2]:.1f} ahead, faces up {-way[3 + 5]:.1f}")
     return frames
 

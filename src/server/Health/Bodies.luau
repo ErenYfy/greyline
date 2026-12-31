@@ -12,14 +12,16 @@ local Bodies = {}
 local MOST = 80 -- bodies in the world; the oldest go first
 local LEAVE = 1 -- seconds before the body stops being its player's character
 local PUSH = 6 -- studs per second the last hit gives the part it struck, on top of the fall
+local OPENING = 0.05 -- seconds between two steps of the hips and knees stretching out
 
 local folder: Folder? = nil
 local lying: { Model } = {}
 
 -- Its joint, now limp.
-local function loosen(motor: Motor6D): BallSocketConstraint?
+local function loosen(motor: Motor6D, fall: Collapse.Fall, age: number): BallSocketConstraint?
 	local upper, lower = motor.Part0, motor.Part1
-	local limits = Collapse.LIMITS[(string.gsub(string.gsub(motor.Name, "Left", ""), "Right", ""))]
+	local name = string.gsub(string.gsub(motor.Name, "Left", ""), "Right", "")
+	local limits = Collapse.limits(fall, name, age)
 	if upper == nil or lower == nil or limits == nil then
 		return nil
 	end
@@ -29,18 +31,30 @@ local function loosen(motor: Motor6D): BallSocketConstraint?
 	-- The cone is around the attachment's X, which goes along the limb.
 	local along = CFrame.Angles(0, 0, math.rad(if limits.up then 90 else -90))
 	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
-	from.CFrame = rest * CFrame.Angles(math.rad(limits.middle), 0, 0) * along
+	local joint = Instance.new("BallSocketConstraint")
+	local function set(to: Collapse.Limits)
+		from.CFrame = rest * CFrame.Angles(math.rad(to.middle), 0, 0) * along
+		joint.UpperAngle = to.cone
+	end
+	set(limits)
 	to.CFrame = motor.C1 * along
 	from.Parent, to.Parent = upper, lower
-	local joint = Instance.new("BallSocketConstraint")
 	joint.Attachment0, joint.Attachment1 = from, to
 	joint.LimitsEnabled = true
-	joint.UpperAngle = limits.cone
 	joint.TwistLimitsEnabled = true
 	joint.TwistLowerAngle, joint.TwistUpperAngle = -limits.twist, limits.twist
 	joint.MaxFrictionTorque = Collapse.STIFF
 	joint.Parent = lower
 	motor.Enabled = false
+	if name == "Hip" or name == "Knee" then
+		task.spawn(function()
+			while age < Collapse.OPEN and joint.Parent do
+				task.wait(OPENING)
+				age += OPENING
+				set(Collapse.limits(fall, name, age) or limits)
+			end
+		end)
+	end
 	return joint
 end
 
@@ -59,12 +73,27 @@ local function plan(character: Model, root: BasePart, struck: BasePart?, directi
 	})
 end
 
+-- Takes a part of the pull of the world off a body part, so the body falls like
+-- something heavy and not like something small.
+local function ease(part: BasePart): VectorForce
+	local at = Instance.new("Attachment")
+	at.Name = "Middle"
+	at.Parent = part
+	local lift = Instance.new("VectorForce")
+	lift.Attachment0 = at
+	lift.ApplyAtCenterOfMass = false
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.Force = Vector3.new(0, part:GetMass() * workspace.Gravity * (1 - Collapse.PULL), 0)
+	lift.Parent = part
+	return lift
+end
+
 -- What still holds goes loose after its time, and in the end the body lies still.
 local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 	local joints: { BallSocketConstraint } = {}
 	local parts: { BasePart } = {}
-	local function letGo(motor: Motor6D)
-		local joint = if motor.Parent then loosen(motor) else nil
+	local function letGo(motor: Motor6D, age: number)
+		local joint = if motor.Parent then loosen(motor, fall, age) else nil
 		if joint then
 			table.insert(joints, joint)
 		end
@@ -74,10 +103,10 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 			local after = fall.stiff[thing.Name]
 			if after then
 				task.delay(after, function()
-					letGo(thing)
+					letGo(thing, after)
 				end)
 			else
-				letGo(thing)
+				letGo(thing, 0)
 			end
 		elseif thing:IsA("BasePart") and thing.Parent == character then
 			thing.CanCollide = thing.Name ~= "HumanoidRootPart"
@@ -88,6 +117,10 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 	if root:CanSetNetworkOwnership() then
 		root:SetNetworkOwner(nil)
 	end
+	local lifts: { VectorForce } = {}
+	for _, part in parts do
+		table.insert(lifts, ease(part))
+	end
 	local at, hips = root.CFrame, root.CFrame * Vector3.new(0, -1, 0)
 	for _, part in parts do
 		local speed, spin = Collapse.starts(fall, part.Name, at:VectorToObjectSpace(part.Position - hips))
@@ -97,6 +130,9 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 	task.delay(Collapse.RESTS, function()
 		for _, joint in joints do
 			joint.MaxFrictionTorque = Collapse.HEAVY
+		end
+		for _, lift in lifts do
+			lift:Destroy()
 		end
 	end)
 end

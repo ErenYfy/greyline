@@ -507,6 +507,7 @@ function Server.new(together: Shared?): any
 	end
 	-- Specs play on the flat test range, not on the map.
 	space:SetAttribute("TestRange", true)
+	space.Gravity = 196.2
 	world.workspace = space
 	local storage = instances.new("Folder") -- what clients never see
 	services.ServerStorage = storage
