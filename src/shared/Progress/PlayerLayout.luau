@@ -253,6 +253,32 @@ end
 
 type Near = { award: Awards.Award, now: number, place: number }
 
+-- How far it is, with thousands and millions kept short.
+local function far(award: Awards.Award, now: number): string
+	local goal = award.goal
+	if goal < 100000 then
+		return `{Sheet.number(now)} / {Sheet.number(goal)}`
+	end
+	return `{now // 1000}k / {if goal >= 1e6 then `{goal / 1e6}m` else `{goal // 1000}k`}`
+end
+
+-- The picture of an award, square, at the left of its row.
+local function sign(sheet: Sheet.Sheet, award: Awards.Award, x: number, y: number, h: number, bright: boolean)
+	Sheet.box(sheet, x + 1, y + 1, h - 2, h - 2, Look.cell, 0.1)
+	table.insert(
+		sheet,
+		{
+			x = x,
+			y = y,
+			w = h,
+			h = h,
+			picture = Awards.pictures[award.id],
+			pad = 0.12,
+			fade = if bright then nil else 0.3,
+		} :: Sheet.Element
+	)
+end
+
 -- The awards you are closest to, and the way to all of them.
 local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	local s = at.s
@@ -278,13 +304,11 @@ local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	for i = 1, math.min(rows, #open) do
 		local award, now = open[i].award, open[i].now
 		Look.surface(sheet, at.x, y, at.w, h)
-		local x, w = at.x + 16 * s, at.w - 32 * s
+		local square = math.floor(math.min(h, 96 * s))
+		sign(sheet, award, at.x, y + (h - square) // 2, square, true)
+		local x, w = at.x + square + 14 * s, at.w - square - 28 * s
 		local top = y + (h - 72 * s) / 2
-		local count = `{Sheet.number(now)} / {Sheet.number(award.goal)}`
-		if award.goal >= 100000 then
-			local goal = award.goal
-			count = `{now // 1000}k / {if goal >= 1e6 then `{goal / 1e6}m` else `{goal // 1000}k`}`
-		end
+		local count = far(award, now)
 		local countW = Look.width(count, Look.small, s)
 		Page.fit(sheet, x, top, w - countW, 30 * s, s, award.name, { bold = true })
 		Page.word(
@@ -482,22 +506,32 @@ local function awards(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 		local y = top + (i - 1) // ACROSS * (h + gap)
 		local now, done = Awards.at(award, progress)
 		Look.surface(sheet, x, y, w, h)
+		sign(sheet, award, x, y, h, done)
 		if done then
 			Sheet.box(sheet, x, y, math.max(3, math.floor(5 * s)), h, Look.good)
 		end
-		local left, inner = x + 22 * s, w - 40 * s
+		local left, inner = x + h + 16 * s, w - h - 34 * s
 		local middle = y + (h - 10 * s) / 2
 		Look.words(sheet, left, middle - 30 * s, inner, s, award.name, {
 			bold = true,
 			colour = if now > 0 then Look.text else Look.dim,
 		})
-		local count = if done then "Done" else `{Sheet.number(now)} / {Sheet.number(award.goal)}`
+		local count = if done then "Done" else far(award, now)
 		Look.words(sheet, left, middle - 30 * s, inner, s, count, {
 			bold = done,
 			colour = if done then Look.good else Look.dim,
 			align = "right",
 		})
-		Look.words(sheet, left, middle, inner, s, award.words, { size = Look.small, colour = Look.dim })
+		Page.fit(
+			sheet,
+			left,
+			middle - 2 * s,
+			inner,
+			28 * s,
+			s,
+			award.words,
+			{ size = Look.small, colour = Look.dim }
+		)
 		if not done then
 			bar(sheet, left, y + h - 10 * s, inner, s, now / award.goal)
 		end
