@@ -76,6 +76,7 @@ local function film(job: string, index: number): any
 			glance = motion.glance,
 			idle = how.idle,
 			near = 1,
+			rig = gun.rig,
 		}, solved, STEP)
 		if motion.now < nextFrame then
 			return

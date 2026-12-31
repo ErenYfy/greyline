@@ -45,7 +45,8 @@ local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and a
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
-local SIGNALS: { [string]: "wave" | "radio" } = { charge = "wave", call = "radio" }
+local SIGNALS: { [string]: "wave" | "radio" | "point" } =
+	{ charge = "wave", go = "wave", call = "radio", there = "point" }
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -71,7 +72,7 @@ type Actor = {
 	verb: string?,
 	id: string,
 	since: number,
-	signal: ("wave" | "radio")?,
+	signal: ("wave" | "radio" | "point")?,
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,
@@ -357,7 +358,7 @@ local function struck(position: Vector3, way: Vector3?)
 end
 
 -- What the body does by itself, on top of what they are doing.
-local function reflexes(a: Actor, solved: BodyPose.Output, acting: boolean, dt: number)
+local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: boolean, dt: number)
 	local character = a.character
 	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
 	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
@@ -373,6 +374,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, acting: boolean, dt: 
 		glance = a.motion.glance,
 		idle = if type(idle) == "string" then idle else nil,
 		near = a.near,
+		rig = held and held.gun.rig,
 	}, solved, dt)
 end
 
@@ -415,7 +417,7 @@ local function step(a: Actor, now: number, dt: number)
 		mood = a.character:GetAttribute("Mood") :: string?,
 	}, dt)
 	table.clear(a.turns)
-	reflexes(a, solved, pose ~= nil, dt)
+	reflexes(a, solved, held, pose ~= nil, dt)
 	a.solved = solved
 	for name, by in solved.joints do
 		-- On top of wherever the server's own pose is right now.
@@ -474,7 +476,7 @@ local function add(character: Model): boolean
 		end
 		joints[name] = { motor = motor, rest = body.rest[name] }
 	end
-	local seed, kind = math.random() * 100, character:GetAttribute("Enemy")
+	local seed, stance = math.random() * 100, character:GetAttribute("Stance")
 	local a: Actor = {
 		character = character,
 		root = root,
@@ -482,7 +484,7 @@ local function add(character: Model): boolean
 		joints = joints,
 		turns = {},
 		motion = BodyMotion.new(),
-		reflex = Reflex.new(seed, if type(kind) == "string" then kind else nil),
+		reflex = Reflex.new(seed, if type(stance) == "string" then stance else nil),
 		solved = nil,
 		near = 0,
 		last = root.CFrame,

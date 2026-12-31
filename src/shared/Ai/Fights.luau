@@ -458,11 +458,18 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 		order.reload = not near or b.stuck
 	end
 	if c.visible and w.now - m.shouted > m.character.calls then
+		local first = m.shouted < f.since
 		m.shouted = w.now
 		if order.say == nil and not m.kind.quiet then
-			order.say = "contact"
+			local points = first and m.character.signs >= 1 and #m.squad.members > 1
+			order.say = if points then "there" else "contact"
 		end
 		Squad.call(m.squad, m, c, w.now)
+	end
+	if m.character.signs >= 2 and order.say == nil and not order.reload and not order.heal then
+		if Squad.waves(m.squad, m, w.now) then
+			order.say = "go"
+		end
 	end
 	return order
 end

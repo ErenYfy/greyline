@@ -15,11 +15,15 @@ local Lamps = harness.shared("Guns/Lamps")
 local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
+local Characters = harness.shared("Ai/Characters")
 local Kit = harness.shared("Ai/Kit")
+local Builds = harness.shared("Ai/Builds")
+local Gunsmith = harness.shared("Gunsmith")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
 local Rules = harness.shared("Wear/Rules")
 local Senses = harness.shared("Ai/Senses")
+local Stance = harness.shared("View/Stance")
 local Shapes = harness.shared("Wear/Shapes")
 local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
@@ -210,6 +214,33 @@ return {
 		end
 		assert(states.cover > states.shoot * 0.5, "they stand in the open")
 	end,
+	["soldiers talk with their hands, miners don't"] = function()
+		local function signs(looks: string): { [string]: number }
+			local said: { [string]: number } = {}
+			for seed = 1, 8 do
+				local a = battle(seed)
+				for _, p in a.people do
+					p.mind.character = Characters.get(looks)
+				end
+				local before: { [any]: string? } = {}
+				for _ = 1, 240 do
+					a:run(0.25)
+					for _, p in a.people do
+						local say = p.order and p.order.say
+						if say and say ~= before[p] then
+							said[say] = (said[say] or 0) + 1
+						end
+						before[p] = say
+					end
+				end
+			end
+			return said
+		end
+		local trained, clumsy = signs("trained"), signs("clumsy")
+		assert((trained.there or 0) > 0, "nobody points at who he sees")
+		assert((trained.go or 0) > 0, "nobody waves a friend on")
+		assert(clumsy.there == nil and clumsy.go == nil, "miners know the signs")
+	end,
 	["a noise is looked into, then they go back to walking"] = function()
 		local a = arena.new({ box(0, -40, 60, 4) }, 2, 300)
 		local e = a:add({ side = "a", at = Vector3.zero, look = Vector3.zAxis, patrol = patrol() })
@@ -351,6 +382,10 @@ return {
 			for _, uniform in kind.uniforms do
 				assert(Shapes.get(uniform), `no clothes {uniform}`)
 			end
+			for _, look in kind.looks or {} do
+				assert(Stance.all[Kinds.stance(kind, look.uniform)], `no stance for {look.uniform}`)
+			end
+			assert(kind.stance == nil or Stance.all[kind.stance], `no stance {kind.stance}`)
 		end
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
@@ -378,6 +413,58 @@ return {
 			end
 		end
 		assert(carried.frag and carried.flash and carried.smoke, "somebody should carry each sort")
+	end,
+	["enemies have parts on their guns, and shoot with what is on them"] = function()
+		local uid = 0
+		local function newUid(): string
+			uid += 1
+			return `b{uid}`
+		end
+		local function parts(gun: any): { [string]: boolean }
+			local ids = {}
+			local function look(item: any)
+				for _, part in item.parts or {} do
+					ids[part.id] = true
+					look(part)
+				end
+			end
+			look(gun)
+			return ids
+		end
+		local builds: { [string]: boolean } = {}
+		local bare, all = 0, 0
+		for _, kind in Kinds.all do
+			if kind.builds == nil or (kind.guns and #kind.guns == 0) then
+				continue
+			end
+			for seed = 1, 20 do
+				local _, gun = Kit.make(kind, seed / 20, arena.random(seed), newUid)
+				local own = Inventory.new(gun.id, newUid())
+				Gunsmith.factory(own, newUid)
+				local came, new, names = parts(own), 0, {}
+				for id in parts(gun) do
+					if not came[id] and not Items.get(id).magazine then
+						new += 1
+						table.insert(names, id)
+					end
+				end
+				table.sort(names)
+				builds[kind.id .. table.concat(names, " ")] = true
+				all += 1
+				bare += if new == 0 then 1 else 0
+				assert(kind.id ~= "foreman" or new >= 9, `the Foreman has {table.concat(names, " ")}`)
+				assert(kind.id ~= "guard" or new >= 4, `a guard has {table.concat(names, " ")}`)
+			end
+		end
+		assert(bare / all < 0.05, `{bare} of {all} guns have nothing on them`)
+		local many = 0
+		for _ in builds do
+			many += 1
+		end
+		assert(many > all / 3, `only {many} different guns among {all}`)
+		local skill = Kinds.skills.regular
+		local plain = Guns.get("vk47_bastion")
+		assert(Builds.used(skill, plain, plain).kick == skill.kick)
 	end,
 	["enemies can carry any gun, loaded, and fill it up again"] = function()
 		local made = 0

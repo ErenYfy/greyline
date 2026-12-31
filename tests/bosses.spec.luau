@@ -413,6 +413,9 @@ return {
 			party.at = { 0, 0 }
 			local world = field.new({}, 6)
 			spot(world, Vector3.new(300, 0, 0))
+			-- By night some walk their round with it on.
+			world.workspace:SetAttribute("SkyHour", 12)
+			world.workspace:SetAttribute("SkyKind", "cloudy")
 			boot(world)
 			local player = world.join(1, Vector3.new(-520, 3, 0))
 			world.pass(25)

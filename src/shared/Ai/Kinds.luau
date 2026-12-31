@@ -55,13 +55,19 @@ export type Kind = {
 	tough: number, -- how much more a body takes than a soldier's
 	calls: number, -- how often it can call for help
 	character: string?, -- what sort of person it is (Characters), "ordinary" when left out
+	stance: string?, -- how it stands around with its gun (View/Stance)
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
+	-- What is on its gun (Builds), from the quiet edge of the map to the middle.
+	-- "none" leaves it as it came.
+	builds: { string }?,
+	magazine: string?, -- left out: the one its gun comes with
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
 	heads: { string }?, -- faces of their own, one of these
 	looks: { Look }?, -- instead of the above, for some of them
+	styles: { Style }?, -- how the others dress; left out: anything in the game, by price
 	-- What it always wears, one of each list. "none" goes without. A slot that
 	-- isn't here stays empty; without `wears` everything is picked by price.
 	wears: { [Items.Slot]: { string } }?,
@@ -81,6 +87,16 @@ export type Look = {
 	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 	character: string?, -- who dresses like this is another sort of person than the rest
+	stance: string?,
+}
+
+-- What goes together on somebody who dresses himself: of each slot one of these, by
+-- price, so better things turn up where it is dangerous. A slot that isn't named
+-- stays empty. `chance` is a weight, for the quiet edge of the map and the middle.
+export type Style = {
+	chance: { number },
+	uniforms: { string }?, -- instead of the kind's own
+	wears: { [Items.Slot]: { string } },
 }
 
 -- `chance` is 1 when left out.
@@ -177,6 +193,99 @@ local skills: { [string]: Skill } = {
 local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
 local GUARD_EYES = { range = 420, angle = 130, close = 9, ears = 1.1 }
 
+-- How people dress who stayed in the closed town.
+local TOWN: { Style } = {
+	-- What was in the wardrobe.
+	{
+		chance = { 0.6, 0.3 },
+		wears = {
+			helmet = { "hat_watchcap", "hat_ballcap", "hat_bandana", "hat_ushanka" },
+			face = {
+				"face_hollowmere_ski",
+				"face_hollowmere_bala",
+				"face_hollowmere_neoprene",
+				"face_miner_rag",
+				"face_strake_respirator",
+			},
+			rig = { "rig_bandolier", "rig_strap", "rig_strap_bk", "rig_hollowmere_micro", "rig_minnow_rg" },
+			backpack = { "pack_hollowmere_sling", "daypack", "daypack_bk", "pack_grimwald_duffel" },
+			armor = { "armor_undercover", "armor_undercover_tn", "vest_soft" },
+			eyes = { "eyes_ostrin_roamer", "eyes_ostrin_navigator" },
+		},
+	},
+	-- Out of an army store that nobody guards any more.
+	{
+		chance = { 0.4, 0.4 },
+		uniforms = { "uniform_field_olive", "uniform_field_flora", "uniform_field_wood" },
+		wears = {
+			helmet = {
+				"hat_boonie_wd",
+				"hat_patrol",
+				"hat_ushanka",
+				"helmet_kordava_tanker",
+				"helmet_steelpot",
+				"helmet_kordava_k28",
+				"helmet_kordava_k47",
+			},
+			face = {
+				"face_hollowmere_veil",
+				"face_hollowmere_shemagh",
+				"face_hollowmere_bala",
+				"face_grimwald_gp5",
+			},
+			rig = {
+				"rig_grimwald_t56",
+				"rig_grimwald_lifchik",
+				"rig_grimwald_harrier",
+				"rig_fieldman_od",
+				"rig_brigand",
+			},
+			backpack = {
+				"pack_grimwald_para",
+				"pack_grimwald_duffel",
+				"pack_grimwald_medic",
+				"pack_grimwald_patrol3",
+				"pack_grimwald_trizip",
+			},
+			armor = {
+				"armor_flak9_mg",
+				"armor_flak9",
+				"armor_grimwald_ot2",
+				"armor_grimwald_guardian2",
+				"armor_grimwald_k3",
+			},
+		},
+	},
+	-- Taken off somebody who knew what he was buying, all in black.
+	{
+		chance = { 0, 0.3 },
+		uniforms = { "uniform_combat_black" },
+		wears = {
+			helmet = {
+				"hat_watchcap",
+				"helmet_varrow_mt",
+				"helmet_kordava_k47_bk",
+				"helmet_ashby_cs_bk",
+				"helmet_calder_railback_bk",
+				"helmet_varrow_hc_bk",
+			},
+			face = { "face_hollowmere_ski", "face_hollowmere_bala", "face_strake_mesh" },
+			rig = {
+				"rig_recce_bk",
+				"rig_fieldman_bk",
+				"rig_split6_bk",
+				"carrier_hollowmere_slick_bk",
+				"carrier_lpv2_bk",
+				"carrier_drift3_bk",
+			},
+			backpack = { "daypack_bk", "pack_hollowmere_needle_bk", "pack_assault_bk" },
+			armor = { "vest_soft", "armor_gatekeeper_bk", "armor_featherline_bk" },
+			headset = { "headset_tolvane_supra", "headset_quillmere_c3", "headset_quillmere_c4" },
+			eyes = { "eyes_lumivane_crossline", "eyes_ostrin_jshield", "eyes_ostrin_diffract" },
+		},
+	},
+}
+
 local kinds: { [string]: Kind } = {
 	drifter = {
 		id = "drifter",
@@ -193,6 +302,8 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		stance = "loose",
+		builds = { "rough", "rough", "kept" },
 		ammo = 0,
 		uniforms = {
 			"uniform_drifter_hoodie",
@@ -203,6 +314,7 @@ local kinds: { [string]: Kind } = {
 			"uniform_drifter_work_b",
 		},
 		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
+		styles = TOWN,
 		looks = {
 			-- From the Halvard mine, in what they wore on the last shift.
 			{
@@ -220,6 +332,7 @@ local kinds: { [string]: Kind } = {
 					backpack = { "pack_miner_sack", "none", "none" },
 				},
 				character = "clumsy",
+				stance = "worker",
 				-- What hung on the wall at home, or came cheap.
 				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
@@ -233,6 +346,7 @@ local kinds: { [string]: Kind } = {
 		name = "cutter",
 		side = "halvard",
 		folk = "drifter",
+		stance = "loose",
 		skills = { "rookie" },
 		nature = "blade",
 		loots = true,
@@ -251,7 +365,7 @@ local kinds: { [string]: Kind } = {
 		wears = {
 			melee = { "melee_cane", "melee_sever1", "melee_ram30", "melee_breach2" },
 			face = { "face_hollowmere_ski", "face_strake_mesh", "face_hollowmere_bala", "none" },
-			helmet = { "hat_watchcap", "hat_bandana", "none" },
+			helmet = { "hat_watchcap", "hat_bandana", "hat_ballcap" },
 			backpack = { "pack_hollowmere_sling", "daypack", "none" },
 		},
 		grenades = { 0, 0 },
@@ -276,12 +390,14 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vm91_ploughman", "vd98_boreal", "vd54_steppe", "sr308_longrun" },
+		builds = { "far" },
 		ammo = 0,
-		uniforms = { "uniform_field_wood", "uniform_field_flora", "uniform_drifter_work" },
+		uniforms = { "uniform_drifter_work_b", "uniform_drifter_hoodie_b", "uniform_field_flora" },
+		heads = { "head_drifter_1", "head_drifter_2", "head_drifter_3" },
 		wears = {
 			rig = { "rig_strap", "rig_grimwald_lifchik", "rig_bandolier" },
-			face = { "face_hollowmere_veil", "face_hollowmere_shemagh", "none" },
-			helmet = { "hat_boonie_wd", "hat_watchcap", "none" },
+			face = { "face_hollowmere_veil", "face_hollowmere_shemagh" },
+			helmet = { "hat_boonie_wd", "hat_watchcap" },
 			backpack = { "daypack", "none" },
 		},
 		grenades = { 0, 0 },
@@ -295,6 +411,7 @@ local kinds: { [string]: Kind } = {
 		name = "soldier of the cordon",
 		side = "cordon",
 		folk = "nobody",
+		stance = "drilled",
 		skills = { "veteran" },
 		nature = "drill",
 		eyes = { range = 440, angle = 140, close = 10, ears = 1.3 },
@@ -308,6 +425,7 @@ local kinds: { [string]: Kind } = {
 		character = "trained",
 		guns = { "ar556_sentry", "hn16_meridian" },
 		lights = { "tac_light", "tac_scout", "tac_light_compact" },
+		builds = { "issue" },
 		ammo = 0.5,
 		uniforms = { "uniform_cordon_coat" },
 		-- Who sprays down what the others leave behind.
@@ -340,6 +458,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "shift",
 		eyes = { range = 420, angle = 130, close = 11, ears = 1.2 },
@@ -353,6 +472,8 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vs12_brute" },
+		builds = { "foreman" },
+		magazine = "mag_vs12_10",
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },
 		-- In the white hat the foremen had, and what else the mine left him.
@@ -384,6 +505,7 @@ local kinds: { [string]: Kind } = {
 		name = "guard of the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular" },
 		nature = "hold",
 		ward = "foreman",
@@ -398,6 +520,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "ar556_sentry", "vk47_bastion", "dg556_falke", "lmg556_anvil" },
+		builds = { "night" },
 		ammo = 0.3,
 		uniforms = { "uniform_nightshift" },
 		-- The last night shift: red hats, no plates.
@@ -423,6 +546,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "command",
 		eyes = { range = 440, angle = 140, close = 11, ears = 1.6 },
@@ -436,6 +560,7 @@ local kinds: { [string]: Kind } = {
 		calls = 2,
 		character = "firm",
 		guns = { "kx556_vigil" },
+		builds = { "dispatcher" },
 		ammo = 0.7,
 		uniforms = { "uniform_combat_black" },
 		wears = {
@@ -461,6 +586,7 @@ local kinds: { [string]: Kind } = {
 		name = "man of the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular", "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.6,
@@ -473,6 +599,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vk74_stray", "vk74k_thistle", "m12_harrow", "dw36_granit" },
+		builds = { "kept" },
 		ammo = 0.2,
 		uniforms = { "uniform_drifter_work" },
 		wears = {
@@ -491,6 +618,7 @@ local kinds: { [string]: Kind } = {
 		name = "Nils Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "gunner" },
 		nature = "brother",
 		kin = "arvid",
@@ -505,6 +633,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vp54_thresher" },
+		builds = { "nils" },
 		ammo = 0.4,
 		uniforms = { "uniform_drifter_tracksuit" },
 		wears = {
@@ -522,6 +651,7 @@ local kinds: { [string]: Kind } = {
 		name = "Arvid Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "brother",
 		kin = "nils",
@@ -536,6 +666,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "pp9_sable" },
+		builds = { "arvid" },
 		ammo = 0.8,
 		uniforms = { "uniform_drifter_tracksuit" },
 		wears = {
@@ -561,6 +692,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "ghost",
 		quiet = true,
@@ -575,6 +707,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "va9_murmur" },
+		builds = { "ferryman" },
 		ammo = 1,
 		uniforms = { "uniform_field_emr" },
 		wears = {
@@ -599,6 +732,7 @@ local kinds: { [string]: Kind } = {
 		name = "deckhand of the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "worker",
 		skills = { "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.45,
@@ -611,6 +745,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "t9_hornet", "k45_bramble", "m12_harrow", "vk47_bastion" },
+		builds = { "kept" },
 		ammo = 0.3,
 		uniforms = { "uniform_field_olive", "uniform_drifter_hoodie" },
 		wears = {
@@ -629,6 +764,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Undertaker",
 		side = "halvard",
 		folk = "nobody",
+		stance = "worker",
 		skills = { "hunter" },
 		nature = "vulture",
 		quiet = true,
@@ -643,6 +779,7 @@ local kinds: { [string]: Kind } = {
 		calls = 0,
 		character = "firm",
 		guns = { "vm91_ploughman" },
+		builds = { "undertaker" },
 		ammo = 0.6,
 		uniforms = { "uniform_combat_black" },
 		wears = {
@@ -680,14 +817,26 @@ function Kinds.skill(kind: Kind, danger: number, random: () -> number): Skill
 	return skills[kind.skills[math.floor(place * #kind.skills) + 1]]
 end
 
--- What sort of person this is. Some show it in what they wear.
-function Kinds.character(kind: Kind, uniform: string?): Characters.Character
-	for _, look in kind.looks or {} do
-		if look.character and (look.uniform == uniform or table.find(look.others or {}, uniform or "")) then
-			return Characters.get(look.character)
+-- The outfit of its own somebody of this kind wears, if any.
+local function look(kind: Kind, uniform: string?): Look?
+	for _, one in kind.looks or {} do
+		if one.uniform == uniform or table.find(one.others or {}, uniform or "") then
+			return one
 		end
 	end
-	return Characters.get(kind.character)
+	return nil
+end
+
+-- What sort of person this is. Some show it in what they wear.
+function Kinds.character(kind: Kind, uniform: string?): Characters.Character
+	local own = look(kind, uniform)
+	return Characters.get(own and own.character or kind.character)
+end
+
+-- How it stands (View/Stance).
+function Kinds.stance(kind: Kind, uniform: string?): string?
+	local own = look(kind, uniform)
+	return own and own.stance or kind.stance
 end
 
 -- The same skill in the hands of somebody like that.

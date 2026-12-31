@@ -270,7 +270,7 @@ local function film(job: string): any
 			done()
 		elseif verb == "surrender" then
 			doing(2, nil, ActPose.yield)
-		elseif verb == "wave" or verb == "radio" then
+		elseif verb == "wave" or verb == "radio" or verb == "point" then
 			doing(1.8, nil, function(now)
 				return ActPose.signal(verb, now)
 			end, false)
