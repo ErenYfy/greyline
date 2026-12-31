@@ -47,7 +47,7 @@ local DULL = Color3.fromRGB(228, 227, 224)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
 	olive = Color3.fromRGB(116, 116, 84),
-	elastic = Color3.fromRGB(182, 140, 112),
+	elastic = Color3.fromRGB(206, 174, 142),
 	foam = Color3.fromRGB(206, 108, 48),
 	black = Color3.fromRGB(38, 38, 42),
 	tan = Color3.fromRGB(158, 130, 88),
@@ -91,6 +91,8 @@ local function weave(part: Part, kind: Using.Cloth)
 		cloth.Texture = id
 		cloth.StudsPerTileU = Pictures.sheets[name]
 		cloth.StudsPerTileV = part.Size.Z
+		-- Its long folds at full strength made the brown one look like a plank.
+		cloth.Transparency = if kind == "elastic" then 0.6 else 0
 	end
 end
 

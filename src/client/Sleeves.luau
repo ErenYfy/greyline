@@ -4,6 +4,7 @@
 -- is worked out in Shared/View/Sleeve. The arm is slimmer than the soldier's, so
 -- his meshes pull the cloth long; the shelf Sleeves has the same pieces drawn for
 -- this arm. A uniform that has none there wears the soldier's own.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -95,6 +96,32 @@ local function uniformOf(worn: string): string
 	return ""
 end
 
+-- The trousers are needed all at once, for a kick or a wound: they and their
+-- pictures are fetched as soon as the uniform is on.
+local fetched: { [string]: boolean } = {}
+local function legs(uniform: string)
+	if fetched[uniform] then
+		return
+	end
+	fetched[uniform] = true
+	Models.with({ `Wear/{uniform}` }, function()
+		local source = Models.find("Wear", uniform)
+		local meshes = {}
+		for _, mesh in if source then source:GetDescendants() else {} do
+			if
+				mesh:IsA("MeshPart")
+				and string.find(mesh.Name, "^Left")
+				and not string.find(mesh.Name, "Arm")
+			then
+				table.insert(meshes, mesh)
+			end
+		end
+		task.spawn(function()
+			ContentProvider:PreloadAsync(meshes)
+		end)
+	end)
+end
+
 -- Puts on what the character wears now.
 local function dress(me: Hidden, character: Model?, worn: string)
 	me.worn, me.uniform = worn, uniformOf(worn)
@@ -117,6 +144,7 @@ local function dress(me: Hidden, character: Model?, worn: string)
 	if me.uniform == "" then
 		return
 	end
+	legs(me.uniform)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local own = assets ~= nil and assets:GetAttribute(Shared.SLEEVES) == true
 	local names = {

@@ -37,7 +37,7 @@ type Burning = {
 	position: Vector3,
 	at: number,
 	box: Part,
-	puffs: ParticleEmitter,
+	puffs: { ParticleEmitter },
 	jet: Pool.Spot,
 }
 
@@ -146,11 +146,18 @@ local function smoke(kind: Grenades.Smoke, position: Vector3)
 	box.Transparency = 1
 	box.Size = Vector3.one
 	box.Position = position
-	local puffs = Pool.emitter(Recipes.smokeCloud.puffs[1], 0.1, kind.colour)
-	puffs.Shape = Enum.ParticleEmitterShape.Sphere
-	puffs.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	puffs.Enabled = true
-	puffs.Parent = box
+	local puffs = {}
+	for i, puff in Recipes.smokeCloud.puffs do
+		local emitter = Pool.emitter(puff, 0.1, kind.colour)
+		emitter.Shape = Enum.ParticleEmitterShape.Sphere
+		-- The first fill it, the others hang around its edge.
+		emitter.ShapeStyle = if i == 1
+			then Enum.ParticleEmitterShapeStyle.Volume
+			else Enum.ParticleEmitterShapeStyle.Surface
+		emitter.Enabled = true
+		emitter.Parent = box
+		puffs[i] = emitter
+	end
 	-- It lies on its side and blows along the ground, a little upwards.
 	local jet = Pool.spot("smokeJet", box)
 	local side = CFrame.Angles(0, position.X * 7 + position.Z * 3, 0).LookVector -- the same for everyone
@@ -210,7 +217,9 @@ local function step()
 		local age = now - cloud.at
 		local radius = Cloud.radius(cloud.smoke, age)
 		if age >= cloud.smoke.seconds then
-			cloud.puffs.Enabled = false
+			for _, emitter in cloud.puffs do
+				emitter.Enabled = false
+			end
 			Debris:AddItem(cloud.box, 7)
 			table.remove(clouds, i)
 		elseif age >= cloud.smoke.seconds * JET and cloud.jet.emitters[1].Enabled then
@@ -219,13 +228,14 @@ local function step()
 			table.insert(around, { position = cloud.position, radius = radius, colour = cloud.smoke.colour })
 			cloud.box.Size = Vector3.one * radius * 1.5
 			cloud.box.Position = Cloud.middle(cloud.position, radius)
-			local full = Recipes.smokeCloud.puffs[1]
-			local points = {}
-			for n, key in full.size do
-				points[n] = NumberSequenceKeypoint.new(key[1], math.min(10, key[2] * radius * 0.8))
+			for i, full in Recipes.smokeCloud.puffs do
+				local points = {}
+				for n, key in full.size do
+					points[n] = NumberSequenceKeypoint.new(key[1], math.min(10, key[2] * radius * 0.8))
+				end
+				cloud.puffs[i].Size = NumberSequence.new(points)
+				cloud.puffs[i].Rate = full.count * (0.4 + 0.6 * radius / cloud.smoke.radius)
 			end
-			cloud.puffs.Size = NumberSequence.new(points)
-			cloud.puffs.Rate = full.count * (0.4 + 0.6 * radius / cloud.smoke.radius)
 			-- The jet stays where the can lies while the cloud rises around it.
 			cloud.jet.at.WorldPosition = cloud.position + Vector3.new(0, 0.3, 0)
 		end
