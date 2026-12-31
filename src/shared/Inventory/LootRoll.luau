@@ -285,6 +285,12 @@ local places: { [string]: Place } = {
 		},
 	},
 	-- Behind the doors of a kitchen cupboard, and in its drawers.
+	-- What soldiers took from people at a checkpoint: it still lies on their table.
+	seized = {
+		empty = 0.5,
+		rarity = 1,
+		sorts = { money = 2.5, device = 2, valuable = 0.8, blade = 0.8, food = 0.8, key = 0.05 },
+	},
 	pantry = {
 		empty = 0.1,
 		rolls = { 1, 3 },
