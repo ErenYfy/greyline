@@ -468,13 +468,11 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.name
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
-	local top = if name
-			and name ~= ""
-			and (small or tile.apart or h < 100 * s)
-		then px(if #lines > 1 then 27 else 15, s)
-		else 0
-	if #lines > 1 and h > 70 * s then
-		top += px(8, s)
+	local top = 0
+	if name and name ~= "" and (small or tile.apart or h < 100 * s) then
+		-- With a number at the foot too, two lines stand on the picture, or none is left of it.
+		local two = if h > 70 * s then 35 elseif tile.note then 13 else 24
+		top = px(if #lines > 1 then two else 15, s)
 	end
 	add(sheet, {
 		x = x,

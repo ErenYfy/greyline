@@ -289,7 +289,9 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 		pose = Stand.pose(self.gun, seconds)
 	end
 	patience(self, gear)
-	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0) -- on the spot
+	-- Beside its place, and turned on the spot.
+	local aside = CFrame.new(self.side, 0, 0) * CFrame.Angles(0, math.rad(turn or 0), 0)
+	aside = Stand.place * aside * Stand.place:Inverse()
 	for name, part in self.body do
 		part.CFrame = aside * pose.parts[name]
 	end

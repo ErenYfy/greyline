@@ -338,7 +338,7 @@ local OF: { [string]: string } = { medic = " time", hands = " time", search = " 
 -- What everybody knows of each skill.
 local LIKE: { [string]: string } = {
 	endurance = "energy_voltra",
-	strength = "pack_grimwald_bergen",
+	strength = "fuel_canister",
 	recoil = "ar556_sentry",
 	medic = "medkit_field",
 	hands = "mag_ar556_30",

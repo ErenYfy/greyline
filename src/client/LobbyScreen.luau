@@ -9,6 +9,7 @@ local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local CreateScreen = require("./CreateScreen")
+local Fetch = require("./Fetch")
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunsmithScreen = require("./GunsmithScreen")
@@ -79,8 +80,6 @@ local PAGES: { [string]: Page } = {
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
--- Somebody stands on these too, but not where `soldier` of a page has them.
-local STANDS: { [string]: boolean } = { create = true, quests = true, traders = true }
 local page: string? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
@@ -300,8 +299,12 @@ function LobbyScreen.start()
 		if page ~= "hideout" then
 			HideoutPlace.hide() -- before the page or the menu sets its own camera
 		end
-		if page and not STANDS[page] and PAGES[page].soldier == nil then
+		if page == "hideout" then
 			MenuPlace.hide() -- the same the other way round
+			GunsmithScreen.hide()
+		elseif MenuPlace.lit() then
+			GunsmithScreen.early()
+			Fetch.start()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if page and shown == nil then
@@ -329,9 +332,7 @@ function LobbyScreen.start()
 			MenuPlace.frame(dt, here.shot(whole, pan))
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
-		elseif page then
-			MenuPlace.hide()
-		else
+		elseif page == nil then
 			local stage = if view
 					and step
 					and not soldier
