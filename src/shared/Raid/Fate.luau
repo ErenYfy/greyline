@@ -11,9 +11,9 @@ local Fate = {}
 
 local WORDS: { [How]: string } = {
 	["in"] = "Still in the raid",
-	out = "Got out",
-	died = "Killed",
-	missing = "Didn't get out",
+	out = "Survived",
+	died = "Died",
+	missing = "Missing",
 	lost = "Lost the connection",
 }
 local COLOURS: { [How]: Style.Colour } = {

@@ -100,7 +100,7 @@ for i, count in { 60, 30, 120, 45, 90, 60, 20 } do
 end
 
 local stash = new("@stash")
-local cash = new("marks", 74370)
+local cash = new("marks", 184500)
 assert(Inventory.add(stash, cash) == nil)
 local lot = new("ammo_556_fmj", 60)
 for _, item in

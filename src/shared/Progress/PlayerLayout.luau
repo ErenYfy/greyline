@@ -55,7 +55,7 @@ end
 -- What the multiplier means in words, such as "+12%".
 local function percent(effect: number): string
 	local change = math.floor(math.abs(effect - 1) * 100 + 0.5)
-	return `{if effect < 1 then "-" else "+"}{change} %`
+	return `{if effect < 1 then "−" else "+"}{change} %`
 end
 
 local function bar(sheet: Sheet.Sheet, x: number, y: number, w: number, s: number, share: number)
@@ -134,7 +134,7 @@ local function figures(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column
 	end
 	local list = {
 		{ Sheet.number(record.raids), "Raids" },
-		{ `{out} %`, "Got out alive" },
+		{ `{out} %`, "Survived" },
 		{ PlayerLayout.time(record.seconds), "In raids" },
 		{ Sheet.number(enemies), "Enemies killed" },
 		{ Sheet.number(players), "Players killed" },
@@ -179,9 +179,9 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 		{
 			name = "Raids",
 			facts = {
-				{ "Got out", some(record.outs) },
+				{ "Survived", some(record.outs) },
 				{ "Died", some(died) },
-				{ "Ran out of time", some(record.missing) },
+				{ "Missing", some(record.missing) },
 				{ "Most survived in a row", some(record.bestStreak) },
 				{ "Most brought out", some(record.bestFound) },
 				{ "Drifter runs", some(record.runs) },
@@ -222,8 +222,7 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 	return y + 6 * h
 end
 
-local WORDS: { [Record.Outcome]: string } =
-	{ extracted = "Got out", died = "Died", missing = "Ran out of time" }
+local WORDS: { [Record.Outcome]: string } = { extracted = "Survived", died = "Died", missing = "Missing" }
 
 -- The last raids as a table, the newest on top.
 local function last(sheet: Sheet.Sheet, area: Page.Area, record: Record.State, at: Column)
@@ -695,21 +694,9 @@ local function board(
 			elseif slow then "It can't be reached right now"
 			else "Loading"
 		for i = 1, Boards.ROWS do -- the places are there, only empty
-			local top = y + (i - 1) * h
-			Page.row(sheet, at.x, top, at.w, h, i % 2 == 1)
-			Page.word(
-				sheet,
-				at.x + math.floor(12 * s),
-				top,
-				at.w,
-				h,
-				s,
-				if i == 1 then words else tostring(i),
-				{
-					colour = Look.dim,
-				}
-			)
+			Page.row(sheet, at.x, y + (i - 1) * h, at.w, h, i % 2 == 1)
 		end
+		Page.word(sheet, at.x + math.floor(12 * s), y, at.w, h, s, words, { colour = Look.dim })
 	end
 	for i, row in rows or {} do
 		if i > Boards.ROWS then

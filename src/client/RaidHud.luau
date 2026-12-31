@@ -315,7 +315,7 @@ local function turn(by: number)
 	elseif page + by >= 1 then
 		page, turnedAt = page + by, os.clock()
 		Ending.turn(pages[page])
-		MenuSounds.play("menu/click")
+		MenuSounds.play(if by > 0 then "menu/tab" else "menu/back")
 	end
 end
 

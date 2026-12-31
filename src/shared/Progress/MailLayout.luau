@@ -193,7 +193,8 @@ function MailLayout.words(letter: Mail.Letter): (string, string)
 		return if quest then quest.name else "Done",
 			if quest and quest.thanks then quest.thanks else pick(says.thanks, letter)
 	elseif letter.kind == "shelf" and says then
-		return `Trust level {letter.count or 1}`, pick(says.shelf, letter)
+		return `{if Features.quests then "Trust level" else "Level"} {letter.count or 1}`,
+			pick(says.shelf, letter)
 	elseif letter.kind == "taken" then
 		local count = letter.count or 1
 		return "Not coming back",
@@ -548,7 +549,10 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: strin
 	local h, foot = px(56), area.bottom - px(56)
 	if trader then
 		local progress = view.progress
-		fact("Trust level", tostring(Deals.level(view.traders[from], progress, from)))
+		fact(
+			if Features.quests then "Trust level" else "Level",
+			tostring(Deals.level(view.traders[from], progress, from))
+		)
 		if progress and Features.quests then
 			local done, all, running = 0, 0, 0
 			for _, quest in Quests.offered(from :: any) do

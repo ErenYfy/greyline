@@ -325,7 +325,7 @@ local function effect(part: Gunsmith.Part): string
 	local words: { Word } = {}
 	local function say(share: number?, what: string)
 		if share and math.abs(share) >= 0.01 then
-			local sign = if share > 0 then "+" else "-"
+			local sign = if share > 0 then "+" else "−"
 			table.insert(
 				words,
 				{ text = `{sign}{rounded(math.abs(share) * 100, 0)} % {what}`, size = math.abs(share) }

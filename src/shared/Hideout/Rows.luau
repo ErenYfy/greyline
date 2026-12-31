@@ -20,7 +20,7 @@ function Rows.many(count: number, id: string): string
 	if id == "marks" then
 		return `{Sheet.number(count)} Marks`
 	end
-	return if count > 1 then `{Sheet.number(count)} x {Rows.name(id)}` else Rows.name(id)
+	return if count > 1 then `{Sheet.number(count)} × {Rows.name(id)}` else Rows.name(id)
 end
 
 -- A thin bar along the foot of something, for how far it is.

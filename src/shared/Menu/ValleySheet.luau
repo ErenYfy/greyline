@@ -30,7 +30,7 @@ local HOUSES = 1.4 -- drawn bigger than they are, or nobody sees them
 local ALONE = 50 -- studs: a wider one is part of a bigger building
 
 -- What the lines mean, in two columns. In the corner where nothing is.
-local KEY = { "Wood", "Field", "Height, metres", "Road", "Track", "Railway" }
+local KEY = { "Wood", "Field", "Height, meters", "Road", "Track", "Railway" }
 local KEY_W, KEY_H, KEY_ROW = 384, 218, 30
 
 local function inWood(x: number, z: number): boolean
@@ -122,7 +122,7 @@ local function key(plot: Paper.Plot)
 				fill = Paper.garden,
 				line = Paper.faint,
 			})
-		elseif text == "Height, metres" then
+		elseif text == "Height, meters" then
 			bar(from, cy, to, cy, math.max(1, px(1.6)), Paper.height)
 		elseif text == "Road" then
 			bar(from, cy, to, cy, px(10), Paper.ink)
@@ -138,7 +138,7 @@ local function key(plot: Paper.Plot)
 		end
 		plot.word(to + px(10), cy, text, { align = "left" })
 	end
-	Paper.scale(plot, x + px(18), y + px(KEY_H - 46), 200 * Story.METRE, "200 metres")
+	Paper.scale(plot, x + px(18), y + px(KEY_H - 46), 200 * Story.METRE, "200 meters")
 end
 
 -- The paper as it is drawn for one size: hundreds of pieces that never change.

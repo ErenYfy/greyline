@@ -201,7 +201,7 @@ local function times(hits: Story.Hits): string?
 end
 
 function ResultLayout.metres(metres: number): string
-	return if metres == 1 then "1 metre" else `{metres} metres`
+	return if metres == 1 then "1 meter" else `{metres} meters`
 end
 
 -- Who killed you, and where you were hit.
@@ -429,7 +429,7 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 			if kill.weapon then kill.weapon else "-",
 			if kill.zone then Zones.name[kill.zone] else "-",
 			if kill.metres then `{kill.metres} m` else "-",
-			if kill.xp > 0 then `+{kill.xp}` else "-",
+			if kill.xp > 0 then `+{Sheet.number(kill.xp)}` else "-",
 		}
 		table.insert(rows, cells)
 	end
@@ -543,7 +543,7 @@ local function thing(
 		sort = if def then LootRoll.sort(def) else "other",
 		name = if def then def.name else find.id,
 		apart = true,
-		note = if find.count > 1 then `x{Sheet.number(find.count)}` else nil,
+		note = if find.count > 1 then `× {Sheet.number(find.count)}` else nil,
 		fade = fade,
 	})
 	table.insert(
@@ -739,7 +739,7 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 	local x, y = math.floor((view.width - w) / 2), view.height - px(110, s)
 	local key = string.match(keyed("[F]"), "%[(.-)%]") or "F"
 	Look.button(sheet, x, y, w, h, s, {
-		text = if page < pages then "NEXT" else "BACK TO THE LOBBY",
+		text = if page < pages then "NEXT" else "MAIN MENU",
 		size = 34,
 		middle = true,
 		main = true,

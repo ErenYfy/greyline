@@ -711,7 +711,7 @@ function HealthSheet.remedies(
 		local at = left + pad + pictureW + px(14, s)
 		local room = left + one.w - buttonW - pad - px(12, s) - at
 		local name = def.name
-		local many = if one.count > 1 then `  ×{one.count}` else ""
+		local many = if one.count > 1 then `  × {one.count}` else ""
 		if Look.width(name .. many, Look.body, s) > room then
 			name = def.short
 		end
