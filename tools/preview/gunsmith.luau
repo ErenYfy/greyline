@@ -15,6 +15,7 @@ local GunsmithLayout = harness.shared("Menu/GunsmithLayout")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 
+local Builds = harness.shared("Gunsmith/Builds")
 local PartShop = harness.shared("Traders/PartShop")
 
 local folder = process.args[1]
@@ -84,6 +85,37 @@ end
 local state = process.args[5] or "4"
 local optic = { holder = gun.uid, slot = "optic" }
 local loose, fits = GunsmithLayout.loose(gun, owned)
+local shop = PartShop.list(stash, {}, nil, 0)
+local saved: { any } = {}
+-- Saved builds: as it is now, plain, one with a scope, one for close up.
+for i, changes in
+	{
+		{},
+		{ optic = "", muzzle = "fh_cage", stock = "stock_sentry_std" },
+		{ optic = "optic_4x_tube", bottom = "bipod_anvil" },
+		{ optic = "optic_dot_micro", muzzle = "comp_556", left = "tac_combo" },
+	} :: { { [string]: string } }
+do
+	local other = Inventory.copy(gun)
+	for slot, id in changes do
+		for _, spot in Gunsmith.spots(other) do
+			if spot.slot.name == slot then
+				Gunsmith.swap(
+					other,
+					spot.holder.uid,
+					slot,
+					if id ~= "" then Inventory.new(id, uid()) else nil
+				)
+			end
+		end
+	end
+	local build = Builds.of(other)
+	table.insert(saved, {
+		index = i,
+		item = Builds.make(build, mag),
+		plan = Builds.plan(gun, stash, build, shop),
+	})
+end
 local out = GunsmithLayout.solve({
 	width = width,
 	height = height,
@@ -99,7 +131,10 @@ local out = GunsmithLayout.solve({
 	loose = loose,
 	fits = fits,
 	all = true,
-	shop = PartShop.list(stash, {}, nil, 0),
+	shop = shop,
+	saved = saved,
+	builds = state == "5",
+	sureBuild = nil,
 	sure = if state == "4" then "mount_riser_q" else nil,
 	scroll = 0,
 	money = 60000,

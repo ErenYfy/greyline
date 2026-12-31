@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -69,6 +70,12 @@ local looseFor = "" -- which gun and parts that was worked out with
 local shop: { [string]: PartShop.Sold } = {}
 local sure: string? = nil -- the part that was clicked once to buy it
 local coming: { new: GunsmithLayout.Loose, gun: string, till: number }? = nil -- bought, goes on when it's here
+local builds: { Builds.Build } = {} -- all that are saved
+local saved: { GunsmithLayout.Saved } = {} -- those of this gun
+local savedFor = ""
+local showBuilds = false
+local sureBuild: number? = nil -- the one that was clicked once to buy what's missing
+local overBuild: number? = nil
 local sheet: Sheet.Sheet = {}
 local drawn = ""
 local version = 0
@@ -243,7 +250,7 @@ function GunsmithScreen.open(uid: string?): string?
 		return "You have no gun to build on"
 	end
 	open = true
-	sure, coming = nil, nil
+	sure, coming, sureBuild = nil, nil, nil
 	Net.event("TraderAsk"):FireServer("look")
 	place, hover, over, overGun = nil, nil, nil, nil
 	scroll, gunScroll, look = 0, 0, table.clone(START)
@@ -306,6 +313,7 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 	hover = if under and under.name == "part" and grabbed == nil then under.arg else nil
 	over = if under and under.name == "place" and grabbed == nil then under.arg else nil
 	overGun = if under and under.name == "gun" and grabbed == nil then under.arg else nil
+	overBuild = if under and under.name == "build" and grabbed == nil then under.arg else nil
 	local says = if os.clock() < noticeUntil then notice else nil
 	local orders: { GunsmithLayout.Order }, taken = {}, {}
 	local progress = ProgressClient.get()
@@ -330,6 +338,9 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			if hover then hover.part .. hover.holder .. hover.slot else "",
 			tostring(all),
 			sure or "",
+			tostring(showBuilds),
+			sureBuild or 0,
+			overBuild or 0,
 			scroll,
 			gunScroll,
 			look.yaw,
@@ -350,6 +361,18 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			loose, fits = GunsmithLayout.loose(gun, owned)
 		end
 		local home = stash()
+		if savedFor ~= looseFor and home then
+			savedFor, saved = looseFor, {}
+			for i, build in builds do
+				if build.id == gun.id then
+					table.insert(saved, {
+						index = i,
+						item = Builds.make(build, gun.parts and gun.parts.magazine),
+						plan = Builds.plan(gun, home, build, shop),
+					})
+				end
+			end
+		end
 		local out = GunsmithLayout.solve({
 			width = width,
 			height = height,
@@ -366,6 +389,11 @@ function GunsmithScreen.solve(width: number, height: number, notes: { [string]: 
 			all = all,
 			shop = shop,
 			sure = sure,
+			saved = saved,
+			builds = showBuilds,
+			full = #builds >= Builds.MOST,
+			overBuild = overBuild,
+			sureBuild = sureBuild,
 			scroll = scroll,
 			look = look,
 			notice = says,
@@ -433,6 +461,27 @@ local function change(new: GunsmithLayout.Loose?)
 	end
 end
 
+-- Puts a saved build on. What is missing for it is bought with a second click.
+local function putBuild(index: number)
+	local gun = current()
+	for _, one in saved do
+		if gun and one.index == index then
+			local plan = one.plan
+			if plan.why then
+				say(`Missing: {plan.why}`)
+			elseif #plan.lacking > 0 and plan.price > Money.has(stash() :: Items.Item) then
+				say(TraderLayout.why("money"))
+			elseif #plan.lacking > 0 and sureBuild ~= index then
+				sureBuild = index
+				return
+			else
+				Net.event("GunBuilds"):FireServer("put", index, gun.uid, #plan.lacking > 0)
+			end
+		end
+	end
+	sureBuild = nil
+end
+
 -- From a place to the whole gun, then off the page.
 function GunsmithScreen.back(): boolean
 	local was = place ~= nil
@@ -444,6 +493,9 @@ end
 function GunsmithScreen.click(action: Sheet.Action): boolean
 	if action.name ~= "part" or action.arg.part ~= sure then
 		sure = nil
+	end
+	if action.name ~= "build" then
+		sureBuild = nil
 	end
 	if action.name == "back" then
 		return false
@@ -458,6 +510,14 @@ function GunsmithScreen.click(action: Sheet.Action): boolean
 		place, scroll, look = nil, 0, table.clone(START)
 	elseif action.name == "part" then
 		change(action.arg)
+	elseif action.name == "builds" then
+		showBuilds, scroll = action.arg, 0
+	elseif action.name == "build" then
+		putBuild(action.arg)
+	elseif action.name == "save" then
+		Net.event("GunBuilds"):FireServer("save", action.arg)
+	elseif action.name == "forget" then
+		Net.event("GunBuilds"):FireServer("forget", action.arg)
 	elseif action.name == "off" then
 		change(nil)
 	end
@@ -483,6 +543,13 @@ function GunsmithScreen.start()
 	Net.event("TraderState").OnClientEvent:Connect(function()
 		if open then
 			task.defer(gather) -- after the traders page has taken it in
+		end
+	end)
+	Net.event("GunBuilds").OnClientEvent:Connect(function(list: { Builds.Build }, why: string?)
+		builds = list
+		version += 1
+		if open and why then
+			say(if why == "money" then TraderLayout.why(why) else InventoryScreen.why(why))
 		end
 	end)
 	Net.event("TraderNo").OnClientEvent:Connect(function(why: string)

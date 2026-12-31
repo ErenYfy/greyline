@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
@@ -68,6 +69,7 @@ export type Data = {
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
+	builds: { Builds.Build }, -- how they had their guns, see server/Builds
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
 	drifter: Standing.State, -- drifter runs, see server/Drifters
@@ -95,6 +97,7 @@ local TEMPLATE: Data = {
 	known = {},
 	keys = {},
 	wanted = {},
+	builds = {},
 	blame = Blame.new(),
 	drifter = Standing.new(),
 	watch = Suspicion.new(),

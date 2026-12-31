@@ -167,6 +167,76 @@ return {
 		error("nothing could be bought")
 	end,
 
+	["a gun is saved, taken apart and put together again with one click"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "guns")
+		c:wait(1)
+		press(c, "builds", true)
+		c:wait(0.2)
+		press(c, "save")
+		c:wait(1)
+		assert(button(c, "save", nil) == nil, "saved already")
+		local client = c.m.client("InventoryClient")
+		local function parts(): number
+			local count = 0
+			for _, root in client.roots() do
+				c.m.shared("Inventory").walk(root, function(item: any)
+					for _ in
+						if item.id == "ar556_sentry" or item.parts and not item.grids
+							then item.parts or {}
+							else {}
+					do
+						count += 1
+					end
+					return false
+				end)
+			end
+			return count
+		end
+		local before = parts()
+		-- Something comes off.
+		local places: { any } = {}
+		for _, each in c:buttons() do
+			if each.action.name == "place" then
+				table.insert(places, each)
+			end
+		end
+		for _, each in places do
+			c:click(each)
+			c:wait(0.2)
+			if button(c, "off", nil) then
+				press(c, "off")
+				c:wait(1)
+			end
+			if parts() < before then
+				break
+			end
+			c:click(each)
+			c:wait(0.2)
+		end
+		assert(parts() < before, "nothing came off")
+		if button(c, "build", 1) == nil then
+			for _, each in c:buttons() do
+				if each.action.name == "place" then
+					c:click(each) -- the same place again leaves it
+					c:wait(0.2)
+					if button(c, "build", 1) then
+						break
+					end
+					c:click(each)
+					c:wait(0.2)
+					if button(c, "build", 1) then
+						break
+					end
+				end
+			end
+		end
+		press(c, "build", 1)
+		c:wait(1)
+		assert(parts() == before, `{parts()} of {before}`)
+	end,
+
 	["the key for the gear leaves the page that is open"] = function()
 		local c = lobby(1920, 1080)
 		c.m.key("Tab")
