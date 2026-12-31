@@ -223,7 +223,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	end
 	local lamps: { GunLamps.Lamp } = {}
 	for i, lamp in if item then GunLamps.of(item, real) else {} do
-		lamps[i] = { kind = lamp.kind, frame = Size.at(lamp.frame, scale) }
+		lamps[i] = { kind = lamp.kind, id = lamp.id, frame = Size.at(lamp.frame, scale) }
 	end
 	local view = Instance.new("Model")
 	view.Name = "FirstPerson"

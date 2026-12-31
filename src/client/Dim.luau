@@ -26,7 +26,7 @@ local function carriesLight(character: Model): boolean
 	local mode, held = character:GetAttribute("Lamps"), GunController.view()
 	if mode and held then
 		for _, lamp in held.lamps do
-			if lamp.kind ~= "laser" and GunLamps.on(lamp.kind, mode) then
+			if lamp.kind == "light" and GunLamps.on(lamp.kind, mode) then
 				return true
 			end
 		end
