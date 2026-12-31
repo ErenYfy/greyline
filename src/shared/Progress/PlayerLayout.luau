@@ -657,10 +657,10 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 			{ bold = true, colour = colour }
 		)
 		local next = Mastery.LEVELS[level + 1]
-		local count = if next then `{gun.kills} / {next.kills}` else tostring(gun.kills)
+		local count = if next then `{gun.kills}/{next.kills}` else tostring(gun.kills)
 		local known = `Level {level}`
 		-- In a small window there is no room for both.
-		if Letters.width(`{known}  {count}`, Look.small * s) > side - pad then
+		if Letters.width(`{known} {count}`, Look.small * s) > side - pad then
 			known = tostring(level)
 		end
 		Look.words(sheet, x + pad, middle, w, s, if on then known else "Not used", {
