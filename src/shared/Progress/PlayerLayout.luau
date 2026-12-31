@@ -603,7 +603,7 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 	local parts = {}
 	for i, level in Mastery.LEVELS do
 		if i > 1 then
-			table.insert(parts, `level {i} at {level.kills} kills: {percent(level.time)} time`)
+			table.insert(parts, `{level.kills} kills {percent(level.time)}`)
 		end
 	end
 	Look.words(
@@ -612,7 +612,7 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 		at.y + 5 * s,
 		at.w,
 		s,
-		`Reloading and clearing a jam with it gets faster  ·  {table.concat(parts, "  ·  ")}`,
+		`Time to reload and to clear a jam:  {table.concat(parts, "  ·  ")}`,
 		{ size = Look.small, colour = Look.dim, align = "middle" }
 	)
 	local gap = math.floor(8 * s)
@@ -657,10 +657,10 @@ local function guns(sheet: Sheet.Sheet, record: Record.State, at: Column)
 			{ bold = true, colour = colour }
 		)
 		local next = Mastery.LEVELS[level + 1]
-		local count = if next then `{gun.kills} / {next.kills}` else tostring(gun.kills)
+		local count = if next then `{gun.kills}/{next.kills}` else tostring(gun.kills)
 		local known = `Level {level}`
 		-- In a small window there is no room for both.
-		if Letters.width(`{known}  {count}`, Look.small * s) > side - pad then
+		if Letters.width(`{known} {count}`, Look.small * s) > side - pad then
 			known = tostring(level)
 		end
 		Look.words(sheet, x + pad, middle, w, s, if on then known else "Not used", {

@@ -73,7 +73,7 @@ return {
 
 	["everything a trader has opens with your level and trading alone"] = function()
 		local progress = Quests.new()
-		progress.xp = Levels.start(Traders.PLAYER[4])
+		progress.xp = Levels.start(24)
 		for _, trader in Traders.list do
 			local record = { rep = 0, traded = trader.traded[4], restock = 0, bought = {} }
 			assert(Deals.level(record, progress, trader.id) == 4, trader.id)

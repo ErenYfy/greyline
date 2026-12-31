@@ -34,8 +34,8 @@ local Traders = {}
 Traders.list = People.list
 Traders.RESTOCK = 3 * 60 * 60 -- seconds
 -- What each level asks for, all of it: how far you are yourself, what you did for
--- them (only quests earn trust) and what went over the table (`traded` in People).
-Traders.PLAYER = { 1, 5, 14, 24 }
+-- them (only quests earn trust) and what went over the table (`player` and `traded`
+-- in People).
 Traders.TRUST = { 0, 100, 300, 600 }
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
@@ -92,8 +92,9 @@ end
 function Traders.level(id: string, player: number, trust: number, traded: number): number
 	local level = 1
 	local trusted = not Features.quests -- nothing else earns trust
-	for i, marks in (byId[id] :: Trader).traded do
-		if player >= Traders.PLAYER[i] and (trusted or trust >= Traders.TRUST[i]) and traded >= marks then
+	local trader = byId[id] :: Trader
+	for i, marks in trader.traded do
+		if player >= trader.player[i] and (trusted or trust >= Traders.TRUST[i]) and traded >= marks then
 			level = i
 		end
 	end
