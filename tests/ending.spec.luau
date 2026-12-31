@@ -136,6 +136,14 @@ return {
 		assert(at(30, 3):find("+0", 1, true))
 		view.turned = nil
 		assert(#ResultLayout.pages(result) == 4)
+		local gains: any = {}
+		for i = 1, 9 do
+			gains[i] =
+				{ name = `Thing {i}`, value = `Level {i}`, from = 0.1 * i - 0.1, to = 0.1 * i, up = i < 3 }
+		end
+		view.grown = { skills = gains, guns = {}, quests = { gains[1] } }
+		assert(at(30, 3):find("Skills") and at(30, 3):find("Quests") and not at(30, 3):find("Guns"))
+		assert(at(30, 3):find("Thing 2") and not at(30, 3):find("Thing 9"))
 		for _, size in SIZES do
 			view.width, view.height = size[1], size[2]
 			for page = 1, 4 do

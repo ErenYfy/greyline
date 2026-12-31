@@ -4,6 +4,7 @@ local harness = require("./harness")
 local Daily = harness.shared("Progress/Daily")
 local Extracts = harness.shared("Raid/Extracts")
 local Here = harness.shared("Map/Here")
+local Growth = harness.shared("Progress/Growth")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Levels = harness.shared("Progress/Levels")
@@ -751,6 +752,31 @@ return {
 		assert(Skills.rest(saved, "medic", 10) == 3 and Skills.rest(saved, "medic", 12) == 1)
 		assert(Skills.rest(saved, "medic", 40) == 0)
 		assert(Skills.rest(saved, "hands", 40) == nil and Skills.rest(saved, "recoil", 40) == nil)
+	end,
+	["what a raid taught is told against how one went in"] = function()
+		local progress = at(5)
+		progress.skills.recoil = { points = Skills.start(3) - 4, day = 0 }
+		progress.skills.search = { points = Skills.start(6) + 10, day = 0 }
+		progress.record.guns = { vk47_bastion = 9 }
+		Quests.take(progress, "qm_first", 0)
+		local mark = Growth.mark(progress)
+		local none = Growth.since(mark, progress)
+		assert(#none.skills + #none.guns + #none.quests == 0, "nothing happened yet")
+		progress.skills.recoil.points += 8
+		progress.skills.search.points += 40
+		for i = 1, 3 do
+			Record.kill(progress.record, "drifter", false, 50, if i == 1 then "vk47_bastion" else "p9_warden")
+			Quests.count(progress, { kind = "kill", who = "drifter", with = "shot" } :: any)
+		end
+		local new = Growth.since(mark, progress)
+		assert(#new.skills == 2 and new.skills[1].name == "Recoil Control" and new.skills[1].up)
+		assert(new.skills[1].value == "Level 3" and new.skills[1].from == 0 and new.skills[1].to > 0)
+		assert(new.skills[2].value == "Level 6" and not new.skills[2].up)
+		assert(new.skills[2].from > 0 and new.skills[2].to > new.skills[2].from)
+		assert(new.guns[1].value == "Level 2" and new.guns[2].value == "+2 kills", new.guns[2].value)
+		assert(#new.quests == 1 and new.quests[1].value == "Goals done" and new.quests[1].to == 1)
+		progress.record.guns.vk47_bastion = 9999
+		assert(Growth.since(mark, progress).guns[1].to == 1, "no level comes after the last")
 	end,
 	["awards are read off what somebody has done"] = function()
 		local new = Quests.new()
