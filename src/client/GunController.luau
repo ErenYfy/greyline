@@ -47,6 +47,7 @@ local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SightGlass = require("./SightGlass")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
+local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Sleeves = require("./Sleeves")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
@@ -776,11 +777,13 @@ function GunController.step(dt: number)
 	end
 	RoundInHand.show(loads and loads.id, if pose.round then world * pose.round else nil)
 	Effects.barrel(world * pose.gun * CFrame.new(h.gun.rig.points.Muzzle), Wear.heat(h.state.wear, now))
-	local support = pose.support
+	local support, shoulder = pose.support, pose.left.shoulder
 	if stowed < 1 then
-		support = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy(), dt) or support
+		local hand, reaching = FreeHand.step(world, support, reload ~= nil or GunController.handsBusy(), dt)
+		support = hand or support
+		shoulder = if reaching then ReachPose.shoulder(shoulder, reaching) else shoulder
 	end
-	local left = ArmPose.solve(pose.left.shoulder, support, pose.left.pole)
+	local left = ArmPose.solve(shoulder, support, pose.left.pole)
 	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
 	h.arms:show("Left", left, world)
 	h.arms:show("Right", right, world)
