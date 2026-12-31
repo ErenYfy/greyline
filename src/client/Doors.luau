@@ -187,7 +187,7 @@ local function stubborn(model: Model): boolean
 	return s ~= nil
 		and os.clock() - s.triedAt < REMEMBERS
 		and model:GetAttribute("Locked") == true
-		and model:GetAttribute("Material") ~= "metal"
+		and Layout.gives(model)
 end
 
 local function words(model: Model): string
@@ -204,7 +204,9 @@ local function words(model: Model): string
 		local def = Items.get(key)
 		return `[F]  Unlock with {if def then def.name else "the key"}`
 	end
-	return if stubborn(model) then "[F]  Locked, kick it in" else "Locked"
+	return if stubborn(model)
+		then "[F]  Barred, kick it in"
+		else if model:GetAttribute("Key") then "Locked" else "Shut"
 end
 
 local GRIP = 0.16 -- studs from the axis of a handle to where the hand takes it

@@ -164,9 +164,22 @@ return {
 		assert(math.abs(other:GetAttribute("Turn")) == Doors.LOOSE, "a broken one falls shut")
 		assert(table.concat(noises, " ") == "burst kick burst hand", table.concat(noises, " "))
 	end,
-	["a wooden lock gives after a few kicks, and not with a broken leg"] = function()
-		local world, player, doors = raid({ { key = "key_yard_office" } })
+	["a door with a key holds, a barred one gives after a few kicks, not with a broken leg"] = function()
+		local world, player, doors = raid({ {}, { key = "key_yard_office" }, {} })
+		stand(world, player, 202, 3)
+		for _ = 1, 8 do
+			world.ask(player, "DoorUse", doors[2], "kick")
+			world.pass(1.2)
+		end
+		assert(doors[2]:GetAttribute("Locked") and doors[2]:GetAttribute("Kicks") == 8, "no key needed")
+		assert(Doors.gives(doors[1]) and not Doors.gives(doors[2]))
+		doors[2]:SetAttribute("Weak", true)
+		assert(Doors.gives(doors[2]))
+		doors[3]:SetAttribute("Locked", true)
+		world.load("Doors").push(Vector3.new(302, 3, 3), Vector3.new(0, 0, -1))
+		assert(doors[3]:GetAttribute("Open"), "an enemy is stuck behind his own bar")
 		local door = doors[1]
+		door:SetAttribute("Locked", true)
 		stand(world, player, 102, 3)
 		player.Character:SetAttribute("HurtNoSprint", true)
 		world.ask(player, "DoorUse", door, "kick")
