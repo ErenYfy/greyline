@@ -502,12 +502,13 @@ local function draw()
 	if wounds then
 		local best = if cash then nil else Health.remedy()
 		local def = best and Items.get(best.id)
+		local goes = best and HealthSheet.goes(Health.body(), best)
 		health = {
 			w = made.columns.worn.w,
 			h = made.columns.worn.h,
 			s = scale,
 			body = if cash then nil else Health.body(),
-			best = if def then def.short else nil,
+			best = if def then def.short .. (if goes then `, {string.lower(goes)}` else "") else nil,
 			injuries = injuries,
 			now = workspace:GetServerTimeNow(),
 			money = cash,

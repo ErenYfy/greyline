@@ -670,6 +670,14 @@ local function helps(body: Body.Body, item: Types.Item): boolean
 	return def.food ~= nil and (body.water < 99 or body.energy < 99)
 end
 
+-- The part of the body a use of this goes to when nobody picks one.
+function HealthSheet.goes(body: Body.Body?, item: Types.Item): string?
+	local def = Items.get(item.id)
+	local medical = if def then def.medical else nil
+	local plan = if body and medical then Treat.plan(body, medical, Treat.left(medical, item)) else nil
+	return if plan and plan.zone then Zones.name[plan.zone] else nil
+end
+
 -- What heals, one under the other. `x` and `y` are where its column is, and
 -- `held` is what the mouse has.
 function HealthSheet.remedies(
@@ -708,6 +716,10 @@ function HealthSheet.remedies(
 			name = def.short
 		end
 		local lines = Look.lines(HealthSheet.treats(one.item), room, Look.small, s)
+		local goes = HealthSheet.goes(input.body, one.item)
+		if goes then
+			lines[2] = `Now: {string.lower(goes)}` -- worth more than the rest of what it is good for
+		end
 		local tops = top + (one.h - px(30 + math.min(2, #lines) * 25, s)) // 2
 		Look.words(sheet, at, tops, room, s, name .. many, {
 			bold = true,
@@ -717,7 +729,7 @@ function HealthSheet.remedies(
 			if i <= 2 then
 				Look.words(sheet, at, tops + px(30 + (i - 1) * 25, s), room, s, line, {
 					size = Look.small,
-					colour = Look.dim,
+					colour = if i == 2 and goes then Look.amber else Look.dim,
 				})
 			end
 		end

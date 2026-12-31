@@ -530,6 +530,17 @@ return {
 				end
 			end
 		end
+		-- What the hideout takes is only spoken of when selling leaves too little.
+		local function warned(takes: number): boolean
+			local view = { trader = "broker", given = { coin.uid }, takes = { [coin.id] = takes } }
+			for _, e in solve(1920, 1080, view) do
+				if e.text and string.find(e.text, "Your hideout needs this") then
+					return true
+				end
+			end
+			return false
+		end
+		assert(warned(1) and not warned(0))
 		local sheet = solve(1920, 1080, { trader = "broker", given = { coin.uid } })
 		assert(has(sheet, "sell"))
 		sheet = solve(1920, 1080, { trader = "ilse", given = { coin.uid } })

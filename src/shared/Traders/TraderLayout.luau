@@ -44,6 +44,7 @@ export type View = {
 	pick: string?, -- offer id
 	count: number,
 	given: { string }, -- uids to sell
+	takes: { [string]: number }?, -- how many of a kind the next levels of the hideout take
 	scroll: Scroll,
 	notice: string?,
 	repairs: Traders.Share?,
@@ -475,6 +476,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		scroll = { other = view.scroll.stash } :: any,
 	})
 	local given: { Item } = {}
+	local missed: string? = nil -- on the table, and the hideout takes it
+	local held: { [string]: number }, sold: { [string]: number } = {}, {}
 	first = #sheet + 1
 	for _, zone in layout.zones do
 		cells(stash, zone.y, zone.cols, zone.rows, cell)
@@ -484,6 +487,16 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local chosen = selling and table.find(view.given, item.uid) ~= nil
 		if chosen then
 			table.insert(given, item)
+		end
+		-- One of these gone, and the hideout goes without.
+		local takes = if selling and view.takes then view.takes[item.id] else nil
+		local need = false
+		if takes then
+			local all = held[item.id] or Deals.has(view.stash, item.id)
+			held[item.id] = all
+			need = all <= takes
+			sold[item.id] = (sold[item.id] or 0) + (if chosen then Inventory.count(item) else 0)
+			missed = if chosen and all - sold[item.id] < takes then item.id else missed
 		end
 		if thing.y + thing.h <= stash.y or thing.y >= bottom then
 			continue
@@ -502,6 +515,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				else thing.note,
 			turned = thing.turned,
 			found = thing.found,
+			wanted = need,
 			fade = if wanted then nil else AWAY,
 		}, { name = "give", arg = item.uid })
 	end
@@ -523,7 +537,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	local window: List = { x = x, y = dealY + px(56), w = w, h = 0, most = 0 }
 
 	-- The one big button, and over it why it can't be pressed.
-	local function finish(action: Sheet.Action?, problem: string?)
+	local function finish(action: Sheet.Action?, problem: string?, warning: string?)
 		Look.button(sheet, x, buttonY, w, px(BUTTON), s, {
 			text = "Deal",
 			size = 38,
@@ -531,11 +545,11 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			main = true,
 			action = action,
 		})
-		local words = view.notice or problem
+		local words = view.notice or problem or warning
 		if words then
 			Look.words(sheet, x, noteY, w, s, words, {
 				size = Look.small,
-				colour = Look.bad,
+				colour = if words == warning then Look.amber else Look.bad,
 				align = "middle",
 			})
 		end
@@ -749,6 +763,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			end
 		end
 
+		local def = if missed then Items.get(missed) else nil
 		local quote, problem: string? = nil, nil
 		if #given > 0 then
 			quote, problem = Deals.quote(trader, given)
@@ -774,7 +789,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			if problem and repair
 				then "They repair it, but don't buy it all"
 				elseif problem then TraderLayout.why(problem)
-				else nil
+				else nil,
+			if def then `Your hideout needs this: {def.name}` else nil
 		)
 	else
 		local at = (dealY + noteY) // 2 - px(60)
