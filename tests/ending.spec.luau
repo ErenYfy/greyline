@@ -311,6 +311,10 @@ return {
 			return table.concat(ResultLayout.pages(result), " ")
 		end
 		assert(kinds() == "you experience")
+		assert(table.concat(ResultLayout.pages(result, 0), " ") == "you", "no page to say nothing")
+		result.outcome = "extracted"
+		assert(table.concat(ResultLayout.pages(result, 0), " "):find("experience"))
+		result.outcome = "died"
 		local view: any = { width = 1920, height = 1080, now = 0, result = result, gained = 0, xp = 0 }
 		local function last(): string
 			local sheet: any = {}

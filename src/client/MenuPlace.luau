@@ -11,26 +11,49 @@ local Models = require("./Models")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Speed = require("./Speed")
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
+local Traders = require(ReplicatedStorage.Shared.Traders)
 
 local MenuPlace = {}
 
+local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
 local FLY = 0.55 -- seconds from one view to the next
 
 -- In a raid it stands far above the map.
 local PLACE = CFrame.new(0, 3000, 0)
+-- Lamps need a moment before they shine on what is new or was far away, and all is
+-- black until then. So in the lobby your place and the stalls stand near each other
+-- and stay there. No nearer than this: the lamps of one shine through its walls.
+local STALLS = {
+	CFrame.new(-50, 0, 0),
+	CFrame.new(50, 0, 0),
+	CFrame.new(-50, -50, 0),
+	CFrame.new(50, -50, 0),
+}
+local EARLY = 1 -- seconds between two stalls that are set up before somebody asks
 
-type Place = { root: Folder?, asked: boolean, figure: Figure.Figure?, drifter: Figure.Figure? }
+type Place = {
+	at: CFrame,
+	root: Folder?,
+	asked: boolean,
+	figure: Figure.Figure?,
+	drifter: Figure.Figure?,
+	since: number?, -- when it was put into the world
+}
 
-local function empty(): Place
-	return { root = nil, asked = false, figure = nil, drifter = nil }
+local function empty(at: CFrame): Place
+	return { at = at, root = nil, asked = false, figure = nil, drifter = nil, since = nil }
 end
 
-local lobby = empty()
-local back = empty() -- the same after a raid
+local lobby = empty(CFrame.identity)
+local back = empty(PLACE) -- the same after a raid
 local stalls: { [string]: Place } = {} -- by trader
+for i, one in Traders.list do
+	stalls[one.id] = empty(STALLS[(i - 1) % #STALLS + 1])
+end
+local setUp = 0 -- when the last stall was
 local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
-local shown: Folder? = nil
+local shown: Place? = nil
 local air = Air.new(Set.AIR)
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local cut = false -- to the next view without a flight
@@ -40,13 +63,10 @@ local function meant(): Place
 	if trader == nil then
 		return if home then back else lobby
 	end
-	local stall = stalls[trader] or empty()
-	stalls[trader] = stall
-	return stall
+	return stalls[trader] or lobby
 end
 
-local function build(): Place
-	local place = meant()
+local function build(place: Place, trader: string?): Place
 	if place.root then
 		return place
 	end
@@ -77,9 +97,7 @@ local function build(): Place
 		elseif thing:IsA("BasePart") then
 			-- In a raid the roof has to keep the rain out (client/Rain).
 			thing.CanCollide, thing.CanQuery = false, home
-			if home then
-				thing.CFrame = PLACE * thing.CFrame
-			end
+			thing.CFrame = place.at * thing.CFrame
 		end
 	end
 	Builder.report("MenuPlace")
@@ -91,11 +109,15 @@ end
 local function enter()
 	if air.before == nil then
 		now, from, flown = goal, goal, 1
-		if home then
-			Stand.place = PLACE
-		end
 	end
 	air:put()
+end
+
+local function put(place: Place)
+	if place.root and place.since == nil then
+		place.root.Parent = workspace
+		place.since = os.clock()
+	end
 end
 
 -- For the raid: from now on the place somebody comes back to, until it is hidden.
@@ -105,7 +127,12 @@ end
 
 -- Gets everything that is needed. True once it is all there.
 function MenuPlace.ready(): boolean
-	return build().root ~= nil
+	return build(meant(), trader).root ~= nil
+end
+
+-- True once the lamps in there shine too. Before that somebody stands in the dark.
+function MenuPlace.lit(): boolean
+	return shown ~= nil and shown.since ~= nil and os.clock() - shown.since > LAMPS
 end
 
 -- Whose stall is meant, or nil for your own place. Returns what is there of it,
@@ -123,17 +150,24 @@ function MenuPlace.cut()
 	cut = true
 end
 
--- Something else is shown: the light is as it was.
+-- Another part of the world is shown: all of it goes, and the light is as it was.
 function MenuPlace.hide()
 	if air.before == nil then
 		return
 	end
 	air:away()
 	Stand.place = CFrame.identity
-	if shown then
-		shown.Parent = nil
-		shown = nil
+	local all = { lobby, back }
+	for _, stall in stalls do
+		table.insert(all, stall)
 	end
+	for _, place in all do
+		if place.root then
+			place.root.Parent = nil
+		end
+		place.since = nil
+	end
+	shown = nil
 	home, trader = false, nil
 	local camera = workspace.CurrentCamera
 	if camera then
@@ -167,36 +201,44 @@ function MenuPlace.frame(
 		at[name] = Ease.lerp((from :: any)[name], to, share)
 	end
 	now = at :: any
+	local place = build(meant(), trader)
+	Stand.place = place.at
 	local camera = workspace.CurrentCamera
 	if camera then
 		local size = camera.ViewportSize
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = now.field
 		local at = Set.camera(now, size.X / math.max(1, size.Y))
-		camera.CFrame = if home then PLACE * at else at
+		camera.CFrame = place.at * at
 	end
-	local place = build()
-	if place.root and place.root ~= shown then
-		if shown then
-			shown.Parent = nil
+	put(place)
+	shown = if place.root then place else nil
+	if not home and MenuPlace.lit() and os.clock() - setUp > EARLY then
+		setUp = os.clock()
+		for id, stall in stalls do
+			if stall.since == nil then
+				put(build(stall, id))
+				break
+			end
 		end
-		shown = place.root
-		place.root.Parent = workspace
 	end
 	if place.figure then
 		place.figure.side = side or 0
 		place.figure:frame(os.clock(), turn)
 		place.figure:show(not alone)
 	end
-	if drifter and place.root and place.drifter == nil then
-		place.drifter = Figure.new(place.root, "drifter")
+	-- The drifter gets dressed behind your back, so that nobody sees them half done.
+	local early = trader == nil and not home and not alone and MenuPlace.lit()
+	if (drifter or early) and place.root and place.drifter == nil then
+		place.drifter = Figure.new(place.root, "drifter", true)
 	end
 	if place.drifter then
-		if drifter then
-			place.drifter.side = drifter
+		local waits = drifter == nil and early and not place.drifter:whole()
+		if drifter or waits then
+			place.drifter.side = drifter or side or 0
 			place.drifter:frame(os.clock() + 1.3) -- they don't breathe as one
 		end
-		place.drifter:show(drifter ~= nil)
+		place.drifter:show(drifter ~= nil or waits)
 	end
 end
 

@@ -32,7 +32,7 @@ Looks.faces = {
 } :: { Choice }
 
 Looks.hairs = {
-	{ id = "crew", name = "Crew cut" },
+	{ id = "crew", name = "Short fringe" },
 	{ id = "tight", name = "High and tight" },
 	{ id = "buzz", name = "Buzz cut" },
 	{ id = "shaved", name = "Shaved" },

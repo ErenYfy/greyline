@@ -1765,7 +1765,7 @@ local list: { Types.Part } = {
 		kind = "magbase",
 		brand = "Halveen",
 		name = "Swing-to-side base",
-		short = "Swing-to-sid",
+		short = "Swing base",
 		codes = { "RAIL" },
 		slots = {
 			{

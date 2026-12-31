@@ -1240,6 +1240,11 @@ function InventoryScreen.soldier(): Set.Shot?
 	}
 end
 
+-- Whether any tab of it lies over everything, also the map, where nobody stands.
+function InventoryScreen.isOpen(): boolean
+	return open and layout ~= nil
+end
+
 -- In the lobby: what the last raid left, and how fast it heals.
 function InventoryScreen.hurt(state: Injuries.State, speed: number)
 	injuries = { state = state, speed = speed }

@@ -756,12 +756,12 @@ return {
 		assert(next(Awards.reached(new)) == nil)
 		local raid: any = { outcome = "extracted", time = 600, kills = 10, found = 250000 }
 		Record.raid(new.record, raid)
-		Record.kill(new.record, "foreman", true, 160 * Record.STUDS)
+		Record.kill(new.record, "foreman", true, 40 * Record.STUDS)
 		local got = Awards.reached(new)
-		for _, id in { "out_1", "found_250", "raid_10", "boss_1", "far_150" } do
+		for _, id in { "out_1", "found_250", "raid_10", "boss_1", "far_30" } do
 			assert(got[id], id)
 		end
-		assert(not got.out_25 and not got.boss_all and not got.far_300)
+		assert(not got.out_25 and not got.boss_all and not got.far_45)
 		local ids = {}
 		for _, award in Awards.list do
 			assert(not ids[award.id], award.id)

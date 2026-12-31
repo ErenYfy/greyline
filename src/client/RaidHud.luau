@@ -269,7 +269,7 @@ local function turn(by: number)
 	if not EndLayout.ready(result, os.clock() - resultAt, Ending.ride()) then
 		return
 	end
-	local pages = if Watching.name() then {} else ResultLayout.pages(result)
+	local pages = if Watching.name() then {} else ResultLayout.pages(result, ProgressClient.gained())
 	if page + by > #pages or #pages == 0 then
 		if by > 0 then
 			Net.event("RaidLeave"):FireServer()

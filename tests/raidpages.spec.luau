@@ -103,7 +103,7 @@ return {
 		me.pass(6)
 		assert(string.find(me.words(), "YOU DIED"), me.words())
 		local pages = through(me, player)
-		assert(#pages >= 4 and string.find(pages[4], "ONLY FREE GEAR"), table.concat(pages, "\n"))
+		assert(#pages >= 3 and string.find(pages[3], "ONLY FREE GEAR"), table.concat(pages, "\n"))
 		-- The next raid starts with nothing of this one on the screen.
 		me.pass(1)
 		assert(not string.find(me.words(), "NEXT"), me.words())
@@ -119,7 +119,7 @@ return {
 		assert(me.press("next"), me.words())
 		assert(string.find(me.words(), "KILLED"), me.words())
 		assert(me.press("next") and me.press("back"), me.words())
-		assert(string.find(me.words(), "KILLED") and me.press("next"), me.words())
+		assert(string.find(me.words(), "KILLED"), me.words())
 		assert(me.press("next") and string.find(me.words(), "ONLY FREE GEAR"), me.words())
 		me.pass(3)
 		assert(me.press("next"))

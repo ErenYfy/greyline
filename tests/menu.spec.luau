@@ -788,4 +788,35 @@ return {
 			assert(off < 0.75, `{gun.id} {off}`)
 		end
 	end,
+
+	["every item's name can be read in full in one cell"] = function()
+		local Items = harness.shared("Items")
+		local Letters = harness.shared("Menu/Letters")
+		local short = {}
+		for _, s in { 1, 0.75, 0.57 } do
+			local room = 52 * s - 1 - 6 * s
+			for _, def in Items.list do
+				local lines, size = Look.name(def.short, room, 17 * s)
+				for _, line in lines do
+					if #lines > 2 or Letters.width(line, math.floor(size + 0.5)) > room + 0.5 then
+						short[def.id] = `{def.short} {def.width}x{def.height}`
+					end
+				end
+			end
+		end
+		local list = {}
+		for _, name in short do
+			table.insert(list, name)
+		end
+		table.sort(list)
+		assert(#list == 0, `too long for a cell: {table.concat(list, ", ")}`)
+	end,
+	["long words of a quest go on a second line and end in dots"] = function()
+		local text = "Medrow field trauma kit: leave it behind the gas station counter"
+		local lines = Look.wrap(text, 400, 22, 2)
+		assert(#lines == 2 and table.concat(lines, " ") == text)
+		lines = Look.wrap(text, 200, 22, 2)
+		assert(#lines == 2 and string.sub(lines[2], -3) == "...")
+		assert(#Look.wrap("Kill 5", 400, 22, 2) == 1)
+	end,
 }
