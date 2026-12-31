@@ -97,6 +97,9 @@ const pivot = new THREE.Matrix4().makeTranslation(...data.pivot).invert();
 // A round lies along the barrel; its model stands on its base.
 const lying = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
 
+// An empty list comes out of Lune as {}.
+for (const f of data.frames) for (const key of ["sleeves", "bits", "brass"]) if (!Array.isArray(f[key])) f[key] = [];
+
 window.count = data.frames.length;
 window.draw = (i, small) => {
   const f = data.frames[i];

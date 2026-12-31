@@ -99,6 +99,13 @@ Things.kit = {
 			+ Vector3.new(-0.02, -0.03, 0) * dip
 			+ Vector3.new(-0.08, -0.14, 0.03) * (shown + wound)
 			+ Vector3.new(-0.3, -1.1, -1.7) * big
+		-- The fist has the bag by its near edge, where one sees it hold on.
+		local grip = left
+			+ Vector3.new(
+				0.09 - shape.size.X / 2,
+				math.min(0.6, shape.size.Y * 0.6),
+				shape.size.Z * 0.3 + 0.12
+			)
 		local open = Ease.ramp(t, 0.06, 0.44) * (1 - Ease.ramp(t, till - 0.3, till - 0.05))
 		local slide = Ease.land(t, 0.02, 0.44, 0.3) - 0.5
 		local item = CFrame.new(left + Vector3.new(0.02, 0.06, 0))
@@ -125,7 +132,7 @@ Things.kit = {
 		if use.gives and round > 0.27 and round < 0.92 and t > plan.opened then
 			given = {
 				which = count,
-				at = CFrame.new(right + Vector3.new(-0.1, 0.13 - 0.2 * dip, -0.07))
+				at = CFrame.new(right + Vector3.new(-0.03, 0.09 - 0.16 * dip, -0.07))
 					* turned(38 - 60 * wound, 28 - 20 * wound, 10 * shown),
 			}
 		end
@@ -133,7 +140,7 @@ Things.kit = {
 		return {
 			item = item,
 			right = right,
-			left = left,
+			left = grip,
 			pieces = {},
 			bits = mouth(shape, item, use.mouth or 1, open),
 			given = given,
