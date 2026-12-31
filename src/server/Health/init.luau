@@ -40,7 +40,7 @@ export type Shot = {
 	by: Model?, -- whose bullet it was
 	weapon: string?, -- name shown to whoever dies from it
 	bleed: number?, -- 1 for a bullet; blades cut more, fragments too
-	cause: ("shot" | "melee" | "blast")?, -- a shot when left out
+	cause: ("shot" | "melee" | "blast" | "train")?, -- a shot when left out
 }
 
 export type Death = {
@@ -49,7 +49,7 @@ export type Death = {
 	by: Model?, -- who gets the kill, also when the wound killed later
 	weapon: string?,
 	zone: Zone?,
-	cause: "shot" | "melee" | "blast" | "fall" | "other" | Body.Cause,
+	cause: "shot" | "melee" | "blast" | "train" | "fall" | "other" | Body.Cause,
 }
 
 type Using = { uid: string, zone: Zone?, endsAt: number }
@@ -443,6 +443,25 @@ local function strike(
 		zone = zone,
 		cause = shot.cause or "shot",
 	}, struck, direction)
+end
+
+-- Everybody alive whose middle is in a box.
+function Health.within(at: CFrame, size: Vector3): { Model }
+	local list: { Model } = {}
+	for character, patient in patients do
+		local root = patient.humanoid.RootPart
+		if root and not patient.body.dead then
+			local p = at:PointToObjectSpace(root.Position)
+			if
+				math.abs(p.X) <= size.X / 2
+				and math.abs(p.Y) <= size.Y / 2
+				and math.abs(p.Z) <= size.Z / 2
+			then
+				table.insert(list, character)
+			end
+		end
+	end
+	return list
 end
 
 -- Hurts a zone of a character, through its armor. False if it has no health.

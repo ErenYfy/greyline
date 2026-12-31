@@ -2,6 +2,7 @@
 -- The ways out of Halvard, what each one asks for, and whether it lets you go.
 -- Pure: the server runs it for real, the client uses it to know what to show.
 local Inventory = require("../Inventory")
+local Train = require("./Train")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -16,6 +17,7 @@ export type Def = {
 	pay: number?, -- Marks, each player for themselves
 	together: boolean?, -- needs everyone of the squad who is still alive, two at least
 	call: { item: string, arrives: number, waits: number }?, -- a pickup that has to be called
+	train: boolean?, -- whoever is on board when it leaves is out (Raid/Train); `stay` doesn't count
 }
 
 export type Exit = {
@@ -24,6 +26,7 @@ export type Exit = {
 	unlocked: boolean,
 	paid: { [number]: boolean }, -- by user id
 	calledAt: number?,
+	plan: Train.Plan?, -- of a train that comes in this raid
 }
 
 export type Status =
@@ -34,6 +37,7 @@ export type Status =
 	| "call"
 	| "squad" -- not everyone is here, or there is nobody else
 	| "coming" -- the pickup is on its way
+	| "away" -- a train that isn't there: nobody is told anything
 
 local Extracts = {}
 
@@ -52,6 +56,7 @@ local list: { Def } = {
 	},
 	{ id = "bus_stop", name = "Bus Stop", part = "station_street", stay = 7 },
 	{ id = "west_line", name = "Railway Line", part = "station", stay = 7 },
+	{ id = "army_train", name = "Army Train", part = "station", stay = 0, train = true },
 	{ id = "roadblock", name = "Roadblock", part = "station", stay = 7, pay = 3000 },
 }
 Extracts.list = list
@@ -65,14 +70,15 @@ function Extracts.get(id: string): Def?
 	return nil
 end
 
--- A fresh one for each raid.
-function Extracts.new(def: Def, random: () -> number): Exit
+-- A fresh one for each raid, which began at `startedAt`.
+function Extracts.new(def: Def, random: () -> number, startedAt: number?): Exit
 	return {
 		def = def,
 		open = def.chance == nil or random() < def.chance,
 		unlocked = false,
 		paid = {},
 		calledAt = nil,
+		plan = if def.train then Train.plan(startedAt or 0, random) else nil,
 	}
 end
 
@@ -86,7 +92,9 @@ function Extracts.status(
 	alive: number?
 ): (Status, number?)
 	local def = exit.def
-	if not exit.open then
+	if def.train then
+		return if exit.plan and Train.stands(exit.plan, now) then "open" else "away", nil
+	elseif not exit.open then
 		return "closed", nil
 	elseif def.key and not exit.unlocked then
 		return "key", nil

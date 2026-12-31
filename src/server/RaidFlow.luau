@@ -35,6 +35,7 @@ local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Town = require(ReplicatedStorage.Shared.Map.Marks)
+local Train = require(ReplicatedStorage.Shared.Raid.Train)
 local Travel = require("./Travel")
 local Soldiers = require("./Soldiers")
 local Uniforms = require("./Uniforms")
@@ -149,6 +150,16 @@ function RaidFlow.left(): number?
 	return if phase == "running" then math.max(0, endsAt - now()) else nil
 end
 
+-- When the train comes in this raid, for server/Train. Nobody else is told.
+function RaidFlow.train(): Train.Plan?
+	for _, exit in exits do
+		if exit.plan and phase == "running" then
+			return exit.plan
+		end
+	end
+	return nil
+end
+
 function RaidFlow.sameSquad(a: Player, b: Player): boolean
 	local one, two = runners[a], runners[b]
 	return one ~= nil and two ~= nil and one.squad == two.squad
@@ -189,7 +200,7 @@ local function newExits()
 	exits = {}
 	for _, zone in zones do
 		if exits[zone.id] == nil then
-			exits[zone.id] = Extracts.new(Extracts.get(zone.id) :: Extracts.Def, roll)
+			exits[zone.id] = Extracts.new(Extracts.get(zone.id) :: Extracts.Def, roll, startedAt)
 		end
 	end
 end
@@ -227,6 +238,7 @@ local function tell(player: Player, runner: Runner)
 	for _, zone in zones do
 		if phase == "running" and not listed[zone.id] then
 			listed[zone.id] = true
+			-- Whether a train comes at all is for them to find out.
 			table.insert(list, { id = zone.id, position = zone.at.Position, open = exits[zone.id].open })
 		end
 	end
@@ -501,7 +513,10 @@ end
 
 local function stepExit(player: Player, runner: Runner, time: number)
 	local root = alive(player)
-	local id = root and standingIn(root.Position)
+	local id: string? = if root then standingIn(root.Position) else nil
+	if id and Extracts.status(exits[id], player.UserId, time) == "away" then
+		id = nil -- where a train will stand, or stood
+	end
 	if id ~= runner.exit then
 		runner.exit, runner.since = id, nil
 	end
@@ -519,7 +534,8 @@ local function stepExit(player: Player, runner: Runner, time: number)
 	else
 		runner.since = nil
 	end
-	local leaveAt = runner.since and runner.since + exit.def.stay
+	local plan = exit.plan
+	local leaveAt = if plan then plan.leaves else runner.since and runner.since + exit.def.stay
 	if leaveAt and time >= leaveAt then
 		if exit.def.together then
 			-- All at once, or the last one would stand there alone.
@@ -532,6 +548,9 @@ local function stepExit(player: Player, runner: Runner, time: number)
 			extract(player, runner, exit)
 		end
 		return
+	end
+	if plan and time < plan.leaves - Train.WHISTLE then
+		leaveAt = nil -- they hear it when it is about to
 	end
 	local told = `{id} {status} {changesAt} {leaveAt}`
 	if told ~= runner.told then

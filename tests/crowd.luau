@@ -24,6 +24,13 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local crowd = {}
 
+-- Nobody here plays long enough for the real one: it comes at once, in every raid.
+local Train = harness.shared("Raid/Train")
+function Train.plan(startedAt: number, random: () -> number): any
+	local stands = startedAt + 15 + random() * 15
+	return { stands = stands, leaves = stands + Train.WHISTLE + 5 }
+end
+
 local FRAME = 1 / 20
 local BUSY = 90 -- seconds; nothing in the hands takes that long
 local ACT = 0.5 -- seconds between what someone does
@@ -33,6 +40,7 @@ local EXITS = {
 	freight_gate = Vector3.new(-230, 5, 0),
 	south_checkpoint = Vector3.new(0, 5, 230),
 	radio_mast = Vector3.new(0, 5, -230),
+	army_train = Vector3.new(190, 5, 190),
 }
 local SPOTS = { garden_hut = Vector3.new(0, 5, 120), line_hut = Vector3.new(0, 5, -120) }
 local SLOTS = {
@@ -451,6 +459,9 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		end
 	end)
 	world.load("Health").onDeath(function(_, death)
+		if death.cause == "train" then
+			crowd.note(self, "run over by the train")
+		end
 		crowd.note(self, if death.player then `death by {death.cause}` else "enemies killed")
 	end)
 	world.boot({ Range = { build = function() end, hit = function() end } })
@@ -654,7 +665,13 @@ local function goal(self: any, player: any): any
 		end
 	end
 	if self.random() < self.leave then
-		return pick(self, { EXITS.rail_tunnel, EXITS.freight_gate, EXITS.south_checkpoint, EXITS.radio_mast })
+		return pick(self, {
+			EXITS.rail_tunnel,
+			EXITS.freight_gate,
+			EXITS.south_checkpoint,
+			EXITS.radio_mast,
+			EXITS.army_train,
+		})
 	elseif self.random() < self.quests then
 		return pick(self, { SPOTS.garden_hut, SPOTS.line_hut })
 	end
@@ -864,6 +881,9 @@ function crowd.step(self: any)
 		rummage.hear(self, message)
 		if message.name == "RaidResult" then
 			crowd.note(self, `out: {message.args[1].outcome}`)
+			if message.args[1].exitId == "army_train" then
+				crowd.note(self, "out by train")
+			end
 		elseif message.name == "InventoryNo" then
 			local k = `{message.args[1]} {message.args[2]}`
 			self.why[k] = (self.why[k] or 0) + 1
