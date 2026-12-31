@@ -47,7 +47,7 @@ recipes.flash = {
 		{
 			picture = "flash",
 			count = 1,
-			life = { 0.03, 0.045 },
+			life = { 0.045, 0.055 }, -- Roblox lights the walls a frame later
 			speed = { 1.5, 2.5 },
 			spread = 4,
 			size = { { 0, 0.75 }, { 1, 1 } },

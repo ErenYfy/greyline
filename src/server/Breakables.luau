@@ -14,6 +14,7 @@ local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
 local Map = require("./Map")
 local Melee = require("./Melee")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 
 type Window = { model: Instance, pane: Fragile.Pane, middle: Vector3 }
 type Lamp = { part: BasePart, model: Model, bulb: Vector3 } -- `part` is where it shines from
@@ -29,7 +30,6 @@ local BLASTS: { [string]: { glass: number, lamps: number } } = {
 	frag = { glass = 34, lamps = 18 },
 	flash = { glass = 9, lamps = 0 },
 }
-local NOISE = { window = 95, lamp = 45, bottle = 60 } :: { [string]: number }
 
 local windows = Cells.new(CELL)
 local lamps: { [Model]: { Lamp } } = {}
@@ -51,7 +51,7 @@ function Breakables.burst(kind: string, at: CFrame, size: Vector3, blow: Vector3
 	part:AddTag("Burst")
 	part.Parent = folder
 	Debris:AddItem(part, LINGER)
-	Ai.hear(at.Position, NOISE[kind] or 40, nil)
+	Ai.hear(at.Position, (Senses.LOUDNESS :: { [string]: number })[kind] or 40, nil)
 end
 
 local function smash(window: Window, blow: Vector3)

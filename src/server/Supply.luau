@@ -18,10 +18,10 @@ local Progress = require("./Progress")
 local RaidFlow = require("./RaidFlow")
 local Rules = require(ReplicatedStorage.Shared.Raid.Supply)
 local Saves = require("./Saves")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 
 local Supply = {}
 
-local LOUD = 420 -- studs at which enemies hear it land
 local SMOKE = "grenade_smoke_red"
 local ABOVE = 260 -- studs over the ground from where to look down
 
@@ -112,7 +112,7 @@ function Supply.drop(): Vector3?
 			SMOKE,
 			land + (box.CFrame.RightVector * (Rules.SIZE.X / 2 + 2)) + Vector3.new(0, 0.3, 0)
 		)
-		Ai.hear(land, LOUD, nil)
+		Ai.hear(land, Senses.LOUDNESS.supply, nil)
 	end)
 	return land
 end

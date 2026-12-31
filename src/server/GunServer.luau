@@ -463,7 +463,8 @@ local function onFire(player: Player, origin: unknown, direction: unknown, seen:
 	local holder, from = holders[player], head(player)
 	local character, seat: Vector3? = player.Character :: Model, if from then from.Position else nil
 	local last = fallen[player]
-	if last and holder == nil and now <= last.till then
+	-- The dead finish no reload, or what they let fall would be lost.
+	if last and holder == nil and now <= last.till and last.holder.state.reload == nil then
 		holder, character, seat = last.holder, last.character, last.eye
 	end
 	if holder == nil or seat == nil or lowered[player] or not holder.whole then
@@ -483,9 +484,16 @@ local function onFire(player: Player, origin: unknown, direction: unknown, seen:
 	end
 	lines[player] = due + GunState.EARLY + 60 / holder.gun.rpm
 	task.delay(due - now, function()
-		if holders[player] == holder and player.Character == character and not lowered[player] then
-			shoot(player, character, holder, eye, start, aim, Rewind.later(back, os.clock() - now))
+		if holders[player] ~= holder or player.Character ~= character or lowered[player] then
+			return
 		end
+		-- Nobody empties a gun out of cover by sending all of it at once.
+		local waited = os.clock() - now
+		if waited > Rewind.FAIR and Rewind.hidden(character, start) then
+			tell(player)
+			return
+		end
+		shoot(player, character, holder, eye, start, aim, Rewind.later(back, waited))
 	end)
 end
 

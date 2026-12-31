@@ -28,7 +28,7 @@ export type Hit = {
 	Distance: number,
 }
 
-local Rewind = {}
+local Rewind = { FAIR = Past.FAIR }
 
 local FURTHEST = 1e6 -- studs
 local LEARNS = 0.3 -- of each new look at how late somebody sees the others
@@ -79,9 +79,12 @@ function Rewind.bodies(): { Instance }
 	return list
 end
 
--- What Roblox says about their connection; in Studio that is nothing.
-local function likely(player: Player): number
-	return math.min(usual[player] or player:GetNetworkPing() + Past.DRAWN, Past.MOST)
+-- How late they usually see the others and how late they can at most, by what
+-- Roblox says about their connection; in Studio that is nothing.
+local function likely(player: Player): (number, number)
+	local ping = player:GetNetworkPing() + Past.DRAWN
+	local most = math.min(ping + Past.SLACK, Past.MOST)
+	return math.min(usual[player] or ping, most), most
 end
 
 -- For the first test with real people: how late they really see each other. Only
@@ -124,12 +127,12 @@ end
 -- How many seconds ago they saw what they shot at. `model` and `seen` are who that
 -- was and where their screen drew the root part.
 function Rewind.back(player: Player, model: unknown, seen: unknown): number
-	local guess = likely(player)
+	local guess, most = likely(player)
 	local body = if model ~= nil then bodies[model :: any] else nil
 	if body == nil or not Validate.position(seen, body.root.Position, FURTHEST) then
 		return guess
 	end
-	local back = Past.back(body.track, os.clock(), seen :: Vector3, guess)
+	local back = Past.back(body.track, os.clock(), seen :: Vector3, guess, most)
 	if back == nil then
 		return guess
 	end
@@ -150,6 +153,19 @@ end
 
 local function blocked(from: Vector3, to: Vector3, params: RaycastParams): boolean
 	return workspace:Raycast(from, to - from, params) ~= nil
+end
+
+-- Whether they could still have fired from there a moment ago: for shots that
+-- waited here longer than is fair, once their shooter is behind something.
+function Rewind.hidden(character: Model, start: Vector3): boolean
+	local head = character:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return true
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = Rewind.bodies()
+	return blocked(head.Position, start, params)
 end
 
 -- The first thing on this line, with the bodies as they stood `back` seconds ago.
