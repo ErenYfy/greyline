@@ -717,7 +717,7 @@ function GunController.step(dt: number)
 	local shown = Ease.smooth(aim)
 	h.sight.shown = Scope.follow(h.sight.shown, h.sight.now, dt)
 	local wide = if h.gun.magnifies then h.gun.magnifies.most / h.sight.shown else 1
-	local seen = 1 + (h.gun.aimZoom * wide - 1) * shown
+	local seen = 1 + (h.gun.aimZoom * GunPose.irons(h.gun) * wide - 1) * shown
 	camera.FieldOfView = field * seen * kick.zoom
 	Settings.look(seen, shown)
 

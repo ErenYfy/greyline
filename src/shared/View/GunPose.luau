@@ -162,6 +162,14 @@ local RINGS: { [string]: true } = {
 	vd54k_tundra = true,
 }
 
+-- Irons are small, so the whole view comes a little closer than with a red dot. Not
+-- on a pistol, held far out, and not on the AR-556 (see above).
+local CLOSER = 0.88
+
+function GunPose.irons(gun: Guns.Gun): number
+	return if gun.optic or gun.hold == "pistol" or gun.id == "ar556_sentry" then 1 else CLOSER
+end
+
 local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
 	local rig = gun.rig
 	local rear, front = rig.points.RearAperture, rig.points.FrontPost
