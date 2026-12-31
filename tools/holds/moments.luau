@@ -243,7 +243,7 @@ local MOMENTS: { [string]: { { at: number, right: string?, left: string? } } } =
 	strap = { { at = 0.75, right = "any" }, { at = 1.5, right = "piece" } },
 	splint = { { at = 1.2, right = "any" }, { at = 1.9, right = "any" } },
 	inject = { { at = 0.45, right = "any" }, { at = 0.7, right = "any" } },
-	kit = { { at = 1.2, right = "any", left = "any" }, { at = 1.8, left = "any" } },
+	kit = { { at = 0.4, left = "any" }, { at = 0.8, left = "any" } }, -- it lies on that forearm
 	sew = { { at = 0.56, right = "any" } },
 	set = { { at = 0.7, right = "any", left = "any" }, { at = 1.1, right = "any", left = "any" } },
 	photo = { { at = 0.9, right = "any", left = "any" } },

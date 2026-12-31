@@ -130,6 +130,71 @@ return {
 				and WorldSounds.case("Concrete") == "impacts/case_hard"
 		)
 	end,
+	["wet, broken and iron ground have their own steps, with the plain ones behind them"] = function()
+		local function names(ground: any, wet: boolean, above: boolean): string
+			return table.concat(WorldSounds.steps(ground, wet, above), " ")
+		end
+		assert(
+			names("concrete", false, false) == "concrete" and names("concrete", true, false) == "wet concrete"
+		)
+		assert(names("wood", true, true) == "above wetwood wood" and names("grass", true, false) == "grass")
+		assert(names("stairs", true, false) == "stairs metal")
+		assert(names("rubble", false, false) == "rubble gravel concrete")
+		-- A see-through block says what it stands for; anything unknown is the material.
+		assert(
+			WorldSounds.ground("Plastic", "stairs") == "stairs"
+				and WorldSounds.ground("Wood", "lava") == "wood"
+		)
+		assert(WorldSounds.ground("Plastic", nil) == "concrete")
+		assert(WorldSounds.case("Mud") == "impacts/case_soft")
+	end,
+	["nights are quieter, and each floor takes some of the rain on the roof"] = function()
+		assert(WorldSounds.hush(12) == 1 and WorldSounds.hush(1) < 0.6)
+		local function mix(clock: number, floors: number, hall: boolean): any
+			return WorldSounds.ambience({
+				clock = clock,
+				indoors = true,
+				rain = 1,
+				wind = 0.4,
+				floors = floors,
+				hall = hall,
+			})
+		end
+		assert(mix(1, 1, false).gusty < mix(12, 1, false).gusty)
+		assert(mix(1, 3, false).roof < 0.3 * mix(1, 1, false).roof)
+		local hall = mix(1, 1, true)
+		assert(hall.tin > 0.4 and hall.roof == 0 and hall.window == 0 and mix(1, 2, false).window > 0.3)
+	end,
+	["a dog barks only where somebody moved, never next to anyone, and not in the rain"] = function()
+		local Dogs = harness.shared("Dogs")
+		local still = { at = harness.Vector3.new(0, 0, 0), moved = 2 }
+		local runs = { at = harness.Vector3.new(300, 0, 0), moved = 40 }
+		local walks = { at = harness.Vector3.new(0, 0, 300), moved = 30 }
+		local all = { still, runs, walks }
+		local count = { [runs] = 0, [walks] = 0 }
+		for roll = 0, 0.999, 0.01 do
+			local woken = Dogs.woken(all, 0, roll)
+			assert(woken == runs or woken == walks)
+			count[woken] += 1
+			assert(Dogs.woken(all, 0.8, roll) == nil and Dogs.woken({ still }, 0, roll) == nil)
+			local at = Dogs.place(runs, all, roll, roll)
+			assert(at and (at - runs.at).Magnitude > 25 and (at - runs.at).Magnitude < 60)
+		end
+		assert(count[runs] > count[walks])
+		local crowd = {}
+		for turn = 0, 1, 0.05 do
+			for _, far in { 30, 45, 55 } do
+				local angle = turn * 2 * math.pi
+				table.insert(crowd, {
+					at = runs.at + harness.Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far),
+					moved = 0,
+				})
+			end
+		end
+		assert(Dogs.place(runs, crowd, 0.3, 0.5) == nil)
+		assert(Dogs.pause(0.5, true) < Dogs.pause(0.5, false))
+		assert(Dogs.sound(60) == "night/dog" and Dogs.sound(300) == "night/dog_far")
+	end,
 	["sprinting is loud, crouching almost silent, standing makes no steps"] = function()
 		local sprint, sprintReach = WorldSounds.step(18, false)
 		local walk, walkReach = WorldSounds.step(11, false)
@@ -176,11 +241,11 @@ return {
 			return WorldSounds.ambience({ clock = clock, indoors = indoors, rain = 0, wind = 0.3 })
 		end
 		local noon, midnight = mix(12, false), mix(0, false)
-		assert(noon.day > 0.5 and noon.night == 0 and midnight.night > 0.5 and midnight.day == 0)
+		assert(noon.day > 0.5 and noon.night == 0 and midnight.night > 0.2 and midnight.day == 0)
 		local inside = mix(12, true)
 		assert(inside.indoors > inside.day and noon.indoors == 0)
 		local dusk = mix(20, false)
-		assert(math.abs(dusk.day - dusk.night) < 0.01)
+		assert(dusk.day > dusk.night and dusk.night > 0.1) -- the crickets start quietly
 	end,
 	["rain drums on the roof indoors and hushes the birds"] = function()
 		local function mix(indoors: boolean, rain: number, wind: number): any

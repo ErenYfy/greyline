@@ -87,7 +87,7 @@ local function film(job: string, index: number): any
 			pitch = 0,
 			gun = gun,
 			low = how.low,
-			stow = false,
+			stow = how.idle ~= nil and Reflex.FREE[how.idle] == true,
 			limp = how.limp,
 		}, STEP)
 		Reflex.step(reflex, {
@@ -169,7 +169,7 @@ local function film(job: string, index: number): any
 		elseif verb == "wound" then
 			how.wound = value
 		elseif verb == "idle" then
-			how.idle = value -- lean, talk, gun or road (Ai/Idle)
+			how.idle = value -- lean, talk, gun, road, warm or search (Ai/Idle)
 		elseif verb == "crack" then
 			Reflex.crack(reflex, tonumber(value))
 		elseif verb == "hit" then

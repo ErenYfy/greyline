@@ -129,7 +129,7 @@ def film(job):
             everything["sleeves"] = sleeves(pack, uniform, here)
         elif uniform:
             arms = model(folder, uniform, here, True)
-            everything["sleeves"] = [mesh for mesh in arms if "Arm" in mesh["name"] or "Hand" in mesh["name"]]
+            everything["sleeves"] = [mesh for mesh in arms if any(limb in mesh["name"] for limb in ("Arm", "Hand", "LeftLowerLeg", "LeftFoot"))]
         json.dump(everything, open(f"{here}/model.json", "w"))
     if behind:
         with Image.open(behind) as image:

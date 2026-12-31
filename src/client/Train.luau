@@ -12,8 +12,8 @@ local RunService = game:GetService("RunService")
 
 local Ears = require("./Ears")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
-local GunController = require("./GunController")
 local Rules = require(ReplicatedStorage.Shared.Raid.Train)
+local Screen = require("./Health/Screen")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
@@ -198,7 +198,7 @@ local function step(show: Show, dt: number)
 		show.shaken = 0
 		local near = 1 - (camera.CFrame.Position - (stop - way * away)).Magnitude / SHAKES
 		if near > 0 then
-			GunController.jolt(0.12 * near * speed / FULL)
+			Screen.jolt(0.12 * near * speed / FULL)
 		end
 	end
 end

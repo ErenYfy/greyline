@@ -20,6 +20,18 @@ export type World = Cover.Map & {
 	places: ((at: Vector3, reach: number) -> { Places.Place })?,
 	-- What can be seen of someone in view: only for eyes that are on them.
 	sight: ((who: any) -> Sight?)?,
+	-- Places where they spend their time when nothing is wrong (Outings).
+	haunts: ((at: Vector3, reach: number) -> { Haunt })?,
+}
+
+export type Haunt = {
+	kind: "fire" | "search",
+	at: Vector3, -- its foot
+	way: Vector3?, -- flat, its front
+	high: number, -- studs up to where the hands go
+	by: any?, -- the squad that is there
+	till: number?,
+	done: number?, -- nobody goes there again before
 }
 
 -- Where they look, whether their hands are busy, and whether they have a lamp on.
@@ -58,7 +70,7 @@ export type Throw = { sort: string, at: Vector3 }
 export type Words = "contact" | "there" | "go" | "surrender" | "flee" | "call" | "charge" | "rage" | "down"
 
 -- What it does with itself while it waits. Only for show.
-export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road"
+export type Idle = "look" | "lean" | "talk" | "gun" | "crouch" | "road" | "warm" | "search"
 
 export type Order = {
 	state: string,
@@ -78,6 +90,7 @@ export type Order = {
 	dark: boolean, -- puts the lamp on its hat out
 	idle: Idle?,
 	sweep: boolean?, -- turns slowly, so that its light wanders
+	opens: Vector3?, -- the cupboard it goes through
 }
 
 export type Fight = {
@@ -86,6 +99,7 @@ export type Fight = {
 	spot: Cover.Spot?,
 	phase: "go" | "hide" | "peek",
 	till: number, -- when the phase ends
+	under: boolean?, -- this time it stays crouched for it
 	empty: number, -- peeks in a row without seeing anyone
 	role: ("hold" | "flank" | "push")?,
 	straight: boolean, -- close enough to leave its lane and go right at them
@@ -179,6 +193,7 @@ export type Mind = {
 	pause: Pause?,
 	nextPause: number,
 	idleAt: number, -- when it last had nothing to do
+	beside: Vector3?, -- where it walks to beside a friend
 	aim: Aim?,
 	stalk: any?, -- how its hunt goes (Stalk)
 }

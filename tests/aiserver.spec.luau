@@ -441,7 +441,7 @@ return {
 		local ahead = model.PrimaryPart.CFrame.LookVector
 		instances.move(player.Character, CFrame.new(model.PrimaryPart.Position + ahead * 18))
 		world.load("Characters").moved(player, model.PrimaryPart.Position + ahead * 18)
-		world.pass(0.8) -- it has to know who is there; from nowhere it just runs
+		world.pass(1.6) -- it has to know who is there; from nowhere it just runs
 		for _, zone in { "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
 			health.damage(
 				model,

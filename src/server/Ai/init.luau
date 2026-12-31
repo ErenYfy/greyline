@@ -13,6 +13,7 @@ local Climb = require(ReplicatedStorage.Shared.Climb)
 local Containers = require("./Containers")
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
+local Haunts = require("@self/Haunts")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
 local GunServer = require("./GunServer")
@@ -326,6 +327,7 @@ function Ai.start()
 	folder.Name = "Enemies"
 	folder.Parent = workspace
 	Eyes.ignore(folder)
+	Haunts.start()
 	GunServer.onShot(onShot)
 	Health.onHurt(function(model, by)
 		local e = byModel[model]

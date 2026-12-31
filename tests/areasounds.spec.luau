@@ -45,6 +45,10 @@ return {
 		assert(all("docks", 12, 0)["ambience/gull"] and not all("docks", 1, 0)["ambience/gull"])
 		assert(not all("docks", 12, 1)["ambience/gull"])
 		assert(all("town", 1, 0)["ambience/dog"] and not all("town", 12, 0)["ambience/dog"])
+		-- In the mining town a dog only barks at people.
+		for roll = 0, 1, 0.05 do
+			assert(AreaSounds.single("town", 1, 0, roll, true) ~= "ambience/dog")
+		end
 		for area in AreaSounds.LOOPS do
 			all(area, 1, 1) -- there is always something left
 		end

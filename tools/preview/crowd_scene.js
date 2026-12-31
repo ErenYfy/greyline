@@ -1,0 +1,216 @@
+// The scene crowd.py films: enemies in peace round a burning drum at night, on
+// their round, or at a cupboard. Everything around them is only a stand-in.
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { build, matrix } from "/stage.js";
+
+const ask = new URLSearchParams(location.search);
+const W = Number(ask.get("w")), H = Number(ask.get("h"));
+const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) => fetch(f).then((r) => r.json())));
+const night = data.scene === "fire", indoors = data.scene === "search";
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = night ? 1.15 : 1;
+document.body.append(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 600);
+const scene = new THREE.Scene();
+const air = night ? 0x07090d : indoors ? 0x2b2824 : 0x9aa3a6;
+scene.background = new THREE.Color(air);
+scene.fog = new THREE.Fog(air, night ? 25 : 45, night ? 120 : 190);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = night ? 0.06 : indoors ? 0.22 : 0.6;
+
+let seed = 7;
+const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+// Stones or bricks: a picture of rows with joints.
+function rows(wide, high, base, joint, spread, repeat) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = joint;
+  pen.fillRect(0, 0, 512, 512);
+  for (let y = 0, r = 0; y < 512; y += high, r++)
+    for (let x = r % 2 ? -wide / 2 : 0; x < 512; x += wide) {
+      const by = 1 + (roll() - 0.5) * spread;
+      pen.fillStyle = `rgb(${base.map((c) => Math.round(c * by)).join()})`;
+      pen.beginPath();
+      pen.roundRect(x + 2, y + 2, wide - 4, high - 4, 5);
+      pen.fill();
+    }
+  const picture = new THREE.CanvasTexture(canvas);
+  picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+  picture.repeat.set(...repeat);
+  picture.anisotropy = 8;
+  picture.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: picture, bumpMap: picture, bumpScale: 1.5, roughness: 0.95 });
+}
+function box(x, y, z, w, h, d, material) {
+  const ob = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  ob.position.set(x, y, z);
+  ob.castShadow = ob.receiveShadow = true;
+  scene.add(ob);
+  return ob;
+}
+const paint = (color, roughness = 0.85, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
+
+const planks = indoors && rows(512, 42, [104, 80, 58], "#2a2018", 0.35, [20, 20]);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), indoors ? planks : rows(64, 43, [104, 100, 92], "#4a463e", 0.4, [44, 44]));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+let flames = [], glow, open = [];
+if (night) {
+  const brick = rows(64, 28, [98, 74, 62], "#4a443c", 0.45, [8, 2]);
+  box(-14, 7, 24, 60, 14, 1, brick);
+  for (const x of [-30, -18, 2, 12]) box(x, 8, 23.4, 4, 5, 0.3, paint(0x0c0e12, 0.3));
+  for (const x of [-30, -18, 2, 12]) box(x, 5.2, 23.2, 4.8, 0.5, 0.9, paint(0x6b665c));
+  const wood = rows(512, 100, [98, 78, 54], "#221a12", 0.3, [1, 1]);
+  box(-4.6, 1.3, 7.4, 2.6, 2.6, 2.6, wood).rotation.y = 0.5;
+  box(-7, 0.9, 9.2, 1.8, 1.8, 3.2, wood).rotation.y = -0.3;
+  const rust = paint(0x6a4632, 0.9, { side: THREE.DoubleSide, metalness: 0.2 });
+  const shape = [[1.02, 0], [1.02, 0.95], [1.1, 1.02], [1.02, 1.1], [1.02, 2.05], [1.1, 2.12], [1.02, 2.2], [1.02, 3.1], [1.08, 3.16], [0.98, 3.16], [0.98, 0.1]];
+  const drum = new THREE.Mesh(new THREE.LatheGeometry(shape.map((p) => new THREE.Vector2(...p)), 32), rust);
+  drum.castShadow = false;
+  drum.receiveShadow = true;
+  scene.add(drum);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7, hole = new THREE.Mesh(new THREE.CircleGeometry(0.12, 10), new THREE.MeshBasicMaterial({ color: 0xff7a22 }));
+    hole.position.set(1.035 * Math.sin(a), i % 2 ? 0.6 : 1.55, 1.035 * Math.cos(a));
+    hole.rotation.y = a;
+    scene.add(hole);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext("2d"), soft = pen.createRadialGradient(32, 32, 2, 32, 32, 32);
+  soft.addColorStop(0, "rgba(255,255,255,1)"), soft.addColorStop(0.4, "rgba(255,255,255,.45)"), soft.addColorStop(1, "rgba(255,255,255,0)");
+  pen.fillStyle = soft;
+  pen.fillRect(0, 0, 64, 64);
+  const picture = new THREE.CanvasTexture(canvas);
+  for (let i = 0; i < 46; i++) {
+    const spark = i > 35;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    scene.add(s);
+    flames.push({ s, spark, off: roll(), life: spark ? 1.2 + roll() : 0.55 + 0.4 * roll(), x: (roll() - 0.5) * 1.3, z: (roll() - 0.5) * 1.3 });
+  }
+  glow = new THREE.PointLight(0xff9a50, 48, 60, 1.15);
+  glow.position.set(0, 4.7, 0);
+  glow.castShadow = true;
+  glow.shadow.mapSize.set(1024, 1024);
+  glow.shadow.normalBias = 0.05;
+  scene.add(glow);
+  const moon = new THREE.DirectionalLight(0x8fa6cc, 0.45);
+  moon.position.set(20, 30, -20);
+  scene.add(moon);
+} else {
+  const sun = new THREE.DirectionalLight(indoors ? 0xdfe8f2 : 0xf2efe6, indoors ? 2.4 : 2);
+  sun.position.set(indoors ? -14 : -20, indoors ? 13 : 30, indoors ? -12 : -26);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 40, bottom: -40, near: 0.5, far: 130 });
+  sun.shadow.normalBias = 0.05;
+  scene.add(sun);
+  if (indoors) {
+    const plaster = paint(0x9c927c), panel = paint(0x55604f);
+    box(0, 8.5, 2.1, 44, 11, 1, plaster), box(0, 1.5, 2, 44, 3, 1.1, panel);
+    box(13.5, 7, -9, 1, 14, 24, plaster), box(13.4, 1.5, -9, 1, 3, 24, panel);
+    const wood = paint(0x8a6b48), inside = paint(0x4a3827), X = 1.9, D = 1.35, Y = 4.4, z = 0.86;
+    box(-X, Y / 2, z, 0.14, Y, D, wood), box(X, Y / 2, z, 0.14, Y, D, wood), box(0, Y / 2, z + 0.6, X * 2, Y, 0.1, inside);
+    for (const y of [0.25, 1.6, 2.9, Y]) box(0, y, z, X * 2 + (y === Y ? 0.4 : 0), 0.14, D + (y === Y ? 0.3 : 0), wood);
+    const tins = [0x8c3a2e, 0xb9a878, 0x3d5a4a, 0x7c8288, 0xa06a34];
+    for (let i = 0; i < 15; i++) {
+      const y = [0.32, 1.67, 2.97][i % 3], h = 0.4 + 0.35 * roll();
+      const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, h, 14), paint(tins[i % 5], 0.5));
+      tin.position.set(-1.5 + 0.62 * Math.floor(i / 3) + 0.2 * roll(), y + h / 2, z + 0.25 * roll());
+      tin.castShadow = true;
+      scene.add(tin);
+    }
+    for (const side of [-1, 1]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(side * X, 2.2, z - D / 2 - 0.05);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(X - 0.03, 4, 0.12), wood);
+      door.position.x = (-side * X) / 2;
+      door.castShadow = door.receiveShadow = true;
+      hinge.add(door);
+      scene.add(hinge);
+      open.push([hinge, side]);
+    }
+    const lamp = new THREE.PointLight(0xffd9a0, 45, 40, 1.6);
+    lamp.position.set(-3, 9.5, -7);
+    scene.add(lamp);
+  } else {
+    const brick = rows(64, 28, [126, 78, 60], "#6a6258", 0.4, [12, 2]), grey = rows(128, 64, [138, 132, 120], "#8b857a", 0.12, [10, 2]);
+    box(-20, 8, 15, 70, 16, 1, brick), box(-20, 1, 14.6, 70, 2, 0.9, grey), box(38, 7, 17, 40, 14, 1, grey);
+    for (let x = -48; x < 14; x += 11) box(x, 8.4, 14.6, 4, 5.4, 0.4, paint(0x23292c, 0.25)), box(x, 5.4, 14.3, 4.8, 0.5, 0.9, paint(0x8a8478));
+    box(-20, 0.25, 11.5, 130, 0.5, 6, grey);
+    for (const x of [-34, 10]) box(x, 9, 9.4, 0.4, 18, 0.4, paint(0x39403c));
+  }
+}
+
+async function soldier(person) {
+  const cloth = paint(0x4d5340, 0.95), body = {};
+  for (const [name, size] of Object.entries(data.body)) {
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(...size), cloth);
+    ob.matrixAutoUpdate = false;
+    ob.visible = name !== "Head";
+    ob.castShadow = ob.receiveShadow = true;
+    scene.add(ob);
+    body[name] = ob;
+  }
+  const worn = [];
+  for (const placed of Object.values(person.worn)) {
+    const mesh = models.worn[placed.item]?.find((m) => m.name === placed.name);
+    if (!mesh) { console.error("no mesh", placed.item, placed.name); continue; }
+    const ob = Object.values(await build(scene, [mesh]))[0];
+    ob.geometry.computeBoundingBox();
+    const middle = ob.geometry.boundingBox.getCenter(new THREE.Vector3());
+    const size = ob.geometry.boundingBox.getSize(new THREE.Vector3());
+    const stretch = new THREE.Vector3(...placed.size.map((n, i) => n / Math.max(size.getComponent(i), 1e-6)));
+    worn.push({ ob, own: matrix(placed.cframe).scale(stretch).multiply(new THREE.Matrix4().makeTranslation(middle.negate())), body: placed.body });
+  }
+  const gun = await build(scene, models.guns[person.gun]);
+  const bigger = new THREE.Matrix4().makeScale(...Array(3).fill(data.scale));
+  const pivot = new THREE.Matrix4().makeTranslation(...person.pivot).invert();
+  return (i) => {
+    const f = person.frames[i];
+    for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
+    for (const w of worn) w.ob.matrix.copy(matrix(f.body[w.body])).multiply(w.own);
+    const base = matrix(f.gun);
+    for (const [name, ob] of Object.entries(gun)) {
+      if (name === "Magazine") ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
+      else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
+      ob.matrix.multiply(bigger);
+    }
+  };
+}
+
+const people = [];
+for (const person of data.people) people.push(await soldier(person));
+window.count = data.people[0].frames.length;
+window.draw = (i, small) => {
+  const now = i / data.fps;
+  for (const draw of people) draw(i);
+  for (const f of flames) {
+    const t = (now / f.life + f.off) % 1;
+    f.s.position.set(f.x * (1 - 0.6 * t) + (f.spark ? Math.sin(now * 3 + f.off * 9) * 0.4 * t : 0), 2.7 + t * (f.spark ? 5 : 2.1), f.z * (1 - 0.6 * t));
+    f.s.scale.setScalar(f.spark ? 0.09 : 1.5 * (1 - 0.65 * t));
+    f.s.material.color.setRGB(1, 0.62 - 0.35 * t, 0.22 - 0.18 * t).multiplyScalar(f.spark ? 1.4 : 0.62);
+    f.s.material.opacity = Math.min(1, t * 8) * (1 - t);
+  }
+  if (glow) glow.intensity = 46 * (1 + 0.1 * Math.sin(now * 11) + 0.08 * Math.sin(now * 23.7) + 0.06 * Math.sin(now * 5.1));
+  for (const [hinge, side] of open) hinge.rotation.y = side * 1.85 * data.doors[i];
+  const shot = [...data.shots].reverse().find((s) => now >= s.from) || data.shots[0];
+  const share = Math.min(1, (now - shot.from) / (shot.time || 10));
+  const between = (a, b) => a.map((n, k) => n + ((b || a)[k] - n) * share);
+  camera.fov = shot.fov || 30;
+  camera.updateProjectionMatrix();
+  camera.position.set(...between(shot.at, shot.to));
+  camera.lookAt(...between(shot.look, shot.then));
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL("image/jpeg", small ? 0.85 : 0.93);
+};
+window.ready = true;

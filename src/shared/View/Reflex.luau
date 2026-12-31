@@ -45,6 +45,8 @@ export type Reflex = {
 	carry: number, -- how far the gun is where these people carry it
 	pushes: { [string]: Spring },
 	fold: Spring, -- the chest closes around a hit; X is the turn
+	reel: Spring, -- the weight goes after the bullet, and a foot has to catch it
+	catch: number, -- which foot: 1 the right one
 	start: Spring, -- Y is how much they start at what they just noticed
 	wary: boolean,
 	duck: Spring, -- Y is how much, X to which side
@@ -75,7 +77,8 @@ Reflex.CALM = {
 	lurk = true,
 } :: { [string]: boolean }
 
-local QUICK, SLOW, DUCK, START = 17, 10, 8, 9 -- how fast a jerk, a fold, a duck and a start come and go
+local QUICK, SLOW, DUCK, START = 17, 9, 8, 9 -- how fast a jerk, a fold, a duck and a start come and go
+local REEL = 6
 local MOST = 1.25 -- of one push, however many hits come at once
 local E = math.exp(1)
 local PARTS: { [string]: string } = {
@@ -116,6 +119,13 @@ local HABITS = {
 -- A hand over the eyes, and one that talks along, from the middle of the chest.
 local BROW = Vector3.new(-0.34, 1.52, -0.92)
 local SPEAK = Vector3.new(-0.62, 0.02, -1.25)
+
+-- Both hands over a fire, and in a cupboard. The right one; the left is its mirror.
+local FIRE = Vector3.new(0.52, -0.12, -1.86)
+local SHELF = Vector3.new(0.5, -0.55, -1.75)
+
+-- What needs both hands: the gun hangs from its sling meanwhile.
+Reflex.FREE = { warm = true, search = true } :: { [string]: boolean }
 
 local SIDES: { [string]: number } = { Left = -1, Right = 1 }
 
@@ -159,6 +169,8 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		square = 0,
 		pushes = pushes,
 		fold = spring(),
+		reel = spring(),
+		catch = 1,
 		start = spring(),
 		wary = true, -- nobody starts just because they were put there
 		duck = spring(),
@@ -172,7 +184,7 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		stroll = 0,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
-		idles = { lean = 0, talk = 0, gun = 0, road = 0 },
+		idles = { lean = 0, talk = 0, gun = 0, road = 0, warm = 0, search = 0 },
 	}
 end
 
@@ -207,6 +219,16 @@ function Reflex.hit(r: Reflex, part: string, point: Vector3, way: Vector3)
 	kick(r.pushes[what], way.Unit * force, QUICK)
 	-- Further from the middle it turns the body more.
 	local turn = math.clamp(-point.X * way.Unit.Z + point.Z * way.Unit.X, -1, 1) * force
+	local flat = Vector3.new(way.X, 0, way.Z)
+	local weight = if what == "chest" or what == "belly" then 1 elseif what == "head" then 0.6 else 0.45
+	if r.reel.at.Magnitude < 0.15 then
+		-- Pushed to one side the foot there catches them, else the one on the side that was hit.
+		local to = if math.abs(way.Unit.X) > 0.5 then way.X else point.X
+		r.catch = if math.abs(to) > 0.02 then math.sign(to) elseif r.seed % 2 < 1 then 1 else -1
+	end
+	if flat.Magnitude > 1e-3 then
+		kick(r.reel, flat.Unit * force * weight, REEL)
+	end
 	if what == "head" then
 		kick(r.fold, Vector3.new(turn * 0.2, 0.15 * force, 0), SLOW)
 	elseif what == "chest" or what == "belly" then
@@ -270,6 +292,40 @@ local function laying(
 		left:Lerp(toLeft, share)
 end
 
+-- Both hands over the fire: held out, turned over, rubbed together now and then.
+-- Or in a cupboard, one after the other, moving things aside.
+local function busy(r: Reflex, warm: number, digs: number, right: Vector3, left: Vector3): (Vector3, Vector3)
+	local now = r.now + r.seed * 3.1
+	local mirror = Vector3.new(-1, 1, 1)
+	if warm > 0.001 then
+		local cycle = now / 7.5 % 1
+		local rubs = Ease.window(cycle, 0.62, 0.7, 0.9, 0.97)
+		local float = Vector3.new(0, 0.05 * math.sin(now * 1.7), 0.05 * math.sin(now * 1.1))
+		local apart = FIRE + float
+		local over = Vector3.new(0.3, 0.1, -1.5)
+		local rub = Vector3.new(0, 0.1, 0.13) * math.sin(now * 11)
+		right = right:Lerp(apart:Lerp(over + rub, rubs), warm)
+		left = left:Lerp(
+			(apart * mirror + Vector3.new(0, 0.07 * math.sin(now * 1.3), 0)):Lerp(over * mirror - rub, rubs),
+			warm
+		)
+	end
+	if digs > 0.001 then
+		local turn = math.sin(now * 2.1)
+		local function hand(share: number, more: number): Vector3
+			local out = Ease.clamp01(share)
+			return Vector3.new(
+				0.28 * math.sin(now * 3.3 + more),
+				0.26 * math.sin(now * 1.9 + more) + 0.12 * out,
+				0.55 * (1 - out)
+			)
+		end
+		right = right:Lerp(SHELF + hand(turn, 0), digs)
+		left = left:Lerp(SHELF * mirror + hand(-turn, 2), digs)
+	end
+	return right, left
+end
+
 -- Bends `solved` by what is going on right now. Changes it and gives it back.
 function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: number): BodyPose.Output
 	r.now += dt
@@ -280,6 +336,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	settle(r.fold, SLOW, dt)
 	settle(r.duck, DUCK, dt)
+	settle(r.reel, REEL, dt)
 	settle(r.start, START, dt)
 	if wants.calm == r.wary then
 		r.wary = not wants.calm
@@ -297,6 +354,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	local lean, talk = Ease.smooth(r.idles.lean) * small, Ease.smooth(r.idles.talk) * small
 	local watch = Ease.smooth(r.idles.road) * small
+	local warm, digs = Ease.smooth(r.idles.warm) * small, Ease.smooth(r.idles.search) * small
 	-- Two who talk take turns: one waves a hand about, the other one nods.
 	local turn = math.sin(r.now * 0.9 + r.seed * 6.3)
 	local speaks, nods = talk * Ease.clamp01(turn * 3), talk * Ease.clamp01(-turn * 3)
@@ -309,7 +367,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	r.shift = toward(r.shift, if still then r.kept.side else 0, 2.2)
 	-- Nobody looks a gun over, runs or holds a wound with it on the shoulder.
 	local rig, carry = wants.rig, style.carry
-	local away = idle and wants.speed < 12.5 and not holds and wants.idle ~= "gun"
+	local away = idle
+		and wants.speed < 12.5
+		and not holds
+		and wants.idle ~= "gun"
+		and not (wants.idle and Reflex.FREE[wants.idle])
 	r.carry = toward(r.carry, if away and carry and rig and Stance.fits(carry, rig) then 1 else 0, 5)
 	r.stroll = toward(r.stroll, if idle and wants.speed > 1.5 and wants.speed < 12.5 then 1 else 0, 5)
 	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
@@ -318,6 +380,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local leftArm, rightArm = kept(r.pushes.LeftArm), kept(r.pushes.RightArm)
 	local leftLeg, rightLeg = kept(r.pushes.LeftLeg), kept(r.pushes.RightLeg)
 	local fold, duck = kept(r.fold), kept(r.duck)
+	-- Whoever walks has a foot in the air already.
+	local reel = if up then kept(r.reel) * (1 - 0.6 * Ease.clamp01(wants.speed / 6)) else Vector3.zero
+	reel *= math.min(1, 0.9 / math.max(reel.Magnitude, 0.9)) -- never off both feet
+	local caught = Ease.clamp01(1 - wants.speed / 2)
 	local start = kept(r.start).Y * small
 	local quiet = r.quiet * small
 	local k = r.kept
@@ -353,8 +419,10 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			+ 0.035 * math.abs(shift)
 			+ 0.45 * math.abs(roll)
 			+ 0.12 * lean
+			+ 0.12 * reel.Magnitude
 		local over = Vector3.new(0.13 * shift - 0.08 * duck.X, -down, 0)
 			+ Vector3.new(tip.X, 0, tip.Z + 0.5 * lean) * 0.9
+			+ reel * 0.27
 		hips = CFrame.new(over)
 			* CFrame.new(hipsBefore.Position)
 			* CFrame.Angles(tip.Z, 0, roll - tip.X)
@@ -372,6 +440,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			if side == 1 then
 				ankle += Vector3.new(0, 0.75, 0.75) * lean -- the sole against the wall
 			end
+			if side == r.catch then
+				-- Up on the way out and on the way back.
+				local lift = math.min(0.045 * r.reel.speed.Magnitude, 0.22) * Ease.clamp01(reel.Magnitude * 4)
+				ankle += (reel * 0.8 + Vector3.new(0, lift, 0)) * caught
+			end
 			-- A foot off the ground is thrown along; one on it stays.
 			local free = Ease.clamp01((ankle.Y + BodyPose.HEIGHT - 0.3) * 4)
 			ankle += Vector3.new(push.X, 0, push.Z) * 0.3 * free
@@ -386,11 +459,22 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	-- The back: thrown along with the bullet at first, then closing around it.
 	local much = if up then 1 else 0.35
 	local breath = 0.012 * math.sin(r.now * 2.6) * r.hurt
-	local bent = (0.3 * fold.Y + 0.1 * fold.Z + 0.24 * duck.Y + 0.16 * start + 0.05 * buckle) * much
+	local bent = (
+		0.3 * fold.Y
+		+ 0.1 * fold.Z
+		+ 0.24 * duck.Y
+		+ 0.16 * start
+		+ 0.05 * buckle
+		+ 0.14 * math.min(reel.Magnitude, 0.8)
+	)
+			* much
 		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * eased) + breath else 0)
 	-- Aiming someone keeps the chest up, however they stand.
 	bent *= 0.55 + 0.45 * eased
 	bent += 0.02 * stroll * lands - 0.2 * lean
+	-- Over the fire, and deep into the shelves, further with one hand than the other.
+	bent += warm * (0.1 + 0.03 * math.sin(r.now * 0.7 + r.seed))
+	bent += digs * (0.16 + 0.06 * math.sin(r.now * 1.3 + r.seed))
 	-- And nobody holds a gun up like a statue.
 	local alive = (1 - eased) * small * (if up then 1 else 0.3)
 	bent += 0.014 * math.sin(r.now * 1.9 + r.seed) * alive
@@ -438,11 +522,15 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			left = CFrame.new(point) * by * (left - point)
 		end
 	end
-	local carried = gun ~= nil and not wants.busy
+	local free = math.max(warm, digs)
+	local carried = gun ~= nil and not wants.busy and free < 0.5
 	local lost = leftArm.Magnitude
 	if carried then
 		-- A carried gun hangs lower when they are tired and higher when they're ready.
-		local dip = (0.14 * r.hurt - style.ready) * low + 0.3 * lost + 0.1 * duck.Y * low
+		local dip = (0.14 * r.hurt - style.ready) * low
+			+ 0.3 * lost
+			+ 0.1 * duck.Y * low
+			+ 0.2 * fold.Y * (1 - low)
 		if math.abs(dip) > 1e-3 then
 			move(CFrame.fromAxisAngle((gun :: CFrame).RightVector, -dip), right, true)
 		end
@@ -516,11 +604,16 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		end
 	end
 
+	if free > 0.001 then
+		right, left = busy(r, warm, digs, right, left)
+	end
+
 	-- Nothing leaves the hands because an arm is too short.
+	local slung = Ease.clamp01(free * 2)
 	local reach = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	if gun then
-		gun = CFrame.new(reach - right) * gun
-		left += (reach - right) * tied
+		gun = CFrame.new((reach - right) * (1 - slung)) * gun
+		left += (reach - right) * tied * (1 - slung)
 	end
 	right = reach
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)

@@ -4,15 +4,17 @@
 --
 --   lune run tools/preview/moves.luau <gun id> <out.json> <act,act,...> [frames per second]
 --
--- Acts: draw, away, idle, aim, fire (some shots), burst, last (the last round),
+-- Acts: draw, away, idle, aim, fire (some shots), burst, hip, last (the last round),
 -- loaded, fast, empty, dud, case, feed, stuck, check, chamber, look (a look at a jam). jam is all
--- the kinds this gun has. Loading goes round by round for guns that do that.
+-- the kinds this gun has. hit_<zone>, plate, helmet, wall and calm
+-- (three seconds) are what being shot at does. Loading goes round by round for guns that do that.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
 local dress = require("./sleeves")
+local Blow = harness.shared("View/Blow")
 local ArmPose = harness.shared("View/ArmPose")
 local Check = harness.shared("Guns/Check")
 local Cycles = harness.shared("View/Cycles")
@@ -26,6 +28,9 @@ local Kickback = harness.shared("View/Kickback")
 local Recoil = harness.shared("View/Recoil")
 local Reloads = harness.shared("View/Reloads")
 local SoundLeads = harness.shared("Guns/SoundLeads")
+local Spring = harness.shared("Core/Spring")
+local Strain = harness.shared("Effects/Strain")
+local Struck = harness.shared("View/Struck")
 local Wear = harness.shared("Guns/Wear")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -45,6 +50,10 @@ local function numbers(cf: any): { number }
 	return list
 end
 
+local function numbers3(...: number): { number }
+	return { ... }
+end
+
 local frames: { any }, cases: { any }, heard: { any } = {}, {}, {}
 local state = GunState.new(gun, 1)
 state.loose = 0
@@ -59,6 +68,8 @@ local climb, turnedBy, roll, zoom = 0, 0, 0, 1
 local bumped, played, cycled, stops, thrown = 0, 0, 0, 0, false
 local gunFrame, nextFrame = CFrame.new(), now
 local label = ""
+local struck, strain = Struck.new(), Strain.new()
+local edge, sides = Spring.new(0, 9, 1), Blow.sides(CFrame.new(), nil) -- as client/Health/Screen has it
 
 local function brass(count: number)
 	for i = 1, count do
@@ -140,6 +151,9 @@ local function step()
 	local kick = Kickback.step(kickback, STEP)
 	climb += kick.look.X
 	turnedBy += kick.look.Y
+	local hit, look = Struck.step(struck, STEP), Strain.step(strain, STEP, 100)
+	local dark = edge:step(STEP)
+	local shakes = Strain.tremble(now, strain.shock) * math.rad(0.55 - 0.45 * Ease.smooth(aim))
 	roll, zoom = kick.roll, kick.zoom
 	local checking = now - checkedAt
 	local checked = checking >= 0 and checking < Check.TIME
@@ -153,18 +167,9 @@ local function step()
 		away = away,
 		reload = reload,
 		cycle = cycle,
-		sway = Sway.step(
-			sway,
-			CFrame.new(),
-			Vector3.zero,
-			true,
-			aim,
-			0,
-			STEP,
-			1,
-			nil,
-			Sway.heft(gun.aimTime)
-		),
+		sway = Struck.arms(struck, Ease.smooth(aim))
+			* CFrame.Angles(shakes.X, shakes.Y, shakes.Z)
+			* Sway.step(sway, CFrame.new(), Vector3.zero, true, aim, 0, STEP, 1, nil, Sway.heft(gun.aimTime)),
 		kick = kick.gun,
 	})
 	gunFrame = pose.gun
@@ -201,8 +206,8 @@ local function step()
 		)
 	end
 	local sleeves = {}
-	dress(sleeves, uniform, "Left", left)
-	dress(sleeves, uniform, "Right", right)
+	dress.arm(sleeves, uniform, "Left", left)
+	dress.arm(sleeves, uniform, "Right", right)
 	for _, case in cases do
 		local t = now - case.born
 		if t < 0.7 then
@@ -225,6 +230,12 @@ local function step()
 		sleeves = sleeves,
 		brass = brassAt,
 		climb = climb,
+		head = numbers3(climb + hit.look.X + math.rad(look.lift), turnedBy + hit.look.Y, roll + hit.look.Z),
+		sunk = hit.drop,
+		edges = { sides.left * dark, sides.right * dark, sides.top * dark, sides.bottom * dark },
+		dark = look.dark,
+		grey = look.grey,
+		blur = look.blur,
 		turned = turnedBy,
 		roll = roll,
 		flash = now - lastShot < 0.03 and (gun.loud or 1) > 0.5,
@@ -262,6 +273,19 @@ local function load()
 		step()
 	end
 	wait(0.35)
+end
+
+-- A bullet from `way` in front of them, as client/Health takes it.
+local function struckBy(zone: string, damage: number, stopped: boolean, way: any)
+	local up, left = Blow.knock(CFrame.new(), way, function()
+		return 0.5
+	end)
+	sides = Blow.sides(CFrame.new(), way)
+	local strong = Struck.strength(damage, stopped)
+	edge:push(if stopped then 5.4 else math.max(strong, 0.8) * 12)
+	Struck.hit(struck, { damage = damage, zone = zone, stopped = stopped, up = up, left = left }, 1)
+	Strain.hurt(strain, strong)
+	wait(1.5)
 end
 
 local ACTS: { [string]: () -> () } = {
@@ -322,11 +346,35 @@ local ACTS: { [string]: () -> () } = {
 		end
 		wait(0.35)
 	end,
+	wall = function()
+		Strain.beside(strain, 2.5, 1)
+		wait(0.25)
+		Strain.beside(strain, 1.8, 1)
+		wait(1)
+	end,
+	plate = function()
+		struckBy("thorax", 4, true, Vector3.new(0.25, 0, 1))
+	end,
+	helmet = function()
+		struckBy("head", 6, true, Vector3.new(0.7, 0, 0.7))
+	end,
+	calm = function()
+		wait(3)
+	end,
+	hip = function()
+		wantsAim = false
+		wait(0.4)
+	end,
 	check = function()
 		checkedAt = now
 		wait(Check.TIME + 0.2)
 	end,
 }
+for _, zone in { "head", "thorax", "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
+	ACTS[`hit_{zone}`] = function()
+		struckBy(zone, 34, false, Vector3.new(0.3, 0, 1))
+	end
+end
 function ACTS.chamber()
 	chamber = true
 	ACTS.check()
