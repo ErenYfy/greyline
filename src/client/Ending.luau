@@ -64,7 +64,7 @@ local dead: Dead? = nil
 local pages: Pages? = nil
 local lost: Lost? = nil -- time ran out
 local open = 0
-local mark: { x: number, y: number, text: string, shown: number }? = nil
+local mark: { x: number, y: number, text: string, shown: number? }? = nil
 local field: number? = nil -- of the camera before
 local grade: ColorCorrectionEffect
 local off: { PostEffect } = {} -- what the raid does to the colours, while you're back home
@@ -100,7 +100,7 @@ function Ending.turn(kind: ResultLayout.Kind)
 end
 
 -- Where on the screen the shot came from, and whose it was.
-function Ending.mark(): { x: number, y: number, text: string, shown: number }?
+function Ending.mark(): { x: number, y: number, text: string, shown: number? }?
 	return mark
 end
 
