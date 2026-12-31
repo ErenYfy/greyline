@@ -8,11 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Cellar = require(ReplicatedStorage.Shared.Hideout.Cellar)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutRange = require("./HideoutRange")
 local HideoutShow = require("./HideoutShow")
 local Input = require("./Input")
+local Lying = require("./Lying")
 local Models = require("./Models")
 local Mover = require("./Mover")
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
@@ -72,6 +74,7 @@ local HUMS: { [string]: string } = {
 	air_unit = "vent",
 	vent_duct = "vent",
 	bench_steel = "workbench",
+	cellar_workbench_3 = "workbench",
 	fan_shaft = "fan",
 	ac_unit = "fan",
 	air_scrubber = "scrubber",
@@ -85,7 +88,7 @@ local HUMS: { [string]: string } = {
 local POWERLESS: { [string]: boolean } = { heater = true, still = true, clock = true, fire = true }
 
 type Layers = { [string]: Folder }
-type Built = { look: string, part: Place.Part, layers: Layers }
+type Built = { look: string, part: Place.Part, layers: Layers, drawn: boolean }
 
 local root: Folder? = nil
 local built: { [string]: Built } = {} -- "shell" and every room
@@ -108,7 +111,7 @@ local yaw, pitch = Walk.START.turn, 0
 local stepped = 0
 local feet = Place.floor(x, z) -- follows the floor, so stairs are smooth
 
-local function build(name: string, look: string, make: () -> { Place.Part })
+local function build(name: string, look: string, make: () -> { Place.Part }, drawn: boolean?)
 	local old = built[name]
 	if old and old.look == look then
 		coming[name] = nil -- it may have been asked to look otherwise in between
@@ -145,8 +148,44 @@ local function build(name: string, look: string, make: () -> { Place.Part })
 			layers[`{layer}{i}`] = folder
 		end
 	end
-	built[name] = { look = look, part = parts[1], layers = layers }
+	built[name] = { look = look, part = parts[1], layers = layers, drawn = drawn == true }
 	changed = true
+end
+
+-- Whether this room comes as it was drawn in one piece. Nil while it isn't known
+-- yet whether the game has the models.
+local function drawn(id: string, level: number): boolean?
+	local names = Cellar.needs(id, level)
+	if names == nil then
+		return false
+	elseif not Models.here(names) then
+		Models.with(names, function() end)
+		return nil
+	end
+	for _, name in names do
+		if Models.missing(name) then
+			return false
+		end
+	end
+	return true
+end
+
+-- What lies about in a drawn room.
+local function scatter(id: string, level: number)
+	local folder = Instance.new("Folder")
+	folder.Name = `{id}_items`
+	folder.Parent = root
+	built[id].layers.items = folder
+	for _, item in Cellar.items(id, level) do
+		Lying.model(item.id, nil, function(model: Model)
+			if folder.Parent == nil then
+				model:Destroy() -- the room looks otherwise by now
+				return
+			end
+			model:PivotTo(item.at)
+			model.Parent = folder
+		end)
+	end
 end
 
 -- Builds what changed since the last time.
@@ -174,13 +213,23 @@ local function refresh(state: Hideout.State)
 				look ..= ` {worn[i]}`
 			end
 		end
+		local whole = drawn(room.id, level)
+		if whole == nil then
+			coming[room.id] = { look = "", names = Cellar.needs(room.id, level) :: { string } }
+			continue
+		end
+		look ..= if whole then " drawn" else ""
+		local old = built[room.id]
 		build(room.id, look, function()
-			local parts = { Place.room(room.id, level, worn) }
+			local parts = { Place.room(room.id, level, worn, whole) }
 			if work then
 				table.insert(parts, Place.site(room.id))
 			end
 			return parts
-		end)
+		end, whole)
+		if whole and built[room.id] ~= old then
+			scatter(room.id, level)
+		end
 	end
 	if not changed or next(coming) then
 		return
@@ -296,7 +345,10 @@ function HideoutPlace.hide()
 end
 
 -- Into a room from its opening, with the room left of the panel.
-local function into(id: string): CFrame
+local function into(id: string): (CFrame, number)
+	if built[id] and built[id].drawn then
+		return Cellar.view(id)
+	end
 	local spot = Place.spot(id)
 	local wide, deep = Place.size(spot)
 	-- A small one is seen from a few steps back.
@@ -307,7 +359,8 @@ local function into(id: string): CFrame
 	local ex, ez = Place.at(spot, wide / 4, eye)
 	local tx, tz = Place.at(spot, 0, to)
 	return CFrame.lookAt(Vector3.new(ex, spot.y + 6.4, ez), Vector3.new(tx, spot.y + 4.4, tz))
-		* CFrame.Angles(0, math.rad(-20), 0)
+		* CFrame.Angles(0, math.rad(-20), 0),
+		FIELD
 end
 
 local function stick(key: Enum.KeyCode): Vector2
@@ -364,7 +417,7 @@ local function goal(room: string?): (CFrame, number)
 		),
 			FIELD
 	elseif room then
-		return into(room), FIELD
+		return into(room)
 	end
 	return ABOVE, ABOVE_FIELD
 end

@@ -3,6 +3,7 @@
 -- to every station at every level.
 local harness = require("./harness")
 
+local Cellar = harness.shared("Hideout/Cellar")
 local Extras = harness.shared("Hideout/Extras")
 local GunState = harness.shared("Guns/GunState")
 local Gunsmith = harness.shared("Gunsmith")
@@ -27,10 +28,12 @@ local function each(parts: { any }, visit: (piece: any) -> ())
 	end
 end
 
-local function hideout(levels: { [string]: number }): { any }
+local function hideout(levels: { [string]: number }, whole: boolean?): { any }
 	local parts = { Place.shell(Place.stage(levels)) }
 	for _, room in Hideout.list do
-		table.insert(parts, Place.room(room.id, levels[room.id] or 0))
+		local level = levels[room.id] or 0
+		local drawn = whole and Cellar.needs(room.id, level) ~= nil
+		table.insert(parts, Place.room(room.id, level, nil, drawn))
 	end
 	return parts
 end
@@ -76,6 +79,17 @@ return {
 				end)
 			end
 		end
+		for id, looks in harness.shared("Hideout/CellarRooms") do
+			assert(#looks == #Place.levels[id] + 1, id)
+			for i in looks do
+				each({ Place.room(id, i - 1, nil, true) }, function(piece)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+				end)
+				for _, item in Cellar.items(id, i - 1) do
+					assert(Items.get(item.id), item.id)
+				end
+			end
+		end
 		for stage = 0, 2 do
 			each({ Place.shell(stage) }, function(piece)
 				assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
@@ -83,12 +97,14 @@ return {
 		end
 	end,
 	["you can walk to every station at every level, up its stairs, and to the range"] = function()
-		for level = 0, 6 do
+		for round = 0, 10 do
+			-- The second time with the rooms that were drawn as one.
+			local level, whole = round % 7, round > 6
 			local levels = {}
 			for _, room in Hideout.list do
 				levels[room.id] = math.min(level, #room.steps)
 			end
-			local parts = hideout(levels)
+			local parts = hideout(levels, whole)
 			for _, room in Hideout.list do
 				if level < #room.steps then
 					table.insert(parts, Place.site(room.id))

@@ -2,6 +2,7 @@
 
     python tools/map/catalogue.py
 """
+import json
 from pathlib import Path
 
 from props import PROPS
@@ -20,6 +21,10 @@ for id in sorted(PROPS):
     lo, hi = PROPS[id].bounds()
     f = lambda *n: "{ " + ", ".join(f"{round(float(v), 2) + 0:g}" for v in n) + " }"
     lines.append(f'\t{id} = {{ low = {f(lo[0], lo[2], -hi[1])}, high = {f(hi[0], hi[2], -lo[1])}, collide = "{PROPS[id].collide}" }},')
+# Rooms of the hideout drawn as one: what stops feet there is in Hideout/CellarRooms.
+for id, (lo, hi) in sorted(json.load(open(Path(__file__).with_name("rooms.json"))).items()):
+    f = lambda n: "{ " + ", ".join(f"{v:g}" for v in n) + " }"
+    lines.append(f'\t{id} = {{ low = {f(lo)}, high = {f(hi)}, collide = "none" }},')
 lines += ["}", "", "return Props", ""]
 (ROOT / "src/shared/Map/Props.luau").write_text("\n".join(lines))
 print(len(PROPS), "props")
