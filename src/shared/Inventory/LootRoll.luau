@@ -3,6 +3,7 @@
 -- a price can be found. The place decides which sort of thing (a medical shelf
 -- has medicine), the price decides how rare it is among its sort. See what comes
 -- of it with tools/loot.
+local Features = require("../Features")
 local GunLoad = require("./GunLoad")
 local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
@@ -692,14 +693,14 @@ export type Room = { w: number, h: number }
 
 local ANY: Room = { w = 100, h = 100 }
 local TURN = 0.13 -- things lie up to this far from straight (client/Lying)
-local madeFor: string? = nil -- what the map and the story were when this was worked out
+local madeFor: string? = nil -- what the map and the quests were when this was worked out
 local chosen: { [Place]: { [string]: { Choice } } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Everything that can turn up in one go, always in the same order, so one seed
 -- always gives the same loot. What is too big for the room isn't looked for there.
 -- `space` is for what lies in the open: how long, high and wide in studs.
 local function choices(place: Place, room: Room, space: Vector3?): { Choice }
-	local state = `{Here.version} {There.STORY}`
+	local state = `{Here.version} {Features.quests}`
 	if state ~= madeFor then
 		madeFor, byHeap = state, nil
 		table.clear(chosen)

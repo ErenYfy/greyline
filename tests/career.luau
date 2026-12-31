@@ -5,6 +5,7 @@
 -- tools/career.luau prints it, tests/career.spec.luau keeps it in bounds.
 local harness = require("./harness")
 local street = require("./street")
+local town = require("./town")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
 local Here = harness.shared("Map/Here")
@@ -18,7 +19,6 @@ local AiKit = harness.shared("Ai/Kit")
 local Kit = harness.shared("Inventory/Kit")
 local Levels = harness.shared("Progress/Levels")
 local LootRoll = harness.shared("Inventory/LootRoll")
-local Map = harness.shared("Map")
 local Quests = harness.shared("Progress/Quests")
 local Skills = harness.shared("Progress/Skills")
 local Smith = require("./smith")
@@ -63,14 +63,16 @@ export type Sort = {
 	kills: number, -- enemies a raid
 	players: number, -- other players a raid
 	heads: number, -- share of kills to the head
-	quick: number, -- places searched in a minute
+	-- Places searched in a minute. Without stopping it is four to five (tools/worth);
+	-- the rest of the time they listen, wait, fight and get away.
+	quick: number,
 	insures: boolean,
 }
 
 career.sorts = {
-	new = { out = 0.38, kills = 1.3, players = 0.1, heads = 0.15, quick = 0.8, insures = false },
-	usual = { out = 0.52, kills = 2.4, players = 0.35, heads = 0.25, quick = 1, insures = true },
-	good = { out = 0.68, kills = 4, players = 0.9, heads = 0.4, quick = 1.2, insures = true },
+	new = { out = 0.38, kills = 1.3, players = 0.1, heads = 0.15, quick = 1.5, insures = false },
+	usual = { out = 0.52, kills = 2.4, players = 0.35, heads = 0.25, quick = 2, insures = true },
+	good = { out = 0.68, kills = 4, players = 0.9, heads = 0.4, quick = 2.5, insures = true },
 } :: { [string]: Sort }
 
 -- What one hour of play looks like from outside.
@@ -111,44 +113,37 @@ local TRADERS = { "quartermaster", "ilse", "tinker", "broker" }
 local SLOTS = { "armor", "helmet", "rig", "backpack" }
 local HEAVIEST = 28 -- kg of finds
 
--- The new town. What its rooms hold is borrowed from the old map's areas.
+-- The new town, with everything in it that can be searched (tests/town).
 type Area = {
 	zone: any,
 	at: any,
-	points: { string },
+	points: { town.Spot },
 	spots: { [string]: boolean },
 	danger: number,
 	near: { number },
 }
 local PLACES = "station_street,miners_flats,station"
 local TOWN = {
-	{ zone = "street", like = "Town centre", danger = 0.4, near = { 2, 5 } },
-	{ zone = "square", like = "Gas station", danger = 0.4, near = { 3, 4, 5 } },
-	{ zone = "station", like = "Rail yard", danger = 0.5, near = { 2, 4 } },
-	{ zone = "goods_yard", like = "Factory", danger = 0.6, near = { 2, 3, 6 } },
-	{ zone = "upper_street", like = "Town centre", danger = 0.35, near = { 1, 2 } },
-	{ zone = "flats_way", like = "Sawmill", danger = 0.45, near = { 4, 7 } },
-	{ zone = "miners_flats", like = "Apartment blocks", danger = 0.5, near = { 6, 6 } },
+	{ zone = "street", danger = 0.4, near = { 2, 5 } },
+	{ zone = "square", danger = 0.4, near = { 3, 4, 5 } },
+	{ zone = "station", danger = 0.5, near = { 2, 4 } },
+	{ zone = "goods_yard", danger = 0.6, near = { 2, 3, 6 } },
+	{ zone = "upper_street", danger = 0.35, near = { 1, 2 } },
+	{ zone = "flats_way", danger = 0.45, near = { 4, 7 } },
+	{ zone = "miners_flats", danger = 0.5, near = { 6, 6 } },
 }
 local areas: { Area } = {}
 Here.set(function(name)
 	return if name == "Places" then PLACES else nil
 end)
 for _, one in TOWN do
-	local zone, points = Zones.get(one.zone), {}
-	for _, area in Map.areas do
-		for _, mark in if area.zone == one.like then area.build().marks else {} do
-			if mark.tag == "LootPoint" then
-				table.insert(points, mark.attributes.Kind)
-			end
-		end
-	end
+	local zone = Zones.get(one.zone)
 	local box = zone.box
 	local middle = Vector3.new((box.x[1] + box.x[2]) / 2, 0, (box.z[1] + box.z[2]) / 2)
 	table.insert(areas, {
 		zone = zone,
 		at = Here.at(zone.part) * middle,
-		points = points,
+		points = {},
 		spots = {},
 		danger = one.danger,
 		near = one.near,
@@ -169,6 +164,17 @@ for _, spot in Spots.list do
 		end
 	end
 	assert(best, spot.id).spots[spot.id] = true
+end
+for _, spot in town do
+	local at = Vector3.new(spot.at[1], spot.at[2], spot.at[3])
+	local best, nearest = nil, math.huge
+	for _, id in { 4, 2, 3, 5, 6, 1, 7 } do
+		local far = if Zones.holds(areas[id].zone, at) then -1 else (areas[id].at - at).Magnitude
+		if far < nearest then
+			best, nearest = areas[id], far
+		end
+	end
+	table.insert((best :: Area).points, spot)
 end
 Here.set(function()
 	return nil
@@ -701,15 +707,28 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 
 		local finds: { any } = {}
-		for _ = 1, math.min(#area.points, math.floor(minutes * sort.quick * (0.6 + 0.4 * random()))) do
-			local kind = area.points[math.floor(random() * #area.points) + 1]
-			local item = LootRoll.at(kind, uid, random)
-			if item and item.id == "@crate" then
-				for _, placed in item.grids[1] do
-					table.insert(finds, placed.item)
+		-- Others were here too: a third is already empty.
+		local places: { town.Spot } = {}
+		for _, one in way do
+			for _, spot in one.points do
+				if random() < spot.open * 0.67 then
+					table.insert(places, spot)
 				end
-			elseif item then
+			end
+		end
+		for _ = 1, math.floor(minutes * sort.quick * (0.6 + 0.4 * random())) do
+			if #places == 0 then
+				break
+			end
+			local spot = table.remove(places, math.floor(random() * #places) + 1) :: town.Spot
+			local space = spot.space
+			if space then
+				local item = LootRoll.at(spot.kind, uid, random, Vector3.new(space[1], space[2], space[3]))
 				table.insert(finds, item)
+			else
+				for _, item in street.things(street.fill(spot.kind, random)) do
+					table.insert(finds, item)
+				end
 			end
 		end
 		for _ = 1, some(sort.kills * share * 0.7) do
@@ -736,7 +755,8 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			local rank: { [any]: number } = {}
 			for _, item in finds do
 				local worth = worthOf(item) / cells(item)
-				rank[item] = if seek[item.id] or seek[anyOf(item)] then worth + 1e6 else worth
+				-- What they would have to buy counts for more than what it sells for.
+				rank[item] = if seek[item.id] or seek[anyOf(item)] then worth * 3 else worth
 			end
 			table.sort(finds, function(a: any, b: any): boolean
 				return if rank[a] == rank[b] then a.uid < b.uid else rank[a] > rank[b]
