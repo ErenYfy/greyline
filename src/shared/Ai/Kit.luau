@@ -184,7 +184,7 @@ local function dress(
 	end
 end
 
-local function light(person: Items.Item, gun: Items.Item, newUid: Inventory.NewUid)
+local function light(kind: Kinds.Kind, person: Items.Item, gun: Items.Item, newUid: Inventory.NewUid)
 	local function lit(): boolean
 		return #Lamps.of(gun, assert(Gunsmith.gun(gun))) > 0
 	end
@@ -192,7 +192,9 @@ local function light(person: Items.Item, gun: Items.Item, newUid: Inventory.NewU
 		return
 	end
 	Builds.one(gun, NIGHT_LIGHTS, newUid)
-	if lit() then
+	-- Only drifters pick up a miner's hat. A boss in one is a joke, and a marksman
+	-- at a window stays dark.
+	if lit() or kind.id ~= "drifter" then
 		return
 	end
 	local parts = person.parts :: { [string]: Items.Item }
@@ -297,7 +299,7 @@ function Kit.make(
 		end
 	end
 	if night and gun and not kind.eyes.owl and random() >= WITHOUT then
-		light(person, gun, newUid)
+		light(kind, person, gun, newUid)
 	end
 	-- First what it is known for, so that always fits.
 	for _, belonging in kind.carries or {} do

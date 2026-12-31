@@ -5,10 +5,11 @@
 --   lune run tools/preview/reflex.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...>:<kind> ...
 --
 -- Acts: <n> waits n seconds; walk, slow, run, stop, crouch, up, aim, low, calm,
--- tense; speed=<studs a second>; idle=<word>; limp=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
+-- tense; speed=<studs a second>; idle=<word>; limp=<-1..1>; lean=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
 -- hit=<part>/<from: front, back, left, right>/<force>. The body turns and gets
 -- going as in server/Ai/Enemy: turn=<degrees to the left of the start> is where it
--- looks, way=<degrees> where it goes, left out: where it looks.
+-- looks, way=<degrees> where it goes, left out: where it looks, to=<studs> how far to the right
+-- of the start it goes instead.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -54,7 +55,7 @@ local function film(job: string, index: number): any
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion, reflex = BodyMotion.new(), Reflex.new(index * 7.31, words[4])
 	motion.seed = index * 7.31
-	local how: any = { speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0, turn = 0 }
+	local how: any = { speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0, turn = 0, lean = 0 }
 	local pace, aim, facing = 0, 0, 0
 	local ground, frames, nextFrame, label = Vector3.zero, {}, 0, ""
 	local solved: any
@@ -65,7 +66,13 @@ local function film(job: string, index: number): any
 		local quick = if how.calm then EASE else FIGHT
 		local turned = math.clamp((aim - facing) * FOLLOWS, -quick, quick) * STEP
 		facing += turned
-		pace += math.clamp(how.speed - pace, -LOSE * STEP, GAIN * STEP)
+		local speed = how.speed
+		if how.goal then
+			local left = how.goal - ground.X
+			how.way = if left > 0 then -math.pi / 2 else math.pi / 2
+			speed = math.min(speed, math.sqrt(2 * LOSE * math.max(0, math.abs(left) - 0.1)))
+		end
+		pace += math.clamp(speed - pace, -LOSE * STEP, GAIN * STEP)
 		local going = CFrame.Angles(0, how.way or aim, 0) * Vector3.new(0, 0, -pace)
 		ground += going * STEP
 		local own = CFrame.Angles(0, facing, 0)
@@ -74,7 +81,7 @@ local function film(job: string, index: number): any
 			turned = turned,
 			crouch = how.crouch,
 			prone = false,
-			lean = 0,
+			lean = how.lean,
 			aside = 0,
 			pitch = 0,
 			gun = gun,
@@ -152,9 +159,11 @@ local function film(job: string, index: number): any
 			how.low = verb == "low"
 		elseif verb == "calm" or verb == "tense" then
 			how.calm = verb == "calm"
+		elseif verb == "to" then
+			how.goal = tonumber(value)
 		elseif verb == "turn" or verb == "way" then
 			how[verb] = if value ~= "" then math.rad(tonumber(value) :: number) else nil
-		elseif verb == "limp" or verb == "hurt" then
+		elseif verb == "limp" or verb == "hurt" or verb == "lean" then
 			how[verb] = tonumber(value)
 		elseif verb == "wound" then
 			how.wound = value
