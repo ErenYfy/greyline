@@ -120,6 +120,7 @@ end
 -- The hands are done with what they searched, and take the gun again.
 function Interact.stop()
 	GunController.stow("search", false)
+	FreeHand.bend(nil)
 	Containers.look(nil)
 end
 
@@ -194,6 +195,7 @@ local function use()
 	end
 	-- Both hands and the eyes are in there: the gun hangs down until they're done.
 	GunController.stow("search", true)
+	FreeHand.bend(part.Position)
 	Containers.look(part)
 	local wait = Containers.open(part)
 	if wait == nil then

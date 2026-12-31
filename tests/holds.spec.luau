@@ -232,13 +232,18 @@ return {
 			return box(points.front - half, points.grip + half)
 		end)
 	end,
-	["a kit stands on the hand"] = function()
+	["one holds a kit by its near left edge, a soldier from below"] = function()
 		for _, size in SHAPES do
 			check(only("item", { size = size, pieces = {} }), function(frame, side)
 				if side == "right" or string.sub(frame.name, 1, 4) ~= "kit " then
 					return nil
 				end
-				return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
+				if frame.view == "soldier" then -- it stands on his hand
+					return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
+				end
+				-- It faces the eyes, so its right side is on the left.
+				local x, z = size[1] / 2, -size[3] / 2
+				return line(Vector3.new(x, 0, z), Vector3.new(x, size[2], z))
 			end)
 		end
 	end,

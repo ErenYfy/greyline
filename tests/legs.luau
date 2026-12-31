@@ -171,6 +171,8 @@ function Legs.new(boxes: { Box }, attributes: { [string]: any }?): any
 			end,
 		},
 		["./FreeHand"] = {
+			bend = function() end,
+			bent = function() end,
 			reach = function(kind, spot)
 				table.insert(reached, { kind = kind, spot = spot, since = clock })
 			end,

@@ -31,6 +31,7 @@ local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
 local stepping = 0 -- what the keys ask for
 local leaning = 0 -- -1 left, 1 right: what the keys ask for
 local lean = 0 -- how far over they are
+local bow, bowed = 0, Vector3.zero -- how far they bend over what they search, and where the head is then
 local sprinting = false
 local stamina = Stamina.new()
 local tread = Tread.new()
@@ -377,12 +378,19 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 	end
 	aside = Ease.approach(aside, stepping * free, dt / Movement.LEAN_TIME / slowness)
 	local stepped = Ease.smooth(math.abs(aside)) * math.sign(aside) * Movement.ASIDE
+	local low = FreeHand.bent()
+	if low and stance ~= "prone" and climb == nil then
+		local head = Vector3.new(0, 1.5 + height, 0)
+		local to = ReachPose.bend(root.CFrame:PointToObjectSpace(low) - head)
+		-- Not into a wall or a shelf above it.
+		local far = math.max(to.Magnitude, 1e-3)
+		bowed = to * math.clamp((room(root, head, to * ((far + 0.5) / far)) * (far + 0.5) - 0.5) / far, 0, 1)
+	end
+	bow = Ease.approach(bow, if low then 1 else 0, dt / ReachPose.BENDS)
 	local over = Mover.lean()
-	body.CameraOffset = Vector3.new(
-		over * Movement.LEAN_SIDE + stepped,
-		height - math.abs(over) * Movement.LEAN_DOWN,
-		0
-	) + Tread.head(tread, aim, Settings.get().bob).offset
+	body.CameraOffset = bowed * Ease.smooth(bow)
+		+ Vector3.new(over * Movement.LEAN_SIDE + stepped, height - math.abs(over) * Movement.LEAN_DOWN, 0)
+		+ Tread.head(tread, aim, Settings.get().bob).offset
 end
 
 function Mover.start()
@@ -471,7 +479,8 @@ function Mover.start()
 	end)
 	local function added(character: Model)
 		stance, leaning, lean, climb = "stand", 0, 0, nil
-		depth, stepping, aside = 1, 0, 0
+		depth, stepping, aside, bow = 1, 0, 0, 0
+		FreeHand.bend(nil)
 		pace, ducks, rose, lost, climbed, softUntil = 1, false, 0, 0, 0, 0
 		stamina = Stamina.new()
 		tread, going, leaptAt = Tread.new(), Vector3.zero, nil

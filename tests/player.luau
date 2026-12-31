@@ -410,7 +410,14 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		}
 		stubs["Health/Treating"] = { start = nothing, begin = nothing, stop = nothing }
-		stubs.FreeHand = { reach = nothing, stop = nothing, linger = nothing, kind = nothing }
+		stubs.FreeHand = {
+			bend = nothing,
+			bent = nothing,
+			reach = nothing,
+			stop = nothing,
+			linger = nothing,
+			kind = nothing,
+		}
 		stubs.Figure = { held = nothing }
 		stubs.Ride = { leave = no, film = nothing, clear = nothing }
 	end

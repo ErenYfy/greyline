@@ -11,7 +11,7 @@ local Melee = harness.shared("Melee")
 local ReachPose = harness.shared("View/ReachPose")
 local UsePose = harness.shared("View/UsePose")
 local Using = harness.shared("Health/Using")
-local Vector3 = harness.Vector3
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local MOVES = { "wrap", "strap", "splint", "inject", "taste", "share", "kit", "sew", "set", "photo" }
 local SHOULDER = Vector3.new(1, 0, 0) -- from the middle between them, on the R15 body
@@ -235,6 +235,32 @@ return {
 				end
 			end
 		end
+	end,
+	["they bend over what is low, and the arm stays short and out of its way"] = function()
+		local eyes = Vector3.new(0, 4.6, 0)
+		for _, thing in { Vector3.new(0, 1, -4.5), Vector3.new(0.4, 0.4, -5), Vector3.new(-0.5, 1, -3.9) } do
+			local to = thing - eyes
+			local pitch = CFrame.Angles(0, math.atan2(-to.X, -to.Z), 0)
+				* CFrame.Angles(math.asin(to.Unit.Y), 0, 0)
+			local head = ReachPose.bend(to)
+			assert(head.Y < 0 and head.Magnitude < 1.6, tostring(head))
+			assert((to - head).Magnitude < (to).Magnitude - 0.5)
+			local spot = pitch:PointToObjectSpace(to - head)
+			for now = 0.25, 0.65, 0.05 do
+				-- The lid takes the handle up with it.
+				local up = Vector3.new(0, (now - 0.2) * 3, 0)
+				local pose = ReachPose.solve("pull", now, ReachPose.AWAY, spot + up, 0.65)
+				local arm = ArmPose.solve(
+					ReachPose.shoulder(HandPose.LEFT.shoulder, pose),
+					pose.hand,
+					HandPose.LEFT.pole
+				)
+				assert(pose.hand.Y / -pose.hand.Z <= -0.09, "in front of what they look for")
+				local elbow = (arm.fore.cframe * CFrame.new(0, 0, arm.fore.size.Z / 2)).Position
+				assert(elbow.Y / -elbow.Z < -0.7, `the elbow is in the picture: {elbow}`)
+			end
+		end
+		assert(ReachPose.bend(Vector3.new(0, -2, -3)) == Vector3.zero, "a shelf needs no bending")
 	end,
 	["a hand on the helmet leaves the picture, one on a switch stays by the gun"] = function()
 		local gun = Vector3.new(-0.1, -0.4, -1.5)

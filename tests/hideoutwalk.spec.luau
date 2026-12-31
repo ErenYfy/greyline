@@ -86,9 +86,19 @@ local function start(): any
 			here = function()
 				return world.here
 			end,
+			missing = function(name: string)
+				return world.old and string.find(name, "cellar_") ~= nil
+			end,
 			with = function() end,
 		},
 		["./HideoutShow"] = { refresh = function() end },
+		["./Lying"] = {
+			model = function(id: string, _, use: (any, any) -> ())
+				local model = instances.new("Model", id)
+				model.PivotTo = function() end
+				use(model, V.one)
+			end,
+		},
 		["./Mover"] = {},
 		["./Pointer"] = {
 			pan = function()

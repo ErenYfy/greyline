@@ -175,17 +175,38 @@ function Draw.painted(room: Room, below: Colour, above: Colour, line: Colour)
 	Draw.lining(room, "plaster", above, 4.6, HIGH, 0.08)
 end
 
--- Nobody has touched it since the shelter closed.
+local CHALK: Colour = { 214, 212, 200 }
+
+-- Somebody has drawn on the floor where the thing is to stand.
+function Draw.plan(room: Room, x: number, deep: number, wide: number, long: number)
+	local x0, x1, d0, d1 = x - wide / 2, x + wide / 2, deep - long / 2, deep + long / 2
+	local thin = 0.14
+	for _, line in
+		{
+			{ x0, d0, x1, d0 + thin },
+			{ x0, d1 - thin, x1, d1 },
+			{ x0, d0, x0 + thin, d1 },
+			{ x1 - thin, d0, x1, d1 },
+			-- And a cross in its middle.
+			{ x - 0.8, deep - thin / 2, x + 0.8, deep + thin / 2 },
+			{ x - thin / 2, deep - 0.8, x + thin / 2, deep + 0.8 },
+		}
+	do
+		Draw.slab(room, "paint", CHALK, { line[1], 0.02, line[2] }, { line[3], 0.05, line[4] })
+	end
+end
+
+-- Nobody has touched it since the shelter closed. What fell down lies along the
+-- walls, so the free floor and the plan on it say what is missing here.
 function Draw.abandoned(room: Room)
 	local flip = if room.spot.id == "workbench" or room.spot.id == "water" then -1 else 1
 	local seed = room.spot.x
-	Draw.put(room, "junk_heap", -5 * flip, 15, seed)
-	Draw.put(room, "junk_heap", 6.5 * flip, 9, 130 + seed, 0, 0.8)
-	Draw.put(room, "rubble", 1 * flip, 19, 40)
-	Draw.put(room, "carton_pile", 8.5 * flip, 18.6, 200)
-	Draw.put(room, "oil_drum", -9.4 * flip, 6, 20)
+	Draw.put(room, "junk_heap", -7.4 * flip, 18, seed, 0, 1.25)
+	Draw.put(room, "oil_drum", -9.8 * flip, 13.4, 20)
+	Draw.put(room, "wood_crate", 6.6 * flip, 19.6, 8)
+	Draw.lantern(room, 6.4 * flip, 19.4, 2.8)
+	Draw.plan(room, 0, 15, 9, 5)
 	Draw.stain(room, "dirt", 0, 11, 20, 18)
-	Draw.stain(room, "dirt", 4 * flip, 6, 12, 9, 70)
 	Draw.stain(room, "oil", -3 * flip, 8, 7, 6, 20)
 	Draw.onWall(room, "leak", "hall", 3 * flip, DEEP - 0.03, 8, 8, 7.6)
 	Draw.onWall(room, "crack0", "hall", -6 * flip, DEEP - 0.03, 6.4, 8, 8)
