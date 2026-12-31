@@ -185,7 +185,7 @@ function Set.workshop(): Sketch.Sketch
 	s:box("steel", pipe, { -20, 3.3, z + 0.7 }, { 20, 3.42, z + 0.82 })
 	s:box("steel", pipe, { -20, 3.55, z + 0.7 }, { 20, 3.75, z + 0.9 })
 	s:overlay("leak", -3, 2.2, z + 0.02, 2.4, 5, "south")
-	s:light(0.8, 1.4, z + 6.5, 13, 0.3, { 255, 240, 222 })
+	s:light(0.8, 1.4, z + 6.5, 13, 0.38, { 236, 243, 244 })
 	return s
 end
 

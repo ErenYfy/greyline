@@ -135,8 +135,7 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 					all = true,
 					scroll = 0,
 					look = { yaw = 0, pitch = 0, near = 1 },
-					guns = GUNS,
-					index = 1,
+					guns = { { item = item, worn = true } },
 				})
 				look(out.sheet, `building {item.id}`)
 			end
