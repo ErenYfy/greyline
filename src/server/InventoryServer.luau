@@ -12,6 +12,7 @@ local GunServer = require("./GunServer")
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
@@ -375,12 +376,6 @@ local function unknownIn(player: Player, root: Root, uid: string): { string }
 	return if place then Search.unknown(place.item, knowledge(player, root)) else {}
 end
 
-local function middle(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-end
-
 -- The root this player may use right now, or nil.
 function reach(player: Player, uid: unknown): Root?
 	local root = if type(uid) == "string" then roots[uid] else nil
@@ -389,7 +384,7 @@ function reach(player: Player, uid: unknown): Root?
 	elseif root.owner then
 		return if root.owner == player then root else nil
 	end
-	local body = middle(player)
+	local body = Near.standing(player)
 	if body == nil then
 		return nil
 	end
@@ -889,7 +884,7 @@ local actions: { [string]: Action } = {
 	end,
 	-- item: from me to the ground
 	drop = function(player, args)
-		local me, body = people[player], middle(player)
+		local me, body = people[player], Near.standing(player)
 		if me == nil or me.safe or body == nil or type(args[1]) ~= "string" then
 			return "gone"
 		end
@@ -1086,14 +1081,19 @@ function InventoryServer.start()
 			local me = people[player]
 			local problem: string? = nil
 			-- The dead can't reach for anything.
-			if me == nil or not (me.safe or middle(player)) or action == nil then
+			if me == nil or not (me.safe or Near.standing(player)) or action == nil then
 				problem = "gone"
 			elseif not limiter:allow(player, os.clock()) then
 				problem = "busy"
 			else
 				answering, atOnce = if number then player else nil, false
-				problem = action(player, args)
+				local fine, answer = pcall(action, player, args)
+				-- Also after a mistake of ours: the next change would go to them.
 				answering = nil
+				if not fine then
+					warn(`[Inventory] {name}: {answer}`)
+				end
+				problem = if fine then answer else "gone"
 				if problem then
 					Net.event("InventoryNo"):FireClient(player, name, problem)
 				end
@@ -1120,7 +1120,7 @@ function InventoryServer.start()
 			end
 		end)
 	GunServer.onUse(function(player, dropped)
-		local root, body = people[player], middle(player)
+		local root, body = people[player], Near.standing(player)
 		if root then
 			stale[root] = true
 		end
@@ -1159,7 +1159,7 @@ function InventoryServer.start()
 	end)
 	-- Runs before the profile is let go, so a quitter still leaves a body.
 	Saves.onLeaving(function(player)
-		local root, body = people[player], middle(player)
+		local root, body = people[player], Near.standing(player)
 		if root and root.safe then
 			return
 		elseif root and body then

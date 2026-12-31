@@ -39,6 +39,7 @@ local TURN = 0.22 -- degrees per pixel of the mouse
 local STICK = 150 -- degrees per second with a thumbstick
 local stride = 5.2 -- studs between footfalls, longer when running
 local SHADE = 0.4 -- seconds between looks at which lamps are near
+local EARLY = 0.1 -- seconds between two rooms that are built before anybody comes
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
@@ -93,6 +94,8 @@ local root: Folder? = nil
 local built: { [string]: Built } = {} -- "shell" and every room
 local coming: { [string]: { look: string, names: { string } } } = {} -- rooms that wait for models
 local changed = false -- since the lamps were last counted
+local most = math.huge -- rooms that may still be built in this frame
+local prepared, preparedAt = false, 0 -- all of them once, before anybody came
 local solids: { Walk.Solid } = {}
 local levels: { [string]: number } = {} -- of every station
 local lit: boolean? = nil
@@ -121,6 +124,9 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 	if old and old.look == look then
 		coming[name] = nil -- it may have been asked to look otherwise in between
 		return
+	elseif most < 1 then
+		coming[name] = coming[name] or { look = look, names = {} } -- its turn comes
+		return
 	end
 	local wait = coming[name]
 	if wait and wait.look == look and not Models.here(wait.names) then
@@ -140,6 +146,7 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 		return
 	end
 	coming[name] = nil
+	most -= 1
 	if old then
 		for _, folder in old.layers do
 			folder:Destroy()
@@ -377,6 +384,23 @@ local function enter()
 	if root and root.Parent == nil then
 		root.Parent = workspace
 	end
+end
+
+-- Before anybody comes: one room after the other, so that the first look down here
+-- doesn't have to wait for all of them. Called every frame while something else is shown.
+function HideoutPlace.early(ask: () -> Hideout.State?)
+	if prepared or inside or os.clock() - preparedAt < EARLY then
+		return
+	end
+	preparedAt = os.clock()
+	local state = ask()
+	if state == nil then
+		return
+	end
+	most = 1
+	refresh(state)
+	most = math.huge
+	prepared = not changed and next(coming) == nil
 end
 
 -- Another page is open: the place rests, and the light is as it was.

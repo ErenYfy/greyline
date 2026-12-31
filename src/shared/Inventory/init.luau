@@ -161,6 +161,17 @@ function Inventory.count(item: Item): number
 	return item.count or 1
 end
 
+-- What it costs new, with everything on and in it.
+function Inventory.price(item: Item): number
+	local total = 0
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		total += if def then def.price * Inventory.count(inner) else 0
+		return false
+	end)
+	return total
+end
+
 -- kg, with everything inside.
 function Inventory.weight(item: Item): number
 	local total = 0

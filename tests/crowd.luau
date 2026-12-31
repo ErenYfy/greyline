@@ -79,6 +79,9 @@ local ACTIONS = {
 	"fit",
 	"examine",
 	"unpack",
+	"send",
+	"swap",
+	"search",
 }
 
 local function walls(): { any }
@@ -546,16 +549,16 @@ end
 local function cheat(self: any, player: any)
 	local name = pick(self, REMOTES)
 	if name == "InventoryAsk" then
-		self.world.ask(
-			player,
-			name,
-			if self.random() < 0.8 then pick(self, ACTIONS) else junk(self, 0),
-			junk(self, 0),
-			junk(self, 0),
-			junk(self, 0),
-			junk(self, 0),
-			junk(self, 0)
-		)
+		local ask: { any } = { if self.random() < 0.8 then pick(self, ACTIONS) else junk(self, 0) }
+		for i = 2, 6 do
+			ask[i] = junk(self, 0)
+		end
+		-- Their number comes first (client/InventoryClient), or anything instead.
+		if self.random() < 0.5 then
+			table.move(ask, 1, 6, 2)
+			ask[1] = if self.random() < 0.5 then math.floor(self.random() * 1000) else junk(self, 0)
+		end
+		self.world.ask(player, name, table.unpack(ask, 1, 7))
 	else
 		self.world.ask(player, name, junk(self, 0), junk(self, 0), junk(self, 0))
 	end

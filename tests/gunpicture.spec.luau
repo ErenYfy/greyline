@@ -278,6 +278,55 @@ return {
 		assert(world.made == made, "a page that opens again builds its guns again")
 	end,
 
+	["they are drawn anew when their page opens again, and hardly ever while it is open"] = function()
+		local world = start()
+		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.4, 1) })
+		world.here = true
+		local screen = instances.new("ScreenGui")
+		screen.Enabled = true
+		world.page.Parent = screen
+		local guns = {}
+		for i = 1, 6 do
+			table.insert(guns, `{ID};muzzle=part{i}`)
+		end
+		world.view:draw(sheet(guns))
+		local cameras = {}
+		for _, thing in world.page:GetDescendants() do
+			if thing.ClassName == "Camera" then
+				table.insert(cameras, thing)
+			end
+		end
+		assert(#cameras == 6)
+		-- How often each of them was moved in that many frames.
+		local function moves(frames: number): (number, number)
+			local least, all = math.huge, 0
+			local count: { number }, last: { any } = {}, {}
+			for i, camera in cameras do
+				count[i], last[i] = 0, camera.CFrame
+			end
+			for _ = 1, frames do
+				world.frame()
+				for i, camera in cameras do
+					count[i] += if camera.CFrame ~= last[i] then 1 else 0
+					last[i] = camera.CFrame
+				end
+			end
+			for _, times in count do
+				least, all = math.min(least, times), all + times
+			end
+			return least, all
+		end
+		moves(12)
+		local _, open = moves(60)
+		assert(open == 0, `{open} drawn in a second for nothing`)
+		screen.Enabled = false
+		local _, shut = moves(200)
+		assert(shut == 0, "somebody draws what nobody sees")
+		screen.Enabled = true
+		local least = moves(8)
+		assert(least == 1, "one stays empty when the page opens again")
+	end,
+
 	["it fits into its cell, lying and turned"] = function()
 		local world = start()
 		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.8, 4) })

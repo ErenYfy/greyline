@@ -27,6 +27,13 @@ function Near.position(player: Player): Vector3?
 	return root and root.Position
 end
 
+-- The middle of somebody who is alive, or nil.
+function Near.standing(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
+end
+
 function Near.players(at: Vector3, radius: number): { Player }
 	local list = {}
 	for _, player in Players:GetPlayers() do

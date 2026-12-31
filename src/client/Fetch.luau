@@ -5,6 +5,7 @@
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Features = require(ReplicatedStorage.Shared.Features)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
@@ -57,7 +58,7 @@ function Fetch.list(): { string }
 			add(need.id)
 		end
 	end
-	for _, quest in Quests.list do
+	for _, quest in if Features.quests then Quests.list else {} do
 		for _, task in quest.tasks do
 			add((task :: any).item)
 		end

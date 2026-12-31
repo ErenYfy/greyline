@@ -362,6 +362,7 @@ function LobbyScreen.start()
 			GunsmithScreen.hide()
 		elseif MenuPlace.lit() then
 			GunsmithScreen.early()
+			HideoutScreen.early()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if page and shown == nil then

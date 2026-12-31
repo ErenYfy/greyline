@@ -83,11 +83,6 @@ HudLayout.SQUAD_KEYS = {
 	"[U]  Call your squad over",
 }
 
-local function itemName(id: string): string
-	local def = Items.get(id)
-	return if def then def.name else id
-end
-
 -- What an extract asks for, in a few words.
 function HudLayout.asks(def: Extracts.Def): string
 	if def.key then
@@ -219,7 +214,7 @@ local function spot(sheet: Sheet.Sheet, view: View, s: number)
 		bar(sheet, (view.width - w) / 2, under, w, s, 1 - (here.doneAt - view.now) / here.takes)
 		return
 	end
-	local name = itemName(here.item)
+	local name = Items.name(here.item)
 	local text = if here.has
 		then if here.photo then "[F]  Take a picture" else `[F]  Leave it here: {name}`
 		elseif here.photo then `A picture is wanted from here: put a {name} in a special slot`
@@ -298,7 +293,7 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	elseif status == "closed" then
 		return "Not running today. Find another way out", Look.amber
 	elseif status == "key" then
-		local name = itemName(def.key :: string)
+		local name = Items.name(def.key :: string)
 		if view.has then
 			return `[F]  Open with the {name}`, Look.text
 		end
@@ -312,7 +307,7 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	elseif status == "squad" then
 		return "Only with a squad mate, and everyone still alive has to be here", Look.amber
 	elseif status == "call" then
-		local name = itemName((def.call :: any).item)
+		local name = Items.name((def.call :: any).item)
 		if view.has then
 			return `[F]  Call the pickup with the {name}`, Look.text
 		end
