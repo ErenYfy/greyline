@@ -54,6 +54,18 @@ local function same(a: any, b: any): boolean
 	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] -- colours
 end
 
+-- Everything on it darker, `share` of how bright it was: at night white letters
+-- would be the brightest thing there is.
+function Sheet.dim(sheet: Sheet, share: number)
+	local function less(colour: Style.Colour?): Style.Colour?
+		return colour and { colour[1] * share, colour[2] * share, colour[3] * share }
+	end
+	for _, element in if share < 1 then sheet else {} do
+		element.fill, element.low, element.line = less(element.fill), less(element.low), less(element.line)
+		element.colour = less(element.colour or if element.text then Style.text else nil)
+	end
+end
+
 -- What clicks need, nobody sees.
 local UNSEEN = { action = true, cover = true, within = true }
 

@@ -39,6 +39,17 @@ function Night.dark(hour: number): boolean
 	return hour < OVER or hour >= DARK
 end
 
+-- 0 by day, 1 at night, and in between while the light comes or goes.
+function Night.depth(hour: number): number
+	hour %= 24
+	if Night.dark(hour) then
+		return 1
+	elseif hour < LIGHT then
+		return (LIGHT - hour) / (LIGHT - OVER)
+	end
+	return math.max(0, (hour - DIM) / (DARK - DIM))
+end
+
 function Night.word(hour: number): string
 	hour %= 24
 	if Night.dark(hour) then
