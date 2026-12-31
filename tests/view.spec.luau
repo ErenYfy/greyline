@@ -59,6 +59,17 @@ return {
 			end
 		end)
 	end,
+	["the eye comes close to a sight with a ring, and stays back from a red dot"] = function()
+		local gun = Guns.get("hn16_meridian") :: any
+		local function away(of: any): number
+			local pose = GunPose.solve(of, { aim = 1, sprint = 0, wall = 0 })
+			return -(pose.gun * of.rig.points.RearAperture).Z
+		end
+		harness.near(away(gun), 0.26, 1e-3)
+		local dotted = table.clone(gun)
+		dotted.optic = true
+		assert(away(dotted) > 0.4, `{away(dotted)}`)
+	end,
 	["shots land on the middle of the screen, aimed and from the hip"] = function()
 		each(function(gun)
 			for _, case in { { aim = 1, at = GunPose.ZERO }, { aim = 0, at = 60 } } do

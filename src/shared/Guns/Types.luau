@@ -68,6 +68,7 @@ export type Gun = {
 	spread: number, -- degrees, the gun's own accuracy
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
+	optic: boolean?, -- aimed through a sight with glass, not the gun's own irons
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds
 	sounds: string, -- key in Guns/Sounds

@@ -189,6 +189,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.spread = base.spread * factor(c.spread, 0.3)
 	gun.loud = math.max(0.15, (base.loud or 1) * factor(c.loud, 0.15))
 	gun.aimZoom = base.aimZoom / zoom
+	gun.optic = sighted
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)
 		* math.clamp(1 - c.handling / HANDLING, 0.6, 1.8)
