@@ -132,7 +132,6 @@ local FAR_SIGHT, HEAD_BACK = 0.95, 0.22
 -- approved as it is.
 local RING = 0.26
 local RINGS: { [string]: true } = {
-	ar556_sentry = true,
 	bh9_cicada = true,
 	cm85_rampart = true,
 	dw28_marshal = true,

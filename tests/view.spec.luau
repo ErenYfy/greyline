@@ -69,6 +69,8 @@ return {
 		local dotted = table.clone(gun)
 		dotted.optic = true
 		assert(away(dotted) > 0.4, `{away(dotted)}`)
+		-- Its aim is approved as it is.
+		assert(away(Guns.get("ar556_sentry")) > 0.4, "the AR-556 came closer")
 	end,
 	["shots land on the middle of the screen, aimed and from the hip"] = function()
 		each(function(gun)
