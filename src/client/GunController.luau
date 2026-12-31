@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aimed = require("./Aimed")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
 local Check = require(ReplicatedStorage.Shared.Guns.Check)
@@ -326,7 +327,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	if workspace:Raycast(eye, origin - eye, Own.ray()) then
 		origin = eye
 	end
-	tell("GunFire", origin, direction)
+	tell("GunFire", origin, direction, Aimed.at(origin, direction))
 	-- The round that just left, which the server hasn't taken out yet.
 	local item = heldItem()
 	local round = if item and item.chamber then Items.get(item.chamber) else nil

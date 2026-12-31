@@ -19,6 +19,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pierce = require(ReplicatedStorage.Shared.Guns.Pierce)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 local Punch = require(ReplicatedStorage.Shared.Guns.Punch)
+local Rewind = require("./Rewind")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require("./Saves")
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
@@ -51,6 +52,8 @@ type Flight = {
 	bullet: Projectile.Projectile,
 	params: RaycastParams,
 	through: number, -- things it went through so far
+	eye: Vector3, -- where it started
+	back: number, -- seconds ago the shooter saw the others
 }
 
 local GunServer = {}
@@ -59,7 +62,17 @@ local DRAW_TIME = 0.25 -- seconds before a gun that was just taken up can fire
 local MUZZLE_REACH = 6 -- studs from the head, more than any gun plus a laggy step
 local LATE = 0.25 -- seconds the second press of a fast reload may come late over the network
 local BESIDE = 3 -- studs the muzzle may be off the line from the head; further, it shoots from the head
+-- Seconds after somebody died in which a shot of theirs may still come in: fired
+-- before they knew, and only late because of the network. Without it, whoever has
+-- the faster connection wins every time two shoot at once.
+local LAST = 0.15
+-- Seconds a shot waits when it comes before the gun can fire again. One lost packet
+-- holds up a whole burst, and then all of it arrives together: every round still
+-- goes, but never faster than the gun.
+local WAITS = 0.6
 local holders: { [Player]: Holder } = {}
+local lines: { [Player]: number } = {} -- until when the shots that wait take
+local fallen: { [Player]: { holder: Holder, character: Model, eye: Vector3, till: number } } = {}
 local flights: { Flight } = {}
 local listeners: { (hit: Hit) -> () } = {}
 local pathListeners: { (from: Vector3, to: Vector3) -> () } = {}
@@ -239,6 +252,21 @@ local function showReload(character: Model, reload: GunState.Reload?)
 end
 GunServer.showReload = showReload
 
+-- They died with this gun in their hands.
+function GunServer.fall(player: Player)
+	local holder, character = holders[player], player.Character
+	local eye = character and character:FindFirstChild("Head")
+	if holder and character and eye and eye:IsA("BasePart") and not lowered[player] then
+		fallen[player] = {
+			holder = holder,
+			character = character,
+			eye = eye.Position,
+			till = os.clock() + math.min(LAST, player:GetNetworkPing() + 0.03),
+		}
+	end
+	GunServer.take(player)
+end
+
 function GunServer.take(player: Player)
 	if holders[player] then
 		holders[player] = nil
@@ -278,11 +306,16 @@ local function launch(
 	ammo: Items.Def,
 	origin: Vector3,
 	direction: Vector3,
-	wide: number
+	wide: number,
+	back: number
 )
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { by }
+	-- Bodies are looked up in Rewind. There the root part, which stays upright over
+	-- somebody who lies down, stops nothing.
+	local ignored: { Instance } = Rewind.bodies()
+	table.insert(ignored, by)
+	params.FilterDescendantsInstances = ignored
 	local pellets = if ammo.ammo then ammo.ammo.pellets or 1 else 1
 	local scatters = gun.spread * wide + (if ammo.ammo then ammo.ammo.scatter or 0 else 0)
 	local aim = spread(direction, gun.spread * wide)
@@ -304,6 +337,8 @@ local function launch(
 			),
 			params = params,
 			through = 0,
+			eye = origin,
+			back = back,
 		})
 	end
 	for _, other in Players:GetPlayers() do
@@ -320,7 +355,7 @@ end
 
 -- One shot from someone who isn't a player.
 function GunServer.shoot(by: Model, gun: Guns.Gun, ammoId: string, origin: Vector3, direction: Vector3)
-	launch(by, nil, gun, assert(Items.get(ammoId), `no ammo {ammoId}`), origin, direction, 1)
+	launch(by, nil, gun, assert(Items.get(ammoId), `no ammo {ammoId}`), origin, direction, 1, 0)
 end
 
 -- Called after every shot, from players and enemies.
@@ -339,18 +374,16 @@ function GunServer.onAsk(listener: (player: Player, direction: Vector3) -> ())
 	table.insert(askListeners, listener)
 end
 
-local function onFire(player: Player, origin: unknown, direction: unknown)
+local function shoot(
+	player: Player,
+	character: Model,
+	holder: Holder,
+	eye: Vector3,
+	start: Vector3,
+	aim: Vector3,
+	back: number
+)
 	local now = os.clock()
-	if not limits.fire:allow(player, now) then
-		return
-	end
-	local holder, from = holders[player], head(player)
-	if holder == nil or from == nil or lowered[player] or not holder.whole then
-		return
-	end
-	if not Validate.position(origin, from.Position, MUZZLE_REACH) or not Validate.direction(direction) then
-		return
-	end
 	-- The reload may be done on the player's side a moment before it is here.
 	finishReload(player, holder, now, GunState.EARLY)
 	if not GunState.fire(holder.gun, holder.state, now, GunState.EARLY) then
@@ -365,24 +398,55 @@ local function onFire(player: Player, origin: unknown, direction: unknown)
 		tell(player)
 	end
 	used(player, nil)
-	local character = player.Character :: Model
-	local start = origin :: Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
-	if workspace:Raycast(from.Position, start - from.Position, params) then
+	if workspace:Raycast(eye, start - eye, params) then
 		return -- the muzzle is on the other side of a wall
 	end
-	local aim = direction :: Vector3
 	-- Nobody shoots round a corner they stand behind.
-	local out = start - from.Position
+	local out = start - eye
 	if (out - aim * out:Dot(aim)).Magnitude > BESIDE then
-		start = from.Position
+		start = eye
 	end
 	for _, listener in askListeners do
 		task.spawn(listener, player, aim)
 	end
-	launch(character, player, holder.gun, ammo, start, aim, Wear.spread(holder.state.wear, now))
+	launch(character, player, holder.gun, ammo, start, aim, Wear.spread(holder.state.wear, now), back)
+end
+
+-- `seen` is who they aimed at and `place` where their screen drew that body.
+local function onFire(player: Player, origin: unknown, direction: unknown, seen: unknown, place: unknown)
+	local now = os.clock()
+	if not limits.fire:allow(player, now) then
+		return
+	end
+	local holder, from = holders[player], head(player)
+	local character, seat: Vector3? = player.Character :: Model, if from then from.Position else nil
+	local last = fallen[player]
+	if last and holder == nil and now <= last.till then
+		holder, character, seat = last.holder, last.character, last.eye
+	end
+	if holder == nil or seat == nil or lowered[player] or not holder.whole then
+		return
+	end
+	local eye = seat :: Vector3
+	if not Validate.position(origin, eye, MUZZLE_REACH) or not Validate.direction(direction) then
+		return
+	end
+	local start, aim = origin :: Vector3, direction :: Vector3
+	local back = Rewind.back(player, seen, place)
+	local due = math.max(holder.state.nextShotAt, lines[player] or 0) - GunState.EARLY
+	if due <= now or due > now + WAITS or holder.state.reload ~= nil then
+		shoot(player, character, holder, eye, start, aim, back)
+		return
+	end
+	lines[player] = due + GunState.EARLY + 60 / holder.gun.rpm
+	task.delay(due - now, function()
+		if holders[player] == holder and player.Character == character and not lowered[player] then
+			shoot(player, character, holder, eye, start, aim, Rewind.later(back, os.clock() - now))
+		end
+	end)
 end
 
 -- `jammed` is what the player saw: racking a gun and reloading it aren't the
@@ -470,7 +534,8 @@ local function fly(flight: Flight, dt: number): boolean
 		local step = math.min(left, Projectile.STEP)
 		left -= step
 		local from, move = Projectile.step(flight.bullet, step)
-		local result = workspace:Raycast(from, move, flight.params)
+		local result: RaycastResult? =
+			Rewind.cast(flight.by, flight.eye, from, move, flight.back, flight.params) :: any
 		local to = if result then result.Position else from + move
 		for _, listener in pathListeners do
 			listener(from, to)
@@ -503,6 +568,7 @@ function GunServer.start()
 	Net.event("GunLamps").OnServerEvent:Connect(onLamps)
 	Players.PlayerRemoving:Connect(function(player)
 		holders[player] = nil
+		fallen[player], lines[player] = nil, nil
 		lowered[player] = nil
 		limits.fire:forget(player)
 		limits.other:forget(player)

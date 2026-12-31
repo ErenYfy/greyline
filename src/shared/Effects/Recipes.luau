@@ -29,7 +29,7 @@ export type Puff = {
 	vital: boolean?, -- never thinned out on weak devices
 }
 
-export type Lamp = { colour: Shade, bright: number, range: number, seconds: number }
+export type Lamp = { colour: Shade, bright: number, range: number, seconds: number, dark: number? } -- `dark` times as bright at night
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
 
 -- Not brighter and not paler: on a screen it all turns white, and the jets cross to a star.
@@ -87,7 +87,7 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	lamp = { colour = { 255, 188, 112 }, bright = 3.4, range = 20, seconds = 0.045 },
+	lamp = { colour = { 255, 188, 112 }, bright = 1.15, range = 14, seconds = 0.03, dark = 1.5 },
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
