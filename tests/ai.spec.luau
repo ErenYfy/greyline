@@ -170,7 +170,7 @@ return {
 				assert(Cover.shields(map, spot, threat), "it can be hit there")
 				assert((spot.position - from).Magnitude < 39)
 				if spot.peek ~= spot.position then
-					assert(map.clear(spot.peek + Cover.EYE, threat), "nothing to see from there")
+					assert(Cover.shoots(map, spot, threat), "nothing to see from there")
 				end
 			end
 		end

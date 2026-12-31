@@ -182,10 +182,84 @@ function HandPose.pull(progress: number, middle: number): Pose
 	}
 end
 
+-- A flare: the left hand twists the cap off, and strikes it over the top.
+local STRIKE: { Key } = {
+	{ at = 0, hand = Vector3.new(0.5, -1.95, -0.7), turn = Vector3.new(-20, 0, 0) },
+	{ at = 0.26, hand = Vector3.new(0.3, -0.68, -1.14), turn = Vector3.new(4, 14, 14) },
+	{ at = 0.66, hand = Vector3.new(0.3, -0.66, -1.14), turn = Vector3.new(4, 14, 12) },
+	{ at = 0.74, hand = Vector3.new(0.35, -0.6, -1.2), turn = Vector3.new(-2, 10, 2) },
+	{ at = 1, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
+}
+local UNCAP = { 0.3, 0.44 } -- turning it, then it's off
+local STROKE = { 0.6, 0.72 } -- the cap goes over the top, and it burns
+
+-- A light stick: held flat in both hands and bent until the glass in it breaks,
+-- then shaken.
+local BEND: { Key } = {
+	{ at = 0, hand = Vector3.new(0.5, -1.95, -0.7), turn = Vector3.new(-20, 0, 60) },
+	{ at = 0.4, hand = Vector3.new(0.2, -0.56, -1.12), turn = Vector3.new(6, 6, 84) },
+	{ at = 0.54, hand = Vector3.new(0.2, -0.54, -1.12), turn = Vector3.new(6, 6, 86) },
+	{ at = 0.62, hand = Vector3.new(0.18, -0.62, -1.1), turn = Vector3.new(6, 6, 66) },
+	{ at = 0.72, hand = Vector3.new(0.24, -0.55, -1.1), turn = Vector3.new(6, 6, 40) },
+	{ at = 1, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
+}
+local SHAKES = 3
+local REST = Vector3.new(-0.7, -2, -0.6) -- the left arm, out of view
+
+local function strike(progress: number, middle: number): Pose
+	local fist = along(STRIKE, progress)
+	local item = sit(fist, middle)
+	local top = item * Vector3.new(0, middle * 2 - 0.06, 0)
+	local reach = Ease.ramp(progress, 0.08, UNCAP[1])
+	local left = REST:Lerp(top + HOOKED, reach)
+	local loose: { [string]: CFrame | false } = {}
+	if progress >= UNCAP[1] then
+		-- Off upwards, back over the top from the right to the left, and gone.
+		local off = Ease.ramp(progress, UNCAP[1], UNCAP[2])
+		local near = Ease.ramp(progress, UNCAP[2], STROKE[1])
+		local stroke = Ease.ramp(progress, STROKE[1], STROKE[2])
+		local away = Ease.ramp(progress, STROKE[2], 0.95)
+		left += Vector3.new(-0.1, 0.16, 0.02) * off
+		left += Vector3.new(0.26, -0.06, 0) * near
+		left += Vector3.new(-0.44, 0.04, 0.06) * stroke
+		left = left:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
+		local twist = item.Rotation * CFrame.Angles(0, -1.6 * off, 0) * CFrame.Angles(0, 0, 1.2 * near)
+		loose.Item_Cap = if progress < 0.95 then CFrame.new(left - HOOKED) * twist else false
+	end
+	return {
+		item = item,
+		right = fist.Position,
+		left = if progress < 0.95 then left else nil,
+		loose = loose,
+	}
+end
+
+local function bend(progress: number, middle: number): Pose
+	local fist = along(BEND, progress)
+	local shaken = math.clamp((progress - 0.7) / 0.24, 0, 1)
+	local shake = math.sin(shaken * SHAKES * 2 * math.pi) * math.sin(shaken * math.pi)
+	fist = CFrame.new(0, 0.09 * shake, 0) * fist * CFrame.Angles(0, 0, 0.25 * shake)
+	local item = sit(fist, middle * 0.55)
+	local far = item * Vector3.new(0, middle * 1.7, 0) + Vector3.new(-0.05, 0, 0.03)
+	local left = REST:Lerp(far, Ease.ramp(progress, 0.12, 0.4))
+		:Lerp(Vector3.new(-0.95, -1.9, -0.7), Ease.ramp(progress, 0.62, 0.82))
+	return { item = item, right = fist.Position, left = if progress < 0.82 then left else nil }
+end
+
+-- From the pocket until it can be thrown, `progress` 0 to 1.
+function HandPose.ready(kind: Grenades.Grenade, progress: number): Pose
+	if kind.kind == "flare" then
+		return strike(progress, kind.middle)
+	elseif kind.kind == "stick" then
+		return bend(progress, kind.middle)
+	end
+	return HandPose.pull(progress, kind.middle)
+end
+
 function HandPose.throw(progress: number, middle: number, toss: boolean): Pose
 	local keys = if toss then TOSS else THROW
 	local fist = through(keys, progress)
-	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false }
+	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false, Item_Cap = false }
 	if progress >= HandPose.RELEASE then
 		-- Nothing holds the lever down any more: its spring throws it off.
 		local from = piece(sit(through(keys, HandPose.RELEASE), middle), middle, LEVER)

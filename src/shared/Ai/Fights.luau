@@ -172,7 +172,9 @@ local function fromCover(m: Mind, w: World, b: Body, f: Fight, spot: Cover.Spot,
 		end
 		return order
 	end
-	order.move = if flat(b.position, spot.peek) > 1 then spot.peek else nil
+	local short = flat(b.position, spot.peek)
+	order.move = if short > (if spot.lean then 0.4 else 1) then spot.peek else nil
+	order.lean = if short < 2 then spot.lean else nil
 	order.pace = "jog"
 	order.target = c
 	if c.visible then

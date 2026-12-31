@@ -36,6 +36,7 @@ export type Motion = {
 	velocity: Vector3,
 	moving: number,
 	crouch: number,
+	bend: number, -- 1 on the way down, -1 on the way up
 	prone: number,
 	lean: number,
 	aside: number,
@@ -98,6 +99,7 @@ function BodyMotion.new(): Motion
 		velocity = Vector3.zero,
 		moving = 0,
 		crouch = 0,
+		bend = 0,
 		prone = 0,
 		lean = 0,
 		aside = 0,
@@ -214,7 +216,10 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		return Ease.approach(value, goal, dt / time)
 	end
 	m.moving = toward(m.moving, if m.velocity.Magnitude > 1 then 1 else 0, TIMES.moving)
+	local down = m.crouch
 	m.crouch = toward(m.crouch, if wants.prone then 1 else wants.crouch, TIMES.crouch)
+	local bends = (m.crouch - down) / math.max(dt, 1e-3) * TIMES.crouch
+	m.bend += (bends - m.bend) * (1 - math.exp(-dt * 14))
 	m.prone = toward(m.prone, if wants.prone then 1 else 0, TIMES.prone)
 	m.lean = toward(m.lean, wants.lean, TIMES.lean)
 	m.aside = toward(m.aside, wants.aside, TIMES.aside)
@@ -268,6 +273,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		moving = m.moving,
 		phase = m.phase % 1,
 		crouch = Ease.smooth(m.crouch),
+		bend = m.bend,
 		prone = m.prone,
 		lean = Ease.smooth(math.abs(m.lean)) * math.sign(m.lean),
 		aside = Ease.smooth(math.abs(m.aside)) * math.sign(m.aside),

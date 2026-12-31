@@ -39,6 +39,7 @@ local FOES = 300 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 local STARTLED = 0.6 -- seconds between two times someone ducks
+local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in daylight
 
 local folder: Folder
 local alive: { Enemy.Enemy } = {}
@@ -107,7 +108,11 @@ end
 -- Everyone hears it, some are blinded. Nobody knows who threw it.
 local function onBang(kind: string, position: Vector3, by: Model?)
 	local maker = if by then byModel[by] else nil
-	noise(position, (Senses.LOUDNESS :: { [string]: number })[kind], maker, nil)
+	local loud = (Senses.LOUDNESS :: { [string]: number })[kind]
+	if kind == "flare" or kind == "stick" then
+		loud *= 1 - PALE * Weather.light()
+	end
+	noise(position, loud, maker, nil)
 	if kind == "frag" then
 		for _, e in alive do
 			Mind.bang(e.mind)

@@ -9,6 +9,7 @@ local Arms = require("./Arms")
 local Bangs = require("@self/Bangs")
 local Ears = require("./Ears")
 local Flight = require(ReplicatedStorage.Shared.Grenades.Flight)
+local Glows = require("@self/Glows")
 local GunController = require("./GunController")
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
@@ -21,7 +22,9 @@ local Sfx = require("./Sfx")
 
 local Grenades = {}
 
+local SPENT_TUBE = Color3.fromRGB(96, 118, 84)
 local LABEL_TIME = 2.5
+local SPENT = 20 -- seconds an empty flare or stick still lies there
 local TUMBLE = Vector3.new(9, 3, 5) -- radians per second in the air
 
 type Hand = {
@@ -32,6 +35,7 @@ type Hand = {
 	toss: boolean,
 	sent: boolean,
 	pinOut: boolean,
+	glow: Glows.Own?, -- of a light, once it burns
 }
 type Flying = {
 	kind: Kinds.Grenade,
@@ -57,6 +61,9 @@ end
 local function putAway()
 	if hand then
 		hand.view:destroy()
+		if hand.glow then
+			hand.glow:destroy()
+		end
 		hand = nil
 	end
 	GunController.stow("grenade", false)
@@ -64,13 +71,23 @@ end
 
 local function stepHand(h: Hand, now: number, camera: Camera, dt: number)
 	if h.thrownAt == nil then
-		local progress = math.min(1, (now - h.pulledAt) / Kinds.PULL)
-		local pose = HandPose.pull(progress, h.kind.middle)
-		if progress >= HandPose.RING_OFF and not h.pinOut then
+		local progress = math.min(1, (now - h.pulledAt) / Kinds.wait(h.kind))
+		local pose = HandPose.ready(h.kind, progress)
+		local light = h.kind.light
+		if progress >= (if light then light.lit else HandPose.RING_OFF) and not h.pinOut then
 			h.pinOut = true
-			Sfx.at(HandSounds.pin, workspace.CurrentCamera.CFrame.Position, 0.6, 60)
+			if light then
+				h.glow = Glows.own(h.kind)
+				h.view:shine("Item_Tube", light.colour)
+			else
+				Sfx.at(HandSounds.pin, camera.CFrame.Position, 0.6, 60)
+			end
 		end
-		h.view:show(pose, arms:step(camera, dt, pose.head))
+		local world = arms:step(camera, dt, pose.head)
+		h.view:show(pose, world)
+		if h.glow then
+			h.glow:step(world * pose.item, now)
+		end
 		if progress >= 1 and not Input.held("grenade") then
 			h.thrownAt = now
 			h.toss = Input.held("aim")
@@ -91,7 +108,11 @@ local function stepHand(h: Hand, now: number, camera: Camera, dt: number)
 	if h.sent then
 		pose.item = CFrame.new(0, -5000, 0)
 	end
-	h.view:show(pose, arms:step(camera, dt, pose.head))
+	local world = arms:step(camera, dt, pose.head)
+	h.view:show(pose, world)
+	if h.glow then
+		h.glow:step(world * pose.item, now)
+	end
 end
 
 local function stepFlying(f: Flying, dt: number)
@@ -122,6 +143,7 @@ function Grenades.start()
 	local gui = Own.screen("Grenades", -1)
 	Ears.start()
 	Bangs.start(gui)
+	Glows.start()
 
 	Input.onPressed("grenade", function()
 		local _, gun = GunController.current()
@@ -162,10 +184,15 @@ function Grenades.start()
 				return
 			end
 			local view = ItemView.world(id)
-			for _, piece in { "Item_Clip", "Item_Ring", "Item_Lever" } do
+			for _, piece in { "Item_Clip", "Item_Ring", "Item_Lever", "Item_Cap" } do
 				view:hide(piece)
 			end
-			Sfx.at(HandSounds.lever, position, 0.5, 80)
+			if kind.light then
+				view:shine("Item_Tube", kind.light.colour)
+				Sfx.at(HandSounds.swing_light, position, 0.4, 80)
+			else
+				Sfx.at(HandSounds.lever, position, 0.5, 80)
+			end
 			flying[number] = {
 				kind = kind,
 				flight = Flight.new(position, velocity),
@@ -178,7 +205,17 @@ function Grenades.start()
 		local live, kind = flying[number], Kinds.get(id)
 		flying[number] = nil
 		if live then
-			if kind and kind.kind == "smoke" then
+			if kind and kind.light then
+				local lies = Glows.lies(kind, position, live.turn)
+				live.view:place(lies)
+				Glows.rests(position, lies)
+				task.delay(kind.light.seconds + SPENT, function()
+					live.view:destroy()
+				end)
+				task.delay(kind.light.seconds, function()
+					live.view:shine("Item_Tube", SPENT_TUBE)
+				end)
+			elseif kind and kind.kind == "smoke" then
 				-- The can lies there as long as it smokes.
 				live.view:place(CFrame.new(position) * live.turn * CFrame.new(0, -kind.middle, 0))
 				task.delay((kind.smoke :: Kinds.Smoke).seconds, function()
