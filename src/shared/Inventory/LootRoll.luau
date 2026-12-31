@@ -55,6 +55,7 @@ export type Place = {
 	rarity: number, -- 1 is normal; lower finds dear things more often
 	sorts: { [Heap]: number },
 	also: { [string]: number }?, -- single things that belong there, by id
+	least: number?, -- nothing that takes fewer cells
 }
 
 local LootRoll = {}
@@ -160,6 +161,10 @@ local places: { [string]: Place } = {
 			device = 0.4,
 		},
 	},
+	-- The longest guns and the biggest bags fit into no furniture. They lie in a few
+	-- places that are locked, high up or far from cover, and mostly nothing is there.
+	longgun = { empty = 0.7, rarity = 0.9, sorts = { gun = 1 }, least = 14 },
+	pack = { empty = 0.6, rarity = 1, sorts = { bag = 1 }, least = 16 },
 	-- The box and the bag of a medic.
 	medbox = { empty = 0.08, rolls = { 1, 3 }, rarity = 0.75, sorts = { medical = 1 } },
 	gunbox = {
@@ -657,6 +662,9 @@ local function choices(place: Place, room: Room, space: Vector3?): { Choice }
 	end
 	local function fits(def: Types.Def): boolean
 		local w, h = def.size.w, def.size.h
+		if w * h < (place.least or 0) then
+			return false
+		end
 		if space then
 			local size = Sizes[def.id]
 			if size == nil or size[2] > space.Y or def.slots[1] == "armband" then
