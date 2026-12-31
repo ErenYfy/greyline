@@ -40,17 +40,20 @@ local ItemView = {}
 ItemView.__index = ItemView
 
 local AWAY = CFrame.new(0, -5000, 0)
+local ON_END = CFrame.Angles(0, 0, math.pi / 2)
 -- Things in the hands are lit from all sides, and white ones glowed.
 local DULL = Color3.fromRGB(228, 227, 224)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
 	olive = Color3.fromRGB(116, 116, 84),
-	elastic = Color3.fromRGB(196, 150, 126),
+	elastic = Color3.fromRGB(182, 140, 112),
 	foam = Color3.fromRGB(206, 108, 48),
 	black = Color3.fromRGB(38, 38, 42),
 	tan = Color3.fromRGB(158, 130, 88),
 	red = Color3.fromRGB(196, 50, 40),
 	thread = Color3.fromRGB(28, 28, 34),
+	steel = Color3.fromRGB(150, 153, 156),
+	stew = Color3.fromRGB(84, 50, 32),
 	tablet = Color3.fromRGB(236, 236, 230),
 	coated = Color3.fromRGB(196, 80, 104),
 }
@@ -226,6 +229,7 @@ function ItemView.use(self: any, pose: UsePose.Pose, world: CFrame)
 	if me.arms then
 		arm(me.arms, "Left", pose.from or HandPose.LEFT, pose.left, world)
 		arm(me.arms, "Right", pose.fromRight or HandPose.RIGHT, pose.right, world)
+		me.arms:shin(pose.leg, world)
 	end
 	(self :: ItemView):cover(pose.bits or {}, world)
 end
@@ -246,13 +250,16 @@ function ItemView.cover(self: any, bits: { UsePose.Bit }, world: CFrame)
 			me.bits[i] = part
 		end
 		part.Color = Color3.new():Lerp(CLOTH[bit.kind], 0.92 * (bit.shade or 1))
+		-- A cylinder stands along its X.
+		local size = if bit.round then Vector3.new(bit.size.Y, bit.size.X, bit.size.Z) else bit.size
 		local new = part:GetAttribute("Cloth") ~= bit.kind
-		if new or not part.Size:FuzzyEq(bit.size, 1e-3) then
-			part.Size = bit.size
+		if new or not part.Size:FuzzyEq(size, 1e-3) then
+			part.Shape = if bit.round then Enum.PartType.Cylinder else Enum.PartType.Block
+			part.Size = size
 			part:SetAttribute("Cloth", bit.kind)
 			weave(part, bit.kind)
 		end
-		part.CFrame = world * bit.at
+		part.CFrame = world * bit.at * (if bit.round then ON_END else CFrame.identity)
 	end
 	for i = #bits + 1, #me.bits do
 		me.bits[i].CFrame = AWAY

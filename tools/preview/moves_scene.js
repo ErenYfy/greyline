@@ -75,6 +75,7 @@ const cloth = await build(scene, models.sleeves || []);
 const dressed = Object.keys(cloth).length > 0;
 const arms = [block(), block(), block(), block()];
 const bits = [];
+const brick = new THREE.BoxGeometry(1, 1, 1), coin = new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
 const caseShape = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8);
 const brassLook = new THREE.MeshStandardMaterial({ color: 0xc49c54, metalness: 0.9, roughness: 0.35 });
 const cases = [];
@@ -140,6 +141,7 @@ window.draw = (i, small) => {
     if (cloth[p.name]) (cloth[p.name].visible = true), cloth[p.name].matrix.copy(matrix(p.cframe)).scale(new THREE.Vector3(...p.size));
   (f.bits || []).forEach((b, n) => {
     if (!bits[n]) (bits[n] = block()), (bits[n].material = new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    bits[n].geometry = b.round ? coin : brick;
     bits[n].material.color.setHex(b.color);
     bits[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size));
   });

@@ -4,6 +4,7 @@
 local Common = require("./Common")
 local Ease = require("../../Core/Ease")
 local Using = require("../../Health/Using")
+local Wrap = require("./Wrap")
 
 local turned = Common.turned
 
@@ -11,7 +12,6 @@ local Things = {}
 
 Things.CLICKS = { 0.45, 0.8 } -- shares of the time at which a picture is taken
 
-local WOUND = Vector3.new(0.3, -0.6, -0.85)
 -- Into a bag the forearm comes from the right, so the bag stays in sight, and so
 -- far back that the open end of the sleeve is out of the picture.
 local ELBOW = Vector3.new(0.86, -0.32, 0.7) -- from the hand
@@ -46,103 +46,98 @@ local function mouth(shape: Common.Shape, item: CFrame, high: number, open: numb
 	}
 end
 
--- A bag in the left hand; the right one opens it, takes something out and
--- presses it on the body, again and again.
+local PAD = Vector3.new(0.24, 0.1, 0.2) -- what comes out of a bag nothing is known about
+
+-- A bag lies on the left forearm. The right hand opens it, digs in it and takes
+-- a roll out; the arm puts the bag away and the roll goes round it.
 Things.kit = {
 	plan = function(use: Using.Use, till: number): Common.Plan
-		local opened = 0.58
-		local count = if use.gives
-			then math.min(#use.gives, Common.fit(opened, till, 1.5))
-			else Common.fit(opened, till, 1.45)
-		local each = (till - opened) / count
+		local out = math.clamp(0.34 * till, 0.85, 1.6)
+		local roll = (if use.gives then Wrap.ROLLS[use.gives[1]] else nil) or { size = PAD, cloth = "gauze" }
 		local beats: { Common.Beat } = {
 			{ at = 0.02, sound = "zip", kick = Vector3.new(-0.02, -0.01, 0) },
-			{ at = 0.44, kick = Vector3.new(0.03, 0.01, 0) },
+			{ at = 0.4 * out, kick = Vector3.new(0.03, 0.01, 0) },
+			{ at = 0.58 * out, sound = "rummage", kick = Vector3.new(0, -0.035, 0) },
 		}
-		for i = 0, count - 1 do
-			local start = opened + i * each
-			table.insert(
-				beats,
-				{ at = start + 0.14 * each, sound = "rummage", kick = Vector3.new(0, -0.035, 0) }
-			)
-			table.insert(
-				beats,
-				{ at = start + 0.68 * each, sound = "cloth_press", kick = Vector3.new(0.01, -0.03, 0.03) }
-			)
-		end
-		return { beats = beats, opened = opened, count = count }
+		local turns = Wrap.plan(beats, out + 0.55, till, roll.cloth, 1)
+		return { beats = beats, out = out, roll = roll, turns = turns }
 	end,
 
 	pose = function(
 		plan: Common.Plan,
 		use: Using.Use,
 		t: number,
-		till: number,
+		_: number,
 		shape: Common.Shape,
 		low: Vector3
 	): Common.Pose
-		local round, count = Common.round(t, plan.opened, till, plan.count)
-		if t < plan.opened then
-			round = 0
-		end
-		local dip = Ease.land(round, 0, 0.16, 0.2) * (1 - Ease.ramp(round, 0.28, 0.4))
-		-- Held up for a glance, then onto the body.
-		local shown = Ease.ramp(round, 0.28, 0.42) * (1 - Ease.ramp(round, 0.52, 0.68))
-		local wound = Ease.land(round, 0.52, 0.68, 0.25) * (1 - Ease.ramp(round, 0.88, 1))
-		local zip = Ease.window(t, -0.2, 0, 0.44, 0.58)
-		local dig = math.sin(round * 95) * Ease.window(round, 0.14, 0.17, 0.25, 0.29)
+		local out = plan.out
 		-- A big bag is held lower and further off, or it fills half the picture.
-		local big = math.clamp(shape.size.X / 2 - 0.15, 0, 0.2)
-		-- The bag gives way while a hand is in it, and sinks out of the way after.
-		local left = Vector3.new(-0.2, -0.85, -1.35)
-			+ low
-			+ Vector3.new(-0.02, -0.03, 0) * dip
-			+ Vector3.new(-0.08, -0.14, 0.03) * (shown + wound)
-			+ Vector3.new(-0.3, -1.1, -1.7) * big
-		local open = Ease.ramp(t, 0.06, 0.44) * (1 - Ease.ramp(t, till - 0.3, till - 0.05))
-		local slide = Ease.land(t, 0.02, 0.44, 0.3) - 0.5
-		local item = CFrame.new(left + Vector3.new(0.02, 0.06, 0))
+		local big = math.clamp(shape.size.X / 2 - 0.3, 0, 0.35)
+		local away = Ease.ramp(t, out, out + 0.3)
+		local over = Ease.ramp(t, out + 0.26, out + 0.58)
+		local dip = Ease.land(t, 0.42 * out, 0.58 * out, 0.2) * (1 - Ease.ramp(t, 0.84 * out, out))
+		local trayHand, traySide, top = Common.tray(
+			low - Vector3.new(0, 0.03, 0) * dip,
+			Vector3.new(-0.25, -0.35, -1.1) * big
+				- Vector3.new(0, 0.25, 0.3) * math.max(0, shape.size.Y - 0.5),
+			away
+		)
+		local open = Ease.ramp(t, 0.04, 0.4 * out)
+		local slide = Ease.land(t, 0.02, 0.4 * out, 0.3) - 0.5
+		local zip = Ease.window(t, -0.2, 0, 0.4 * out, 0.46 * out)
+		local dig = math.sin(t * 34) * Ease.window(t, 0.56 * out, 0.6 * out, 0.78 * out, 0.84 * out)
+		local item = CFrame.new(top.Position)
 			* CFrame.Angles(
-				math.rad(-8 + 24 * open + 5 * dip),
+				math.rad(6 + 16 * open + 4 * dip),
 				math.pi,
-				math.rad(5 * zip * slide + 2.5 * dig)
+				math.rad(-5 + 4 * zip * slide + 2 * dig)
 			)
-		local top = item * Vector3.new(0, shape.size.Y, 0)
-		local inside = top + Vector3.new(0.14 + 0.02 * dig, if shape.size.Y > 0.3 then -0.1 else -0.02, 0.06)
-		-- Opening it goes along the top, end to end.
-		local zipping = top + Vector3.new(shape.size.X * 0.75 * slide + 0.1, 0.03, 0.06)
-		-- Beside a big bag and nearer, not hidden behind it.
-		local clear = Vector3.new(1, 0, 0.9) * big
-		local rub = Ease.window(round, 0.7, 0.74, 0.84, 0.88)
-		local pressing = WOUND
-			+ low
-			+ clear * 0.6
-			+ Vector3.new(0.035 * math.sin(t * 11), 0.015 * math.cos(t * 11), 0) * rub
-		local showing = Vector3.new(0.3, -0.58, -1.15) + low + clear
-		local ready = Vector3.new(0.5, -0.8, -1.1) + low
-		local right = ready:Lerp(zipping, zip):Lerp(inside, dip):Lerp(showing, shown):Lerp(pressing, wound)
+		local lip = item * Vector3.new(0, shape.size.Y * math.min(use.mouth or 1, 1), 0)
+		-- Opening it goes along the top, end to end; then deep in and out again.
+		local zipping = lip + Vector3.new(shape.size.X * 0.5 * slide + 0.17, 0.04, 0.05)
+		local inside = lip + Vector3.new(0.1 + 0.03 * dig, if shape.size.Y > 0.4 then -0.16 else -0.05, -0.08)
+		local ready = Vector3.new(0.6, -0.8, -1.1) + low
+		local showing = Vector3.new(0.36, -0.44, -1.1) + low
+		local hand = ready
+			:Lerp(zipping, zip)
+			:Lerp(inside, math.min(dip, 1.1))
+			:Lerp(showing, Ease.ramp(t, 0.84 * out, out + 0.1))
+
+		local now = Wrap.pose(plan.turns, plan.limb, plan.roll.size, plan.roll.cloth, t, low)
+		local onto = Ease.ramp(t, out + 0.2, plan.turns.opened)
+		local at, right = Wrap.carried(now, hand, turned(38, 28, 10), onto)
+		local bits = now.bits
 		local given = nil
-		if use.gives and round > 0.27 and round < 0.92 and t > plan.opened then
-			given = {
-				which = count,
-				at = CFrame.new(right + Vector3.new(-0.1, 0.13 - 0.2 * dip, -0.07))
-					* turned(38 - 60 * wound, 28 - 20 * wound, 10 * shown),
-			}
+		if t > 0.72 * out and not now.gone then
+			if use.gives then
+				given = { which = 1, at = at }
+			else
+				table.insert(bits, { at = at, size = PAD, kind = "gauze" :: Using.Cloth })
+			end
 		end
-		local level = math.clamp(zip + dip + shown, 0, 1) * (1 - math.clamp(wound, 0, 1))
+		local tray = t < out + 0.3
+		if tray then
+			for _, bit in mouth(shape, item, use.mouth or 1, open) do
+				table.insert(bits, bit)
+			end
+		end
+		local lying = Common.lay(plan.limb, low, over, trayHand)
+		local level = math.clamp(zip + dip, 0, 1)
 		return {
-			item = item,
+			item = item - Vector3.new(0, 3, 0) * Ease.ramp(t, out + 0.24, out + 0.64),
 			right = right,
-			left = left,
+			left = if tray then trayHand else lying.left,
+			leg = if tray then nil else lying.leg,
 			pieces = {},
-			bits = mouth(shape, item, use.mouth or 1, open),
+			bits = bits,
 			given = given,
+			from = if tray then traySide else lying.from,
 			fromRight = {
 				shoulder = Common.CLEAR.shoulder:Lerp(right + LEVEL, level),
 				pole = Common.CLEAR.pole:Lerp(ELBOW, level),
 			},
-			-- A look at the wound.
-			head = Vector3.new(math.rad(-1) - math.rad(2.2) * wound, math.rad(-1.6) * wound, 0),
+			head = Vector3.new(math.rad(-1.6), 0, 0),
 		}
 	end,
 } :: Common.Move

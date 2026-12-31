@@ -17,7 +17,7 @@ export type Name =
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went, where it landed, whether armor stopped it
-	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
+	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id, seconds and the zone it treats, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such), true for whoever did it

@@ -648,10 +648,13 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 		return false
 	end
 	local time: number
+	local at: Zone? = nil -- where it goes, for the hands
 	if def.medical then
-		if Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone) == nil then
+		local plan = Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone)
+		if plan == nil then
 			return false
 		end
+		at = plan.zone
 		time = def.medical.time * ((character:GetAttribute("SkillTreat") :: number?) or 1)
 	elseif def.food then
 		time = def.food.time
@@ -662,7 +665,7 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 		return false
 	end
 	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }
-	Net.event("HealthUse"):FireClient(player, item.id, time)
+	Net.event("HealthUse"):FireClient(player, item.id, time, at)
 	return true
 end
 

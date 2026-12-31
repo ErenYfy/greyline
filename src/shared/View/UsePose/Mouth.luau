@@ -2,6 +2,7 @@
 -- Hand moves that end at the mouth.
 local Common = require("./Common")
 local Ease = require("../../Core/Ease")
+local HandPose = require("../HandPose")
 local Using = require("../../Health/Using")
 
 local about, fall, turned = Common.about, Common.fall, Common.turned
@@ -10,7 +11,12 @@ local FIST, FIST_LEFT, MOUTH = Common.FIST, Common.FIST_LEFT, Common.MOUTH
 local Mouth = {}
 
 local GRIP = 0.12 -- seconds a hand needs to close around something
+local OPENER = Vector3.new(0.24, -0.03, 0.06) -- from a tin opener to the hand that works it
 local TWISTS = 3 -- turns of the wrist until a cap is off
+
+local function disc(at: CFrame, half: number, kind: Using.Cloth): Common.Bit
+	return { at = at, size = Vector3.new(2 * half, 0.008, 2 * half), kind = kind, round = true }
+end
 
 -- Opened with one hand, eaten or drunk from with the other.
 Mouth.taste = {
@@ -45,7 +51,8 @@ Mouth.taste = {
 			plan.rip = 0.42
 			beat(plan.rip, "wrapper_tear", -0.05, 0.02)
 		end
-		plan.from = plan.opened + 0.08
+		plan.spoon = use.feel == "tin"
+		plan.from = plan.opened + (if plan.spoon then 0.3 else 0.08)
 		plan.count = Common.fit(plan.from, till, if use.opens == "cap" then 1.5 else 1.2)
 		local each = (till - plan.from) / plan.count
 		for i = 0, plan.count - 1 do
@@ -53,13 +60,11 @@ Mouth.taste = {
 			if drink then
 				beat(start + 0.36 * each, "gulp", 0, 0.012)
 				beat(start + 0.54 * each, "gulp", 0, 0.012)
+			elseif plan.spoon then
+				beat(start + 0.24 * each, "scrape", 0.012, -0.02)
+				beat(start + 0.66 * each, "bite_soft", 0, 0.01)
 			else
-				beat(
-					start + 0.45 * each,
-					if use.feel == "tin" then "bite_soft" else `bite_{use.feel or "soft"}`,
-					0,
-					-0.03
-				)
+				beat(start + 0.45 * each, `bite_{use.feel or "soft"}`, 0, -0.03)
 			end
 		end
 		return plan
@@ -74,6 +79,7 @@ Mouth.taste = {
 		low: Vector3
 	): Common.Pose
 		local pieces: { [string]: CFrame | false } = {}
+		local bits: { Common.Bit } = {}
 		local high = shape.size.Y
 		local bar = use.opens == "wrap"
 		-- A tin opener is worked by the right hand, so the left one has the tin.
@@ -94,8 +100,14 @@ Mouth.taste = {
 		-- Sips or bites, each a bit further back than the last.
 		local bite, count = Common.round(t, plan.from, till, plan.count)
 		local up = Ease.land(bite, 0, 0.32, 0.25) * (1 - Ease.ramp(bite, 0.68, 1))
+		-- A tin stays where it is, only turned a bit to the spoon.
+		local spooning = 0
+		if plan.spoon then
+			spooning = Ease.ramp(t, plan.opened, plan.from)
+			up = 0
+		end
 		-- A bite is torn off; a mouthful runs down.
-		local tear = if plan.drink then 0 else Ease.window(bite, 0.4, 0.47, 0.5, 0.62)
+		local tear = if plan.drink or plan.spoon then 0 else Ease.window(bite, 0.4, 0.47, 0.5, 0.62)
 		local steep = if bar then 80 elseif shape.size.Y < 0.15 then 42 else 72 + 26 * count / plan.count
 		local pour = if plan.drink then 5 * math.sin(math.clamp((bite - 0.33) / 0.35, 0, 1) * math.pi) else 0
 		local tip = turned(6, 8 * side, 0):Lerp(turned(steep + pour, 0, 0), up)
@@ -112,7 +124,10 @@ Mouth.taste = {
 			work = Vector3.new(-7, 0, 0)
 				* Ease.window(t, plan.pull - 0.05, plan.crack - 0.02, plan.crack, plan.crack + 0.08)
 		end
-		local upright = CFrame.new(at) * tip * turned(work.X, work.Y, work.Z) * CFrame.new(-spot)
+		local upright = CFrame.new(at)
+			* tip
+			* turned(work.X + 20 * spooning, work.Y, work.Z)
+			* CFrame.new(-spot)
 		local spin = 0
 
 		-- The other hand opens it first.
@@ -148,7 +163,7 @@ Mouth.taste = {
 					plan.off
 				)
 			elseif use.opens == "tab" then
-				-- It hinges at its front: up against its spring until the lid gives, then back down.
+				-- The tab hinges at its front: up against its spring until the lid gives, then back down.
 				local hinge = lid - Vector3.new(0, 0, loose.size.Z / 2)
 				local pull = 0.3 * Ease.ramp(t, plan.pull, plan.crack - 0.02)
 					+ 0.7 * Ease.land(t, plan.crack - 0.05, plan.crack + 0.05, 0.6)
@@ -156,6 +171,28 @@ Mouth.taste = {
 				pieces[use.piece] = upright * about(hinge, CFrame.Angles(math.rad(65 * pull), 0, 0))
 				other = away:Lerp(touch + Vector3.new(0, 0.1 * pull, 0.05 * pull), reach)
 					:Lerp(away, Ease.ramp(t, plan.crack + 0.18, plan.crack + 0.52))
+				if plan.spoon then
+					-- The whole lid comes off with it.
+					local off = Ease.land(t, plan.crack - 0.03, plan.crack + 0.2, 0.3)
+					local push = CFrame.new(Vector3.new(-0.24, 0.2, 0.06) * off)
+						* about(
+							upright * Vector3.new(0, high, 0),
+							CFrame.Angles(math.rad(50 * off), 0, math.rad(30 * off))
+						)
+					local since = t - plan.crack - 0.24
+					local function lift(what: CFrame): CFrame | false
+						return if since > 0
+							then fall(push * what, since, Vector3.new(-0.9, 0.4, 0.1))
+							else push * what
+					end
+					pieces[use.piece] = lift(upright)
+					local lidded = lift(upright * CFrame.new(0, high + 0.004, 0))
+					if lidded and t > plan.crack - 0.02 then
+						table.insert(bits, disc(lidded, shape.size.X * 0.44, "steel"))
+					end
+					other = away:Lerp(touch + Vector3.new(-0.24, 0.2, 0.06) * off, reach)
+						:Lerp(away, Ease.ramp(t, plan.crack + 0.22, plan.crack + 0.5))
+				end
 			elseif use.opens == "wrap" then
 				-- It holds for a moment, then it rips.
 				local off = 0.12 * Ease.ramp(t, 0.24, plan.rip)
@@ -177,11 +214,9 @@ Mouth.taste = {
 				spin = 1.15 * 2 * math.pi * bites / plan.bites
 				local rim = upright * Vector3.new(shape.pieces.Item_Body.size.X / 2 - 0.02, high + 0.01, 0.04)
 				local grab = rim + Vector3.new(0.06, 0.035 - 0.03 * bob, 0)
-				other = away:Lerp(grab + Vector3.new(0.13, 0.03, 0.05), working)
+				other = away:Lerp(grab + OPENER, working)
 				pieces[use.piece] = if t < plan.opened
-					then CFrame.new(other - Vector3.new(0.13, 0.03, 0.05))
-						* turned(-70, 60, 20 - 34 * bob)
-						* CFrame.new(-lid)
+					then CFrame.new(other - OPENER) * turned(-70, 60, 20 - 34 * bob) * CFrame.new(-lid)
 					else false
 			end
 		else
@@ -192,7 +227,46 @@ Mouth.taste = {
 				:Lerp(away, Ease.ramp(t, 0.62, 1))
 		end
 		local hand = at - fist
+		if plan.spoon and t > (plan.crack or plan.opened - 0.3) then
+			-- What's inside, and a spoon that goes from there to the mouth.
+			local body = shape.pieces.Item_Body
+			local wide = if body then body.size.X else 0.36
+			table.insert(bits, disc(upright * CFrame.new(0, high + 0.001, 0), wide * 0.43, "stew"))
+			local eaten = Ease.window(bite, 0.34, 0.56, 0.72, 0.98)
+			local stir = Vector3.new(0.03 * math.sin(bite * 40), 0, 0.03 * math.cos(bite * 40))
+				* Ease.window(bite, 0.1, 0.16, 0.26, 0.32)
+			local deep = 0.05 * Ease.window(bite, 0.06, 0.18, 0.28, 0.36)
+			local bowl = (upright * Vector3.new(0, high + 0.05 - deep, 0) + stir):Lerp(MOUTH + low, eaten)
+			local grip = bowl
+				+ Vector3.new(-0.31 * side, 0.05, 0.05):Lerp(Vector3.new(-0.22 * side, -0.1, -0.06), eaten)
+			local ends = Ease.ramp(t, plan.opened, plan.from) * (1 - Ease.ramp(t, till - 0.15, till + 0.1))
+			local hold = other:Lerp(grip, ends)
+			bowl += hold - grip
+			other = hold
+			if ends > 0 then
+				local stem = CFrame.lookAt(hold, bowl)
+				local long = (hold - bowl).Magnitude
+				table.insert(bits, {
+					at = stem * CFrame.new(0, 0, -long / 2),
+					size = Vector3.new(0.022, 0.012, long),
+					kind = "steel" :: Using.Cloth,
+				})
+				table.insert(bits, {
+					at = stem * CFrame.new(0, 0, -long),
+					size = Vector3.new(0.07, 0.014, 0.1),
+					kind = "steel" :: Using.Cloth,
+				})
+				if bite > 0.24 and bite < 0.7 then
+					table.insert(bits, {
+						at = stem * CFrame.new(0, 0.014, -long),
+						size = Vector3.new(0.055, 0.022, 0.075),
+						kind = "stew" :: Using.Cloth,
+					})
+				end
+			end
+		end
 		return {
+			bits = bits,
 			item = upright * CFrame.Angles(0, spin, 0) * stand,
 			right = if side == 1 then hand else other,
 			left = if side == 1 then other else hand,
@@ -280,9 +354,23 @@ Mouth.share = {
 				at = CFrame.new(right + Vector3.new(-0.1, 0.14, -0.04)) * turned(35 + 30 * eat, 70, 80),
 			}
 		elseif plan.pill and inHand then
-			local at = CFrame.new(right + Vector3.new(-0.17, 0.1, -0.06)) * turned(20, 30, 0)
+			-- It lies on the back of the fist.
+			local at = CFrame.new(Common.held(HandPose.RIGHT, right, -0.05) + Vector3.new(0, 0.14, 0.02))
+				* turned(20, 30, 0)
 			local kind: Using.Cloth = use.cloth or "tablet"
 			table.insert(bits, { at = at, size = PILL, kind = kind })
+		end
+		-- An empty place in the foil for each one that's out.
+		if plan.pill and taken then
+			for i = 1, if bite > 0.28 then count else count - 1 do
+				table.insert(bits, {
+					at = item * CFrame.new(
+						taken.middle + taken.size * Vector3.new(0.3 - 0.13 * i, 0.5, 0.28)
+					) * CFrame.new(0, 0.002, 0),
+					size = Vector3.new(0.06, 0.006, 0.045),
+					kind = "black" :: Using.Cloth,
+				})
+			end
 		end
 		return {
 			item = item,
