@@ -476,7 +476,8 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rest = handPlace("handguard", now)
 	local support: Vector3 = rest
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
-	local onGrip: Vector3 = pose * (rig.points.PistolGrip + TRIGGER_HAND)
+	local firing = (hold.trigger or TRIGGER_HAND):Lerp(TRIGGER_HAND, Ease.smooth(input.aim))
+	local onGrip: Vector3 = pose * (rig.points.PistolGrip + firing)
 	local trigger: Vector3 = onGrip
 	local function onBolt(): Vector3
 		return pose * (GunParts.bolt(gun, now.charge, now.lift) * knob(rig) + BOLT_HAND)
@@ -558,7 +559,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	end
 
 	local left = armBetween(hold.left, hold.leftAimed, Ease.smooth(input.aim))
-	local right = hold.right
+	local right = armBetween(hold.right, hold.rightAimed or hold.right, Ease.smooth(input.aim))
 	if hold.loading then
 		left = armBetween(left, hold.loading.left, tippedBy)
 		right = armBetween(right, hold.loading.right, tippedBy)

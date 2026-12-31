@@ -24,11 +24,15 @@ export type Hold = {
 	-- How far ahead of the grip the other hand goes at most, or its arm wouldn't
 	-- reach. Without one it closes around the grip too.
 	reach: number?,
+	-- The firing hand's end from the grip point, if not the usual (GunPose). Not
+	-- while aiming: it would hide the sights.
+	trigger: Vector3?,
 	support: Vector3, -- the arm's end, from the underside of the gun there, or from the grip
 	magazine: Vector3, -- the same, from the left side of the magazine's foot
 	right: Arm,
 	left: Arm,
 	leftAimed: Arm,
+	rightAimed: Arm?,
 	-- Elbows out while loading, where the arms would hide a small gun.
 	loading: { right: Arm, left: Arm }?,
 }
@@ -59,12 +63,16 @@ local holds: { [string]: Hold } = {
 		wall = { grip = Vector3.new(0.30, -0.80, -0.95), turn = Vector3.new(40, 8, 0) },
 		away = { grip = Vector3.new(0.62, -2.3, -0.35), turn = Vector3.new(-62, -8, 6) },
 		eyeRelief = 1.2,
-		support = Vector3.new(-0.13, -0.06, -0.06),
+		-- Around the grip, which would lie on top of the hand otherwise.
+		trigger = Vector3.new(-0.07, 0.05, -0.06),
+		support = Vector3.new(-0.13, 0, -0.12),
 		-- Most of it is in the grip: the palm pushes the foot.
 		magazine = Vector3.new(0, 0, -0.08),
-		right = { shoulder = Vector3.new(0.95, -1.35, 0.15), pole = Vector3.new(0.7, -1, 0.2) },
-		left = { shoulder = Vector3.new(-0.75, -1.45, 0.05), pole = Vector3.new(-0.5, -1, 0.1) },
+		-- Forearms flat enough to see the backs of both gloves, not just their ends.
+		right = { shoulder = Vector3.new(0.95, -1.25, 0.25), pole = Vector3.new(0.9, -0.8, 0.2) },
+		left = { shoulder = Vector3.new(-0.8, -1.2, 0.2), pole = Vector3.new(-1, -0.6, 0.1) },
 		leftAimed = { shoulder = Vector3.new(-0.85, -1.4, 0.05), pole = Vector3.new(-0.6, -1, 0.1) },
+		rightAimed = { shoulder = Vector3.new(0.95, -1.35, 0.15), pole = Vector3.new(0.7, -1, 0.2) },
 		loading = {
 			right = { shoulder = Vector3.new(1.1, -2, 0.1), pole = Vector3.new(0.7, -1, 0.2) },
 			left = { shoulder = Vector3.new(-1.1, -1.9, -0.8), pole = Vector3.new(-1, -0.6, 0.1) },
