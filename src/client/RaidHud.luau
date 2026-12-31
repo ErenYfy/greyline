@@ -38,7 +38,9 @@ local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local Settings = require("./Settings")
 local SheetView = require("./SheetView")
+local Speed = require("./Speed")
 local Sky = require(ReplicatedStorage.Shared.Sky)
 local Treating = require("./Health/Treating")
 local Tripwires = require("./Tripwires")
@@ -236,7 +238,7 @@ local function status(): StatusLayout.Status
 		return { bodyFade = 1, stance = "stand", legs = 100, arms = 100 }
 	end
 	local body = Health.body()
-	if body and not body.dead and StatusLayout.hurt(body) then
+	if body and not body.dead and (StatusLayout.hurt(body) or Settings.get().bodyShown) then
 		hurtAt = os.clock()
 	end
 	local breath = Mover.stamina()
@@ -443,6 +445,7 @@ function RaidHud.start()
 			ride = Ending.ride(),
 			mark = Ending.mark(),
 			status = status(),
+			frames = if Settings.get().speedShown then Speed.frames() else nil,
 		})
 		local at = Pointer.at()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)

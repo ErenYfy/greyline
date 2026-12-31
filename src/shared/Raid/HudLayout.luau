@@ -49,6 +49,7 @@ export type View = {
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string, shown: number? }?,
 	status: StatusLayout.Status,
+	frames: number?, -- pictures a second, for who wants to see it
 }
 
 local HudLayout = {}
@@ -379,6 +380,10 @@ function HudLayout.solve(view: View): Sheet.Sheet
 			end
 		end
 		news(sheet, view, s)
+		if view.frames then
+			local text, y = `{view.frames} frames a second`, px(12, s)
+			Look.words(sheet, px(14, s), y, px(300, s), s, text, { size = Look.small, colour = Look.dim })
+		end
 	end
 	return sheet
 end

@@ -26,6 +26,7 @@ local function apply()
 	Input.latch("aim", now.aimPress)
 	Input.latch("leanLeft", now.leanPress)
 	Input.latch("leanRight", now.leanPress)
+	Input.latch("sprint", now.runPress)
 end
 
 function Settings.get(): Rules.Settings

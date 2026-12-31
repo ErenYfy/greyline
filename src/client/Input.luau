@@ -103,7 +103,9 @@ local latched: { [Action]: boolean } = {}
 -- What lets go of them again: running does, and leaning to the other side.
 local ENDS: { [Action]: { Action } } = {
 	sprint = { "aim", "leanLeft", "leanRight" },
-	prone = { "leanLeft", "leanRight" },
+	aim = { "sprint" }, -- running on would hold the breath
+	crouch = { "sprint" },
+	prone = { "sprint", "leanLeft", "leanRight" },
 	leanLeft = { "leanRight" },
 	leanRight = { "leanLeft" },
 }
