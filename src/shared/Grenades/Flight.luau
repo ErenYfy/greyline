@@ -9,11 +9,15 @@ export type Cast = (from: Vector3, move: Vector3) -> { Position: Vector3, Normal
 local Flight = {}
 
 local STEP = 1 / 60
-local GRAVITY = Vector3.new(0, -35, 0) -- 9.81 m/s², the same as bullets
+local PULL = 35
+local GRAVITY = Vector3.new(0, -PULL, 0) -- 9.81 m/s², the same as bullets
 local SIZE = 0.13 -- studs from its middle to what it touches
 Flight.OVER = SIZE
+Flight.PULL = PULL
 local SPRING = 0.34 -- share of the speed it bounces back with
+Flight.SPRING = SPRING
 local GRIP = 0.68 -- share of the speed along the ground it keeps per bounce
+Flight.GRIP = GRIP
 local SLOW = 3.2 -- studs per second; slower than this on the ground it stays
 
 function Flight.new(position: Vector3, velocity: Vector3): Flight

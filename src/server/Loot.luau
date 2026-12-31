@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Cells = require(ReplicatedStorage.Shared.Core.Cells)
 local Containers = require("./Containers")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -27,10 +28,12 @@ local LIES = 1.2 -- seconds until a body lies still enough to be searched
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
 local EVERY = 0.5
+local CELL = 64
 
 local folder: Folder
 local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
+local marks = Cells.new(CELL) -- by root: those in `folder`, which never move
 local filled: { Items.Item } = {} -- what was there from the start
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
@@ -61,6 +64,7 @@ local function mark(uid: string, name: string, at: CFrame, look: string?, laid: 
 	part:AddTag("Loot")
 	part.Parent = folder
 	parts[uid] = part
+	marks:put(uid, at.Position)
 end
 
 local function open(root: Items.Item, name: string, at: CFrame, laid: boolean?)
@@ -175,7 +179,9 @@ local function tell(player: Player)
 			table.insert(gone, uid)
 		end
 	end
-	for uid, part in parts do
+	-- There are hundreds in the town, and this runs for everybody.
+	for _, uid: string in marks:near(at, NEAR) do
+		local part = parts[uid]
 		if knows[uid] == nil and part.Parent == folder and (part.Position - at).Magnitude <= NEAR then
 			knows[uid] = part
 			near[uid] = {
@@ -202,6 +208,7 @@ function Loot.start()
 	InventoryServer.onClosed(function(uid)
 		local part = parts[uid]
 		furniture[uid] = nil
+		marks:remove(uid)
 		if part then
 			parts[uid] = nil
 			if part.Parent == folder then
