@@ -27,7 +27,17 @@ local Mind = {}
 local NOTICE = 0.35 -- seconds until it understands what just landed there
 local DUD = 5 -- seconds it stays away from one that never goes off
 local FIGHT = 25 -- seconds without a round until it is over
+local WAKES = 0.3 -- how loud a noise has to arrive to wake somebody
+local DROWSY = 0.6 -- and how much of it they really heard
+local UP, AWAKE = 0.6, 1.7 -- seconds to get up from the ground, and out of sleep
+local SEATED = 0.5 -- seconds after which nobody sits there any more
+local DAZZLED, FLAMES = 5, 0.45 -- seconds after a look into a fire, and how well they see the dark then
+local BRIGHT, MUFFLED = 400, 25 -- a louder shot flashes, a quiet one only shows this near
 local BLAST = 48 -- studs from a grenade at which it runs
+
+function Mind.asleep(m: Mind, now: number): boolean
+	return m.seat == "sleep" and now - m.seatAt < SEATED
+end
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character: Kinds.Character?): Mind
 	local m: Mind = {
@@ -67,6 +77,10 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		nextBody = 0,
 		fallen = nil,
 		shock = nil,
+		seat = nil,
+		seatAt = -math.huge,
+		rise = 0,
+		gazed = -math.huge,
 		frozen = false,
 		fury = 0,
 		low = 0,
@@ -103,10 +117,40 @@ end
 
 -- A noise, or a bullet going past. `position` is already a guess.
 function Mind.hear(m: Mind, w: World, who: any?, position: Vector3, weight: number, at: Vector3)
+	if Mind.asleep(m, w.now) then
+		if weight < WAKES then
+			return
+		end
+		weight *= DROWSY
+	end
 	if flat(position, at) <= m.kind.curious then
 		Memory.hear(m.memory, who, position, weight, w.now)
 	end
 	m.wary = math.max(m.wary, w.now + 20)
+end
+
+-- A shot in the dark: whoever looks that way sees the flash, and knows where it was.
+-- One out of a suppressor hardly shows.
+function Mind.flash(
+	m: Mind,
+	now: number,
+	who: any,
+	at: Vector3,
+	eye: Vector3,
+	look: Vector3,
+	loudness: number
+)
+	local offset = at - eye
+	local far = offset.Magnitude
+	if far < 1 or Mind.asleep(m, now) or loudness < BRIGHT and far > MUFFLED then
+		return
+	end
+	local off = math.deg(math.acos(math.clamp(look.Unit:Dot(offset / far), -1, 1)))
+	if off <= m.kind.eyes.angle / 2 then
+		Memory.told(m.memory, who, at, now)
+		m.memory.contacts[who].flashAt = now
+		m.wary = now + 60
+	end
 end
 
 -- A bullet cracked past without hitting.
@@ -145,9 +189,45 @@ end
 
 ---------------------------------------------------------------------------
 
+-- Whoever sat on the ground when something happened has to get up first.
+local function rises(m: Mind, w: World, threat: Memory.Contact?): Order?
+	local seat = m.seat
+	if seat and w.now - m.seatAt >= SEATED then
+		m.seat = nil
+	elseif seat then
+		local hunch = Memory.hunch(m.memory)
+		local lead = Memory.freshLead(m.memory, w.now)
+		if
+			not (
+				threat
+				or hunch
+				or lead
+				or m.bomb
+				or m.fallen
+				or Squad.alarmed(m.squad, w.now)
+				or w.now - m.hurtAt < 1
+			)
+		then
+			return nil
+		end
+		m.seat = nil
+		m.rise = w.now + (if seat == "sleep" then AWAKE else UP) * (0.8 + 0.4 * w.random())
+	end
+	if w.now >= m.rise then
+		return nil
+	end
+	local order = plain("rise")
+	order.crouch = true
+	return order
+end
+
 local function decide(m: Mind, w: World, b: Body): Order
 	Squad.update(m.squad, m, b.position, w.now)
 	local threat = Memory.worst(m.memory, b.position)
+	local up = rises(m, w, threat)
+	if up then
+		return up
+	end
 	local bomb = m.bomb
 	if bomb and w.now - bomb.since > DUD then
 		m.bomb, bomb = nil, nil
@@ -259,7 +339,11 @@ end
 
 -- On edge it notices people sooner.
 function Mind.sharpness(m: Mind, now: number): number
-	return if now < m.wary then 1.6 else 1
+	if Mind.asleep(m, now) then
+		return 0
+	end
+	local eyes = if now - m.gazed < DAZZLED then FLAMES else 1
+	return (if now < m.wary then 1.6 else 1) * eyes
 end
 
 -- Rounds have gone either way between them and somebody: nobody is surprised any

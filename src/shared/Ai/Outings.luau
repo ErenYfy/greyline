@@ -14,13 +14,26 @@ type Order = Thoughts.Order
 type Mind = Thoughts.Mind
 type Haunt = Thoughts.Haunt
 
+type Idle = Thoughts.Idle
+
 local flat, plain, between, leashed = Thoughts.flat, Thoughts.plain, Thoughts.between, Thoughts.leashed
+
+type Doing = { what: Idle?, till: number }
 
 export type Outing = {
 	kind: "fire" | "search",
 	stops: { Haunt }, -- the one they are at comes first
 	from: number, -- the angle the first one came from, seen from the fire
 	seats: { [any]: Vector3 }, -- by mind
+	doing: { [any]: Doing }, -- at the fire
+	came: { [any]: number }, -- when they sat down there last
+	fed: { [any]: boolean },
+	guard: any?, -- the one who watches the dark
+	after: any?, -- the one who takes over from them
+	spare: Vector3?, -- where that one sat
+	change: number?,
+	meet: number?,
+	moves: number?, -- when the one on watch goes to the next side
 	since: number?, -- when the first one got there
 	till: number,
 	ends: number, -- if nobody ever gets there
@@ -28,19 +41,26 @@ export type Outing = {
 
 local Outings = {}
 
+Outings.DOWN = { sit = true, eat = true, sleep = true } :: { [string]: boolean }
+
 local FIRE, SEARCH, ROOM = 110, 70, 34 -- studs they go for one, and between two cupboards
 local FLOOR = 6 -- studs up or down is another floor
 local MOST = 3 -- cupboards in one go
 local RING = 3.8 -- studs from the middle of the fire to the middle of a body
 local ANGLES = { 0, 74, -74, 148, -148 } -- degrees round it, first come first served
 local WATCHES = 3 -- so many and one of them keeps an eye on the dark instead
-local OUT = 12 -- studs that one stands away
+local OUT = 14 -- studs that one stands away
+local ROUND = { 70, 50, 100, 30 } -- degrees on to where they stand next
 local FRONT = { 2.7, 3.3, 2.1 } -- studs before a cupboard
 local LOW = 1.7 -- studs: below this they squat down to it
 local GUARD = { { 6, 3 }, { 6, -3 }, { 4, 5 }, { 4, -5 }, { 3, 0 } } -- away from it and to the side
 local AGAIN_FROM, AGAIN_TO = 45, 130 -- seconds until the next one
 local LATE = 60 -- seconds they may take to get there
-local TURNS = 9 -- seconds they do one thing at the fire
+local TURNS = 9 -- seconds the one on watch looks one way
+local LIGHTS, SHINES = 0.7, 6 -- how often that one takes the light, and for how many seconds
+local TIRED, HUNGRY = 0.6, 0.7 -- how likely somebody sleeps or eats next
+local MEETS = 4.5 -- studs between two who change over
+local MEALS = { "stew_can", "ration_can", "sprats_tin" }
 local NOBODY: { [string]: boolean } = { stalk = true, post = true, ghost = true, hold = true, vulture = true }
 
 -- How often it is this and not simply the next leg of their round.
@@ -108,6 +128,9 @@ function Outings.start(m: Mind, w: World, b: Body, reach: number?): boolean
 				stops = stops,
 				from = math.atan2(way.Z, way.X),
 				seats = {},
+				doing = {},
+				came = {},
+				fed = {},
 				since = nil,
 				till = math.huge,
 				ends = w.now + LATE,
@@ -157,10 +180,99 @@ local function there(b: Body, order: Order, at: Vector3): boolean
 	return true
 end
 
+-- What somebody at the fire does next. By day nobody sleeps, and never so many
+-- that it is only the one on watch who is awake.
+local function next(m: Mind, w: World, o: Outing, before: string?): (Idle?, number)
+	local sleepers, eaters = 0, 0
+	for mind, doing in o.doing do
+		sleepers += if mind ~= m and doing.what == "sleep" then 1 else 0
+		eaters += if mind ~= m and doing.what == "eat" then 1 else 0
+	end
+	local count = #m.squad.members
+	if before == nil then
+		return "warm", between(w, 5, 12) -- cold hands first
+	elseif before == "sleep" then
+		return "warm", between(w, 6, 10)
+	elseif w.dark and count >= WATCHES and sleepers < count - 2 and w.random() < TIRED then
+		return "sleep", between(w, 40, 90)
+	elseif not o.fed[m] and eaters == 0 and w.random() < HUNGRY then
+		o.fed[m] = true
+		return "eat", between(w, 14, 20)
+	elseif w.random() < 0.2 then
+		return "warm", between(w, 6, 12)
+	end
+	return "sit", between(w, 10, 22)
+end
+
+-- Out of the light, with their back to it.
+local function watching(w: World, b: Body, order: Order, out: Vector3, index: number)
+	local turn = math.floor((w.now + index * 3.7) / TURNS)
+	local what = math.sin(turn * 12.9898 + index * 78.233) * 43758.5453
+	what -= math.floor(what)
+	-- One way for a while and then another, never into the flames.
+	local side = CFrame.Angles(0, (what - 0.5) * 2.4, 0):VectorToWorldSpace(out)
+	order.look = b.position + Cover.EYE + side * 40
+	order.idle = if what > 0.8 then "gun" else nil
+	local since = w.now + index * 3.7 - turn * TURNS
+	if w.dark and what < LIGHTS and since < SHINES then
+		-- And now and then the light goes over the ground out there, from side to side.
+		local swing = CFrame.Angles(0, 0.6 * math.cos(since / SHINES * math.pi), 0):VectorToWorldSpace(side)
+		order.look, order.lights = b.position + swing * 32, true
+	end
+end
+
+-- Whoever is on watch long enough gets somebody from the fire to take over: that one
+-- comes over, the two stand together for a moment, and the first one goes to sit down.
+local function relieve(m: Mind, w: World, b: Body, o: Outing, order: Order)
+	if o.since == nil then
+		return
+	end
+	local after = o.after
+	if after and Squad.where(m.squad, after) == nil then
+		o.after, after = nil, nil
+	end
+	if after == nil then
+		if o.change == nil then
+			o.change = w.now + between(w, 30, 60)
+		elseif w.now >= o.change then
+			local longest = math.huge
+			for _, member in m.squad.members do
+				local mind = member.mind
+				local came = o.came[mind]
+				if mind ~= m and came and came < longest then
+					after, longest = mind, came
+				end
+			end
+			o.after = after
+			if after then
+				o.doing[after] = nil
+				o.spare = o.seats[after]
+			end
+		end
+		return
+	end
+	local at = Squad.where(m.squad, after)
+	if at and flat(at, b.position) < MEETS then
+		order.look, order.idle, order.lights = at + Cover.EYE, "talk", nil
+		o.meet = o.meet or w.now
+		if w.now - (o.meet :: number) > 3 then
+			o.seats[m], o.seats[after] = o.spare, o.seats[m]
+			o.guard, o.after, o.change, o.meet, o.spare = after, nil, nil, nil, nil
+			o.came[m], o.came[after] = w.now, nil
+		end
+	end
+end
+
 local function atFire(m: Mind, w: World, b: Body, o: Outing, index: number): Order?
 	local fire = o.stops[1]
 	local count = #m.squad.members
-	local watches = count >= WATCHES and index == count
+	if o.guard == nil or Squad.where(m.squad, o.guard) == nil then
+		o.guard = if count >= WATCHES then m.squad.members[count].mind else nil
+		if o.guard then
+			o.seats[o.guard], o.doing[o.guard] = nil, nil
+		end
+	end
+	local watches = o.guard == m
 	local seat = o.seats[m]
 	if seat == nil then
 		local places = {}
@@ -185,35 +297,64 @@ local function atFire(m: Mind, w: World, b: Body, o: Outing, index: number): Ord
 		o.seats[m] = found
 	end
 	local order = plain("patrol")
+	local guard = o.guard
+	if o.after == m and guard then
+		local post = Squad.where(m.squad, guard)
+		if post then
+			local way = post - fire.at
+			local aside = way * Vector3.new(1, 0, 1)
+			aside = if aside.Magnitude > 0.1 then aside.Unit:Cross(Vector3.yAxis) * 3 else Vector3.xAxis * 3
+			local beside = w.ground(post + aside) or w.ground(post - aside) or post
+			if there(b, order, beside) then
+				order.state, order.look, order.idle = "post", post + Cover.EYE, "talk"
+			end
+			return order
+		end
+	end
 	if not there(b, order, seat) then
 		return order
 	end
 	order.state = "post"
 	if index == 1 and o.since == nil then
 		o.since = w.now
-		o.till = w.now + (if w.dark then between(w, 60, 140) else between(w, 25, 55))
+		o.till = w.now + (if w.dark then between(w, 110, 220) else between(w, 30, 70))
 		fire.till = o.till + 10
 	end
 	local out = (seat - fire.at) * Vector3.new(1, 0, 1)
 	out = if out.Magnitude > 0.1 then out.Unit else Vector3.xAxis
-	-- Everybody has their own order of things, and changes at their own time.
-	local turn = (w.now + index * 3.7) / (TURNS + index)
-	local what = math.sin(math.floor(turn) * 12.9898 + index * 78.233) * 43758.5453
-	what -= math.floor(what)
 	if watches then
-		-- Looks one way for a while and then another, never into the flames.
-		local side = CFrame.Angles(0, (what - 0.5) * 2.4, 0):VectorToWorldSpace(out)
-		order.look = b.position + Cover.EYE + side * 40
-		order.idle = if what > 0.8 then "gun" else nil
-	elseif what < 0.62 or count == 1 and what < 0.8 then
-		order.look, order.idle = fire.at + Vector3.new(0, 3.4, 0), "warm"
-	elseif what < 0.8 then
-		-- To the one next to them.
-		local friend = m.squad.members[if index > 1 then index - 1 else 2]
-		order.look, order.idle = friend.position + Cover.EYE, "talk"
-	else
-		-- The back wants some of it too.
-		order.look = b.position + Cover.EYE + out * 30
+		if o.moves == nil then
+			o.moves = w.now + between(w, 10, 18)
+		elseif w.now >= o.moves and o.after == nil and w.dark then
+			-- On round the fire, a bit further each time.
+			o.moves = nil
+			local angle = math.atan2(out.Z, out.X)
+			local places = {}
+			for _, further in ROUND do
+				table.insert(places, fire.at + towards(angle + math.rad(further)) * OUT)
+			end
+			o.seats[m] = stand(w, fire.at, places) or seat
+		end
+		watching(w, b, order, out, index)
+		relieve(m, w, b, o, order)
+		return order
+	end
+	o.came[m] = o.came[m] or w.now
+	local doing = o.doing[m]
+	if doing == nil or w.now >= doing.till then
+		local what, seconds = next(m, w, o, doing and doing.what)
+		doing = { what = what, till = w.now + seconds }
+		o.doing[m] = doing
+	end
+	local what = (doing :: Doing).what
+	order.look, order.idle = fire.at + Vector3.new(0, 3.4, 0), what
+	if what and Outings.DOWN[what] then
+		order.crouch, order.look = true, fire.at + Vector3.new(0, 2.6, 0)
+		order.eats = if what == "eat" then MEALS[index % #MEALS + 1] else nil
+		m.seat, m.seatAt = what, w.now
+	end
+	if w.dark and what ~= "sleep" then
+		m.gazed = w.now
 	end
 	return order
 end
@@ -282,7 +423,9 @@ function Outings.step(m: Mind, w: World, b: Body): Order?
 			Outings.stop(m, w.now, w)
 			return nil
 		end
-		o.seats, o.since, o.till, o.ends = {}, nil, math.huge, w.now + LATE
+		o.guard, o.after, o.change = nil, nil, nil
+		o.seats, o.doing, o.came = {}, {}, {}
+		o.since, o.till, o.ends = nil, math.huge, w.now + LATE
 	end
 	if not comes(m) or (o.kind == "search" and index > 2) then
 		return nil

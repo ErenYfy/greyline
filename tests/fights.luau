@@ -392,6 +392,105 @@ function fights.sneak(kinds: { string }, player: string, gear: string, seed: num
 	}
 end
 
+-- Drifters at a fire, and one player who comes up to them: `bold` walks upright with
+-- a light on, else crouched in the dark. Opens fire from `from` studs, or once seen.
+function fights.camp(
+	count: number,
+	gear: string,
+	seed: number,
+	dark: boolean,
+	bold: boolean,
+	from: number
+): any
+	local a = arena.new(WIDE, seed, 440)
+	a.dark = dark
+	local fire
+	repeat
+		fire = Vector3.new(-60 + a.random() * 120, 0, -60 + a.random() * 120)
+		local room = true
+		for angle = 0, 330, 30 do
+			local way = Vector3.new(math.cos(math.rad(angle)), 0, math.sin(math.rad(angle)))
+			room = room and arena.free(a, fire.X + way.X * 9, fire.Z + way.Z * 9)
+		end
+	until room and arena.free(a, fire.X, fire.Z)
+	a.haunts = { { kind = "fire", at = fire, high = 2.75 } }
+	local group = a:squad()
+	for i = 1, count do
+		local kind = Kinds.get("drifter")
+		local person, gun, uniform = AiKit.make(kind, 0.5, a.random, uid)
+		a:add({
+			name = `drifter{i}`,
+			side = "enemy",
+			kind = kind,
+			skill = Kinds.skill(kind, 0.5, a.random),
+			torch = dark and a.random() < 0.9,
+			at = fire + Vector3.new(5 + i * 0.5, 0, i * 2 - 4),
+			squad = group,
+			patrol = { fire + Vector3.new(7, 0, 5), fire + Vector3.new(-5, 0, -7) },
+			loadout = loaded(person, gun),
+			uniform = uniform,
+		})
+	end
+	a:run(150, function()
+		return group.outing ~= nil and group.outing.since ~= nil
+	end)
+	a:run(15 + a.random() * 40)
+	local spot
+	repeat
+		local angle = a.random() * 6.28
+		spot = fire + Vector3.new(math.cos(angle) * 150, 0, math.sin(angle) * 150)
+	until arena.free(a, spot.X, spot.Z)
+		and not arena.clear(a, spot + EYE, fire + EYE)
+		and arena.path(a, spot, fire) ~= nil
+	local result = { seen = nil :: number?, slept = 0 }
+	a:add({
+		name = "player",
+		side = "player",
+		kind = PLAYER,
+		skill = fights.players.usual,
+		at = spot,
+		look = (fire - spot).Unit,
+		patrol = { fire },
+		lamp = bold or nil,
+		loadout = playerKit(gear),
+		plan = function(self: any, p: any, order: any): any
+			if p.starts then
+				return order
+			end
+			local near, seen = math.huge, false
+			for _, other in self.people do
+				if other.side ~= p.side and other.alive then
+					local contact = other.mind.memory.contacts[p]
+					local away = (other.position - p.position).Magnitude
+					seen = seen or contact ~= nil and contact.level >= 1
+					if arena.sees(self, p.position + EYE, other.position + Vector3.new(0, 2.4, 0)) then
+						near = math.min(near, away)
+					end
+				end
+			end
+			if seen or near < from or p.mind.hurtAt > 0 then
+				p.starts, result.seen = true, if seen then (p.position - fire).Magnitude else nil
+				result.from = (p.position - fire).Magnitude
+				for _, other in self.people do
+					result.slept += if other.order and other.order.idle == "sleep" then 1 else 0
+				end
+				return order
+			end
+			local new = table.clone(order)
+			new.state, new.target, new.throw, new.lean = "creep", nil, nil, nil
+			new.move, new.pace, new.crouch, new.look = fire, "walk", not bold, fire + EYE
+			return new
+		end,
+	})
+	a:run(240, function()
+		return a:left("player") == 0 or a:left("enemy") == 0
+	end)
+	fights.last = a
+	result.won = a:left("enemy") == 0 and a:left("player") > 0
+	result.lost = a:left("player") == 0
+	return result
+end
+
 -- Streets between houses, in the dusk.
 local TOWN = {}
 do

@@ -30,7 +30,7 @@ end
 
 -- What a pose is made of. A change of Pitch alone is small.
 Posture.READS =
-	{ "Crouched", "CrouchDepth", "Prone", "Aside", "Lean", "Low", "Reloading", "HandsBusy", "Pitch" }
+	{ "Crouched", "CrouchDepth", "Prone", "Aside", "Lean", "Low", "Reloading", "HandsBusy", "Idle", "Pitch" }
 
 -- Measures a body by the attachments where its parts meet: the joints
 -- themselves may be bent already. Nil while parts are still missing.
@@ -81,6 +81,20 @@ local function legs(character: Instance, body: Body, joints: { [string]: CFrame 
 		end
 		return
 	end
+	local idle = character:GetAttribute("Idle")
+	if type(idle) == "string" and BodyPose.SEAT.idles[idle] then
+		local seat = BodyPose.SEAT
+		local hips = Vector3.new(0, -0.8 - seat.down, 0)
+		joints.Root = CFrame.new(0, -seat.down, 0) * rest.Root
+		for side, way in { Left = -1, Right = 1 } :: { [string]: number } do
+			local ankle = seat.ankle * Vector3.new(way, 1, 1)
+			local thigh, shin = BodyPose.leg(hips + Vector3.new(0.5 * way, -0.2, 0), ankle, Vector3.xAxis)
+			joints[`{side}Hip`] = rest[`{side}Hip`] * thigh
+			joints[`{side}Knee`] = rest[`{side}Knee`] * thigh:Inverse() * shin
+			joints[`{side}Ankle`] = rest[`{side}Ankle`] * shin:Inverse()
+		end
+		return
+	end
 	local down = -Movement.CROUCH_EYE * Movement.depth(character)
 	local hip, knee, ankle = 0, 0, 0
 	if down > 0 then
@@ -118,6 +132,9 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 		return { joints = joints }
 	end
 	joints.Waist = rest.Waist * CarryPose.waist(pitch, lean, prone)
+	if character:GetAttribute("Idle") == "sleep" then
+		joints.Waist = rest.Waist * CFrame.Angles(-BodyPose.SEAT.asleep, 0, 0)
+	end
 	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone)
 	local how: "aimed" | "low" | "reload" = "aimed"
 	if character:GetAttribute("Reloading") then

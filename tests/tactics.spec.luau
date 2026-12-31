@@ -289,6 +289,49 @@ return {
 		assert(covered > 30, "nobody covers who runs")
 		assert(before - minds[4].position.Z > 25, "no ground won")
 	end,
+	["nobody fires shot across the yard, they hide or come closer"] = function()
+		local Fights, Gunner = harness.shared("Ai/Fights"), harness.shared("Ai/Gunner")
+		assert(Gunner.reach("12") and not Gunner.reach("556"), "the wrong guns")
+		for _, far in { 60, 160 } do
+			local a = arena.new({ { x0 = 6, x1 = 14, z0 = -3, z1 = 3, height = 8 } }, 3, 400)
+			local p, other =
+				a:add({ side = "b", at = Vector3.zero }), a:add({ side = "a", at = Vector3.new(far, 0, 9) })
+			local w = arena.world(a, p)
+			local contact = {
+				who = other,
+				position = other.position,
+				velocity = Vector3.zero,
+				seenAt = 0,
+				knownAt = 0,
+				visible = true,
+				awareness = 1,
+			}
+			local fired = 0
+			for i = 1, 60 do
+				w.now = i / 5
+				contact.seenAt, contact.knownAt = w.now, w.now
+				local order = Fights.fighting(p.mind, w, {
+					position = Vector3.zero,
+					look = Vector3.new(1, 0, 0),
+					health = 1,
+					bleeding = false,
+					heals = 0,
+					rounds = 6,
+					magSize = 8,
+					spares = true,
+					reloading = false,
+					healing = false,
+					blind = false,
+					grenades = {},
+					stuck = false,
+					armed = true,
+					reach = Gunner.reach("12"),
+				}, contact)
+				fired += if order.target then 1 else 0
+			end
+			assert((fired > 0) == (far == 60), `{fired} times at {far} studs`)
+		end
+	end,
 	["gear counts, a Drifter is beatable and a boss is not"] = function()
 		assert(won({ "drifter" }, 1, "start", 0.2, 12) >= 0.75, "a lone drifter is too hard")
 		assert(won({ "drifter" }, 1, "start", 0.8, 14) >= 0.45, "a good drifter is too hard")

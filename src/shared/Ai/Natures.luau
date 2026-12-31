@@ -68,8 +68,8 @@ local function goAt(m: Mind, w: World, b: Body, c: Memory.Contact, stop: number)
 end
 
 -- Too far for his gun: out of their sight, and leaves it to the others.
-local function away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
-	local reach = m.kind.reach or math.huge
+function Natures.away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	local reach = m.kind.reach or b.reach or math.huge
 	if flat(c.position, b.position) <= reach or w.now - m.hurtAt < HURT and not c.visible or b.healing then
 		return nil
 	end
@@ -120,7 +120,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	end
 	if not state.on then
 		if w.now < state.till or cold then
-			return if alone or cold then nil else away(m, w, b, c)
+			return if alone or cold then nil else Natures.away(m, w, b, c)
 		end
 		state.lit = true
 		if m.litAt == nil or w.now - m.litAt < LAMP then

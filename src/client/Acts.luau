@@ -546,7 +546,7 @@ local function add(character: Model): boolean
 		local words = character:GetAttribute("Voice")
 		local word = if type(words) == "string" then string.split(words, " ")[1] else ""
 		if word == "here" then
-			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, nil, nil, 1.25) -- on the gun
+			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, false, nil, 1.25) -- on the gun
 		end
 		local said = SIGNALS[word]
 		if said then
