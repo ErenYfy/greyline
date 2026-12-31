@@ -51,6 +51,7 @@ export type Reflex = {
 	shift: number, -- -1 on the left leg to 1 on the right
 	turned: number, -- the shoulders come after the head
 	quiet: number, -- how much of the calm moves shows
+	eased: number, -- how far the gun is down
 	kept: Kept,
 	count: number,
 	idles: { [string]: number }, -- how far it is in each of the things it does while waiting
@@ -59,7 +60,16 @@ export type Reflex = {
 local Reflex = {}
 
 -- What an enemy is up to (its Doing) while nothing is wrong.
-Reflex.CALM = { patrol = true, follow = true, post = true, loot = true } :: { [string]: boolean }
+-- The last three are the Moles following somebody (Ai/Stalk).
+Reflex.CALM = {
+	patrol = true,
+	follow = true,
+	post = true,
+	loot = true,
+	creep = true,
+	still = true,
+	lurk = true,
+} :: { [string]: boolean }
 
 local QUICK, SLOW, DUCK = 17, 10, 8 -- how fast a jerk, a fold and a duck come and go
 local MOST = 1.25 -- of one push, however many hits come at once
@@ -152,6 +162,7 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		shift = 0,
 		turned = 0,
 		quiet = 0,
+		eased = 1,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
 		idles = { lean = 0, talk = 0, gun = 0, road = 0 },
@@ -298,6 +309,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		then Ease.window(r.now, k.from, k.from + 0.5, k.till - 0.5, k.till) * quiet
 		else 0
 	local low = if wants.low and up then 1 else 0
+	r.eased = toward(r.eased, low, 9)
+	local eased = r.eased
 
 	-- The hips: down when a leg gives way, over the leg that carries.
 	local buckle = leftLeg.Magnitude + rightLeg.Magnitude
@@ -313,7 +326,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 			+ 0.3 * duck.Y
 			+ 0.1 * fold.Y
 			+ 0.09 * r.hurt
-			+ style.sink
+			+ style.sink * (0.2 + 0.8 * eased)
 			+ 0.035 * math.abs(shift)
 			+ 0.45 * math.abs(roll)
 			+ 0.12 * lean
@@ -351,9 +364,9 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local much = if up then 1 else 0.35
 	local breath = 0.012 * math.sin(r.now * 2.6) * r.hurt
 	local bent = (0.3 * fold.Y + 0.1 * fold.Z + 0.24 * duck.Y + 0.05 * buckle) * much
-		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * low) + breath else 0)
+		+ (if up then 0.2 * r.hurt + style.slouch * (0.4 + 0.6 * eased) + breath else 0)
 	-- Aiming someone keeps the chest up, however they stand.
-	bent *= 0.55 + 0.45 * low
+	bent *= 0.55 + 0.45 * eased
 	bent -= 0.2 * lean
 	local sideways = (0.26 * chest.X + 0.1 * head.X) * much + 0.1 * duck.X - 0.05 * shift
 	local swing = (0.36 * fold.X + r.turned * 0.32 * small) * much

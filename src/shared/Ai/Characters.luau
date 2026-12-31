@@ -121,6 +121,29 @@ local all: { [string]: Character } = {
 		signs = 2,
 		idles = { look = 4, gun = 1, road = 2 },
 	},
+	-- Never says a word and never stands in the open for long.
+	silent = {
+		react = 1.15,
+		wild = 1.2,
+		burst = 0.8,
+		pause = 1.1,
+		freezes = 0,
+		startled = 0,
+		runs = 0,
+		raves = 0,
+		hides = 0,
+		leaves = 0,
+		switches = 1,
+		flinches = 0.3,
+		reloads = 0.6,
+		looks = 6,
+		rounds = 1,
+		stalks = true,
+		apart = 1.6,
+		calls = 60,
+		signs = 0,
+		idles = { look = 2, crouch = 6 },
+	},
 }
 
 Characters.all = all

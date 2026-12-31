@@ -17,7 +17,12 @@ export type World = Cover.Map & {
 	body: () -> Vector3?,
 	-- Doors, windows and stairs on this floor, nearest first.
 	places: ((at: Vector3, reach: number) -> { Places.Place })?,
+	-- What can be seen of someone in view: only for eyes that are on them.
+	sight: ((who: any) -> Sight?)?,
 }
+
+-- Where they look, whether their hands are busy, and whether they have a lamp on.
+export type Sight = { look: Vector3, busy: boolean, lamp: boolean }
 
 -- Somewhere to stand and something to watch from there.
 export type Post = { at: Vector3, look: Vector3, place: Places.Place?, till: number }
@@ -170,6 +175,7 @@ export type Mind = {
 	nextPause: number,
 	idleAt: number, -- when it last had nothing to do
 	aim: Aim?,
+	stalk: any?, -- how its hunt goes (Stalk)
 }
 
 local Thoughts = {}

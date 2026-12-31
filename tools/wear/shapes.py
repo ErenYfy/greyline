@@ -97,6 +97,7 @@ def surfaces(pieces):
 # what is in the way of what is measured too.
 SOFT = ("Harness", "Strap", "Webbing", "Padding")
 CLASHES = {
+    "eyewear": "eyes",
     "headset": "headset",
     "facewear": "face",
     "face shield": "hp_faceshield_clear",
