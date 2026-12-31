@@ -117,7 +117,7 @@ local function words(model: Model): string
 		local def = Items.get(key)
 		return `[F]  Unlock with {if def then def.name else "the key"}`
 	end
-	return "Locked"
+	return if model:GetAttribute("Mains") then "Electric lock, no power" else "Locked"
 end
 
 local GRIP = 0.16 -- studs from the axis of a handle to where the hand takes it

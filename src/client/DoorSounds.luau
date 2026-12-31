@@ -14,6 +14,7 @@ local DoorSounds = {}
 
 local FAR = 90 -- studs a door carries
 local LOCK = 40
+local BELL = 160 -- Raid/Mains.BELL
 local EASED = 22 -- somebody opens it so nobody hears
 local KEY = 0.42 -- seconds until the hand has the key at the lock
 
@@ -64,7 +65,8 @@ local function watch(door: Instance)
 	end)
 	door:GetAttributeChangedSignal("Locked"):Connect(function()
 		if not door:GetAttribute("Locked") and turned ~= door then
-			at(door, "doors/unlock", 0.6, LOCK)
+			local electric = door:GetAttribute("Mains")
+			at(door, "doors/unlock", if electric then 1 else 0.6, if electric then BELL else LOCK)
 		end
 	end)
 end

@@ -63,6 +63,7 @@ export type Name =
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
+	| "MainsThrow" -- client: throws the town's main switch
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
@@ -147,6 +148,7 @@ local NAMES: { Name } = {
 	"Wanted",
 	"GunBuilds",
 	"DoorUse",
+	"MainsThrow",
 }
 
 -- What a client ever sends. Anything else that comes from one was sent by a
@@ -190,6 +192,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Wanted = true,
 	GunBuilds = true,
 	DoorUse = true,
+	MainsThrow = true,
 	Settings = true,
 	Callout = true,
 	Models = true,

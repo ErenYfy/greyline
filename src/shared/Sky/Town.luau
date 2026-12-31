@@ -192,22 +192,17 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 	}
 end
 
--- At night there is little power: these street lamps and two in three of the
--- hanging lamps in rooms are off. What the army runs, fires, candles and the
--- lamps of people still at home burn on.
-local OFF = { Vector3.new(28.1, 0, 329), Vector3.new(28.6, 0, 196), Vector3.new(372, 0, 17.6) }
+-- At night the mains are off: every street lamp and two in three of the hanging
+-- lamps in rooms are dead until somebody throws the main switch (server/Mains).
+-- What the army runs, fires, candles and the lamps of people still at home burn on.
+local POST = 120 -- degrees, a street lamp shines at least this wide
 local ROOM = 140 -- degrees, the cone of a hanging lamp
 
 function Town.burns(at: Vector3, cone: number?): boolean
 	if cone and cone >= ROOM then
 		return (math.floor(math.abs(at.X)) * 7 + math.floor(math.abs(at.Z)) * 13 + math.floor(at.Y)) % 3 == 0
 	end
-	for _, post in OFF do
-		if math.abs(at.X - post.X) < 4 and math.abs(at.Z - post.Z) < 4 then
-			return false
-		end
-	end
-	return true
+	return cone == nil or cone < POST
 end
 
 return Town

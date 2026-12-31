@@ -141,6 +141,12 @@ return {
 		s.world.workspace:SetAttribute("SkyHour", 1)
 		s.world.workspace:SetAttribute("SkyKind", "cloudy")
 		s.world.boot({ Range = { build = function() end, hit = function() end } })
+		assert(not s.street:HasTag("MapLamp") and not s.glow:HasTag("MapLamp"), "mains at night")
+		s.world.load("TownLamps").feed(function(at: any, run: () -> ())
+			if at.Z < 100 then
+				run()
+			end
+		end)
 		local lighting, weather = s.world.lighting, s.world.load("Weather")
 		assert(lighting:FindFirstChildOfClass("Atmosphere") == nil, "mist with an end needs none")
 		assert(lighting.FogEnd > 200 and lighting.FogColor.G < 0.1)

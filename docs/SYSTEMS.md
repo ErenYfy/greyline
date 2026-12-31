@@ -25,6 +25,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 | Player market | `shared/Economy/Market`, `hideout/server/MarketDesk`, `MarketStore`, `client/MarketScreen` | nothing; `Market.page` sorts, filters and counts a shelf for the page; `Data.offers` keeps a copy of every offer, `Data.deals` and `Data.ends` what is bought or sold and not settled on the shelf yet | `Post`, `Progress`, a data store |
 | Time of day and weather | `shared/Sky`, `server/Weather`, `client/Rain` | `Weather.light()`, `.hearing()` for enemies; attributes `Rain`, `Fog`, `Wind` on Workspace; set `SkyHour` or `SkyKind` there to try things | the raid's record says which of the two times of day |
 | The mining town by day and night | `shared/Sky/Town`, `server/TownLamps`, `client/TownSky`, `client/TownWet`, `client/Nearby` | attribute `Mist` = true on Workspace turns it on; `Weather.reach()` is how far enemies see through the mist; `SkyPictures` says where the pictures of the sky are (`tools/town_sky`); `Windows`, `Power` and `SkyPicture` are set by `Weather` | lamps come with the map in the folder `Lamps` |
+| The town's main switch | `shared/Raid/Mains`, `server/Mains`, `client/Mains` | nothing; the switch and the electric doors are marks in `Map/Marks` (`MainsSwitch`, `MainsDoor`), see "The main switch" | `TownLamps.feed`, `Doors.wire`, `Doors.power`, `Ai.hear` |
 | Danger behind the map's edge | `shared/Raid/Edge`, `server/Border` | nothing; `Map/Plan.border` says what waits on which side | `Grenades.burst`, `GunServer.shoot` |
 | Doors and keys | `shared/Map/Doors`, `server/Doors`, `client/Doors`, `Items/Keys` | `Sketch:door(prop, x, y, z, turn, { key, ajar, swing })` puts one on the map; `Doors.push` opens it for enemies; `Doors.onUse` runs when a player uses one; models tagged `Door` with `Open`, `Locked`, `Material` | `Interact.onOffer` |
 | Searching | `shared/Inventory/Search`, inside `InventoryServer` | `Search.time` (how long each thing takes), `Search.plain` (what is there to see at once: what a body wears), `Search.finding` and `.found` (the shape a player sees before it turns up); the request `search` (root, holder) goes through one pocket, rig or bag before the rest. One player searches one thing at a time. A bag taken along unsearched stays so on its new owner, who only sees what they found; `InventoryServer.person` always has everything. `InventoryServer.onFound(player)`, `.onChanged(root uid)` | the skill Searching |
@@ -80,6 +81,12 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 ## Awards and boards
 
 `Progress/Awards` reads each award off the record, the level and the quests, so nothing extra is saved and a new one also counts the past. `Progress/Boards` lists the record boards of all players; `hideout/server/BoardDesk` writes down whoever comes through the lobby and reads the best every three minutes. Somebody who once looked very much like a cheater (`Suspicion`, worst 100) isn't written down.
+
+## The main switch
+
+At night the mining town's mains are off: every street lamp and two in three hanging lamps are dead (`Sky/Town.burns`). Whoever throws the main switch in the signal box brings them back for the rest of the raid, the near ones first (`Raid/Mains.after`), and a lamp that was shot out stays dead. `server/Mains` tells everyone, makes the noise enemies come for, and lets go of the electric locks, each with a bell that enemies hear too. A lit street shows players to enemies (`Ai/Glow`), so the switch is a choice. By day the lamps burn anyway and it only opens the doors.
+
+What it looks like comes with the map: a model tagged `MainsBoard` with the pieces `Lever` (turns around the X of its pivot, by the attribute `Down` in degrees), `LampRed` and `LampGreen`, and beside each electric door a model tagged `MainsLock` with the same two lamps. The door itself is an ordinary `DoorPoint` within 5 studs of its `MainsDoor` mark. Without the models everything still works, unseen.
 
 ## The supply crate
 

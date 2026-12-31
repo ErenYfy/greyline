@@ -5,6 +5,7 @@
 -- Every door is a model tagged "Door" with the attributes Material, Open,
 -- Locked, Key, Turn (degrees from shut), Hinge, and Slow while somebody eases it
 -- open or shut. That way it can stand open a crack, or at any other angle.
+-- `Mains` is on doors with an electric lock: shut until the town has power.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +34,7 @@ local ASIDE = Layout.ASIDE
 local TICK = 0.1 -- seconds between two steps of a door that is eased
 local AGAIN = 2.5 -- seconds in which taking hold of it again goes on the same way
 local CELL = 16 -- studs: the squares doors are looked up by
+local WIRED = 5 -- studs from the hinge of an electric door to its mark
 local PUSH = 5 -- studs at which an enemy opens a door it walks towards
 
 local doors: { [Instance]: Door } = {}
@@ -179,7 +181,8 @@ end
 -- Unlocks it with a key they carry. False when they have none.
 local function unlock(player: Player, door: Door): boolean
 	local person = InventoryServer.person(player)
-	local key = person and Inventory.first(person, door.model:GetAttribute("Key") :: string)
+	local kind = door.model:GetAttribute("Key")
+	local key = if person and type(kind) == "string" then Inventory.first(person, kind) else nil
 	if person == nil or key == nil then
 		return false
 	end
@@ -237,6 +240,41 @@ function Doors.push(position: Vector3, way: Vector3)
 			open(door, position)
 		end
 	end
+end
+
+-- With power the electric lock of this door lets go, without it falls shut.
+function Doors.power(model: Model, on: boolean)
+	local door = doors[model]
+	model:SetAttribute("Locked", not on)
+	local pass = door.leaf:FindFirstChildWhichIsA("PathfindingModifier")
+	if on and pass == nil then
+		letEnemies(door.leaf)
+	elseif not on then
+		door.easing = nil
+		if pass then
+			pass:Destroy()
+		end
+		door.leaf.CollisionGroup = "Default"
+		turnTo(door, 0)
+	end
+end
+
+-- Puts an electric lock on the door at this place.
+function Doors.wire(at: Vector3): Model?
+	local best: Door?, nearest = nil, WIRED
+	for _, door in doors do
+		local far = (door.hinge.Position - at).Magnitude
+		if far < nearest then
+			best, nearest = door, far
+		end
+	end
+	if best == nil then
+		return nil
+	end
+	best.model:SetAttribute("Mains", true)
+	best.model:SetAttribute("Key", nil)
+	Doors.power(best.model, false)
+	return best.model
 end
 
 -- A player opened or closed one, `eased` when they did it slowly.
