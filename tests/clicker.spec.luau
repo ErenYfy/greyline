@@ -502,6 +502,28 @@ return {
 		assert(c.at == "traders" and button(c, "buy"), "nothing is picked")
 	end,
 
+	["traders open with all of them, and back leads there again"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "traders")
+		for _, id in { "quartermaster", "ilse", "tinker", "broker" } do
+			assert(button(c, "trader", id) and button(c, "quest", id), id)
+		end
+		press(c, "trader", "tinker")
+		assert(button(c, "mode") and button(c, "trader", "ilse"), "not at the table")
+		press(c, "all")
+		assert(button(c, "quest", "tinker") and button(c, "mode") == nil)
+		press(c, "quest", "ilse")
+		assert(c.at == "quests")
+		local screen = c.m.client("TraderScreen")
+		screen.open(nil)
+		assert(not screen.back(), "from there it goes to the menu")
+		screen.click({ name = "trader", arg = "ilse" })
+		assert(screen.keeper() == "ilse" and screen.back() and screen.keeper() == nil)
+		screen.open("ilse/")
+		assert(not screen.back(), "one never saw them all")
+	end,
+
 	["a finger on a key in the settings doesn't lock the page"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")

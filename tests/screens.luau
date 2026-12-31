@@ -13,6 +13,7 @@ local Items = harness.shared("Items")
 local LobbyLayout = harness.shared("Raid/LobbyLayout")
 local Market = harness.shared("Economy/Market")
 local MarketLayout = harness.shared("Economy/MarketLayout")
+local PeopleLayout = harness.shared("Traders/PeopleLayout")
 local PlayerLayout = harness.shared("Progress/PlayerLayout")
 local QuestLayout = harness.shared("Progress/QuestLayout")
 local TraderLayout = harness.shared("Traders/TraderLayout")
@@ -64,6 +65,7 @@ function screens.all(random: () -> number, data: any, me: number, lobby: any?, s
 			room = room.id,
 		})
 	end
+	page(PeopleLayout, "all traders", { records = data.traders, money = TraderLayout.money(data.stash) })
 	for _, trader in Traders.list do
 		local sold = {}
 		for _, placed in data.stash.grids[1] do

@@ -10,6 +10,7 @@ local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PeopleLayout = require(ReplicatedStorage.Shared.Traders.PeopleLayout)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
@@ -23,6 +24,8 @@ local TraderScreen = {}
 local NOTICE = 3 -- seconds
 
 local open = false
+local all = false -- nobody is picked yet: all of them are shown
+local came = false -- from the page with all of them
 local records: { [string]: Deals.Record } = {}
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
@@ -87,12 +90,12 @@ function TraderScreen.records(): ({ [string]: Deals.Record }, number)
 end
 
 -- With "trader/offer" it opens with that picked, with "sell/trader/uid" that thing
--- of yours already lies on the table.
+-- of yours already lies on the table. Without either all of them are shown.
 function TraderScreen.open(at: string?): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"
 	end
-	open = true
+	open, all, came = true, at == nil, false
 	clear()
 	mode, filter = "buy", nil
 	scroll.goods, scroll.stash = 0, 0
@@ -119,10 +122,22 @@ function TraderScreen.close()
 	open = false
 end
 
+function TraderScreen.back(): boolean
+	if all or not came then
+		return false
+	end
+	all = true
+	return true
+end
+
 local actions: { [string]: (arg: any) -> () } = {
 	trader = function(id: string)
-		trader, filter, scroll.goods = id, nil, 0
+		came = came or all
+		trader, filter, scroll.goods, all = id, nil, 0, false
 		clear()
+	end,
+	all = function()
+		all = true
 	end,
 	mode = function(new: TraderLayout.Mode)
 		mode = new
@@ -182,6 +197,18 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 	if root == nil then
 		return nil
 	end
+	if all then
+		areas = nil
+		return PeopleLayout.solve({
+			width = width,
+			height = height,
+			notes = notes,
+			now = os.time() + clock,
+			money = TraderLayout.money(root),
+			records = records,
+			progress = ProgressClient.get(),
+		})
+	end
 	local sheet, now = TraderLayout.solve({
 		width = width,
 		height = height,
@@ -207,9 +234,9 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 	return sheet
 end
 
--- Who is seen in the picture on the page.
-function TraderScreen.keeper(): string
-	return trader
+-- Who is seen in the picture on the page, for all of them drawn pictures do.
+function TraderScreen.keeper(): string?
+	return if all then nil else trader
 end
 
 -- Where they have to stand to be in it. `pan` is how far the page is moved on

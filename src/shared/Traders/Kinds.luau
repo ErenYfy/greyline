@@ -78,4 +78,68 @@ function Kinds.of(id: string): string
 	return if part then PARTS[part.kind] or "piece" else kind
 end
 
+-- What stands on the button for a kind: an item everyone knows. Without one it
+-- is a word.
+Kinds.icons = {
+	gun = "vk47_bastion",
+	magazine = "mag_ar556_30",
+	ammo = "ammo_556_fmj",
+	armor = "carrier_strake_op6",
+	worn = "helmet_clearholt_warden",
+	bag = "daypack",
+	grenade = "grenade_frag",
+	melee = "melee_k4",
+	sight = "optic_holo_box",
+	mount = "mount_riser_q",
+	muzzle = "fh_cage",
+	barrel = "barrel_p9_std",
+	handguard = "hg_sentry_std",
+	grip = "grip_vert_post",
+	stock = "stock_sentry_std",
+	light = "tac_light",
+	piece = "ch_sentry_std",
+	tool = "pliers",
+	quest = "field_radio",
+	medical = "medkit_field",
+	food = "ration_can",
+	key = "key_dock_cage",
+	case = "case_items",
+	box = "ammobox_556",
+	money = "crowns",
+	other = "electric_motor",
+	valuable = "gold_chain",
+} :: { [string]: string }
+
+local sold: { [string]: { string } } = {} -- it never changes
+
+-- The kinds of things a trader sells, gun parts from the front to the back before
+-- everything else, and "swap" when they swap.
+function Kinds.sold(trader: string): { string }
+	if sold[trader] then
+		return sold[trader]
+	end
+	local kinds: { string } = {}
+	local swaps = false
+	for _, offer in Traders.offers(trader) do
+		if offer.wants then
+			swaps = true
+		elseif table.find(kinds, Kinds.of(offer.item)) == nil then
+			table.insert(kinds, Kinds.of(offer.item))
+		end
+	end
+	local came = table.clone(kinds)
+	table.sort(kinds, function(a: string, b: string): boolean
+		local first, second = table.find(Kinds.parts, a) or 99, table.find(Kinds.parts, b) or 99
+		if first == second then
+			return (table.find(came, a) :: number) < (table.find(came, b) :: number)
+		end
+		return first < second
+	end)
+	if swaps then
+		table.insert(kinds, "swap")
+	end
+	sold[trader] = kinds
+	return kinds
+end
+
 return Kinds
