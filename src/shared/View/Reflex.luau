@@ -284,7 +284,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	r.shift = toward(r.shift, if still then r.kept.side else 0, 2.2)
 	-- Nobody looks a gun over, runs or holds a wound with it on the shoulder.
 	local rig, carry = wants.rig, style.carry
-	local away = idle and wants.speed < 9 and not holds and wants.idle ~= "gun"
+	local away = idle and wants.speed < 12.5 and not holds and wants.idle ~= "gun"
 	r.carry = toward(r.carry, if away and carry and rig and Stance.fits(carry, rig) then 1 else 0, 5)
 	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
 
