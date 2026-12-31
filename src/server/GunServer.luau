@@ -43,6 +43,7 @@ type Holder = {
 	state: GunState.State,
 	item: Items.Item,
 	person: Items.Item,
+	up: number, -- when it was up after it was taken
 }
 type Flight = {
 	by: Model,
@@ -173,7 +174,9 @@ function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 		item = item,
 		person = person,
 		state = state,
+		up = state.nextShotAt,
 	}
+	lines[player] = nil
 	if player.Character then
 		Carry.arm(player.Character, item)
 		player.Character:SetAttribute("Holding", item.id)
@@ -255,8 +258,8 @@ GunServer.showReload = showReload
 -- They died with this gun in their hands.
 function GunServer.fall(player: Player)
 	local holder, character = holders[player], player.Character
-	local eye = character and character:FindFirstChild("Head")
-	if holder and character and eye and eye:IsA("BasePart") and not lowered[player] then
+	local eye = character and character:FindFirstChild("Head") :: BasePart?
+	if holder and character and eye and not lowered[player] then
 		fallen[player] = {
 			holder = holder,
 			character = character,
@@ -437,7 +440,8 @@ local function onFire(player: Player, origin: unknown, direction: unknown, seen:
 	local start, aim = origin :: Vector3, direction :: Vector3
 	local back = Rewind.back(player, seen, place)
 	local due = math.max(holder.state.nextShotAt, lines[player] or 0) - GunState.EARLY
-	if due <= now or due > now + WAITS or holder.state.reload ~= nil then
+	local drawing = holder.state.nextShotAt == holder.up
+	if due <= now or drawing or due > now + WAITS or holder.state.reload ~= nil then
 		shoot(player, character, holder, eye, start, aim, back)
 		return
 	end
