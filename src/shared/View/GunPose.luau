@@ -2,6 +2,7 @@
 -- Works out the whole first-person picture for one frame: where the gun, its
 -- magazine and both hands are. Pure maths in camera space, so tests and the
 -- offline preview pictures use exactly what the game shows.
+local ArmPose = require("./ArmPose")
 local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
 local Grip = require("./Grip")
@@ -352,7 +353,11 @@ local function raising(rig: Guns.Rig, aim: number): CFrame
 end
 
 local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
-	return { shoulder = a.shoulder:Lerp(b.shoulder, t), pole = a.pole:Lerp(b.pole, t) }
+	return {
+		shoulder = a.shoulder:Lerp(b.shoulder, t),
+		pole = a.pole:Lerp(b.pole, t),
+		back = (a.back or ArmPose.UP):Lerp(b.back or ArmPose.UP, t),
+	}
 end
 
 -- How much of the pose for loading there is at this moment.
@@ -476,7 +481,10 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rest = handPlace("handguard", now)
 	local support: Vector3 = rest
 	local magazine: CFrame? = pose * CFrame.new(rig.pivots.Magazine)
-	local firing = (hold.trigger or TRIGGER_HAND):Lerp(TRIGGER_HAND, Ease.smooth(input.aim))
+	local firing: Vector3 = hold.trigger or TRIGGER_HAND
+	if hold.loading then
+		firing = firing:Lerp(hold.loading.trigger, tippedBy)
+	end
 	local onGrip: Vector3 = pose * (rig.points.PistolGrip + firing)
 	local trigger: Vector3 = onGrip
 	local function onBolt(): Vector3
