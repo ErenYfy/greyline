@@ -541,6 +541,21 @@ return {
 		assert(count(dot) == 0, "the open tab still has its dot")
 	end,
 
+	["somebody who comes home hurt is asked right away, once"] = function()
+		local c = clicker.new(5, 1920, 1080, "hurt")
+		assert(button(c, "treat") == nil, "over the page for beginners")
+		press(c, "back")
+		c:wait(0.3)
+		assert(button(c, "treat", "head") and button(c, "treat", "leftArm"), "nobody asks")
+		press(c, "treat", "head")
+		c:wait(0.5)
+		assert(button(c, "treat", "head") == nil and button(c, "treat", "leftArm"))
+		assert(next(c.data.injuries.parts) == "leftArm")
+		press(c, "go", "raid")
+		c:wait(0.3)
+		assert(button(c, "treat", "leftArm") == nil and button(c, "go", "stash"), "asked twice")
+	end,
+
 	["traders open with all of them, and back leads there again"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")

@@ -944,7 +944,7 @@ local function press(more: boolean, how: Pointer.Press)
 			scroll.worn, scroll.other = 0, 0
 			draw()
 		elseif action.name == "treat" then
-			Net.event("Injuries"):FireServer()
+			Net.event("Injuries"):FireServer(action.arg)
 		elseif action.name == "treatBest" or action.name == "treatZone" then
 			local best = remedy(action.arg)
 			if best then

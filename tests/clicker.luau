@@ -41,7 +41,7 @@ local PHONE = 500 -- a screen lower than this is touched
 local EDGE = 1 -- pixel that rounding may cost
 
 -- How much somebody owns.
-export type Save = "new" | "some" | "full" | "poor"
+export type Save = "new" | "some" | "full" | "poor" | "hurt" -- just back from a raid
 
 local function fill(data: any, save: Save, random: () -> number, now: number)
 	local ids = {}
@@ -66,6 +66,9 @@ local function fill(data: any, save: Save, random: () -> number, now: number)
 			Inventory.remove(data.stash, placed.item.uid)
 		end
 		return
+	end
+	if save == "hurt" then
+		data.injuries = { at = now, parts = { head = { share = 0.4 }, leftArm = { share = 0.5 } } }
 	end
 	data.progress.xp = Levels.start(if save == "full" then 40 else 12)
 	for _ = 1, 6 do

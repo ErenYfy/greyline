@@ -60,7 +60,7 @@ export type Name =
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
 	| "MarketCounts" -- server: how many offers lie on each shelf
 	| "MarketMine" -- server: the offers you have up
-	| "Injuries" -- client in the lobby: treat me · server: what still hurts, see Health/Injuries, and how fast it heals
+	| "Injuries" -- client in the lobby: treat me, or only this part (string?) · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"

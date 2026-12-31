@@ -48,6 +48,7 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
+local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they want to be treated
 
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
@@ -91,6 +92,7 @@ local PAGES: { [string]: Page } = {
 } :: any
 local page: string? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
+local hurting: boolean? = nil -- just back from a raid and hurt; nil before the server said
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
 local fresh = true -- another page was opened
 
@@ -257,6 +259,10 @@ function LobbyScreen.start()
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
+		if hurting == nil then
+			local now = workspace:GetServerTimeNow()
+			hurting = now - state.at < FRESH and Injuries.price(Injuries.now(state, now, speed)) > 0
+		end
 		InventoryScreen.hurt(state, speed)
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
@@ -317,6 +323,13 @@ function LobbyScreen.start()
 		end
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
+		end
+		-- The last page after a raid, once they are home.
+		if hurting and page == nil and view and not view.queue and InventoryClient.person() then
+			if not Returning.asked() then
+				hurting = false
+				InventoryScreen.open(nil, "Health")
+			end
 		end
 		if page ~= "hideout" then
 			HideoutPlace.hide() -- before the page or the menu sets its own camera

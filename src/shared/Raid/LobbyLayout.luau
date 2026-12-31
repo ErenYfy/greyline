@@ -6,7 +6,6 @@ local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
 local Zoom = require("../Menu/Zoom")
-local Injuries = require("../Health/Injuries")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
@@ -121,40 +120,6 @@ local function you(sheet: Sheet.Sheet, screen: Screen, at: Column): number
 	return y + 40 * s
 end
 
-local HEALTH = 216 -- how tall the block for injuries is
-local SHOWN = 3 -- injuries in words, the worst
-
-local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
-	local hurt = screen.injuries
-	if hurt == nil then
-		return false
-	end
-	local state = Injuries.now(hurt.state, screen.now, hurt.speed)
-	local words = Injuries.words(state)
-	if #words == 0 then
-		return false
-	end
-	local s = at.s
-	local minutes = math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)
-	local x, y, w = at.x, at.bottom - HEALTH * s, at.w
-	Look.surface(sheet, x, y, w, HEALTH * s)
-	x, w = x + 18 * s, w - 36 * s
-	y = Look.heading(sheet, x, y + 12 * s, w, s, "Injured", `Heals in {minutes} min`)
-	local line = table.concat(words, ", ", 1, math.min(SHOWN, #words))
-	y = Look.words(sheet, x, y, w, s, line, { size = 23, colour = Look.bad })
-	local more = #words - SHOWN
-	local rest = if more > 0 then `and {more} more. You go in like this` else "You go into the raid like this"
-	Look.words(sheet, x, y + 2 * s, w, s, rest, { size = 22, colour = Look.dim })
-	local price = Injuries.price(state)
-	local can = screen.money ~= nil and screen.money >= price
-	Look.button(sheet, x, at.bottom - 74 * s, w, 56 * s, s, {
-		text = "Treat everything",
-		note = `{Sheet.number(price)} Marks`,
-		action = if can then { name = "treat", arg = nil } else nil,
-	})
-	return true
-end
-
 -- Somebody who has never been in a raid: the way in that costs nothing.
 local function first(sheet: Sheet.Sheet, view: View, screen: Screen, at: Column, y: number): number
 	local ready = view.drifter ~= nil and view.drifter.readyAt <= screen.now
@@ -210,9 +175,6 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 		Look.words(sheet, left.x, 216 * s, left.w, s, screen.notice, { colour = Look.bad })
 	end
 	local y = you(sheet, screen, right)
-	if health(sheet, screen, right) then
-		right.bottom -= (HEALTH + 28) * s
-	end
 	if view then
 		y = first(sheet, view, screen, right, y)
 		SquadLayout.invites(sheet, view, right.x, y, right.w, right.bottom, s)
