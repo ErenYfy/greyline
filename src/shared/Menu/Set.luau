@@ -191,11 +191,12 @@ end
 
 -- The lamps on that gun: over the camera's shoulder, from the other side, and
 -- from behind along its edges. They don't reach the wall, and are nearly white, or
--- a gun's colours aren't its own.
+-- a gun's colours aren't its own. Weak in front, or black metal looks like pale
+-- plastic: a black receiver should be about 45 to 60 of 255 on the screen.
 Set.GUN_LAMPS = {
-	{ at = { -4, 5, -1.5 }, range = 14, bright = 2.3, colour = { 255, 248, 240 } },
-	{ at = { 6, 0.5, -3 }, range = 13, bright = 1.1, colour = { 255, 244, 230 } },
-	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 2.4, colour = COLD },
+	{ at = { -4, 5, -1.5 }, range = 14, bright = 0.4, colour = { 255, 248, 240 } },
+	{ at = { 6, 0.5, -3 }, range = 13, bright = 0.2, colour = { 255, 244, 230 } },
+	{ at = { 1.5, 4.5, -10 }, range = 12, bright = 1.1, colour = COLD },
 } :: { { at: { number }, range: number, bright: number, colour: Sketch.Colour } }
 
 -- Where the soldier has to be on the screen, as shares of it, and how they are
