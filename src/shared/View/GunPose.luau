@@ -478,15 +478,13 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			local lean = CFrame.new():Lerp(leaning(timeline.lean, p), look)
 			pose = pose * grip * lean * grip:Inverse()
 		end
-		if timeline.tip == 0 then
-			-- Swung out to the side, but never further than the other hand can follow.
-			local away = pose * supportAt(rig, hold) - hold.left.shoulder
-			pose -= away.Unit * math.max(0, away.Magnitude - ARM) * look
-		end
-		-- Tipped up, but never further than the hand that
+		-- Swung out to the side or tipped up, but never further than the hand that
 		-- stays at the front can follow.
-		local front = tippedBy
-			* ((if from == "handguard" then 1 - t else 0) + (if to == "handguard" then t else 0))
+		local front = if timeline.tip == 0
+			then 1
+			else tippedBy * ((if from == "handguard" then 1 - t else 0) + (if to == "handguard"
+				then t
+				else 0))
 		if front > 0 then
 			local arm = if hold.loading then armBetween(hold.left, hold.loading.left, tippedBy) else hold.left
 			local far = pose * supportAt(rig, hold) - reaching(rig, hold, arm).shoulder
