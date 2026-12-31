@@ -23,6 +23,7 @@ local Rewind = require("./Rewind")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
+local Slung = require(ReplicatedStorage.Shared.Wear.Slung)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 type Held = {
@@ -50,11 +51,15 @@ local BEFORE = 1 -- studs a body has to be before the barrel to be shot from its
 local COARSE = 6 -- degrees they look up or down before the pose follows
 local CHECK_EVERY = 0.25 -- seconds between looks whether a dead one's gun was taken
 
+-- Where somebody has guns, in the order they go on the back.
+local SLOTS: { Items.Slot } = { "primary", "secondary", "holster" }
+
 local soldiers: { [Model]: Soldier } = {}
 -- The gun as an item, with its parts. Set before Holding.
 local arms: { [Model]: Items.Item } = setmetatable({}, { __mode = "k" }) :: any
 local bodies: { [Model]: Items.Item } = {} -- what is on the dead ones that can be searched
 local fallen: { [Model]: Fallen } = {}
+local hung: { [Model]: { look: string, mounts: { Part } } } = {} -- the guns they carry but don't hold
 local limiter = RateLimiter.new(12, 6)
 
 local function motor(character: Model, name: string, part: string): Motor6D
@@ -197,6 +202,65 @@ local function take(s: Soldier)
 	mount.Parent = s.character
 end
 
+-- The guns on `person` that are not in the hands hang on the body, for everybody
+-- to see: over what they wear, `worn`. Costs nothing while nothing changed.
+function Carry.hang(character: Model, person: Items.Item, worn: { string })
+	local held = if character:GetAttribute("Holding") then arms[character] else nil
+	local lies = fallen[character] and fallen[character].item
+	local items: { Items.Item } = {}
+	local looks = {}
+	for _, slot in SLOTS do
+		local item = person.parts and person.parts[slot]
+		if item and item ~= held and item ~= lies then
+			table.insert(items, item)
+			table.insert(looks, `{item.id} {Written.write(item)}`)
+		end
+	end
+	local before = hung[character]
+	local look = if #items > 0 then `{table.concat(looks, "|")}|{table.concat(worn, ",")}` else ""
+	if (if before then before.look else "") == look then
+		return
+	end
+	local guns: { Guns.Gun } = {}
+	for i = #items, 1, -1 do
+		local def = Items.get(items[i].id)
+		local gun = Gunsmith.gun(items[i]) or if def and def.gun then Guns.get(def.gun) else nil
+		if gun then
+			table.insert(guns, 1, Size.gun(gun))
+		else
+			table.remove(items, i)
+		end
+	end
+	for _, mount in if before then before.mounts else {} do
+		mount:Destroy()
+	end
+	local mounts: { Part } = {}
+	for i, place in Slung.places(worn, guns) do
+		local body = character:FindFirstChild(place.body)
+		if body == nil or not body:IsA("BasePart") then
+			continue
+		end
+		local mount = Instance.new("Part")
+		mount.Name = `SlungGun{i}` -- client/Nearby looks for them
+		mount.Size = Vector3.one * 0.1
+		mount.Transparency = 1
+		mount.CanCollide, mount.CanQuery, mount.CanTouch, mount.Massless = false, false, false, true
+		mount.CFrame = body.CFrame * place.at
+		furnish(mount, guns[i].id, items[i])
+		for _, part in mount:GetChildren() do
+			if part:IsA("BasePart") then
+				part.CastShadow = false -- the body's shadow covers it anyway
+			end
+		end
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1, weld.C0 = body, mount, place.at
+		weld.Parent = mount
+		mount.Parent = character
+		table.insert(mounts, mount)
+	end
+	hung[character] = { look = look, mounts = mounts }
+end
+
 -- Which gun item is in the hands, so the others see its parts. Call it before
 -- setting Holding, and again when the parts changed.
 function Carry.arm(character: Model, item: Items.Item)
@@ -257,7 +321,7 @@ function Carry.add(character: Model)
 		end)
 	end
 	character.Destroying:Connect(function()
-		soldiers[character], fallen[character], bodies[character] = nil, nil, nil
+		soldiers[character], fallen[character], bodies[character], hung[character] = nil, nil, nil, nil
 	end)
 	s.humanoid.Died:Once(function()
 		letGo(s)

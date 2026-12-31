@@ -81,6 +81,9 @@ def main():
         gun = film.get("gun")
         if gun and gun not in models["guns"]:
             models["guns"][gun] = moves.model(folder, newest(folder, gun), here)
+        for spare in film["hung"]:
+            if spare["gun"] not in models["guns"]:
+                models["guns"][spare["gun"]] = moves.model(folder, newest(folder, spare["gun"]), here)
         for placed in film["worn"]:
             if placed["item"] not in models["worn"]:
                 models["worn"][placed["item"]] = worn(folder, placed["item"], here)

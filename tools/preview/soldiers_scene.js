@@ -80,6 +80,8 @@ async function soldier(film) {
     worn.push({ ob, own, body: placed.body });
   }
   const gun = film.gun ? await build(scene, models.guns[film.gun]) : {};
+  const hung = [];
+  for (const spare of Object.values(film.hung || {})) hung.push([spare, Object.values(await build(scene, models.guns[spare.gun]))]);
   const items = {};
   for (const id of new Set(film.frames.map((f) => f.item?.id).filter(Boolean))) items[id] = await build(scene, models.items[id]);
   const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffd890 }));
@@ -96,6 +98,8 @@ async function soldier(film) {
     const f = film.frames[Math.min(i, film.frames.length - 1)];
     for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
     for (const w of worn) w.ob.matrix.copy(matrix(f.body[w.body])).multiply(w.own);
+    for (const [spare, set] of hung)
+      for (const ob of set) ob.matrix.copy(matrix(f.body[spare.body])).multiply(matrix(spare.at)).multiply(bigger);
     const base = f.gun && matrix(f.gun);
     for (const [name, ob] of Object.entries(gun)) {
       ob.visible = !!f.gun && (name !== "Magazine" || !!f.magazine);

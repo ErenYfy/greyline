@@ -4,7 +4,7 @@
 --
 --   lune run tools/preview/soldiers.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...> ...
 --
--- An outfit is worn item ids with + between them. Acts: stand, walk, back, left,
+-- An outfit is worn item ids with + between them; guns among them hang on the body. Acts: stand, walk, back, left,
 -- right, sprint, crouch, sneak, up, lie, crawl, rise, leanleft, leanright, aim,
 -- fire, reload (any kind, such as empty), jump, draw, wave, radio, surrender, and
 -- <verb>=<item id> for pull, throw, toss, swing, heavy and treat.
@@ -23,6 +23,7 @@ local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
 local Size = harness.shared("Guns/Size")
+local Slung = harness.shared("Wear/Slung")
 local Melee = harness.shared("Melee")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
@@ -69,7 +70,15 @@ local TIME: { [string]: number } =
 local function film(job: string): any
 	local words = string.split(job, ":")
 	local gun = if words[1] ~= "" then Size.gun(assert(Guns.get(words[1]))) else nil
-	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
+	local worn, spare = {}, {}
+	for _, id in if words[2] ~= "" then string.split(words[2], "+") else {} do
+		local other = Guns.get(id) -- a gun in the outfit is one they don't hold
+		if other then
+			table.insert(spare, Size.gun(other))
+		else
+			table.insert(worn, id)
+		end
+	end
 	local motion = BodyMotion.new()
 	local how = { ahead = 0, side = 0, crouch = 0, prone = false, lean = 0, pitch = 0, low = true }
 	local rise = 0
@@ -294,7 +303,12 @@ local function film(job: string): any
 			size = { placed.size.X, placed.size.Y, placed.size.Z },
 		})
 	end
+	local hung = {}
+	for i, place in Slung.places(worn, spare) do
+		table.insert(hung, { gun = spare[i].id, body = place.body, at = numbers(place.at) })
+	end
 	return {
+		hung = hung,
 		gun = if gun then gun.id else nil,
 		scale = Size.SCALE,
 		pivot = if gun

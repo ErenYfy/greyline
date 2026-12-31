@@ -16,7 +16,7 @@ local Nearby = {}
 local EVERY = 0.3 -- seconds
 local TALL = 5.3 -- studs, a soldier
 local KEEP = 20 -- seconds the pictures stay on after they're needed, for scopes
-local HOLDERS = { "Gear", "HeldGun" }
+local HOLDERS = { "Gear", "HeldGun", "SlungGun1", "SlungGun2", "SlungGun3" }
 
 -- Lamps in rooms shine through walls without a shadow, so they go on late.
 local ROOM = 85
