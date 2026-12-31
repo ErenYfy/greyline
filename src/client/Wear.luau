@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Models = require("./Models")
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
+local Cloth = require(ReplicatedStorage.Shared.Wear.Cloth)
 local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
@@ -206,6 +207,9 @@ local function dress(character: Model)
 			mesh.CastShadow = false
 		end
 		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
+		if look == nil and mesh.TextureID ~= "" and Cloth.is(piece.item, piece.name) then
+			mesh.Material = Enum.Material.Fabric
+		end
 		local far = Far[piece.item] and Far[piece.item][piece.name]
 		local isHead = part ~= nil and string.sub(piece.item, 1, 5) == "head_"
 		if part and piece.item ~= HEAD then

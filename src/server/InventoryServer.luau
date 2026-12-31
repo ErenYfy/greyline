@@ -201,7 +201,15 @@ local function due(player: Player, hands: Hands): (Root?, Item?, number?)
 	return nil, nil, nil
 end
 
+-- Some come up from behind just then (Ai/Stalk).
+local function rummages(player: Player, does: boolean?)
+	if player.Character then
+		player.Character:SetAttribute("Searching", does)
+	end
+end
+
 local function halt(hands: Hands, player: Player)
+	rummages(player, nil)
 	hands.job += 1
 	hands.busy, hands.thing = false, nil
 	if hands.root then
@@ -215,6 +223,7 @@ local function seek(player: Player)
 	local hands = handsOf(player)
 	halt(hands, player)
 	hands.busy = true
+	rummages(player, true)
 	local job = hands.job
 	task.spawn(function()
 		while hands.job == job do
@@ -232,6 +241,7 @@ local function seek(player: Player)
 			end
 			if root == nil then
 				hands.busy = false
+				rummages(player, nil)
 				break
 			end
 			if thing then

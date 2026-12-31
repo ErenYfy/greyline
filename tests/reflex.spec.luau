@@ -48,6 +48,7 @@ local function play(
 		}, dt)
 		Reflex.step(who.reflex, {
 			speed = who.motion.velocity.Magnitude,
+			phase = who.motion.phase,
 			prone = how.prone == true,
 			low = low,
 			busy = false,
@@ -359,6 +360,46 @@ return {
 			end
 		end
 	end,
+	["a free arm swings against the legs, and the gun never goes into the ground"] = function()
+		for name, style in Stance.all do
+			local who = someone(3, name)
+			play(who, 1, { calm = true, speed = 7.5 })
+			local ahead, back, together, n = -math.huge, math.huge, 0, 0
+			local reach = RIFLE.rig.points.PistolGrip.Z - RIFLE.rig.min.Z
+			play(who, 2, { calm = true, speed = 7.5 }, function(parts, solved)
+				local hand, foot = -parts.LeftHand.Position.Z, -parts.LeftFoot.Position.Z
+				ahead, back = math.max(ahead, hand), math.min(back, hand)
+				together += hand * foot
+				n += 1
+				local gun = parts.UpperTorso * solved.gun
+				local muzzle = gun * Vector3.new(0, 0, RIFLE.rig.points.PistolGrip.Z - reach)
+				assert(muzzle.Y > -3.02, `{name}: the muzzle is at {muzzle.Y}`)
+			end)
+			if style.swing > 0.4 then
+				assert(ahead - back > 0.6, `{name}: only {ahead - back}`)
+				assert(together / n < 0, `{name}: the arm goes with its own leg`)
+			end
+		end
+	end,
+	["who notices somebody starts, once, and not for having been put there"] = function()
+		local function sinks(who: any, how: any): number
+			play(who, 1 / 60, how)
+			local from, least = who.parts.LowerTorso.Position.Y, 0
+			play(who, 0.6, how, function(parts)
+				least = math.min(least, parts.LowerTorso.Position.Y - from)
+			end)
+			return -least
+		end
+		local who = someone(2)
+		play(who, 2, { calm = true })
+		local first = sinks(who, { low = false })
+		play(who, 1, { low = false })
+		local later = sinks(who, { low = false })
+		local other = someone(2)
+		play(other, 0.5, { low = false })
+		assert(first > later + 0.08, `{first} and {later}`)
+		assert(sinks(other, { low = false }) < later + 0.04, "starts at nothing")
+	end,
 	["it costs next to nothing"] = function()
 		local who = someone()
 		play(who, 0.5, { calm = true })
@@ -372,6 +413,7 @@ return {
 			wound = "stomach",
 			glance = 0,
 			near = 1,
+			phase = 0,
 		}
 		local copies = {}
 		for i = 1, 2000 do

@@ -326,11 +326,12 @@ return {
 	end,
 	["armor on the dead is as battered as the shots left it"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
-		drifter.wears = { armor = { "vest_heavy" } }
+		local looks = drifter.looks
+		drifter.wears, drifter.looks = { armor = { "vest_heavy" } }, nil
 		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
-		drifter.wears = nil
+		drifter.wears, drifter.looks = nil, looks
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		local model, health = enemies(world)[1], world.load("Health")
 		local body: any = nil

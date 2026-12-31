@@ -33,6 +33,7 @@ export type Nature =
 	| "ghost" -- shoots, disappears in smoke, waits somewhere else
 	| "vulture" -- waits where people died
 	| "post" -- never leaves its place
+	| "stalk" -- follows a noise, comes from behind, is gone again (Stalk)
 	| "blade" -- no gun: comes running
 
 export type Kind = {
@@ -409,6 +410,40 @@ local kinds: { [string]: Kind } = {
 		pockets = SCAVENGER,
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
+	},
+	-- From the shift that never came up again, years ago. They live in the old
+	-- tunnels and come out of cellars.
+	mole = {
+		id = "mole",
+		name = "mole",
+		side = "halvard",
+		folk = "nobody",
+		skills = { "rookie", "regular" },
+		nature = "stalk",
+		quiet = true,
+		eyes = { range = 210, angle = 150, close = 9, ears = 1.9 },
+		bold = 0.5,
+		nerve = 0.3,
+		breaks = 0,
+		curious = 220,
+		heals = 1,
+		tough = 0.85,
+		calls = 0,
+		stance = "bent",
+		character = "silent",
+		guns = { "k45_bramble" },
+		builds = { "hush" },
+		ammo = 0,
+		uniforms = { "uniform_mole" },
+		heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
+		wears = {
+			helmet = { "hat_mole_hood" },
+			face = { "face_mole_wrap" },
+			backpack = { "pack_mole_roll" },
+		},
+		pockets = MINER,
+		grenades = { 0, 0 },
+		price = { 15000, 30000 },
 	},
 	-- A drifter without a gun. Indoors that is bad enough.
 	cutter = {

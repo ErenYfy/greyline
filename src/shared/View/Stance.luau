@@ -24,6 +24,9 @@ export type Stance = {
 	sink: number, -- softer knees
 	heavy: number, -- how far the weight goes from leg to leg
 	ready: number, -- the muzzle of a carried gun further up
+	swing: number, -- how far a free hand swings on a calm walk, in studs
+	roll: number, -- how far the shoulders go from side to side then
+	give: number, -- how far the arm with the gun swings
 	restless: number, -- how much of the time the hands find something to do
 }
 
@@ -35,7 +38,7 @@ local HANG: Carry = {
 	up = Vector3.new(-0.3, 0.6, -0.75),
 	grip = Vector3.new(1.05, -1.32, -0.78),
 	hand = Vector3.new(-0.05, 0.02, 0.32),
-	left = Vector3.new(-1.52, -1.6, -0.12),
+	left = Vector3.new(-1.22, -1.42, -0.55),
 	pistol = true,
 }
 -- Over the right shoulder, the way they carried their tools to work.
@@ -44,7 +47,7 @@ local SHOULDER: Carry = {
 	up = Vector3.new(0, -0.36, 0.92),
 	grip = Vector3.new(1.05, -0.85, -1.4),
 	hand = Vector3.new(0.05, 0.72, 0.15),
-	left = Vector3.new(-1.52, -1.58, -0.2),
+	left = Vector3.new(-1.18, -1.38, -0.62),
 }
 -- Upright in front of the chest, by the book.
 local PORT: Carry = {
@@ -56,14 +59,34 @@ local PORT: Carry = {
 }
 -- The butt on the hip and the muzzle in the air. The other hand has nothing to do.
 local HIP: Carry = {
-	way = Vector3.new(0.12, 0.84, -0.5),
-	up = Vector3.new(0.05, 0.5, 0.86),
+	way = Vector3.new(0.52, 0.72, -0.46), -- away from the face
+	up = Vector3.new(-0.3, 0.6, 0.74),
 	grip = Vector3.new(1.42, -1.02, -1),
 	hand = Vector3.new(0, 0.15, 0.3),
 	left = Vector3.new(-0.72, -1.38, -0.72),
 }
+-- Kept close to the body, the other hand ahead of them, feeling the way as they
+-- did in the dark.
+local FEEL: Carry = {
+	way = Vector3.new(-0.52, 0.08, -0.85),
+	up = Vector3.new(-0.1, 0.98, -0.1),
+	grip = Vector3.new(0.85, -1.25, -0.8),
+	hand = Vector3.new(0, -0.1, 0.3),
+	left = Vector3.new(-1.05, -0.45, -1.7),
+}
 
-local PLAIN: Stance = { slouch = 0.03, square = 0, wide = 0, sink = 0, heavy = 1, ready = 0, restless = 0.6 }
+local PLAIN: Stance = {
+	slouch = 0.03,
+	square = 0,
+	wide = 0,
+	sink = 0,
+	heavy = 1,
+	ready = 0,
+	restless = 0.6,
+	swing = 0.4,
+	roll = 0.6,
+	give = 0.03,
+}
 
 -- By name, as Ai/Kinds gives them out. Everybody else is plain.
 local all: { [string]: Stance } = {
@@ -76,6 +99,9 @@ local all: { [string]: Stance } = {
 		heavy = 1.4,
 		ready = -0.08,
 		restless = 0.65,
+		swing = 0.5,
+		roll = 1.2,
+		give = 0.16,
 	},
 	worker = {
 		carry = SHOULDER,
@@ -86,6 +112,9 @@ local all: { [string]: Stance } = {
 		heavy = 1.5,
 		ready = -0.08,
 		restless = 0.5,
+		swing = 0.62,
+		roll = 1.4,
+		give = 0.05,
 	},
 	drilled = {
 		carry = PORT,
@@ -96,8 +125,35 @@ local all: { [string]: Stance } = {
 		heavy = 0.4,
 		ready = 0.16,
 		restless = 0.2,
+		swing = 0,
+		roll = 0.3,
+		give = 0.02,
 	},
-	guard = { slouch = 0.02, square = 0.6, wide = 0.15, sink = 0.05, heavy = 0.6, ready = 0, restless = 0.3 },
+	bent = {
+		carry = FEEL,
+		slouch = 0.26, -- no more: the pose that is shot at stands upright
+		square = 0.7,
+		wide = 0.1,
+		sink = 0.2,
+		heavy = 0.2,
+		ready = 0,
+		restless = 0,
+		swing = 0.12,
+		roll = 0.2,
+		give = 0.02,
+	},
+	guard = {
+		slouch = 0.02,
+		square = 0.6,
+		wide = 0.15,
+		sink = 0.05,
+		heavy = 0.6,
+		ready = 0,
+		restless = 0.3,
+		swing = 0,
+		roll = 0.7,
+		give = 0.03,
+	},
 	boss = {
 		carry = HIP,
 		slouch = -0.02,
@@ -107,6 +163,9 @@ local all: { [string]: Stance } = {
 		heavy = 0.7,
 		ready = 0,
 		restless = 0.15,
+		swing = 0.14,
+		roll = 1,
+		give = 0.04,
 	},
 }
 
