@@ -20,6 +20,7 @@ local Weapons = require(ReplicatedStorage.Shared.Melee)
 
 local Melee = {}
 
+local NEAR = 0.4 -- or the rifle of the person you hit covers your blade
 local HOLD = 0.22 -- seconds of holding that make it a heavy swing
 
 type Swing = {
@@ -138,7 +139,7 @@ function Melee.start()
 			weapon = weapon,
 			attack = attack,
 			move = move,
-			view = ItemView.held(id),
+			view = ItemView.held(id, NEAR),
 			startedAt = now,
 			landedAt = nil,
 			on = "air",

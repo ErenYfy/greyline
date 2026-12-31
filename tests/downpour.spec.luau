@@ -62,4 +62,14 @@ return {
 	["a drop reaches the ground when it should"] = function()
 		assert(math.abs(Downpour.fallen(Downpour.takes(14)) - 14) < 1e-6)
 	end,
+	["in the dark rain is seen where light falls on it, and only there"] = function()
+		local lit, beamed = Downpour.lit, Downpour.beamed
+		assert(lit(Vector3.new(0, 2, 0)) == 0, "above the shade")
+		assert(lit(Vector3.new(0, -2, 0)) > 0.5 and lit(Vector3.new(4, -4, 0)) > 0.15)
+		assert(lit(Vector3.new(0, -13, 0)) == 0)
+		local look = Vector3.new(0, 0, -1)
+		assert(beamed(look * 4, look, 24) > 0.5 and beamed(look * 20, look, 24) > 0.05)
+		assert(beamed(Vector3.new(4, 0, -4), look, 24) == 0, "beside the beam")
+		assert(beamed(-look * 4, look, 24) == 0 and beamed(look * 40, look, 24) == 0)
+	end,
 }

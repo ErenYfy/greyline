@@ -33,8 +33,8 @@ local blur: BlurEffect
 local veils: { Part } = {}
 local covered = 0
 
--- From a blast at `position`, `behind` when something solid is in between.
-function Senses.blast(position: Vector3, behind: boolean)
+-- From a blast at `position`, `behind` is how much of you something solid shields.
+function Senses.blast(position: Vector3, behind: number)
 	local camera = workspace.CurrentCamera
 	if camera then
 		local way = camera.CFrame.Position - position

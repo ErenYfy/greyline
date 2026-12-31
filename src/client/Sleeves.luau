@@ -20,6 +20,7 @@ type Side = "Left" | "Right"
 type Cloth = { part: MeshPart, turn: CFrame }
 type Hidden = {
 	parent: Instance,
+	near: number, -- drawn this many times as big and as far from the eye
 	blocks: { [string]: { [string]: Part } }, -- by side, then "upper" or "fore"
 	cloth: { [string]: Cloth },
 	worn: string?, -- what the character had on when the cloth was made
@@ -66,9 +67,10 @@ local function block(name: string, parent: Instance): Part
 	return part
 end
 
-function Sleeves.new(parent: Instance): Sleeves
+function Sleeves.new(parent: Instance, near: number?): Sleeves
 	local self: Hidden = {
 		parent = parent,
+		near = near or 1,
 		blocks = {
 			Left = { upper = block("LeftUpper", parent), fore = block("LeftFore", parent) },
 			Right = { upper = block("RightUpper", parent), fore = block("RightFore", parent) },
@@ -149,6 +151,12 @@ local function put(part: BasePart, size: Vector3, at: CFrame)
 	part.CFrame = at
 end
 
+-- The same place in the view, nearer to the eye: something half as big and half as
+-- far away looks the same, but nothing gets in front of it.
+function Sleeves.closer(at: CFrame, near: number): CFrame
+	return if near == 1 then at else at.Rotation + at.Position * near
+end
+
 -- Draws one arm this frame. No arm puts it out of sight.
 function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
 	local me = self :: Hidden
@@ -163,11 +171,15 @@ function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
 			at = if which == "upper" then arm.upper else arm.fore
 		end
 		local base = if arm then world else AWAY
-		put(me.blocks[side][which], at.size, base * at.cframe)
+		put(me.blocks[side][which], at.size * me.near, base * Sleeves.closer(at.cframe, me.near))
 		for _, piece in Sleeve.solve(me.uniform, side, which, at) do
 			local cloth = me.cloth[piece.name]
 			if cloth then
-				put(cloth.part, piece.size, base * piece.cframe * cloth.turn)
+				put(
+					cloth.part,
+					piece.size * me.near,
+					base * Sleeves.closer(piece.cframe, me.near) * cloth.turn
+				)
 			end
 		end
 	end

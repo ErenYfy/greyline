@@ -10,7 +10,15 @@ type Lamp = { kind: string, id: string }
 
 -- The own gun in the hands with these on it, and another one held by somebody
 -- 20 studs ahead, pointing back at the eyes.
-local function look(own: { Lamp }, mode: string?, through: string?, others: { Lamp }?, theirs: string?): any
+local function look(
+	own: { Lamp },
+	mode: string?,
+	through: string?,
+	others: { Lamp }?,
+	theirs: string?,
+	wall: number?
+): any
+	local WALL = wall or WALL
 	local pc = machine.new({ width = 1280, height = 720 } :: any)
 	local lamps: { any } = {}
 	for i, lamp in own do
@@ -48,12 +56,14 @@ local function look(own: { Lamp }, mode: string?, through: string?, others: { La
 	pc.client("Lamps").start()
 	pc.step(1 / 60)
 	pc.step(1 / 60)
-	local seen: any = { lights = {}, dots = {}, lines = 0, glares = {} }
+	local seen: any = { lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
 	for _, thing in pc.workspace.Lamps:GetDescendants() do
 		if thing:IsA("SpotLight") and thing.Enabled then
 			table.insert(seen.lights, thing)
 		elseif thing:IsA("Part") and thing.Shape == roblox.Enum.PartType.Ball and thing.Transparency < 1 then
 			table.insert(seen.dots, thing)
+		elseif thing:IsA("PointLight") and thing.Enabled and thing.Range < 10 then
+			seen.near = thing.Brightness
 		elseif thing:IsA("Beam") and thing.Enabled and thing.Texture == "" then
 			seen.lines += 1
 		elseif thing:IsA("BillboardGui") and thing.Enabled and #thing:GetChildren() == 2 then
@@ -80,6 +90,13 @@ return {
 		assert(far[1].Shadows and far[2].Shadows, "the barrel throws no shadow")
 		local old = look(part("tac_hornet_ring", "light"), "light").lights[1]
 		assert(old.Color.B < 0.7 and wide[1].Color.B > 0.95, "a bulb is yellow, a diode isn't")
+	end,
+	["the own gun is lit a little behind its light, more at a wall, and not at all without"] = function()
+		local light = part("tac_scout", "light")
+		local open = look(light, "light", nil, nil, nil, 1000).near
+		local wall = look(light, "light", nil, nil, nil, 4).near
+		assert(open > 0.15 and wall > open and wall <= 0.5, `{open} {wall}`)
+		assert(look(light, nil).near == 0 and look(part("tac_laser", "laser"), "laser").near == 0)
 	end,
 	["a visible laser is a dot of its own colour and lights nothing"] = function()
 		local red = look(part("tac_laser", "laser", "infrared"), "laser")

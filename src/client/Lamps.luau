@@ -58,8 +58,10 @@ local FOLLOW = 9 -- how quickly it comes round to where they look
 -- What your own light hits throws some of it back, or all around the spot is black.
 local BACK, BACK_RANGE, BACK_AWAY = 0.55, 16, 1.6 -- brightness right in front of it, studs, studs from the wall
 local THROWN = 60 -- studs
--- The same light on the own gun and hands, or they'd be a black paper cutout.
-local GLIMMER, GLIMMER_RANGE = 0.5, 5
+-- The same light on the own gun and hands, or they'd be a black paper cutout. The
+-- ground and the haze throw some of it back even where there is no wall to shine at.
+local GLIMMER, GLIMMER_RANGE = 0.5, 6
+local OPEN = 0.45 -- of that, in the open
 local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
@@ -215,13 +217,16 @@ end
 local back: PointLight -- there is only one
 local glimmer: PointLight
 local backAt = 0 -- how bright it is this frame
+local shining = 0 -- how strong the own light is, 0 to 1
 
 local function throwBack(owner: Instance?, at: CFrame, strength: number, colour: Color3)
 	local hit = workspace:Raycast(at.Position, at.LookVector * THROWN, Own.ray(owner))
+	shining = math.max(shining, math.min(1, strength))
+	glimmer.Color = colour
 	local bright = if hit then BACK * math.min(1, strength) * (1 - hit.Distance / THROWN) else 0
 	if hit and bright > backAt then
 		backAt = bright
-		back.Color, glimmer.Color = colour, colour
+		back.Color = colour
 		local holder = back.Parent :: Part
 		holder.CFrame = CFrame.new(hit.Position + hit.Normal * BACK_AWAY)
 	end
@@ -545,7 +550,7 @@ local function drawOthers(eye: Vector3, dt: number)
 end
 
 local function step(dt: number)
-	used, shadowed, backAt = 0, false, 0
+	used, shadowed, backAt, shining = 0, false, 0, 0
 	shading, nearest, nearestFar = nearest, nil, math.huge
 	through = Eyes.through()
 	crowd += (lit - crowd) * (1 - math.exp(-dt * 4)) -- slowly, or the rest would jump as one goes out
@@ -562,7 +567,8 @@ local function step(dt: number)
 		drawOthers(camera.CFrame.Position, dt)
 	end
 	back.Enabled, back.Brightness = backAt > 0.01, backAt
-	glimmer.Enabled, glimmer.Brightness = backAt > 0.01, backAt / BACK * GLIMMER
+	glimmer.Enabled = shining > 0.01
+	glimmer.Brightness = (shining * OPEN + backAt / BACK * (1 - OPEN)) * GLIMMER
 	if camera then
 		(glimmer.Parent :: Part).CFrame = CFrame.new(camera.CFrame * GLIMMER_AT)
 	end
