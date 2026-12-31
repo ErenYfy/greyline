@@ -42,6 +42,7 @@ local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Throws = require(ReplicatedStorage.Shared.Ai.Throws)
 local Walker = require("./Walker")
 local Wear = require("../Wear")
+local Weather = require("../Weather")
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 -- The gun in its hands. Someone with only a blade has none.
@@ -65,6 +66,7 @@ export type Enemy = {
 	person: Items.Item,
 	arms: Arms?,
 	light: boolean, -- has one on its gun
+	shines: boolean, -- walks its round at night with it on, for all to see
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
 	swingTill: number,
@@ -152,6 +154,8 @@ local function armed(person: Items.Item, item: Items.Item): Arms
 	return { item = item, gun = gun, state = state, refills = REFILLS }
 end
 
+local SHINES = 0.6 -- of those with a light
+
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
 	local person, gunItem, uniform, head = Kit.make(kind, spec.danger, Enemy.random, newUid)
@@ -194,6 +198,7 @@ function Enemy.new(spec: Spec): Enemy
 		person = person,
 		arms = arms,
 		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0,
+		shines = dice:NextNumber() < SHINES,
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
@@ -286,6 +291,7 @@ local function look(e: Enemy, prey: { Prey }, dt: number, now: number)
 					LIT[p.model:GetAttribute("Lamps")] or 0,
 					HeadLight.seen(p.model:GetAttribute("HeadLight"))
 				),
+				reach = Weather.reach(),
 			})
 		if rate > 0 and (Eyes.sees(eye, p.head.Position) or Eyes.sees(eye, p.chest.Position)) then
 			local feetAt = p.root.Position - Vector3.new(0, 3, 0)
@@ -448,7 +454,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		arms.refills = 1 -- finds something to load in a quiet moment
 	end
 	if e.light then
-		e.model:SetAttribute("Lamps", if CALM[order.state] then nil else "light")
+		local walks = e.shines and (order.state == "patrol" or order.state == "follow")
+		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
+		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
 	if e.lamp then
 		e.model:SetAttribute("HeadLight", if order.dark then nil else e.lamp)

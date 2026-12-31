@@ -41,6 +41,7 @@ local COOLS = 240 -- seconds until a body is as cold as the ground
 local HIGH = 0.94 -- of the screen, for the picture in a device
 -- Heads and eyes move behind a slit, so it feels wider than it is.
 local WIDER = 1.6
+local MISTY = 72 -- with more, everything in the town is the same white
 local VIEW = 70 -- degrees, up and down, on the screen without a scope
 
 -- The night vision or thermal sight among these worn items.
@@ -69,7 +70,8 @@ function Vision.daylight(clock: number): number
 	return math.clamp(1 - (math.abs(clock - 12) - 5.5) / 2, 0, 1)
 end
 
-function Vision.look(device: Device, daylight: number): Look
+-- `mist`: the town, where the dark is darker than under the open sky.
+function Vision.look(device: Device, daylight: number, mist: boolean?): Look
 	if device.kind == "thermal" then
 		-- Heat doesn't care about light, so day and night look the same.
 		return {
@@ -82,7 +84,7 @@ function Vision.look(device: Device, daylight: number): Look
 	-- By day a tube drowns in light.
 	return {
 		exposure = 2.5 - 0.7 * daylight,
-		lift = 110,
+		lift = if mist then MISTY else 110,
 		brightness = 0.1 + 0.06 * daylight,
 		contrast = 0.2 - 0.3 * daylight,
 	}

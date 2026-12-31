@@ -1,0 +1,176 @@
+--!strict
+-- The lamps of the mining town. They come with the map as parts in the folder
+-- Lamps; here they become lamps like all others: enemies see who stands under
+-- one (Ai/Glow), only the near ones shine (client/Nearby), and a shot or a
+-- grenade puts one out for good. At night the power is too low for all of them
+-- (Sky/Town.burns).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Breakables = require("./Breakables")
+local Cells = require(ReplicatedStorage.Shared.Core.Cells)
+local Grenades = require("./Grenades")
+local GunServer = require("./GunServer")
+local Town = require(ReplicatedStorage.Shared.Sky.Town)
+
+type Lamp = {
+	part: BasePart,
+	twin: BasePart?, -- the faint glow around it
+	cover: BasePart?, -- hides the bulb while it's off
+}
+
+local TownLamps = {}
+
+local CELL = 32
+local BULB = 0.75 -- studs from the middle a shot may pass
+local BLAST = 18
+local PAIR = 1.5 -- studs between a lamp and its glow
+local OUT = Color3.fromRGB(46, 46, 44)
+local GLASS = Vector3.new(1.06, 1.1, 1.06) -- hides the bulb, which is one piece with others
+
+local FAINT = 0.55 -- of the glowing mist around lamps is enough in the dark
+
+local lamps = Cells.new(CELL)
+local halos: { BillboardGui } = {}
+local cut: { [Lamp]: boolean } = {} -- those without power at night
+
+local function cover(lamp: Lamp)
+	if lamp.cover then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = "DeadLamp"
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Material, part.Color, part.Size = Enum.Material.SmoothPlastic, OUT, GLASS
+	part.CFrame = CFrame.new(lamp.part.Position)
+	part.Parent = workspace
+	lamp.cover = part
+end
+
+-- A lamp without its tag is off for everybody; the light itself stays for the morning.
+local function switch(part: BasePart, on: boolean)
+	if on then
+		part:AddTag("MapLamp")
+	else
+		part:RemoveTag("MapLamp")
+	end
+	for _, shine in part:GetChildren() do
+		if shine:IsA("Light") or shine:IsA("BillboardGui") then
+			shine.Enabled = on
+		end
+	end
+end
+
+local function power()
+	local on = workspace:GetAttribute("Power") ~= false
+	for _, gui in halos do
+		gui.Brightness = if on then 1 else FAINT
+	end
+	for lamp in cut do
+		switch(lamp.part, on)
+		if lamp.twin then
+			switch(lamp.twin, on)
+		end
+		if not on then
+			cover(lamp)
+		elseif lamp.cover then
+			lamp.cover:Destroy()
+			lamp.cover = nil
+		end
+	end
+end
+
+local function dark(part: BasePart)
+	part:RemoveTag("MapLamp")
+	for _, shine in part:GetChildren() do -- the light and the mist that glows around it
+		shine:Destroy()
+	end
+end
+
+local function douse(lamp: Lamp, blow: Vector3)
+	lamps:remove(lamp)
+	cut[lamp] = nil
+	local at = lamp.part.Position
+	dark(lamp.part)
+	if lamp.twin then
+		dark(lamp.twin)
+	end
+	cover(lamp)
+	Breakables.burst("lamp", CFrame.new(at), Vector3.one * 0.5, blow)
+end
+
+-- How close a flight from here to there comes to a place.
+local function passes(from: Vector3, to: Vector3, place: Vector3): number
+	local way = to - from
+	local length = way:Dot(way)
+	local share = if length > 0 then math.clamp((place - from):Dot(way) / length, 0, 1) else 0
+	return (from + way * share - place).Magnitude
+end
+
+local function path(from: Vector3, to: Vector3)
+	for _, lamp: Lamp in lamps:along(from, to, BULB) do
+		if passes(from, to, lamp.part.Position) < BULB then
+			douse(lamp, if from == to then Vector3.yAxis else (to - from).Unit)
+		end
+	end
+end
+
+local function blast(kind: string, position: Vector3)
+	if kind ~= "frag" then
+		return
+	end
+	for _, lamp: Lamp in lamps:near(position, BLAST) do
+		local way = lamp.part.Position - position
+		if way.Magnitude < BLAST then
+			douse(lamp, if way.Magnitude > 0 then way.Unit else Vector3.yAxis)
+		end
+	end
+end
+
+function TownLamps.start()
+	local folder = workspace:FindFirstChild("Lamps")
+	if folder == nil then
+		return
+	end
+	local glows: { BasePart } = {}
+	local found: { Lamp } = {}
+	for _, part in folder:GetChildren() do
+		local light: any = part:FindFirstChildWhichIsA("Light")
+		if not part:IsA("BasePart") or light == nil then
+			continue
+		elseif part:GetAttribute("Window") then
+			part:SetAttribute("Bright", light.Brightness)
+			part:AddTag("MapWindow")
+			continue
+		elseif part:GetAttribute("Plain") then
+			table.insert(glows, part)
+		else
+			table.insert(found, { part = part })
+		end
+		local halo = part:FindFirstChildWhichIsA("BillboardGui")
+		if halo then
+			table.insert(halos, halo)
+		end
+		-- Street lamps reach far and light only what is under them.
+		part:SetAttribute("Inside", light.Range < 30 or nil)
+		part:AddTag("MapLamp")
+	end
+	for _, lamp in found do
+		for _, glow in glows do
+			if (glow.Position - lamp.part.Position).Magnitude < PAIR then
+				lamp.twin = glow
+			end
+		end
+		lamps:put(lamp, lamp.part.Position)
+		local light: any = lamp.part:FindFirstChildWhichIsA("Light")
+		if not Town.burns(lamp.part.Position, if light:IsA("SpotLight") then light.Angle else nil) then
+			cut[lamp] = true
+		end
+	end
+	workspace:GetAttributeChangedSignal("Power"):Connect(power)
+	power()
+	GunServer.onPath(path)
+	Grenades.onBang(blast)
+end
+
+return TownLamps
