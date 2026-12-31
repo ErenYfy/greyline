@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Reticle = require(ReplicatedStorage.Shared.View.Reticle)
+local Scopes = require(ReplicatedStorage.Shared.View.Scopes)
 
 export type SightGlass = {
 	pane: Part,
@@ -70,8 +71,11 @@ local function build(mark: Frame, look: Reticle.Mark, degree: number)
 	end
 end
 
--- Nil for a gun without glass to look through.
-function SightGlass.new(gun: Guns.Gun, zoom: number, model: GunModel.GunModel): SightGlass?
+-- Nil for a gun without glass to look through, or with a scope (client/ScopeView).
+function SightGlass.new(gun: Guns.Gun, model: GunModel.GunModel): SightGlass?
+	if gun.sight and Scopes.get(gun.sight, gun.magnified) then
+		return nil
+	end
 	local boxes, ids = {}, {}
 	for i, part in model.parts do
 		if LENS[part.Name] then
@@ -97,9 +101,9 @@ function SightGlass.new(gun: Guns.Gun, zoom: number, model: GunModel.GunModel): 
 	gui.ClipsDescendants = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Active = false
-	local look = Reticle.mark(ids[which], zoom)
-	gui.LightInfluence = if look.lit then 0 else 1
-	gui.Brightness = if look.lit then 4 else 1
+	local look = Reticle.mark(gun.sight or ids[which])
+	gui.LightInfluence = 0
+	gui.Brightness = 4
 	gui.Parent = pane
 	local mark = Instance.new("Frame")
 	mark.BackgroundTransparency = 1

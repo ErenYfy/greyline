@@ -69,6 +69,9 @@ export type Gun = {
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming
 	optic: boolean?, -- aimed through a sight with glass, not the gun's own irons
+	sight: string?, -- the part one aims through
+	magnified: boolean?, -- a magnifier stands behind it
+	clip: string?, -- what is clipped on in front of it
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds
 	sounds: string, -- key in Guns/Sounds

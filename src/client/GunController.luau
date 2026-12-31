@@ -43,6 +43,7 @@ local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
 local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local ScopeView = require("./ScopeView")
 local SightGlass = require("./SightGlass")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Sleeves = require("./Sleeves")
@@ -74,6 +75,8 @@ type Held = {
 	model: GunModel.GunModel,
 	arms: Sleeves.Sleeves,
 	glass: SightGlass.SightGlass?,
+	scope: ScopeView.ScopeView?,
+	bare: number, -- the view while aiming without a scope (aimZoom)
 	ports: CFrame,
 }
 
@@ -134,6 +137,9 @@ end
 function GunController.drop()
 	drawing += 1
 	if held then
+		if held.scope then
+			held.scope:destroy()
+		end
 		held.model:destroy()
 		RoundInHand.show(nil, nil)
 		-- They may have been aiming.
@@ -222,7 +228,9 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		model = model,
 		lamps = lamps,
 		arms = Sleeves.new(view),
-		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
+		glass = SightGlass.new(gun, model),
+		scope = ScopeView.new(gun, view),
+		bare = bare.aimZoom,
 		ports = CFrame.new(gun.rig.points.Port),
 	}
 	if not same then
@@ -673,6 +681,9 @@ function GunController.step(dt: number)
 	)
 	if h.glass then
 		h.glass:step(pose.gun, world * pose.gun)
+	end
+	if h.scope then
+		h.scope:step(shown, h.bare / h.gun.aimZoom, pose.gun, camera.FieldOfView)
 	end
 	local loads: Items.Item? = nil
 	if reload and pose.round then

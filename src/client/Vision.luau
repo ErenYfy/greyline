@@ -36,6 +36,7 @@ local blink: Frame
 
 local deviceIn, visorIn = 0, 0 -- 0 up, 1 down in front of the eyes
 local shown: Rules.Device? = nil
+local through: Rules.Device? = nil -- in the sight of the gun, with the eye at it
 local usual: Light? = nil -- the light without the device, to put back
 local lit: Light? = nil -- the light with it, as set here
 local glows: { [Model]: Highlight } = {}
@@ -265,6 +266,9 @@ local function step(gui: ScreenGui, dt: number)
 	local size = gui.AbsoluteSize
 	-- The picture changes in the dark moment while it swings past the eyes.
 	local on = deviceIn >= 0.5 and device ~= nil
+	if through then
+		on, device = true, through
+	end
 	if shown and (not on or shown ~= device) then
 		switchOff()
 	end
@@ -273,7 +277,14 @@ local function step(gui: ScreenGui, dt: number)
 			switchOn(device)
 		end
 		light(device)
-		frameIt(device, size.X, size.Y)
+		if through then
+			picture.Visible = false -- client/ScopeView draws what is around it
+			for _, side in sides do
+				side.Visible = false
+			end
+		else
+			frameIt(device, size.X, size.Y)
+		end
 		local now = os.clock()
 		if now >= specksAt then
 			specksAt = now + SPECK_TIME
@@ -298,6 +309,11 @@ local function step(gui: ScreenGui, dt: number)
 		place(top, 0, -up, size.X, bar)
 		place(bottom, 0, size.Y - bar - up, size.X, bar)
 	end
+end
+
+-- Nil with the eye not at a sight that shows heat or the night.
+function Vision.look(device: Rules.Device?)
+	through = device
 end
 
 function Vision.start()
