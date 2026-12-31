@@ -32,11 +32,7 @@ local Town = {}
 
 Town.FOG_START = 12
 Town.STEPS = 12 -- pictures of the sky from night to day
-local CLEAR = 230 -- studs to the end of the mist on a usual day
-local THICKEST = 0.5 -- of that is left in fog
-local WET = 0.2 -- of it goes in rain
-local EYES = 110 / CLEAR -- enemies see no further than a player does
-local THIN = 0.1 -- fog there is on a usual day
+local EYES = 110 / 230 -- enemies see no further than a player does
 local DRY, SOAKED = 0.35, 0.9
 local NIGHT_LIGHT = 0.02
 local BRIGHT = 165 -- green of the mist by day, to tell how light it is outside
@@ -167,8 +163,6 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 			mix(one[3], two[3], share) * less * blue,
 		}
 	end
-	local thick = math.clamp((weather.fog - THIN) / (1 - THIN), 0, 1)
-	local fogEnd = CLEAR * mix(1, THICKEST, thick) * (1 - WET * weather.rain)
 	local fog = soft(a.fog, b.fog, dim)
 	return {
 		brightness = mix(a.brightness, b.brightness, share) * weather.sun,
@@ -176,7 +170,7 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 		outdoor = soft(a.outdoor, b.outdoor, dim),
 		exposure = mix(a.exposure, b.exposure, share),
 		fog = fog,
-		fogEnd = fogEnd,
+		fogEnd = weather.far,
 		tint = {
 			mix(a.tint[1], b.tint[1], share),
 			mix(a.tint[2], b.tint[2], share),
@@ -188,7 +182,7 @@ function Town.look(hour: number, weather: Sky.Weather): Look
 		windows = math.clamp((fog[2] / BRIGHT - 0.12) / 0.88, 0, 1),
 		shine = DRY + (SOAKED - DRY) * weather.rain,
 		sky = picture(hour, weather.sun),
-		reach = fogEnd * EYES,
+		reach = weather.far * EYES,
 	}
 end
 

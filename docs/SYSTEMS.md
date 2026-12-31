@@ -390,3 +390,7 @@ Everybody sees the others late: by the way there and back, and about a tenth of 
 Two more rules in `GunServer`: a shot that comes at most 0.15 s after its shooter died still goes if it was on its way (`GunServer.fall`), so the faster connection doesn't win every time. And rounds that arrive in a bunch after a lost packet wait until the gun can fire again, for at most 0.6 s, instead of being thrown away.
 
 `lune run tools/versus [shots] [now|then] [clean|wall|burst|duel]` measures all of this with the real server code; `now` leaves the looking back out.
+
+How late Roblox really draws the others isn't known yet (`Rewind.DRAWN` is a guess, only used when a shot can't say it itself). With the attribute `LogRewind` on Workspace the server prints one `GLFEEL looked back` line for each player and minute, without names.
+
+How far one sees in the town depends on the weather (`far` in `shared/Sky`): 380 studs when it's clear, 280 overcast, 230 usually, 165 in rain, 115 in fog. Enemies see a bit less than half of that. The attribute `SkyFar` on Workspace sets it for a try.

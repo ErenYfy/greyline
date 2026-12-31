@@ -84,6 +84,43 @@ local function likely(player: Player): number
 	return math.min(usual[player] or player:GetNetworkPing() + Past.DRAWN, Past.MOST)
 end
 
+-- For the first test with real people: how late they really see each other. Only
+-- while Workspace has the attribute LogRewind; one line for each player and minute.
+local MINUTE = 60
+local noted: { [Player]: { since: number, shots: number, late: { number } } } = {}
+local function note(player: Player, back: number?)
+	if workspace:GetAttribute("LogRewind") ~= true then
+		return
+	end
+	local now = os.clock()
+	local list = noted[player] or { since = now, shots = 0, late = {} }
+	noted[player] = list
+	list.shots += 1
+	if back then
+		table.insert(list.late, back)
+	end
+	if now - list.since < MINUTE then
+		return
+	end
+	noted[player] = nil
+	local late, ping = list.late, player:GetNetworkPing()
+	table.sort(late)
+	local function share(at: number): number
+		return late[math.max(1, math.ceil(#late * at))] or 0
+	end
+	print(
+		string.format(
+			"GLFEEL looked back: %d shots, %d at somebody moving, half %.3f s, nine in ten %.3f s, ping %.3f s, of it drawing %.3f s",
+			list.shots,
+			#late,
+			share(0.5),
+			share(0.9),
+			ping,
+			share(0.5) - ping
+		)
+	)
+end
+
 -- How many seconds ago they saw what they shot at. `model` and `seen` are who that
 -- was and where their screen drew the root part.
 function Rewind.back(player: Player, model: unknown, seen: unknown): number
@@ -99,6 +136,9 @@ function Rewind.back(player: Player, model: unknown, seen: unknown): number
 	-- Only somebody on the move shows how late the picture was.
 	if body.root.AssemblyLinearVelocity.Magnitude > 5 then
 		usual[player] = guess + (back - guess) * LEARNS
+		note(player, back)
+	else
+		note(player, nil)
 	end
 	return back
 end
@@ -187,7 +227,7 @@ function Rewind.start()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		usual[player] = nil
+		usual[player], noted[player] = nil, nil
 	end)
 end
 
