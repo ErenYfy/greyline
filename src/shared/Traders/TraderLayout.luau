@@ -7,6 +7,7 @@
 -- top left: the camera stands so that they fill it (Set.portrait).
 local Deals = require("./Deals")
 local Facts = require("../Items/Facts")
+local Guns = require("../Guns")
 local Items = require("../Items")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("../Menu/InventoryLayout")
@@ -652,7 +653,10 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local lines: { Line } = {}
 		local nameW = px(170)
 		local facts = Facts(def)
-		table.insert(facts, { name = "Weight", value = string.format("%.2f kg", def.weight) })
+		-- An item's own weight leaves out the parts that a gun is sold with.
+		local gun = if def.gun then Guns.get(def.id) else nil
+		local kg = if gun then gun.weight else def.weight
+		table.insert(facts, { name = "Weight", value = string.format("%.2f kg", kg) })
 		for _, fact in facts do
 			for i, text in Look.lines(fact.value, w - nameW, Look.small, s) do
 				table.insert(lines, { name = if i == 1 then fact.name else nil, text = text })
