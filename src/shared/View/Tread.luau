@@ -89,6 +89,11 @@ function Tread.side(self: Tread, late: number?): number
 	return math.sin((self.phase - (late or 0)) * math.pi)
 end
 
+-- The steps for whatever else goes by them.
+function Tread.beat(self: Tread): { weight: number, side: number, pace: number }
+	return { weight = Tread.weight(self, 0.08), side = Tread.side(self), pace = self.pace }
+end
+
 -- With the sights up the head is held still, as well as that goes.
 -- `share` is how much of it the player wants to see, 0 to 1. Knees give in all the same.
 function Tread.head(self: Tread, aim: number, share: number?): Head

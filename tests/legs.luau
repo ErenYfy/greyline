@@ -9,6 +9,7 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local CFrame, Vector3 = roblox.CFrame, harness.Vector3
 local Climb = harness.shared("Climb")
+local Heave = harness.shared("View/Heave")
 local Tread = harness.shared("View/Tread")
 local WorldSounds = harness.shared("WorldSounds")
 
@@ -173,6 +174,9 @@ function Legs.new(boxes: { Box }, attributes: { [string]: any }?): any
 		["./FreeHand"] = {
 			bend = function() end,
 			bent = function() end,
+			kind = function()
+				return nil
+			end,
 			reach = function(kind, spot)
 				table.insert(reached, { kind = kind, spot = spot, since = clock })
 			end,
@@ -324,10 +328,15 @@ function Legs.new(boxes: { Box }, attributes: { [string]: any }?): any
 		end
 		-- The camera on the head, and what GunController does to it.
 		local tread = mover.tread()
-		local head = Tread.head(tread, aim or 0)
+		local head, heave = Tread.head(tread, aim or 0), mover.heave()
+		local weight = Heave.head(heave, aim or 0, 1, Tread.beat(tread))
 		camera.CFrame = CFrame.new(root.CFrame * (Vector3.new(0, 1.5, 0) + body.CameraOffset))
 			* turn
-			* CFrame.Angles(legs.pitch + head.pitch, 0, head.roll - math.rad(8) * mover.lean())
+			* CFrame.Angles(
+				legs.pitch + head.pitch + weight.pitch,
+				0,
+				head.roll + weight.roll - math.rad(8) * Heave.over(heave)
+			)
 		local way = root.Position - before
 		local flat = (way * Vector3.new(1, 0, 1)).Magnitude
 		if tread.steps ~= steps and mover.grounded then

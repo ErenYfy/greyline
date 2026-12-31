@@ -56,6 +56,7 @@ local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Sleeves = require("./Sleeves")
 local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
+local Heave = require(ReplicatedStorage.Shared.View.Heave)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
@@ -103,6 +104,7 @@ local heldListeners: { (uid: string?) -> () } = {}
 local aim, sprint, wall = 0, 0, 0
 local raised = false -- the sights are coming up
 local stowed = 0
+local firm = true -- the hands aren't on the ground
 local stowing: { [string]: boolean } = {} -- who wants the gun away
 local waiting: { () -> () } = {} -- to call when it is
 local shots, burst = 0, 0
@@ -376,7 +378,7 @@ end
 local function tryFire(h: Held, camera: Camera, now: number)
 	local mode = GunState.fireMode(h.gun, h.state)
 	local wants = if mode == "auto" then Input.held("fire") else now - pressedAt < PRESS_BUFFER
-	if not wants or checking > 0.1 or wall > 0.5 or sprint > 0.35 or stowed > 0.05 then
+	if not wants or checking > 0.1 or wall > 0.5 or sprint > 0.35 or stowed > 0.05 or not firm then
 		return
 	end
 	local why = if h.whole then GunState.blocked(h.gun, h.state, now) else "empty"
@@ -583,6 +585,12 @@ local function turned(camera: Camera): Vector3
 	return Vector3.new(change.X, (change.Y + math.pi) % (2 * math.pi) - math.pi, 0)
 end
 
+-- How far the head is over, which comes a little after the body.
+local function leaned(): number
+	local heave = Mover.heave()
+	return if heave then Heave.over(heave) else Mover.lean()
+end
+
 -- The shots' part in where the view goes. Roblox keeps the direction from frame
 -- to frame, so only the change goes in; the roll it forgets.
 local function climbCamera(camera: Camera, step: Kickback.Step)
@@ -592,7 +600,7 @@ local function climbCamera(camera: Camera, step: Kickback.Step)
 	camera.CFrame = CFrame.new(look.Position)
 		* CFrame.Angles(0, step.look.Y, 0)
 		* look.Rotation
-		* CFrame.Angles(climb, 0, step.roll + math.rad(-Movement.LEAN_ROLL) * Mover.lean())
+		* CFrame.Angles(climb, 0, step.roll + math.rad(-Movement.LEAN_ROLL) * leaned())
 end
 
 -- How much more the gun moves about because of wounds and tired arms.
@@ -645,13 +653,18 @@ local nodded = 0 -- radians the last frame's step tipped the view
 -- The head goes with every step. Roblox keeps the tilt up and down from frame
 -- to frame, so only the change goes on top; the roll it forgets.
 local function nod(camera: Camera)
-	local tread = Mover.tread()
-	if tread == nil then
+	local tread, heave = Mover.tread(), Mover.heave()
+	if tread == nil or heave == nil then
 		return
 	end
-	local head = Tread.head(tread, Ease.smooth(aim), Settings.get().bob)
-	camera.CFrame *= CFrame.Angles(head.pitch - nodded, 0, 0) * CFrame.Angles(0, 0, head.roll)
-	nodded = head.pitch
+	local sights, share = Ease.smooth(aim), Settings.get().bob
+	local head, body = Tread.head(tread, sights, share), Heave.head(heave, sights, share, Tread.beat(tread))
+	local pitch, tilted = head.pitch + body.pitch, camera.CFrame:ToOrientation()
+	-- Looking at their own feet already, they don't go over.
+	local change =
+		math.clamp(pitch - nodded, math.min(0, math.rad(-79) - tilted), math.max(0, math.rad(79) - tilted))
+	camera.CFrame *= CFrame.Angles(change, 0, 0) * CFrame.Angles(0, 0, head.roll + body.roll)
+	nodded += change
 end
 
 -- How hands shake after being shot at: the gun hangs in them, or sits firmer in
@@ -696,11 +709,14 @@ function GunController.step(dt: number)
 	local reload = stepReload(h, now)
 	stepCheck(now, dt)
 	local cycle = stepCycle(h, now)
+	local heave = Mover.heave()
+	firm = heave == nil or Heave.firm(heave)
 	local blocked = GunController.handsBusy() or next(stowing) ~= nil or wallAhead(h, camera)
 	local aiming = Input.held("aim")
 		and reload == nil
 		and checking < 0.1
 		and not blocked
+		and firm
 		and not Mover.sprinting()
 	if aiming and not raised and aim < 0.3 then
 		Sfx.at(Sounds.takes("gear/raise"), camera.CFrame.Position, 0.14 * Sway.heft(h.gun.aimTime), 30) -- sleeve and sling
@@ -739,7 +755,9 @@ function GunController.step(dt: number)
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
-		sway = Screen.arms(shown) * tremble(now, shown, seen) * Sway.step(
+		sway = Screen.arms(shown) * tremble(now, shown, seen) * (if heave
+			then Heave.gun(heave, shown)
+			else CFrame.identity) * Sway.step(
 			sway,
 			camera.CFrame.Rotation,
 			Mover.velocity,
