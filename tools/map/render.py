@@ -293,7 +293,7 @@ def build():
             m = roblox(p["at"], p["turn"])
             r = np.array(m.to_3x3())
             v = b.v @ r.T + np.array(m.translation)
-            walls.append((material(p["id"], p["clear"], p["id"] == "glow"), p["colour"], v, b.f, [n @ r.T for n in b.n], uv))
+            walls.append((material(p["id"], p["clear"], p["id"] in ("glow", "flame")), p["colour"], v, b.f, [n @ r.T for n in b.n], uv))
         elif p["kind"] == "prop":
             if p["id"] not in library.PROPS:
                 missing.add(p["id"])

@@ -12,6 +12,7 @@ local Draw = require("./Draw")
 local Shell = require("./Shell")
 local Spots = require("./Spots")
 local Stations = require("./Stations")
+local Traces = require("./Traces")
 
 export type Part = Draw.Part
 export type Spot = Spots.Spot
@@ -57,7 +58,7 @@ function Place.room(id: string, level: number, worn: { [number]: boolean }?, dra
 		Cellar.dress(room, level)
 		return room.part
 	end
-	local dress = if level > 0 then levels[id][level] else Corners.bare[id] or Draw.abandoned
+	local dress = if level > 0 then levels[id][level] else Corners.bare[id] or Traces[id] or Draw.abandoned
 	assert(dress, `{id} has no level {level}`)(room)
 	return room.part
 end
