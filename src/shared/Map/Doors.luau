@@ -62,6 +62,20 @@ function Doors.away(hinge: CFrame, from: Vector3): number
 	return if hinge:PointToObjectSpace(from).Z > 0 then 1 else -1
 end
 
+-- Whether a boot can open this locked door. One with a key can't be kicked in, or
+-- nobody would need the key, unless the map says that its lock is `Weak`. One
+-- somebody barred from inside has no key and only opens that way.
+function Doors.gives(model: Instance): boolean
+	return model:GetAttribute("Material") ~= "metal"
+		and model:GetAttribute("Mains") == nil
+		and (model:GetAttribute("Key") == nil or model:GetAttribute("Weak") == true)
+end
+
+-- Whether a raid finds this door barred: a few of the wooden ones that are shut.
+function Doors.barred(material: Material, turn: number, draw: number): boolean
+	return material == "wood" and turn == 0 and draw < 0.08
+end
+
 -- Kicks it takes to get in, or nil when it holds out. `draw` is a random number
 -- from 0 to 1, `toward` says that it opens towards whoever kicks.
 function Doors.kicks(material: Material, locked: boolean, toward: boolean, draw: number): number?
