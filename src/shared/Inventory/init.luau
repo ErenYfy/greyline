@@ -300,6 +300,8 @@ local function tooBig(root: Item, gun: Item, skip: string?): boolean
 	return false
 end
 
+Inventory.tooBig = tooBig
+
 -- The same for a gun that gets this part.
 local function outgrows(root: Item, gun: Item, holder: string, slot: string, item: Item): boolean
 	if not (Grown.long(item.id) or item.parts or slot == "magazine") then

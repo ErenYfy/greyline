@@ -75,6 +75,7 @@ export type Name =
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
+	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
 	"GunFire",
@@ -144,6 +145,7 @@ local NAMES: { Name } = {
 	"KnownItems",
 	"QuickKeys",
 	"Wanted",
+	"GunBuilds",
 	"DoorUse",
 }
 
@@ -186,6 +188,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	MarketAsk = true,
 	QuickKeys = true,
 	Wanted = true,
+	GunBuilds = true,
 	DoorUse = true,
 	Settings = true,
 	Callout = true,

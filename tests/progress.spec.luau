@@ -89,6 +89,18 @@ local function all(): { any }
 end
 
 return {
+	["every award has a picture of a thing that exists"] = function()
+		local Awards = harness.shared("Progress/Awards")
+		local Items = harness.shared("Items")
+		local used = {}
+		for _, award in Awards.list do
+			local id = Awards.pictures[award.id]
+			assert(id and Items.get(id), award.id)
+			assert(not used[id], `{id} twice`)
+			used[id] = true
+		end
+	end,
+
 	["levels take more and more, and stop at the top"] = function()
 		assert(Levels.of(0).level == 1)
 		local before = 0

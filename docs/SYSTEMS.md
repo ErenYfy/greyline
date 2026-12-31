@@ -273,6 +273,10 @@ In the lobby everything can be changed. In a raid a part takes a few seconds, an
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
 
+Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`,
+asked for over `GunBuilds` (server/Builds). They hold kinds of parts, never items, and
+leave the magazine alone. `Traders/PartShop` says which trader sells a part.
+
 ## Keeping it fast
 
 - `Speed` has three levels of how much is drawn, from weak phones to good computers. `client/Speed` watches the frame rate and changes the level by itself; anything that can draw more or less asks `Speed.now()`.

@@ -4,6 +4,7 @@
 -- place on it, the free ones too, and what the gun does. Right: the parts for the
 -- chosen place, or without one everything in your stash that fits this gun.
 -- Pure, so previews show the same.
+local Builds = require("../Gunsmith/Builds")
 local Gunsmith = require("../Gunsmith")
 local Guns = require("../Guns")
 local Inventory = require("../Inventory")
@@ -16,6 +17,7 @@ local Measure = require("../Gunsmith/Measure")
 local Numbers = require("../Gunsmith/Numbers")
 local Orders = require("../Progress/Orders")
 local Page = require("./Page")
+local PartShop = require("../Traders/PartShop")
 local QuestTypes = require("../Progress/QuestTypes")
 local Sheet = require("./Sheet")
 local Shown = require("../Inventory/Shown")
@@ -30,6 +32,9 @@ export type Order = { task: QuestTypes.Task, name: string } -- the quest's name
 
 -- A part of yours and where it would go.
 export type Loose = { part: string, holder: string, slot: string, count: number }
+
+-- One saved build of this gun. `index` is its place in all of them.
+export type Saved = { index: number, item: Item, plan: Builds.Plan }
 
 export type Input = {
 	width: number,
@@ -51,6 +56,13 @@ export type Input = {
 	money: number?,
 	notes: { [string]: string }?, -- pages where something waits
 	orders: { Order }?, -- quests that ask for a gun built to measure
+	shop: { [string]: PartShop.Sold }?, -- by part: what traders sell
+	sure: string?, -- the part that is bought with one more click
+	saved: { Saved }?, -- saved builds of this gun
+	builds: boolean?, -- they are on the right instead of the parts
+	full: boolean?, -- no more can be saved
+	overBuild: number?, -- the one the mouse is on
+	sureBuild: number?, -- the one that buys its parts with one more click
 	keys: boolean?, -- there is a mouse, so say what it does
 }
 
@@ -464,6 +476,11 @@ function GunsmithLayout.solve(input: Input): Output
 	local w0 = right - s(GAP) - x0
 
 	local trial = if hover then with(gun, hover, hover.part) else nil
+	for _, one in input.saved or {} do
+		if input.builds and one.index == input.overBuild then
+			trial = one.item
+		end
+	end
 	-- What a quest wants of this kind of gun. A part under the mouse counts already.
 	local terms: { Orders.Term }, asker = {}, ""
 	for _, order in input.orders or {} do
@@ -790,8 +807,10 @@ function GunsmithLayout.solve(input: Input): Output
 			end
 		end
 		local function rank(row: Row): number
-			return (if row.on then 0 else 4)
-				+ (if row.have > 0 then 0 else 2)
+			local sold = if input.shop then input.shop[row.part.id] else nil
+			return (if row.on then 0 else 8)
+				+ (if row.have > 0 then 0 else 4)
+				+ (if sold and sold.can then 0 else 2)
 				+ (if row.problem then 1 else 0)
 		end
 		table.sort(list, function(a, b)
@@ -845,13 +864,44 @@ function GunsmithLayout.solve(input: Input): Output
 				)
 			end
 		end
-		Look.heading(sheet, right, top, rightW, scale, "Your parts for it", tostring(#list))
+		if input.saved then
+			Look.heading(sheet, right, top, rightW, scale, "Parts and builds")
+			Page.tabs(sheet, right, listTop, rightW, scale, {
+				{ text = `Your parts  {#list}`, action = { name = "builds", arg = false } },
+				{ text = `Saved builds  {#input.saved}`, action = { name = "builds", arg = true } },
+			}, if input.builds then 2 else 1)
+			listTop += s(66)
+		else
+			Look.heading(sheet, right, top, rightW, scale, "Your parts for it", tostring(#list))
+		end
 		empty = "None of your parts fit this gun"
+	end
+	local saved = if input.builds and not chosen then input.saved else nil
+	if saved then
+		list = {}
+		local known = false
+		for _, one in saved do
+			known = known or one.plan.same
+		end
+		Look.button(sheet, right, listTop, rightW, s(54), scale, {
+			text = if known
+				then "This gun is saved"
+				elseif input.full then "No room for more builds"
+				else "Save this gun as it is",
+			middle = true,
+			action = if known or input.full then nil else { name = "save", arg = gun.uid },
+		})
+		listTop += s(66)
+		empty = "Save how a gun is built, and later put all of it on again with one click."
 	end
 	listH = bottom - listTop
 	local gap = s(8)
 	local w, h, strip = (rightW - gap - s(14)) // 2, s(PART), s(STRIP)
+	local wide, tall = rightW - s(14), s(GUN) + strip
 	local most = math.max(0, math.ceil(#list / 2) * (h + gap) - gap - listH)
+	if saved then
+		most = math.max(0, #saved * (tall + gap) - gap - listH)
+	end
 	local scroll = math.clamp(input.scroll, 0, most)
 	from = #sheet + 1
 	for i, row in list do
@@ -859,6 +909,10 @@ function GunsmithLayout.solve(input: Input): Output
 		local y = listTop + (i - 1) // 2 * (h + gap) - scroll
 		if y + h > listTop and y < bottom then
 			local part, partDef = row.part, Items.get(row.part.id)
+			-- What isn't yours can be bought right here, if a trader has it.
+			local sold = if input.shop and row.have == 0 and not row.on then input.shop[part.id] else nil
+			local buys = sold ~= nil and sold.can and row.problem == nil
+			local sure = buys and input.sure == part.id
 			local note = if row.on
 				then "On the gun"
 				elseif row.where then (if row.have > 1
@@ -866,13 +920,17 @@ function GunsmithLayout.solve(input: Input): Output
 					else row.where)
 				elseif row.have > 1 then `{row.have} in your stash`
 				elseif row.have > 0 then "In your stash"
+				elseif sure then "Click again to buy it"
+				elseif sold and sold.can then `Buy for {Sheet.number(sold.price)} Marks`
+				elseif sold then sold.why
+				elseif input.shop then "Only found in raids"
 				else `{Sheet.number(Numbers[part.id].price)} Marks`
 			Look.tile(sheet, x, y, w, h - strip, scale, {
 				picture = part.id,
 				sort = if partDef then LootRoll.sort(partDef) else "part",
 				name = part.name,
 				apart = true,
-				fade = if row.on or (row.problem == nil and row.have > 0) then nil else 0.5,
+				fade = if row.on or buys or (row.problem == nil and row.have > 0) then nil else 0.5,
 			})
 			local lit = row.on or (hover ~= nil and hover.part == part.id)
 			add({
@@ -880,18 +938,24 @@ function GunsmithLayout.solve(input: Input): Output
 				y = y + h - strip,
 				w = w - 1,
 				h = strip,
-				fill = if row.on then Look.bone else Look.cell,
+				fill = if row.on or sure then Look.bone else Look.cell,
 				line = Look.line,
 			})
 			local function word(text: string, at: number, bold: boolean, colour: Style.Colour)
 				Page.fit(sheet, x + s(9), y + h - strip + at, w - s(14), s(28), scale, text, {
 					size = Look.small,
 					bold = bold,
-					colour = if row.on then Look.ink else colour,
+					colour = if row.on or sure then Look.ink else colour,
 				})
 			end
 			word(row.problem or effect(part), s(2), true, if row.problem then Look.bad else Look.text)
-			word(note, s(28), false, if row.have > 0 and not row.where then Look.good else Look.dim)
+			local tone = Look.dim
+			if row.have > 0 and not row.where then
+				tone = Look.good
+			elseif buys and sold then
+				tone = if sold.rich then Look.text else Look.bad
+			end
+			word(note, s(28), sure, tone)
 			-- The whole of it can be clicked, and has an edge when the mouse is on it.
 			add({
 				x = x + 1,
@@ -903,10 +967,75 @@ function GunsmithLayout.solve(input: Input): Output
 			})
 		end
 	end
+	for i, one in saved or {} do
+		local y = listTop + (i - 1) * (tall + gap) - scroll
+		if y + tall <= listTop or y >= bottom then
+			continue
+		end
+		local plan = one.plan
+		local lacks = #plan.lacking
+		local rich = plan.price <= (input.money or 0)
+		local sure = input.sureBuild == one.index
+		local count = if lacks == 1 then "1 part" else `{lacks} parts`
+		local what, note, tone = "Put it on", "You have all of it", Look.good
+		if plan.same then
+			what, note, tone = "On the gun", "", Look.dim
+		elseif plan.why then
+			what, note, tone = `{count} missing`, plan.why, Look.dim
+		elseif lacks > 0 then
+			what = if sure then "Click again to buy" else `Buy {count}`
+			note, tone = `{Sheet.number(plan.price)} Marks`, if rich then Look.text else Look.bad
+		end
+		local lit = plan.same or sure
+		Look.tile(sheet, right, y, wide, tall - strip, scale, {
+			picture = one.item.id,
+			gun = Shown.of(one.item),
+			sort = "gun",
+			name = `Build {i}`,
+			apart = true,
+			fade = if plan.why then 0.4 else nil,
+		})
+		local remove = s(110)
+		add({
+			x = right + 1,
+			y = y + 1,
+			w = wide - 1,
+			h = tall - 1,
+			line = if plan.same or input.overBuild == one.index then Look.bone else Look.line,
+			action = if plan.same then nil else { name = "build", arg = one.index },
+		})
+		add({
+			x = right + 1,
+			y = y + tall - strip,
+			w = wide - remove - 1,
+			h = strip,
+			fill = if lit then Look.bone else Look.cell,
+			line = Look.line,
+			action = if plan.same then nil else { name = "build", arg = one.index },
+		})
+		local function word(text: string, align: ("left" | "right")?, colour: Style.Colour)
+			Page.word(sheet, right + s(12), y + tall - strip, wide - remove - s(24), strip, scale, text, {
+				size = Look.small,
+				bold = align == nil,
+				align = align,
+				colour = if lit then Look.ink else colour,
+			})
+		end
+		word(what, nil, if plan.why then Look.dim else Look.text)
+		word(note, "right", tone)
+		Look.button(sheet, right + wide - remove, y + tall - strip, remove, strip, scale, {
+			text = "Delete",
+			size = Look.small,
+			middle = true,
+			action = { name = "forget", arg = one.index },
+		})
+	end
 	Sheet.cut(sheet, from, listTop, bottom)
 	Look.scroll(sheet, right + rightW - s(6), listTop, listH, scale, most + listH, scroll)
-	if #list == 0 then
-		Look.words(sheet, right, listTop, rightW, scale, empty, { colour = Look.dim })
+	if #list == 0 and (saved == nil or #saved == 0) then
+		for i, text in Look.lines(empty, rightW, Look.body, scale) do
+			Look.words(sheet, right, listTop + (i - 1) * s(30), rightW, scale, text, { colour = Look.dim })
+		end
 	end
 
 	Page.finish(sheet, width, height, {
