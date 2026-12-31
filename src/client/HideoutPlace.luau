@@ -350,7 +350,7 @@ local function stroll(dt: number)
 	if stepped > stride then
 		stepped = 0
 		stride = WorldSounds.stride(speed)
-		Sfx.at((Steps.take("concrete", speed)), Vector3.new(x, feet, z), if runs then 0.36 else 0.22, 60)
+		Sfx.at((Steps.take({ "concrete" }, speed)), Vector3.new(x, feet, z), if runs then 0.36 else 0.22, 60)
 	end
 end
 

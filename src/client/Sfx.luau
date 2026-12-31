@@ -10,8 +10,9 @@ local Sfx = {}
 
 local LAST = 20 -- seconds until it is cleaned up; the longest takes 12, and may still have to load
 
--- Plays one of the takes. Returns how to stop it early.
-function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number): () -> ()
+-- Plays one of the takes. Returns how to stop it early. `dull` ones were
+-- recorded through a floor or a wall already.
+function Sfx.at(takes: { string }, position: Vector3, volume: number, range: number, dull: boolean?): () -> ()
 	if #takes == 0 then
 		return function() end
 	end
@@ -27,7 +28,9 @@ function Sfx.at(takes: { string }, position: Vector3, volume: number, range: num
 	sound.RollOffMaxDistance = range
 	sound.PlaybackSpeed = 0.97 + math.random() * 0.06
 	sound.SoundGroup = Ears.group
-	Walls.muffle(sound, position)
+	if not dull then
+		Walls.muffle(sound, position)
+	end
 	sound.Parent = spot
 	sound:Play()
 	Debris:AddItem(spot, LAST)
