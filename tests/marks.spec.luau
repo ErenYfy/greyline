@@ -1,0 +1,128 @@
+--!strict
+-- What the new town lacks and the game lays itself: starts, enemies, ways out.
+local harness = require("./harness")
+local instances = require("./instances")
+local Server = require("./server")
+local Bosses = harness.shared("Ai/Bosses")
+local Extracts = harness.shared("Raid/Extracts")
+local Here = harness.shared("Map/Here")
+local Marks = harness.shared("Map/Marks")
+local Waves = harness.shared("Ai/Waves")
+local Zones = harness.shared("Progress/Zones")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local TOWN = "station_street,miners_flats,station"
+local FLATS = CFrame.new(290, -15, 0)
+
+local function on(places: string?)
+	Here.set(function(name)
+		if name == "Places" then
+			return places
+		end
+		return if places and name == "At_miners_flats" then FLATS else nil
+	end)
+end
+
+local function tagged(world: any, tag: string): { any }
+	local found = {}
+	for _, thing in world.workspace:GetDescendants() do
+		if thing:HasTag(tag) then
+			table.insert(found, thing)
+		end
+	end
+	return found
+end
+
+local function town(before: ((world: any) -> ())?): any
+	local world = Server.new()
+	world.workspace:SetAttribute("Places", TOWN)
+	world.workspace:SetAttribute("At_miners_flats", FLATS)
+	Here.follow(world.workspace)
+	if before then
+		before(world)
+	end
+	world.boot({ Range = { build = function() end, hit = function() end } })
+	return world
+end
+
+return {
+	["every boss and his men are met where the quests say"] = function()
+		on(TOWN)
+		for _, party in Bosses.list do
+			for _, kind in party.kinds do
+				local home = Zones.home(kind)
+				if home == nil then
+					continue
+				end
+				local found = 0
+				for _, mark in Marks.now() do
+					if mark.attributes.Kind == party.place then
+						found += 1
+						assert(Zones.holds(home, mark.at), `{kind} starts outside {home.id}`)
+					end
+				end
+				assert(found >= 2, `{kind} has {found} places`)
+			end
+		end
+		on(nil)
+	end,
+	["enough places for enemies are far from wherever squads start"] = function()
+		on(TOWN)
+		local starts, zones = {}, {}
+		for _, mark in Marks.now() do
+			if mark.tag == "PlayerSpawn" then
+				table.insert(starts, mark.at)
+			end
+		end
+		for _, start in starts do
+			local far = 0
+			for _, mark in Marks.now() do
+				if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
+					local free = (mark.at - start).Magnitude >= Waves.SMALL.start
+					far += if free then 1 else 0
+					zones[mark.attributes.Zone] = zones[mark.attributes.Zone] or free
+				end
+			end
+			assert(far >= 20, `only {far} from {start}`)
+		end
+		for zone, free in zones do
+			assert(free, zone)
+		end
+		on(nil)
+	end,
+	["nobody starts at a way out that is free"] = function()
+		on(TOWN)
+		for _, start in Marks.now() do
+			for _, way in if start.tag == "PlayerSpawn" then Marks.now() else {} do
+				local def = way.tag == "Extract" and Extracts.get(way.attributes.Id)
+				if def and def.pay == nil and def.key == nil then
+					assert((way.at - start.at).Magnitude > 100, `{start.attributes.Group}, {def.id}`)
+				end
+			end
+		end
+		on(nil)
+	end,
+	["the server lays them once, and leaves alone what a map brings"] = function()
+		local world = town(function(world)
+			local part = instances.new("Part", "Gate", world.workspace)
+			part.CFrame, part.Size = CFrame.new(5, 5, 5), Vector3.new(10, 10, 10)
+			part:AddTag("Extract")
+			part:SetAttribute("Id", "freight_gate")
+		end)
+		local ids: { [string]: number } = {}
+		for _, part in tagged(world, "Extract") do
+			local id = part:GetAttribute("Id")
+			assert(Extracts.get(id), id)
+			ids[id] = (ids[id] or 0) + 1
+		end
+		assert(ids.freight_gate == 1 and ids.west_line == 1 and ids.roadblock == 1 and ids.bus_stop == 1)
+		assert(#tagged(world, "PlayerSpawn") == 8 and #tagged(world, "EnemySpawn") > 40)
+		assert(Marks.where(Vector3.new(16, 1, -32)) == "Railway station")
+		assert(Marks.where(Vector3.new(0, 900, 0)) == nil)
+		on(nil)
+	end,
+	["the old town gets none of it"] = function()
+		on(nil)
+		assert(#Marks.now() == 0 and not Marks.small())
+	end,
+}

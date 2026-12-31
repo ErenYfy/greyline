@@ -35,7 +35,7 @@ local function raid(chart: string?): (any, any)
 	Here.follow(world.workspace)
 	marker(world, "PlayerSpawn", Vector3.new(0, 0, -700))
 	marker(world, "Extract", EXIT, "rail_tunnel")
-	marker(world, "QuestSpot", SPOT, "gas_shop")
+	marker(world, "QuestSpot", SPOT, "garden_hut")
 	world.boot({ Range = RANGE })
 	local player = world.join(1)
 	world.pass(0.5)
@@ -145,13 +145,13 @@ return {
 		person.parts.backpack = Inventory.new("@crate", "bag")
 		assert(Inventory.add(person.parts.backpack, kit) == nil)
 
-		world.ask(player, "QuestPlace", "gas_shop") -- from far away
+		world.ask(player, "QuestPlace", "garden_hut") -- from far away
 		assert(world.last(player, "QuestPlace") == nil)
 		stand(world, player, SPOT)
 		world.pass(1)
-		world.ask(player, "QuestPlace", "gas_garage") -- not this one
+		world.ask(player, "QuestPlace", "line_hut") -- not this one
 		assert(world.last(player, "QuestPlace") == nil)
-		world.ask(player, "QuestPlace", "gas_shop")
+		world.ask(player, "QuestPlace", "garden_hut")
 		assert(world.last(player, "QuestPlace")[1] and player.Character:GetAttribute("HandsBusy") == "quest")
 		world.pass(1)
 		world.ask(player, "QuestPlace", nil) -- thought better of it
@@ -159,7 +159,7 @@ return {
 		world.pass(Spots.TIME)
 		assert(progress.quests.ilse_shop.counts[1] == 0 and Inventory.contains(person, "kit"))
 
-		world.ask(player, "QuestPlace", "gas_shop")
+		world.ask(player, "QuestPlace", "garden_hut")
 		world.pass(2)
 		stand(world, player, SPOT + Vector3.new(5, 0, 0)) -- walking off
 		world.pass(Spots.TIME)
@@ -167,7 +167,7 @@ return {
 
 		stand(world, player, SPOT)
 		world.pass(1)
-		world.ask(player, "QuestPlace", "gas_shop")
+		world.ask(player, "QuestPlace", "garden_hut")
 		world.pass(Spots.TIME + 1)
 		assert(progress.quests.ilse_shop.counts[1] == 1 and not Inventory.contains(person, "kit"))
 		assert(player.Character:GetAttribute("HandsBusy") == nil)
@@ -181,7 +181,7 @@ return {
 		Inventory.add(person.parts.backpack, Inventory.new("medkit_pocket", "kit"))
 		stand(world, player, SPOT)
 		world.pass(1)
-		world.ask(player, "QuestPlace", "gas_shop")
+		world.ask(player, "QuestPlace", "garden_hut")
 		world.pass(1)
 		player.humanoid.Health = 0
 		world.pass(Spots.TIME + 1)

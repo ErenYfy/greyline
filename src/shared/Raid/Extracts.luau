@@ -41,7 +41,7 @@ local list: { Def } = {
 	{ id = "rail_tunnel", name = "Rail Tunnel", stay = 7 },
 	{ id = "logging_road", name = "Logging Road", stay = 7 },
 	{ id = "canal_barge", name = "Canal Barge", stay = 10, chance = 0.5 },
-	{ id = "freight_gate", name = "Freight Gate", stay = 7, key = "key_freight_gate" },
+	{ id = "freight_gate", name = "Freight Gate", part = "station", stay = 7, key = "key_freight_gate" },
 	{ id = "canal_weir", name = "Canal Weir", stay = 8, together = true },
 	{ id = "south_checkpoint", name = "South Checkpoint", stay = 7, pay = 3000 },
 	{
@@ -51,6 +51,8 @@ local list: { Def } = {
 		call = { item = "field_radio", arrives = 60, waits = 45 },
 	},
 	{ id = "bus_stop", name = "Bus Stop", part = "station_street", stay = 7 },
+	{ id = "west_line", name = "Railway Line", part = "station", stay = 7 },
+	{ id = "roadblock", name = "Roadblock", part = "station", stay = 7, pay = 3000 },
 }
 Extracts.list = list
 
