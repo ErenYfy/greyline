@@ -111,7 +111,8 @@ local function light(device: Rules.Device)
 		exposure = if now.exposure == was.exposure then base.exposure else now.exposure,
 	}
 	usual = base
-	local look = Rules.look(device, Rules.daylight(Lighting.ClockTime))
+	local look =
+		Rules.look(device, Rules.daylight(Lighting.ClockTime), workspace:GetAttribute("Mist") == true)
 	Lighting.Ambient = brighter(base.ambient, look.lift)
 	Lighting.OutdoorAmbient = brighter(base.outdoor, look.lift)
 	Lighting.ExposureCompensation = base.exposure + look.exposure

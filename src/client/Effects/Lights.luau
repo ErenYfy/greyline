@@ -22,7 +22,8 @@ local bad: { [Instance]: Lamp } = {}
 
 local function add(thing: Instance)
 	local light = thing:FindFirstChildWhichIsA("Light")
-	if not thing:IsA("BasePart") or light == nil or bad[thing] then
+	-- The faint glow around a street lamp can't keep time with it.
+	if not thing:IsA("BasePart") or light == nil or bad[thing] or thing:GetAttribute("Plain") then
 		return
 	end
 	local at = thing.Position

@@ -15,6 +15,7 @@ export type Seen = {
 	speed: number, -- studs per second
 	crouched: boolean,
 	light: number, -- 0 pitch dark, 1 daylight
+	reach: number?, -- studs one sees at most through the mist
 }
 
 local Senses = {}
@@ -51,7 +52,7 @@ function Senses.notice(eyes: Eyes, eye: Vector3, look: Vector3, seen: Seen): num
 	if distance < eyes.close then
 		return QUICKEST
 	end
-	local range = eyes.range * (0.3 + 0.7 * seen.light)
+	local range = math.min(eyes.range, seen.reach or math.huge) * (0.3 + 0.7 * seen.light)
 	if distance >= range then
 		return 0
 	end
