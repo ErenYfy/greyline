@@ -51,11 +51,13 @@ export type View = {
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string, shown: number? }?,
 	status: StatusLayout.Status,
+	night: number?, -- how dark it is outside, 0 to 1 (Raid/Night)
 	frames: number?, -- pictures a second, for who wants to see it
 }
 
 local HudLayout = {}
 
+HudLayout.NIGHT = 0.3 -- how much darker everything is at night
 local QUESTS = 5 -- at most this many lines
 local TOP = 58 -- pixels the compass needs, at every size
 
@@ -391,6 +393,7 @@ function HudLayout.solve(view: View): Sheet.Sheet
 			local text, y = `{view.frames} frames a second`, px(12, s)
 			Look.words(sheet, px(14, s), y, px(300, s), s, text, { size = Look.small, colour = Look.dim })
 		end
+		Sheet.dim(sheet, 1 - HudLayout.NIGHT * (view.night or 0))
 	end
 	return sheet
 end

@@ -45,7 +45,49 @@ local function exit(id: string, luck: number?): any
 end
 
 local function squad(...: number): any
-	return { ids = { ... }, home = "lobby" }
+	return {
+		["at night the raid's words are darker, never by day, and the compass goes along"] = function()
+			local Night, Sheet = harness.shared("Raid/Night"), harness.shared("Menu/Sheet")
+			local Compass = harness.shared("Raid/Compass")
+			assert(Night.depth(12) == 0 and Night.depth(1) == 1 and Night.depth(23) == 1)
+			assert(Night.depth(18) > 0.4 and Night.depth(18) < 0.7 and Night.depth(6) > 0.4)
+			local function brightest(night: number): number
+				local most = 0
+				for _, each in Compass.solve({ width = 1920, look = 20, squad = {}, night = night }) do
+					for _, colour in { each.colour or { 0 }, each.fill or { 0 } } do
+						most = math.max(most, colour[1])
+					end
+				end
+				return most
+			end
+			assert(brightest(1) < brightest(0) * 0.75 and brightest(1) > 120, "still to be read")
+			local sheet = { { x = 0, y = 0, w = 1, h = 1, text = "a" } } :: any
+			Sheet.dim(sheet, 1)
+			assert(sheet[1].colour == nil)
+			Sheet.dim(sheet, 0.5)
+			assert(sheet[1].colour[1] < 130)
+		end,
+		["whoever crouches, lies or walks slowly sees a small soldier do it"] = function()
+			local Status = harness.shared("Raid/StatusLayout")
+			local function drawn(stance: string, pace: number?): (number, number)
+				local sheet, top = {} :: { any }, 1080
+				local status = { bodyFade = 1, stance = stance, pace = pace, legs = 100, arms = 100 }
+				Status.draw(sheet, 1920, 1080, 1, status)
+				for _, each in sheet do
+					assert(each.soft or each.x >= 47 and each.y + each.h <= 1080 - 40, "off the edge")
+					top = if each.soft then top else math.min(top, each.y)
+				end
+				return #sheet, 1032 - top
+			end
+			assert(drawn("stand") == 0)
+			local _, crouched = drawn("crouch")
+			local _, lying = drawn("prone")
+			local _, slow = drawn("stand", 0.5)
+			assert(slow > 40 and crouched > 40 and lying < 25)
+		end,
+		ids = { ... },
+		home = "lobby",
+	}
 end
 
 -- Eight places in a big ring, like the map.

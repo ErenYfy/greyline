@@ -46,10 +46,35 @@ StatusLayout.BLOCKS = {
 local UNIT = 15 -- pixels at scale 1
 local TALL = 5.93
 
--- A tiny soldier for each stance but standing, in pixels at scale 1.
+-- A small soldier from the side for each stance, rifle ahead: middle
+-- x and y, width, height and degrees turned, in pixels at scale 1. The heads are round.
+local SMALL = 46 -- how high
 local STANCES: { [string]: { { number } } } = {
-	crouch = { { 9, 0, 7, 7 }, { 7, 8, 10, 9 }, { 7, 18, 14, 4 }, { 17, 18, 4, 9 }, { 7, 23, 4, 4 } },
-	prone = { { 0, 18, 7, 7 }, { 8, 19, 12, 6 }, { 21, 21, 13, 4 } },
+	crouch = {
+		{ 25, 5, 10, 10, 0, 5 }, -- head
+		{ 21, 19, 11, 19, 14, 3 }, -- chest
+		{ 27, 30, 17, 7, 4, 3 }, -- thigh ahead
+		{ 33, 38, 7, 16, 4, 2 },
+		{ 15, 35, 7, 15, 18, 3 }, -- the knee on the ground
+		{ 9, 43, 16, 6, 0, 2 },
+		{ 30, 17, 15, 5, 14, 2 }, -- arm
+		{ 40, 15, 30, 4, -4, 1 }, -- rifle
+	},
+	stand = { -- only while they walk slowly
+		{ 20, 5, 10, 10, 0, 5 },
+		{ 19, 18, 11, 16, 4, 3 },
+		{ 23, 35, 6, 21, -14, 2 },
+		{ 15, 35, 6, 21, 14, 2 },
+		{ 27, 19, 13, 5, 24, 2 },
+		{ 36, 22, 27, 4, 16, 1 },
+	},
+	prone = {
+		{ 41, 33, 10, 10, 0, 5 },
+		{ 25, 39, 24, 9, -8, 3 },
+		{ 7, 43, 20, 6, 0, 2 },
+		{ 40, 43, 6, 6, 0, 2 }, -- elbow
+		{ 54, 38, 28, 4, -3, 1 },
+	},
 }
 
 local function px(value: number, s: number): number
@@ -183,21 +208,35 @@ end
 -- Two thin lines, legs above arms, and the stance next to them. Returns their
 -- top, or `foot` when there are none.
 local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: number, s: number): number
-	local blocks = STANCES[status.stance]
+	local pace = if status.stance == "prone" then 1 else status.pace or 1
+	local blocks = if status.stance ~= "stand" or pace < 1 then STANCES[status.stance] else nil
+	if blocks then
+		Look.shade(sheet, 0, foot - px(SMALL, s), px(170, s), px(SMALL, s), "right")
+	end
 	for _, at in blocks or {} do
-		local bx, by = x + at[1] * s, foot - (27 - at[2]) * s
-		Sheet.box(sheet, bx, by, at[3] * s, at[4] * s, Look.text, 0.1)
+		local w, h = at[3] * s, at[4] * s
+		table.insert(
+			sheet,
+			{
+				x = x + at[1] * s - w / 2,
+				y = foot - (SMALL - at[2]) * s - h / 2,
+				w = w,
+				h = h,
+				fill = Look.text,
+				turn = if at[5] ~= 0 then at[5] else nil,
+				round = at[6] * s,
+			} :: Sheet.Element
+		)
 	end
 	-- How fast they walk, while that is less than usual: a column that fills up.
-	local pace = if status.stance == "prone" then 1 else status.pace or 1
 	if pace < 1 then
-		local lineX, tall, thick = x + 2.4 * UNIT * s, 27 * s, math.max(2, 3 * s)
+		local lineX, tall, thick = x + 4.6 * UNIT * s, SMALL * s, math.max(2, 3 * s)
 		Sheet.box(sheet, lineX, foot - tall, thick, tall, Look.back, 0.4)
 		Sheet.box(sheet, lineX, foot - tall * pace, thick, tall * pace, Look.text, 0.2)
 	end
 	local short = status.legs < 99 or status.arms < 99
 	if short then
-		local lineX, w, thick = x + 4 * UNIT * s + px(22, s), px(200, s), math.max(2, px(4, s))
+		local lineX, w, thick = x + 5 * UNIT * s + px(14, s), px(200, s), math.max(2, px(4, s))
 		for i, left in { status.legs, status.arms } do
 			if left < 99 then
 				local y = foot - px(if i == 1 then 17 else 6, s)
@@ -206,7 +245,7 @@ local function breath(sheet: Sheet.Sheet, status: Status, x: number, foot: numbe
 			end
 		end
 	end
-	return if blocks ~= nil or short or pace < 1 then foot - px(27, s) else foot
+	return if blocks then foot - px(SMALL, s) elseif short then foot - px(27, s) else foot
 end
 
 -- A short line about the gun or a grenade, standing on `foot`. Returns its top.

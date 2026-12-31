@@ -446,6 +446,7 @@ function RaidHud.start()
 			ride = Ending.ride(),
 			mark = Ending.mark(),
 			status = status(),
+			night = Night.depth(Lighting.ClockTime),
 			frames = if Settings.get().speedShown then Speed.frames() else nil,
 		})
 		local at = Pointer.at()

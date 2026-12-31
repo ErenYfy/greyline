@@ -9,6 +9,7 @@ local instances = require("./instances")
 
 local Hideout = harness.shared("Hideout")
 local Place = harness.shared("Hideout/Place")
+local View = harness.shared("Hideout/View")
 
 local Enum, V, CFrame = roblox.Enum, harness.Vector3, harness.CFrame
 
@@ -243,7 +244,7 @@ return {
 		end
 		world.place.frame(0.02, state, "above", nil, false)
 		assert(not ceiling() and world.camera.CFrame.Position.Y > 50)
-		for _ = 1, 60 do
+		for _ = 1, 80 do
 			world.place.frame(0.02, state, "room", "medical", false)
 		end
 		assert(ceiling() and world.camera.CFrame.Position.Y < 12)
@@ -260,6 +261,72 @@ return {
 			local far = math.sqrt((eye.X - spot.x) ^ 2 + (eye.Z - spot.z) ^ 2)
 			assert(far > 3 and far < 12, `{id} from {far}`)
 			assert(world.place.spots()[id].x)
+		end
+	end,
+	["from above what is built is bright, what isn't is dim, and the pointer lights a room up"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms = { workbench = 2 }
+		state.power = { on = true, left = 100, at = 0 }
+		local function lamp(id: string): number?
+			local bright: number? = nil
+			for _, light in world.workspace:GetDescendants() do
+				if
+					light:IsA("SpotLight")
+					and light.Parent.Name == id
+					and light.Parent.Parent.Name == "over"
+				then
+					bright = if light.Enabled then light.Brightness else 0
+				end
+			end
+			return bright
+		end
+		world.place.frame(0.02, state, "above", nil, false)
+		world.place.frame(0.02, state, "above", nil, false)
+		local bench, water = lamp("workbench") :: number, lamp("water") :: number
+		assert(bench > water * 2 and water > 0)
+		assert(lamp("gym") == nil, "a lamp over what nobody knows of")
+		for _ = 1, 40 do
+			world.place.frame(0.02, state, "above", nil, false, "water")
+		end
+		assert(lamp("water") :: number > water * 1.5 and lamp("workbench") == bench)
+		state.power = { on = false, left = 0, at = 0 }
+		world.place.frame(0.02, state, "above", nil, false)
+		assert(lamp("workbench") :: number > water, "without the generator it is candles")
+		for _ = 1, 80 do
+			world.place.frame(0.02, state, "room", "water", false)
+		end
+		assert(lamp("water") == 0, "down there it has its own lamps")
+	end,
+	["the way down goes in from the front, and from room to room under the ceiling"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms = { wall = 6 }
+		world.place.frame(0.02, state, "above", nil, false)
+		for _, spot in Place.spots do
+			local way = {}
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "room", spot.id, false)
+				table.insert(way, world.camera.CFrame.Position)
+			end
+			local last = way[#way]
+			for i, at in way do
+				local flat = math.sqrt((at.X - last.X) ^ 2 + (at.Z - last.Z) ^ 2)
+				assert(at.Y > View.LOW or flat < 18, `{spot.id}: {flat} studs to go at {at.Y}`)
+				assert(i == 1 or (at - way[i - 1]).Magnitude < 12, `{spot.id} jumps`)
+				assert(i == 1 or at.Y <= way[i - 1].Y + 0.01, `{spot.id} goes up again`)
+			end
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "above", nil, false)
+			end
+			assert((world.camera.CFrame.Position - View.EYE).Magnitude < 0.01)
+		end
+		for _, id in { "medical", "stash", "server", "water", "rest" } do
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "room", id, false)
+				local high = world.camera.CFrame.Position.Y
+				assert(id == "medical" or high <= View.LOW, `{id}: over the ceiling at {high}`)
+			end
 		end
 	end,
 	["keys walk you down the hall and into a room, and a new level is built round you"] = function()
