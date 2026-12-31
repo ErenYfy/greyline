@@ -29,6 +29,7 @@ local notice: string? = nil
 local noticeUntil = 0
 local drawn: Sheet.Sheet = {} -- the page as it was last shown
 local mouse = Vector2.zero -- and where the mouse was on it
+local dragged: string? = nil -- the bar the mouse holds
 
 local function stopWaiting()
 	waiting = nil
@@ -81,6 +82,14 @@ local function solve(
 	raid: boolean,
 	notes: { [string]: string }?
 ): Sheet.Sheet
+	if dragged and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+		dragged = nil
+	elseif dragged and at.X ~= mouse.X then
+		local value = SettingsLayout.slide(drawn, dragged, at.X)
+		if value and value ~= (Settings.get() :: any)[dragged] then
+			Settings.change(dragged, value)
+		end
+	end
 	local stash = InventoryClient.stash()
 	mouse = at
 	drawn = SettingsLayout.solve({
@@ -111,6 +120,7 @@ function SettingsScreen.click(action: Sheet.Action)
 		return -- this click is the new key
 	elseif action.name == "set" then
 		Settings.change(action.arg.id, action.arg.value)
+		dragged = if type(action.arg.value) == "number" then action.arg.id else nil
 	elseif action.name == "tab" then
 		tab = action.arg
 	elseif action.name == "key" then

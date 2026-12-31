@@ -145,6 +145,37 @@ function Page.tabs(
 	return y + h
 end
 
+-- The same choice in the strip along the top, right of the page's name, as on the
+-- stash. Call it after `finish`, which draws that strip.
+function Page.chips(sheet: Sheet.Sheet, x: number, s: number, title: string, tabs: { Tab }, active: number)
+	local pad, gap, top = math.floor(26 * s), math.floor(6 * s), math.floor(8 * s)
+	x += math.ceil(Look.width(title, 34, s) + 44 * s)
+	for i, tab in tabs do
+		local on = i == active
+		local w = math.ceil(Look.width(tab.text, Look.body, s)) + pad * 2
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = top,
+				w = w,
+				h = math.floor(Look.NAV * s) - top * 2,
+				fill = if on then Look.bone else Look.cell,
+				over = if on then nil else Look.line,
+				text = tab.text,
+				look = true,
+				flat = on,
+				size = Look.body * s,
+				bold = true,
+				colour = if on then Look.ink else Look.text,
+				align = "middle",
+				action = if on then nil else tab.action,
+			} :: Sheet.Element
+		)
+		x += w + gap
+	end
+end
+
 -- An item's picture on its tile. `note` is a count or condition on it.
 function Page.thing(
 	sheet: Sheet.Sheet,
