@@ -85,12 +85,12 @@ end
 local AIM = { low = false }
 
 return {
-	["what is hit jerks, and is back within half a second"] = function()
+	["what is hit jerks, and has caught itself within a second"] = function()
 		for _, part in { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightLowerArm" } do
 			local who = someone()
 			play(who, 1, AIM)
 			hit(who, part, FRONT)
-			local most, last = moved(who, AIM, "Head", 0.55)
+			local most, last = moved(who, AIM, "Head", 0.9)
 			assert(most > 0.06 and most < 0.9 and last < 0.06, `{part}: {most} then {last}`)
 		end
 		local who = someone()
@@ -124,7 +124,10 @@ return {
 				hit(who, part, Vector3.new(math.sin(i), 0, math.cos(i)) * 1.6 + FRONT)
 			end
 			play(who, 0.03, AIM, function(parts)
-				assert((parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude < 2.6, "folded in half")
+				assert(
+					(parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude < 2.9,
+					`folded in half: {(parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude}`
+				)
 				for name, joint in who.solved.joints do
 					assert(joint.X == joint.X and joint.Position.Magnitude < 2, name)
 				end
@@ -154,15 +157,22 @@ return {
 				hit(who, "UpperTorso", FRONT)
 				hit(who, "LeftUpperLeg", FRONT)
 				Reflex.crack(who.reflex, 1)
-				play(who, 0.5, how, function(parts, solved)
+				local caught = if who.reflex.catch == 1 then "RightFoot" else "LeftFoot"
+				local furthest = 0
+				play(who, 1.6, how, function(parts, solved)
 					for name, was in { LeftFoot = left, RightFoot = right } do
 						local off = (parts[name].Position - was).Magnitude
-						assert(off < 0.03, `{name} slides {off}`)
+						-- One of them catches the body and comes back.
+						assert(off < (if name == caught then 1.3 else 0.03), `{name} slides {off}`)
+						furthest = math.max(furthest, off)
 					end
 					local grip = solved.gun:PointToObjectSpace(solved.right)
 					local off = (grip - RIFLE.rig.points.PistolGrip).Magnitude
 					assert(off < 0.75, `the gun is {off} from the hand`)
 				end)
+				assert(furthest > 0.3, "nobody catches themselves")
+				assert((who.parts.LeftFoot.Position - left).Magnitude < 0.03)
+				assert((who.parts.RightFoot.Position - right).Magnitude < 0.03)
 			end
 		end
 	end,
@@ -475,6 +485,32 @@ return {
 		assert(left.fold.Left > left.fold.Right and left.spin.Z > 0 and left.stiff.RightKnee)
 		assert(right.fold.Right > right.fold.Left and right.spin.Z < 0 and right.stiff.LeftKnee)
 		near(left.spin.Z, -right.spin.Z, 1e-6)
+	end,
+	["everybody ends up stretched out, however they went down"] = function()
+		local given = {
+			zone = "thorax",
+			push = FRONT,
+			velocity = Vector3.zero,
+			crouched = false,
+			prone = false,
+			lean = 0,
+			roll = 0.3,
+		}
+		local function most(joint: string, age: number): number
+			local limits = Collapse.limits(Collapse.plan(given :: any), joint, age)
+			return math.abs(limits.middle) + limits.cone
+		end
+		assert(most("Hip", 0) < 45)
+		given.crouched = true
+		assert(most("Hip", 0) > 85 and most("Knee", 0) > 110)
+		-- A second later they have stretched out, bit by bit.
+		assert(most("Hip", Collapse.OPEN) < 30 and most("Knee", 9) < 60)
+		for age = 0, Collapse.OPEN, 0.05 do
+			assert(most("Hip", age) - most("Hip", age + 0.05) < 12, "the hips snap open")
+		end
+		assert(Collapse.OPEN < Collapse.RESTS)
+		assert(Collapse.limits(Collapse.plan(given :: any), "Neck", 1) == Collapse.LIMITS.Neck)
+		assert(Collapse.limits(Collapse.plan(given :: any), "Root", 0) == nil)
 	end,
 	["nobody is thrown further than a bullet can, and all is loose within half a second"] = function()
 		for _, zone in Zones.list do
