@@ -163,8 +163,8 @@ local function step()
 		stuck = state.wear.jammed and not (reload and reload.progress > 0.55),
 	})
 	local shown = Ease.smooth(aim)
-	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 	local parts, blocks, brassAt = {}, {}, {}
 	for name, cf in moved do
 		parts[name] = numbers(cf)

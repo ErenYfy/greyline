@@ -17,6 +17,7 @@ local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm'
 -- How far from the middle of the hand: 1 is flush with its side. Seen from
 -- outside a gun lies on top of the hand.
 local MIDDLE = { ["first person"] = 0.65, soldier = 0.92 }
+local BESIDE = 0.95 -- the other hand on a pistol, beside the one that fires
 
 local function cframe(numbers: { number }): any
 	return CFrame.new(table.unpack(numbers))
@@ -155,7 +156,12 @@ local function check(frames: { any }, pointsOf: (frame: any, side: string, on: s
 				end
 				count += 1
 				local gap, middle = measure(world, hand, frame.view)
-				if gap > GAP or middle > MIDDLE[frame.view] then
+				local gun = Guns.get(frame.id)
+				local beside = gun
+					and gun.hold == "pistol"
+					and frame.view == "first person"
+					and hand.side == "left"
+				if gap > GAP or middle > (if beside then BESIDE else MIDDLE[frame.view]) then
 					table.insert(
 						problems,
 						string.format(
