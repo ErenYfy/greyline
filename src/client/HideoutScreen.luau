@@ -47,6 +47,8 @@ local function goTo(id: string?)
 	table.clear(picked)
 end
 
+local over: string? = nil -- the room under the mouse
+
 -- The room under the mouse: on its tile, on its mark or in the place itself.
 local function pointed(): string?
 	if room or walking or Input.device() ~= "mouse" then
@@ -85,7 +87,7 @@ local function frame(now: Hideout.State)
 		elseif walking then "walk"
 		elseif room then "room"
 		else "above"
-	HideoutPlace.frame(dt, now, how, room, HideoutScreen.free())
+	HideoutPlace.frame(dt, now, how, room, HideoutScreen.free(), over)
 	Pointer.rest(HideoutScreen.free())
 	UserInputService.MouseBehavior = if HideoutScreen.free()
 		then Enum.MouseBehavior.LockCenter
@@ -98,6 +100,7 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		frame(now)
 	end
 	local near = if walking then HideoutPlace.near() else nil
+	over = if now then pointed() else nil
 	shown = HideoutLayout.solve({
 		width = width,
 		height = height,
@@ -117,7 +120,7 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		offer = if near == "bench" then HideoutRange.offer() else nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,
-		pointed = if now then pointed() else nil,
+		pointed = over,
 		news = ProgressClient.news(),
 	})
 	return shown
