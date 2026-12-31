@@ -14,8 +14,18 @@ local CLOSE = 4 -- studs, nearer than that it's in the same room
 local ROUND = 4 -- studs a sound finds a way past an edge
 local BENT = 0.35 -- share of the wall still heard when it came round
 
+local NEARER = 0.7 -- and each wall leaves this much of how far it carries
+local HOUSE = 1.7 -- walls something far away has to come through, when it can't be looked at closely
 local QUIETER = 0.75 -- each wall leaves this much of it
 local HIGH, MID = -16, -5 -- decibels each wall takes from the high and middle tones
+
+-- By the name of the Roblox material. Everything else stops sound like brick.
+local THIN: { [string]: number } =
+	{ Glass = 0.5, Wood = 0.7, WoodPlanks = 0.7, Fabric = 0.2, LeafyGrass = 0.2 }
+
+function Muffling.wall(material: string): number
+	return THIN[material] or 1
+end
 
 local function between(from: Vector3, to: Vector3, cast: Cast): number
 	local walls = 0
@@ -64,6 +74,23 @@ end
 -- What is left of the volume, and decibels for the high and the middle tones.
 function Muffling.effect(walls: number): (number, number, number)
 	return QUIETER ^ walls, HIGH * walls, MID * walls
+end
+
+-- What is left of how far it carries.
+function Muffling.reach(walls: number): number
+	return NEARER ^ walls
+end
+
+Muffling.HOUSE = HOUSE
+
+-- Ears tell where a sound comes from by its tone too. `behind` is 0 to 1, 1 right
+-- behind the back; `below` is whether it comes from the storey underneath.
+-- Decibels for the high, middle and low tones.
+local BACK = -2.5 -- more would sound like a wall
+local BOOM, DULL = 4, -4 -- a floor passes on the thud of a boot and little of the scrape
+
+function Muffling.tone(behind: number, below: boolean): (number, number, number)
+	return BACK * behind, if below then DULL else 0, if below then BOOM else 0
 end
 
 return Muffling

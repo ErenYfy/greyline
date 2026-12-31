@@ -36,7 +36,7 @@ type Door = {
 }
 
 -- How it was moved: by hand, slowly, kicked but still shut, or kicked open.
-export type How = "hand" | "eased" | "kick" | "burst"
+export type How = "hand" | "eased" | "kick" | "burst" | "key"
 
 local Doors = {}
 
@@ -329,6 +329,7 @@ local function onUse(player: Player, model: unknown, how: unknown)
 		return
 	elseif door.model:GetAttribute("Locked") and not unlock(player, door) then
 		Net.event("DoorNo"):FireClient(player, door.model)
+		heard(door, character :: Model, "key")
 	elseif how == "ease" then
 		heard(door, character :: Model, "eased")
 		ease(door, player, root)

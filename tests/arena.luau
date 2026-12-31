@@ -24,6 +24,7 @@ local Kinds = harness.shared("Ai/Kinds")
 local Memory = harness.shared("Ai/Memory")
 local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
+local GunSounds = harness.shared("Guns/Sounds")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
 local Sweep = harness.shared("Ai/Sweep")
@@ -798,7 +799,8 @@ function arena.step(self: any)
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
 				p.firstShot = p.firstShot or self.now
-				local loud = Senses.LOUDNESS.shot * (p.gun.loud or 1)
+				local _, _, carries = GunSounds.fired(p.gun.sounds, p.gun.loud or 1)
+				local loud = Senses.shot(carries)
 				arena.noise(self, p, p.position, loud)
 				for _, other in if self.dark then self.people else {} do
 					if other.alive and other.mind and other.side ~= p.side then

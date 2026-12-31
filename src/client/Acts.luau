@@ -29,8 +29,10 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Posture = require(ReplicatedStorage.Shared.View.Posture)
 local Reflex = require(ReplicatedStorage.Shared.View.Reflex)
 local Reloads = require(ReplicatedStorage.Shared.View.Reloads)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Speed = require(ReplicatedStorage.Shared.Speed)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
@@ -40,7 +42,12 @@ local Acts = {}
 local FAR = 450 -- studs; beyond this a body stands the way the server put it
 local AGAIN = 0.5 -- seconds between looks for bodies that weren't complete
 local WIDER = math.rad(12) -- a body can stick into the picture from beside it
-local HEARD = 60
+-- Studs each of these is heard over.
+local LOADING = Senses.carries(Senses.LOUDNESS.reload)
+local TREATS = Senses.carries(Senses.LOUDNESS.treat)
+local SEARCH = Senses.carries(Senses.LOUDNESS.search)
+local MOVES = Senses.carries(Senses.LOUDNESS.gear)
+local RUMMAGE, RUMMAGES = 0.4, 1.7 -- volume of hands in a bag, and seconds from one time to the next
 local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how far
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
@@ -84,6 +91,7 @@ type Actor = {
 	climbAt: number,
 	kickedAt: number, -- a leg went for a door
 	quiet: (() -> ())?,
+	rummage: number, -- counts the times they began or stopped searching
 	connections: { RBXScriptConnection },
 }
 
@@ -109,7 +117,7 @@ local function begin(a: Actor)
 	a.since = os.clock()
 	if verb == "throw" or verb == "toss" then
 		a.verb = verb -- the grenade is still in the hand
-		Sfx.at(HandSounds.swing_light, at, 0.3, HEARD)
+		Sfx.at(HandSounds.swing_light, at, 0.3, MOVES)
 		return
 	end
 	putAway(a)
@@ -120,19 +128,33 @@ local function begin(a: Actor)
 	a.id = id
 	a.item = ItemView.world(id)
 	if verb == "treat" or verb == "place" then
-		a.quiet = Sfx.at((HandSounds :: any)[Using.get(id, verb == "place").sound], at, 0.6, HEARD)
+		a.quiet = Sfx.at((HandSounds :: any)[Using.get(id, verb == "place").sound], at, 0.6, TREATS)
 	elseif verb == "swing" then
-		Sfx.at(HandSounds.swing_light, at, 0.5, HEARD)
+		Sfx.at(HandSounds.swing_light, at, 0.5, MOVES)
 	elseif verb == "heavy" or verb == "rap" then
-		Sfx.at(HandSounds.swing_heavy, at, 0.6, HEARD)
+		Sfx.at(HandSounds.swing_heavy, at, 0.6, MOVES)
 	elseif verb == "pull" then
 		task.delay(RING_OFF, function()
 			local thing = Grenades.get(a.id)
 			if a.verb == "pull" and not (thing and thing.light) and actors[a.character] == a then
-				Sfx.at(HandSounds.pin, a.chest.Position, 0.6, HEARD)
+				Sfx.at(HandSounds.pin, a.chest.Position, 0.6, MOVES)
 			end
 		end)
 	end
+end
+
+-- Hands in a bag or on a body, for as long as they are in there.
+local function rummages(a: Actor)
+	a.rummage += 1
+	local now = a.rummage
+	local function again()
+		if a.rummage ~= now or actors[a.character] ~= a or not a.character:GetAttribute("Searching") then
+			return
+		end
+		Sfx.at(Sounds.takes("loot/search"), a.chest.Position, RUMMAGE, SEARCH)
+		task.delay(RUMMAGES, again)
+	end
+	again()
 end
 
 -- The gun in their hands and its pieces, once the server has put it there.
@@ -195,7 +217,7 @@ local function reloads(a: Actor)
 			task.delay(starts, function()
 				if a.reloadAt == now and actors[a.character] == a then
 					local takes = GunSoundList.part(gun.sounds, sound.name :: any)
-					Sfx.at(takes, a.chest.Position, 0.5, HEARD)
+					Sfx.at(takes, a.chest.Position, 0.5, LOADING)
 				end
 			end)
 		end
@@ -517,6 +539,7 @@ local function add(character: Model): boolean
 		climbAt = 0,
 		kickedAt = -10,
 		quiet = nil,
+		rummage = 0,
 		connections = {},
 	}
 	a.motion.seed = seed
@@ -532,6 +555,9 @@ local function add(character: Model): boolean
 	end)
 	on("Reloading", function()
 		reloads(a)
+	end)
+	on("Searching", function()
+		rummages(a)
 	end)
 	on("Climb", function()
 		local told = Climb.read(character:GetAttribute("Climb"))

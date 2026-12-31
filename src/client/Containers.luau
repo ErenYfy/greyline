@@ -12,12 +12,13 @@ local Layout = require(ReplicatedStorage.Shared.Map.Containers)
 local Lying = require("./Lying")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Roots = require(ReplicatedStorage.Shared.Inventory.Roots)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local Containers = {}
 
-local FAR = 60 -- studs one hears it
+local FAR = Senses.carries(Senses.LOUDNESS.drawer) -- studs one hears it
 local LOUD = 0.55
 local PUSHED = 0.3 -- a drawer that goes back in
 local LATE = 0.5 -- seconds after which an opening isn't news any more

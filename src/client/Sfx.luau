@@ -37,9 +37,7 @@ function Sfx.at(
 	sound.RollOffMaxDistance = range
 	sound.PlaybackSpeed = (pitch or 1) * (0.97 + math.random() * 0.06)
 	sound.SoundGroup = Ears.group
-	if not dull then
-		Walls.muffle(sound, position)
-	end
+	Walls.muffle(sound, position, dull, true)
 	sound.Parent = spot
 	sound:Play()
 	Debris:AddItem(spot, LAST)

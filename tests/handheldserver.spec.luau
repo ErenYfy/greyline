@@ -68,7 +68,12 @@ local function start(): (any, any, any)
 	local world = Server.new()
 	world.roll = 0.99
 	world.boot({ Range = { build = function() end, hit = function() end } })
-	world.ground = { Name = "Ground", Parent = nil, FindFirstAncestorOfClass = function() end }
+	world.ground = {
+		Name = "Ground",
+		Parent = nil,
+		FindFirstAncestorOfClass = function() end,
+		GetAttribute = function() end,
+	}
 	world.wall = rays(world)
 	local player = world.join(1, HERE)
 	world.pass(0.3)
