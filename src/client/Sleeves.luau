@@ -4,6 +4,7 @@
 -- is worked out in Shared/View/Sleeve. The arm is slimmer than the soldier's, so
 -- his meshes pull the cloth long; the shelf Sleeves has the same pieces drawn for
 -- this arm. A uniform that has none there wears the soldier's own.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,6 +21,7 @@ type Side = "Left" | "Right"
 type Cloth = { part: MeshPart, turn: CFrame }
 type Hidden = {
 	parent: Instance,
+	near: number, -- drawn this many times as big and as far from the eye
 	blocks: { [string]: { [string]: Part } }, -- by side, then "upper" or "fore"
 	cloth: { [string]: Cloth },
 	worn: string?, -- what the character had on when the cloth was made
@@ -66,9 +68,10 @@ local function block(name: string, parent: Instance): Part
 	return part
 end
 
-function Sleeves.new(parent: Instance): Sleeves
+function Sleeves.new(parent: Instance, near: number?): Sleeves
 	local self: Hidden = {
 		parent = parent,
+		near = near or 1,
 		blocks = {
 			Left = { upper = block("LeftUpper", parent), fore = block("LeftFore", parent) },
 			Right = { upper = block("RightUpper", parent), fore = block("RightFore", parent) },
@@ -93,6 +96,32 @@ local function uniformOf(worn: string): string
 	return ""
 end
 
+-- The trousers are needed all at once, for a kick or a wound: they and their
+-- pictures are fetched as soon as the uniform is on.
+local fetched: { [string]: boolean } = {}
+local function legs(uniform: string)
+	if fetched[uniform] then
+		return
+	end
+	fetched[uniform] = true
+	Models.with({ `Wear/{uniform}` }, function()
+		local source = Models.find("Wear", uniform)
+		local meshes = {}
+		for _, mesh in if source then source:GetDescendants() else {} do
+			if
+				mesh:IsA("MeshPart")
+				and string.find(mesh.Name, "^Left")
+				and not string.find(mesh.Name, "Arm")
+			then
+				table.insert(meshes, mesh)
+			end
+		end
+		task.spawn(function()
+			ContentProvider:PreloadAsync(meshes)
+		end)
+	end)
+end
+
 -- Puts on what the character wears now.
 local function dress(me: Hidden, character: Model?, worn: string)
 	me.worn, me.uniform = worn, uniformOf(worn)
@@ -115,6 +144,7 @@ local function dress(me: Hidden, character: Model?, worn: string)
 	if me.uniform == "" then
 		return
 	end
+	legs(me.uniform)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local own = assets ~= nil and assets:GetAttribute(Shared.SLEEVES) == true
 	local names = {
@@ -152,6 +182,12 @@ local function put(part: BasePart, size: Vector3, at: CFrame)
 	part.CFrame = at
 end
 
+-- The same place in the view, nearer to the eye: something half as big and half as
+-- far away looks the same, but nothing gets in front of it.
+function Sleeves.closer(at: CFrame, near: number): CFrame
+	return if near == 1 then at else at.Rotation + at.Position * near
+end
+
 -- Draws one arm this frame. No arm puts it out of sight.
 function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
 	local me = self :: Hidden
@@ -166,11 +202,15 @@ function Sleeves.show(self: any, side: Side, arm: ArmPose.Arm?, world: CFrame)
 			at = if which == "upper" then arm.upper else arm.fore
 		end
 		local base = if arm then world else AWAY
-		put(me.blocks[side][which], at.size, base * at.cframe)
+		put(me.blocks[side][which], at.size * me.near, base * Sleeves.closer(at.cframe, me.near))
 		for _, piece in Sleeve.solve(me.uniform, side, which, at) do
 			local cloth = me.cloth[piece.name]
 			if cloth then
-				put(cloth.part, piece.size, base * piece.cframe * cloth.turn)
+				put(
+					cloth.part,
+					piece.size * me.near,
+					base * Sleeves.closer(piece.cframe, me.near) * cloth.turn
+				)
 			end
 		end
 	end

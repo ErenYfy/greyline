@@ -215,6 +215,36 @@ function Mover.heave(): Heave.Heave?
 	return if treads then heave else nil
 end
 
+local BOOT_SPEED = 0.4 -- of the speed is left on one leg
+
+-- One leg goes up against a door, if it can right now.
+function Mover.kick(): boolean
+	local body = humanoid()
+	if
+		body == nil
+		or stance ~= "stand"
+		or climb
+		or not Mover.grounded
+		or heave.kicked
+		or not Heave.firm(heave)
+		or not Movement.hurt(body.Parent :: Instance).sprint
+	then
+		return false
+	end
+	Heave.kick(heave)
+	return true
+end
+
+-- Something hit them that came from this way across the world.
+function Mover.shove(way: Vector3, hard: number)
+	local body = humanoid()
+	local root = body and body.RootPart
+	if root then
+		Heave.shove(heave, root.CFrame:VectorToObjectSpace(way), hard)
+		lost = math.max(lost, 0.6 * hard)
+	end
+end
+
 -- Which way the keys, the stick or the thumb ask for: x right, z backwards.
 local function asked(body: Humanoid, camera: Camera): Vector3
 	if Mover.steer then
@@ -385,7 +415,9 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 		body:Move(Vector3.zero, false)
 	else
 		local top = Movement.speed(stance, sprinting, aim, depth, pace) * hurt.speed * (1 - lost)
-		if not Heave.firm(heave) then
+		if heave.kicked then
+			top *= BOOT_SPEED
+		elseif not Heave.firm(heave) then
 			top *= GROPES
 		elseif stance == "prone" then
 			top *= Heave.surge(heave)

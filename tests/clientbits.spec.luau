@@ -27,6 +27,7 @@ local function load(
 	local environment = setmetatable({
 		CFrame = CFrame,
 		Vector3 = Vector3,
+		Enum = roblox.Enum,
 		os = {
 			clock = function()
 				return clock
@@ -132,7 +133,7 @@ return {
 		}
 		local Doors, wait = load("Doors", {
 			Players = {},
-			RunService = { RenderStepped = frame },
+			RunService = { RenderStepped = frame, BindToRenderStep = function() end },
 			CollectionService = {
 				GetTagged = function()
 					return {}
@@ -147,6 +148,10 @@ return {
 		}, {
 			["./FreeHand"] = {},
 			["./DoorSounds"] = {},
+			["./GunController"] = {},
+			["./Mover"] = {},
+			["./Effects/Pool"] = {},
+			["./Sleeves"] = {},
 			["./Input"] = {},
 			["./Interact"] = { onOffer = function() end },
 			["./InventoryClient"] = {},

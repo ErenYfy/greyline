@@ -87,6 +87,7 @@ export type Enemy = {
 	healTill: number?,
 	throwing: Throwing?, -- a live grenade in the hand
 	words: number, -- shouted so far
+	joltTill: number, -- a door that flew open beside it put it off
 	busyTill: number, -- hands still on their way back to the gun
 	blindTill: number,
 	deafTill: number,
@@ -131,6 +132,7 @@ local HEALS = 0.45 -- share of its health one patch gives back
 local REFILLS = 3
 local PITCH_STEP = 2
 local REEL, FOOTING = 0.4, 1.3 -- seconds a hit stops someone, and until the next one can
+local JOLT = 0.7 -- seconds one doesn't shoot after a door hit it
 local REELS = 1.2 -- toughness up to which it does
 local JAMMED, OUT_TIME = 1.2, 0.8 -- seconds with the barrel in a wall, and to step out of there
 local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
@@ -224,6 +226,7 @@ function Enemy.new(spec: Spec): Enemy
 		healTill = nil,
 		throwing = nil,
 		words = 0,
+		joltTill = 0,
 		busyTill = 0,
 		blindTill = 0,
 		deafTill = 0,
@@ -274,6 +277,7 @@ function Enemy.world(e: Enemy): Mind.World
 		dark = workspace:GetAttribute("Dark") == true,
 		clear = Eyes.clear,
 		ground = Eyes.ground,
+		thin = Eyes.thin,
 		patrol = function()
 			return Routes.next(e.route, feet(e), Enemy.random)
 		end,
@@ -786,6 +790,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	end
 	stepOut(e, now)
 	if e.out == nil then
+		e.walker.storms = order.pace ~= "walk" and Mind.inFight(e.mind, now)
 		Walker.step(e.walker, if e.healTill then nil else order.move, now)
 	end
 	if e.far then
@@ -795,7 +800,7 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 
 	local velocity = e.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local arms = e.arms
-	local busy = e.healTill ~= nil or e.throwing ~= nil or now < e.busyTill
+	local busy = e.healTill ~= nil or e.throwing ~= nil or now < math.max(e.busyTill, e.joltTill)
 	local target = if busy then nil else aimAt(order)
 	if target == nil then
 		e.jammedAt = nil
@@ -854,6 +859,16 @@ function Enemy.hurt(e: Enemy, by: Model?, now: number)
 	local from = by and by.PrimaryPart
 	Mind.hurt(e.mind, Enemy.world(e), by, if from then from.Position else nil, feet(e))
 	e.thinkAt = math.min(e.thinkAt, now + 0.15) -- wakes up at once
+end
+
+-- A door flew open beside it: `hard` is 1 when it hit them, less when they only
+-- jumped.
+function Enemy.jolt(e: Enemy, hard: number, now: number)
+	if e.kind.tough <= REELS and hard >= 1 then
+		e.reelTill = math.max(e.reelTill, now + REEL)
+	end
+	Gunner.flinch(e.gunner, e.skill)
+	e.joltTill = math.max(e.joltTill, now + JOLT * hard)
 end
 
 -- A flash went off: how badly it hits bare eyes and ears, each 0 to 1.

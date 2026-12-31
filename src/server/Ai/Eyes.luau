@@ -59,6 +59,11 @@ local function params(): RaycastParams
 	return p
 end
 
+-- What stops bullets and eyes at a door is a part nobody sees (server/Doors).
+local function shut(part: Instance): boolean
+	return part.Name == "Leaf" and part:IsA("BasePart") and part.Material ~= Enum.Material.Glass
+end
+
 -- Where a line from here is stopped, or nil when it gets all the way.
 function Eyes.stop(from: Vector3, to: Vector3): Vector3?
 	local p = params()
@@ -67,7 +72,7 @@ function Eyes.stop(from: Vector3, to: Vector3): Vector3?
 		local hit = workspace:Raycast(from, to - from, p)
 		if hit == nil then
 			return nil
-		elseif hit.Instance.Transparency <= SEE_THROUGH then
+		elseif hit.Instance.Transparency <= SEE_THROUGH or shut(hit.Instance) then
 			return hit.Position
 		end
 		p:AddToFilter(hit.Instance)
@@ -77,6 +82,19 @@ end
 
 function Eyes.clear(from: Vector3, to: Vector3): boolean
 	return Eyes.stop(from, to) == nil
+end
+
+-- Whether nothing but the wood of one door is between them.
+function Eyes.thin(from: Vector3, to: Vector3): boolean
+	local p = params()
+	Eyes.rays += 1
+	local hit = workspace:Raycast(from, to - from, p)
+	if hit == nil or hit.Instance.Name ~= "Leaf" or hit.Instance.Material ~= Enum.Material.Wood then
+		return false
+	end
+	p:AddToFilter(hit.Instance)
+	Eyes.rays += 1
+	return workspace:Raycast(hit.Position, to - hit.Position, p) == nil
 end
 
 -- Smoke hides people but stops nothing.

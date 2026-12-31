@@ -16,6 +16,7 @@ local FAR = 90 -- studs a door carries
 local LOCK = 40
 local BELL = 160 -- Raid/Mains.BELL
 local EASED = 22 -- somebody opens it so nobody hears
+local KICKED, BURST = 210, 280 -- a boot against it is heard through the whole street
 local KEY = 0.42 -- seconds until the hand has the key at the lock
 
 -- One that streams out and in again may be the same one, still listened to.
@@ -27,12 +28,56 @@ local function at(door: PVInstance, name: string, volume: number, far: number)
 	Sfx.at(Sounds.takes(name), door:GetPivot().Position, volume, far)
 end
 
+-- A thud and the lock that rattles; steel booms.
+local function kicked(door: PVInstance)
+	local place, metal = door:GetPivot().Position, door:GetAttribute("Material") == "metal"
+	local own = Sounds.takes(if metal then "doors/kick_metal" else "doors/kick_wood")
+	if #own > 0 then
+		Sfx.at(own, place, 1, KICKED)
+		return
+	end
+	-- Until those are uploaded.
+	Sfx.at(Sounds.takes(if metal then "impacts/sheet" else "impacts/wood"), place, 1.2, KICKED, nil, nil, 0.5)
+	at(door, "doors/locked", 0.6, FAR)
+end
+
+local function burst(door: PVInstance)
+	local place, metal = door:GetPivot().Position, door:GetAttribute("Material") == "metal"
+	local own = Sounds.takes(if metal then "doors/burst_metal" else "doors/burst_wood")
+	if #own > 0 then
+		Sfx.at(own, place, 1.2, BURST)
+		return
+	end
+	Sfx.at(Sounds.takes(if metal then "impacts/sheet" else "impacts/wood"), place, 1.4, BURST, nil, nil, 0.45)
+	Sfx.at(Sounds.takes("impacts/splinter"), place, 1, KICKED, nil, nil, 0.8)
+	Sfx.at(
+		Sounds.takes(WorldSounds.door(if metal then "metal" else "wood", true)),
+		place,
+		1.2,
+		BURST,
+		nil,
+		nil,
+		1.25
+	)
+end
+
 local function watch(door: Instance)
 	if not door:IsA("PVInstance") or watched[door] then
 		return
 	end
 	watched[door] = true
+	local burstAt = -1
+	door:GetAttributeChangedSignal("Kicks"):Connect(function()
+		kicked(door)
+	end)
+	door:GetAttributeChangedSignal("Bursts"):Connect(function()
+		burstAt = os.clock()
+		burst(door)
+	end)
 	door:GetAttributeChangedSignal("Open"):Connect(function()
+		if os.clock() - burstAt < 0.2 then
+			return -- the boot was louder
+		end
 		local material = door:GetAttribute("Material")
 		local open = door:GetAttribute("Open") == true
 		if door:GetAttribute("Slow") then
@@ -64,7 +109,7 @@ local function watch(door: Instance)
 		end
 	end)
 	door:GetAttributeChangedSignal("Locked"):Connect(function()
-		if not door:GetAttribute("Locked") and turned ~= door then
+		if not door:GetAttribute("Locked") and turned ~= door and not door:GetAttribute("Broken") then
 			local electric = door:GetAttribute("Mains")
 			if electric then
 				-- The bell and the bolt in one, or the bolt alone as long as that isn't uploaded.
