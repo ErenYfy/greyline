@@ -386,7 +386,8 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			Look.slot(columns[zone.column], x, y, zone.w, zone.h, s, {
 				label = zone.label or "",
 				like = zone.like,
-				picture = if tile and not held and not tile.hidden then tile.item.id else nil,
+				picture = if tile and not held then tile.item.id else nil,
+				shape = tile ~= nil and tile.hidden,
 				gun = if tile and not held and not tile.hidden then Shown.of(tile.item) else nil,
 				name = if tile and not held then tile.name else nil,
 				note = if tile and not held then tile.note else nil,
@@ -405,7 +406,8 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		end
 		local column = layout.columns[tile.column]
 		Look.tile(columns[tile.column], tile.x - column.x, tile.y - column.y, tile.w, tile.h, s, {
-			picture = if tile.hidden then nil else tile.item.id,
+			picture = tile.item.id,
+			shape = tile.hidden,
 			gun = if tile.hidden then nil else Shown.of(tile.item),
 			sort = tile.sort,
 			name = tile.name,
