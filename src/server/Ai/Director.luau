@@ -45,6 +45,7 @@ local ALONE = 10 -- studs around a place for one
 local HELP_FROM = 420 -- studs: help comes from somewhere in the area
 local HELP_WAITS = 40 -- seconds
 local HAIL = 45 -- studs at which he tells them
+local EMPTY = 20 -- seconds until an area tries again that found no place
 local WAITS = 90 -- seconds a group waits for a place nobody watches
 
 local MAP: Rooms.Walls = { places = Places.near, clear = Eyes.clear }
@@ -177,7 +178,7 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 		area.fresh = nil
 		area.next = Waves.again(time, Enemy.random)
 		local size = Waves.size(
-			Waves.crowd(zone, players),
+			Waves.crowd(zone, players, small),
 			first,
 			there[zone] or 0,
 			area.came,
@@ -197,7 +198,8 @@ end
 
 local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
 	local keep, small = {}, Marks.small()
-	local clear = if not small then Waves.CLEAR elseif new.first then Waves.SMALL.start else Waves.SMALL.clear
+	local early = new.first and new.from < Waves.SMALL.early
+	local clear = if not small then Waves.CLEAR elseif early then Waves.SMALL.start else Waves.SMALL.clear
 	-- A boss and his men never stand next to where somebody begins: they come once
 	-- there is room, or as soon as those have gone elsewhere.
 	if small and #new.kinds > 1 and new.place ~= "drifter" then
@@ -316,6 +318,12 @@ local function clash(now: number, time: number, prey: { Enemy.Prey }, alive: { E
 	end
 end
 
+-- Nobody gets up from a fire or out of a bed for a walk.
+local function rests(squad: Squad.Squad): boolean
+	local camps, outing = (squad :: any).camps, (squad :: any).outing
+	return camps == true or (outing ~= nil and (outing.kind == "fire" or outing.kind == "bed"))
+end
+
 -- Whoever has had nobody near for too long hears some of those who are there come past.
 local function visit(now: number, time: number, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
 	local there: { [BasePart]: boolean } = {}
@@ -336,7 +344,12 @@ local function visit(now: number, time: number, prey: { Enemy.Prey }, alive: { E
 		local squads: { Squad.Squad }, groups: { Visits.Group } = {}, {}
 		for _, e in alive do
 			local fine = e.kind.folk == "drifter" and e.kind.nature ~= "post"
-			if fine and not table.find(squads, e.squad) and not Mind.inFight(e.mind, now) then
+			if
+				fine
+				and not rests(e.squad)
+				and not table.find(squads, e.squad)
+				and not Mind.inFight(e.mind, now)
+			then
 				table.insert(squads, e.squad)
 				table.insert(groups, { at = e.root.Position, size = #e.squad.members })
 			end
@@ -473,6 +486,9 @@ local function nextUp(now: number, time: number): Group?
 			local area = if new.zone then areas[new.zone] else nil
 			if area then
 				area.came -= #new.kinds
+				if area.next then -- soon again: a quiet street must not stay empty for minutes
+					area.next = math.min(area.next, time + EMPTY)
+				end
 			end
 			return nil
 		elseif time >= new.from then

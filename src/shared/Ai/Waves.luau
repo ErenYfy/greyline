@@ -14,7 +14,19 @@ local Waves = {}
 Waves.MOST = 26 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
-Waves.SMALL = { most = 18, clear = 70, start = 140, boss = 200, pull = 150, calm = { 15, 200 } } -- the same in the new town; from players only
+-- The same in the new town; distances from players only. `full` players get the numbers
+-- below, one alone gets the share `alone` of them: its streets must not be empty for him.
+Waves.SMALL = {
+	most = 18,
+	clear = 70,
+	start = 140,
+	boss = 200,
+	pull = 150,
+	calm = { 15, 200 },
+	early = 90, -- seconds: until then `start` counts for the first ones
+	full = 12,
+	alone = 0.8,
+}
 
 local AGAIN = { 4 * 60, 7 * 60 } -- seconds until an area may get more
 local LAST = 28 * 60 -- nobody new so close to the end
@@ -52,9 +64,13 @@ Waves.areas = {
 -- A place no area is named for, a test range for example.
 local ANYWHERE: Crowd = { start = 16, most = 18, raid = 50 }
 
-function Waves.crowd(zone: string, players: number): Crowd
+function Waves.crowd(zone: string, players: number, small: boolean?): Crowd
 	local full = Waves.areas[zone] or ANYWHERE
-	local share = ALONE + (1 - ALONE) * math.clamp((players - 1) / (FULL - 1), 0, 1)
+	local alone, all = ALONE, FULL
+	if small then
+		alone, all = Waves.SMALL.alone, Waves.SMALL.full
+	end
+	local share = alone + (1 - alone) * math.clamp((players - 1) / (all - 1), 0, 1)
 	local function part(count: number): number
 		return if count == 0 then 0 else math.max(1, math.floor(count * share + 0.5))
 	end
