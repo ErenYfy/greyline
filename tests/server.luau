@@ -687,6 +687,7 @@ function Server.new(together: Shared?): any
 			end,
 		},
 		TweenInfo = { new = function() end },
+		PhysicalProperties = roblox.PhysicalProperties,
 		Random = {
 			new = function()
 				return {

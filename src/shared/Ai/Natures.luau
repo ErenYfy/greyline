@@ -36,6 +36,8 @@ local STRIDE, STEP_ON = 24, 8 -- studs one of a drilled group runs in one go, an
 local NEAR = 30 -- studs at which they stop that and go in
 local WAIT_FROM, WAIT_TO = 4, 7 -- seconds in the dark before the Foreman comes
 local LAMP = 1.5 -- seconds his lamp is on before he does
+local WITHIN = 8 -- studs inside of his ground somebody is before he sets out, or one step ends it
+local FRESH, HUNTS = 14, 24 -- seconds since they last knew where: for him to set out, and to turn back
 local BEFORE, BESIDE = 5, 4 -- studs from him to the guard who shields him
 local SCREEN = 14 -- studs ahead of him where the others look for cover
 local SETTLES = 5 -- seconds
@@ -151,11 +153,12 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if state.on and m.litAt == nil then
 		state.on, state.till = false, w.now -- had to break off: the lamp comes first again
 	end
-	if state.on and w.now >= state.till then
+	if state.on and (w.now >= state.till or b.stuck) then -- or no way there: not again at once
 		state.on, state.lit = false, false
-		state.till = w.now + (if alone then between(w, 1, 2) else between(w, 3, 5))
+		state.till = w.now + (if alone then between(w, 1, 2) else between(w, 1.5, 3))
 	end
-	local cold = w.now - c.knownAt > COLD or leashed(m, c.position)
+	local lights = state.lit and m.litAt ~= nil and w.now - m.litAt < LAMP -- and then he comes
+	local cold = not lights and (w.now - c.knownAt > FRESH or leashed(m, c.position, WITHIN))
 	if alone then
 		state.lit = true
 		state.till = if state.on then state.till else math.min(state.till, w.now + 2)
@@ -163,7 +166,8 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 		state.lit = false
 	end
 	if not state.on then
-		if w.now < state.till or cold then
+		local loads = b.reloading and not state.lit -- in the dark, before he shows himself
+		if w.now < state.till or cold or loads then
 			return if alone or cold then nil else Natures.away(m, w, b, c)
 		end
 		state.lit = true
@@ -172,7 +176,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 			local order = plain("lamp")
 			order.look = c.position + REACH
 			order.target = if c.visible then c else nil
-			order.reload = b.rounds < b.magSize * 0.7 and b.spares
+			order.reload = b.rounds <= 0 and b.spares
 			return order
 		end
 		state.on, state.till = true, w.now + between(w, 7, 11)
@@ -185,7 +189,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 		return order
 	end
 	local dry = b.rounds <= 0 or b.reloading
-	if (dry and flat(c.position, b.position) > 20) or w.now - c.knownAt > 12 then
+	if (dry and flat(c.position, b.position) > 20) or w.now - c.knownAt > HUNTS then
 		return nil
 	end
 	return goAt(m, w, b, c, AT_ARMS)

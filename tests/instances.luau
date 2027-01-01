@@ -164,6 +164,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return tags[tag] == true
 		end,
 		ApplyImpulse = function() end,
+		CurrentPhysicalProperties = { Density = 0.7, Friction = 0.3, Elasticity = 0.5 },
 		GetMass = function()
 			return 10
 		end,

@@ -225,7 +225,9 @@ local function against(owner: Instance, at: Vector3): number
 	return 1 - (1 - BY_DAY) * (roof :: Roof).day
 end
 
--- How far ahead of the glass there is room for the light.
+-- How far ahead of the glass there is room for the light. Right at a wall it starts
+-- beside the arm that holds a lowered gun and would burn a white spot on the glove.
+local TIGHT, CLEAR = 0.3, 0.9
 local function room(owner: Instance, at: CFrame): number
 	local hit = workspace:Raycast(at.Position, at.LookVector * (AHEAD + 0.3), Own.ray(owner))
 	return if hit then math.max(0, hit.Distance - 0.3) else AHEAD
@@ -387,7 +389,11 @@ local function draw(d: Drawn)
 		lit += 1
 		local far = (at.Position - d.eye).Magnitude
 		if d.of then
-			beam.source.CFrame = at * CFrame.new(0, 0, -room(d.of, at))
+			local ahead = room(d.of, at)
+			beam.source.CFrame = at * CFrame.new(0, 0, -ahead)
+			if head == nil then
+				share *= math.clamp((ahead - TIGHT) / (CLEAR - TIGHT), 0, 1)
+			end
 			if far < math.min(SHADED, nearestFar) then
 				nearest, nearestFar = d.of, far
 			end
