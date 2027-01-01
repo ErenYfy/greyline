@@ -54,6 +54,20 @@ local function carry(inventory: any, player: any, id: string): any
 end
 
 return {
+	["a body that stays up against a wall slides down it, then lies still"] = function()
+		local world, health, _, victim = start()
+		local body = victim.Character
+		while health.alive(body) do
+			shoot(health, body, "Head")
+		end
+		local chest = body:FindFirstChild("UpperTorso")
+		world.pass(0.5)
+		assert(chest.CustomPhysicalProperties == nil, "nobody slides while they fall")
+		world.pass(0.7)
+		assert(chest.CustomPhysicalProperties.Friction < 0.1, "stuck to the wall")
+		world.pass(2)
+		assert(chest.CustomPhysicalProperties == nil, "would slide for ever")
+	end,
 	["one player shoots another dead with real bullets and loot stays"] = function()
 		local world, _, inventory, victim = start()
 		local killer = world.join(2, Vector3.new(0, 3, 30))

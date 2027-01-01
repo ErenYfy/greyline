@@ -151,7 +151,7 @@ local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if state.on and m.litAt == nil then
 		state.on, state.till = false, w.now -- had to break off: the lamp comes first again
 	end
-	if state.on and w.now >= state.till then
+	if state.on and (w.now >= state.till or b.stuck) then -- or no way there: not again at once
 		state.on, state.lit = false, false
 		state.till = w.now + (if alone then between(w, 1, 2) else between(w, 3, 5))
 	end

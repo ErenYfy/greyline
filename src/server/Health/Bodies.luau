@@ -119,6 +119,23 @@ local function ease(part: BasePart): VectorForce
 	return lift
 end
 
+-- Takes the hold off everything the body touches, so it can't stick to a wall.
+-- Gives back what puts it on again.
+local function slick(parts: { BasePart }): () -> ()
+	local before: { PhysicalProperties? } = {}
+	for i, part in parts do
+		local now = part.CurrentPhysicalProperties
+		before[i] = part.CustomPhysicalProperties
+		part.CustomPhysicalProperties =
+			PhysicalProperties.new(now.Density, Collapse.SLICK, now.Elasticity, 100, 1)
+	end
+	return function()
+		for i, part in parts do
+			(part :: any).CustomPhysicalProperties = before[i]
+		end
+	end
+end
+
 -- What still holds goes loose after its time, and in the end the body lies still.
 local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 	local joints: { BallSocketConstraint } = {}
@@ -173,12 +190,28 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 			end
 		end
 	end
-	task.delay(Collapse.RESTS, function()
+	local propped = false
+	local function rest()
 		for _, joint in joints do
 			joint.MaxFrictionTorque = Collapse.HEAVY
 		end
 		for _, lift in lifts do
 			lift:Destroy()
+		end
+	end
+	task.delay(Collapse.LOOKS, function()
+		local chest = character:FindFirstChild("UpperTorso")
+		if chest and chest:IsA("BasePart") and math.abs(chest.CFrame.UpVector.Y) > Collapse.STEEP then
+			propped = true
+			local rough = slick(parts)
+			task.wait(Collapse.SLID - Collapse.LOOKS)
+			rough()
+			rest()
+		end
+	end)
+	task.delay(Collapse.RESTS, function()
+		if not propped then
+			rest()
 		end
 	end)
 end

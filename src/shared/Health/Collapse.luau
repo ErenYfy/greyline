@@ -56,6 +56,11 @@ Collapse.STIFF = 14 -- a body isn't a rope
 Collapse.RESTS = 1.7 -- seconds until it lies there, with its whole weight,
 Collapse.HEAVY = 220 -- and then nothing twitches any more
 
+-- Whoever leans at a wall like a board after this long slides down it: smooth as
+-- ice for a while, and only then heavy.
+Collapse.LOOKS, Collapse.SLID = 0.9, 2.6 -- seconds
+Collapse.STEEP, Collapse.SLICK = 0.5, 0.05 -- of the back's way up, and the friction
+
 local RUNS = 10 -- studs a second that carry a body over its own feet
 local PUSH = 3.2 -- studs a second a rifle round gives a body
 local MOST = 1.5
