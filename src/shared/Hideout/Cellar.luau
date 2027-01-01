@@ -92,6 +92,44 @@ function Cellar.things(): { string }
 	return names
 end
 
+-- What somebody with nothing has put together before the stations are built. Each
+-- is one model; while any of them is missing, the old heaps lie there.
+local CAMP = {
+	"ashes",
+	"cleaning",
+	"clothes",
+	"cooking",
+	"drips",
+	"keepsakes",
+	"lifting",
+	"pantry",
+	"planning",
+	"reading",
+	"sweeping",
+	"washing",
+}
+
+function Cellar.camp(): { string }
+	local names = {}
+	for _, id in CAMP do
+		table.insert(names, `Props/cellar_thing_camp_{id}`)
+	end
+	return names
+end
+
+-- Of things that stand in for each other, leaves those there are models of.
+function Cellar.settle(part: Draw.Part, camp: boolean): Draw.Part
+	for _, sketch in { part.main, part.lid, part.near, part.fire } do
+		for i = #sketch.pieces, 1, -1 do
+			local only = sketch.pieces[i].camp
+			if only ~= nil and only ~= camp then
+				table.remove(sketch.pieces, i)
+			end
+		end
+	end
+	return part
+end
+
 -- Puts the drawn things into a part. With `id` it is that station at `level`, and
 -- its paint goes for the drawn one; the drawn floors have their own dirt.
 function Cellar.renew(part: Draw.Part, id: string?, level: number?): Draw.Part

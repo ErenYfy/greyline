@@ -640,7 +640,7 @@ Rooms.list = {
 	},
 	{
 		id = "wall",
-		name = "Blocked tunnel",
+		name = "Tunnel",
 		about = "Somebody walled it up from this side. There is a draft between the bricks.",
 		helps = { fuel = { 0.97, 0.93, 0.88, 0.8 } },
 		steps = {
