@@ -68,10 +68,10 @@ local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a whi
 local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
-local takes: (player: Player) -> Player? = function()
+local takes: (player: Player) -> Player? = function(_player)
 	return nil
 end
-local gave: (from: Player, to: Player, item: Item) -> () = function() end
+local gave: (from: Player, to: Player, item: Item) -> () = function(_from, _to, _item) end
 local roundListeners: { (player: Player) -> () } = {}
 local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
