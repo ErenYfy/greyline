@@ -12,6 +12,8 @@ local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Eyes = require("./Eyes")
 local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
+local Newcomers = require("../Newcomers")
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Visits = require(ReplicatedStorage.Shared.Ai.Visits)
@@ -118,8 +120,12 @@ local function invite(places: { Waves.Point })
 	local coming = Bosses.roll(function(kind)
 		return kinds[kind] == true
 	end, Enemy.random, Marks.small())
+	local learning = Newcomers.only()
 	for _, arrival in coming do
 		local party = arrival.party
+		if party.boss and learning then
+			continue -- there is time enough for him in a later raid
+		end
 		local new = group(party.kinds, party.place)
 		new.from, new.first = arrival.at, arrival.at == 0
 		new.roams, new.radio = party.roams, party.help ~= nil
@@ -219,7 +225,8 @@ local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, 
 		clear = Waves.SMALL.boss
 	end
 	for _, p in prey do
-		table.insert(keep, { position = p.root.Position, distance = clear })
+		local far = if small and Newcomers.body(p.model) then clear * Newcomer.ROOM else clear
+		table.insert(keep, { position = p.root.Position, distance = far })
 	end
 	if new.first and not small then
 		for _, part in CollectionService:GetTagged("PlayerSpawn") do
@@ -351,7 +358,7 @@ local function visit(now: number, time: number, prey: { Enemy.Prey }, alive: { E
 				break
 			end
 		end
-		if time < Visits.FIRST or not Visits.due(wait, now) then
+		if time < Visits.FIRST or not Visits.due(wait, now) or Newcomers.body(p.model) then
 			continue
 		end
 		local squads: { Squad.Squad }, groups: { Visits.Group } = {}, {}
