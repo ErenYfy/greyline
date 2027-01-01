@@ -101,6 +101,7 @@ local function film(job: string, index: number): any
 			wound = how.wound,
 			glance = motion.glance,
 			idle = how.idle,
+			wall = how.wall,
 			near = 1,
 			rig = gun.rig,
 		}, solved, STEP)
@@ -168,8 +169,10 @@ local function film(job: string, index: number): any
 			how[verb] = tonumber(value)
 		elseif verb == "wound" then
 			how.wound = value
+		elseif verb == "wall" then
+			how.wall = tonumber(value)
 		elseif verb == "idle" then
-			how.idle = value -- lean, talk, gun, road, warm or search (Ai/Idle)
+			how.idle = value -- lean, wall, talk, gun, road, warm or search (Ai/Idle)
 		elseif verb == "crack" then
 			Reflex.crack(reflex, tonumber(value))
 		elseif verb == "hit" then
