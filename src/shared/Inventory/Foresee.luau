@@ -30,6 +30,10 @@ local acts: { [string]: (roots: Roots, mine: string, args: { any }) -> string? }
 	send = function(roots, _, args)
 		return Inventory.send(roots[args[1]], args[2], roots[args[3]])
 	end,
+	empty = function(roots, _, args)
+		Inventory.empty(roots[args[1]], args[2], roots[args[3]])
+		return nil
+	end,
 	swap = function(roots, _, args)
 		return Inventory.swap(roots[args[1]], args[2], roots[args[3]], args[4], args[5])
 	end,

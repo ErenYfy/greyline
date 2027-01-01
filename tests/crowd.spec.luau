@@ -261,6 +261,7 @@ return {
 				"move",
 				"merge",
 				"send",
+				"empty",
 				"swap",
 				"load",
 				"unload",

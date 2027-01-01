@@ -113,8 +113,9 @@ return {
 		me.pass(12)
 		assert(world.last(player, "RaidResult")[1].outcome == "extracted")
 		local pages = through(me, player)
-		assert(#pages >= 4, table.concat(pages, "\n"))
-		assert(string.find(pages[1], "RUN THROUGH") and string.find(pages[4], "brought out"))
+		-- They killed nobody and found nothing: no page about that.
+		assert(#pages == 3, table.concat(pages, "\n"))
+		assert(string.find(pages[1], "RUN THROUGH") and string.find(pages[2], "+260", 1, true))
 	end,
 	["dying: what happened, what is lost, and home"] = function()
 		local me, world, player, other = start()

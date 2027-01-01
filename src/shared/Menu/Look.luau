@@ -419,6 +419,7 @@ export type Tile = {
 	locked: boolean?,
 	apart: boolean?, -- the picture starts under the name, also on a big one
 	note: string?, -- rounds, count or condition
+	noteColour: Colour?,
 	turned: boolean?,
 	found: boolean?, -- found in this raid
 	needed: boolean?, -- for a quest
@@ -560,7 +561,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			fade = 1 - 0.62 * (1 - (tile.fade or 0)),
 		})
 	end
-	word(tile.note, 21, Look.text, "right", "bottom", true)
+	word(tile.note, 21, tile.noteColour or Look.text, "right", "bottom", true)
 	word(tile.key, 21, Look.amber, "left", "middle", true)
 	if tile.found then
 		-- A tick, from two short lines.

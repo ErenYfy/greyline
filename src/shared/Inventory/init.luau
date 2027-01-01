@@ -645,6 +645,40 @@ function Inventory.send(from: Item, uid: string, to: Item): Problem?
 	return if some then nil else problem
 end
 
+-- Whether nothing lies in it.
+function Inventory.bare(bag: Item): boolean
+	for _, grid in bag.grids or {} do
+		if #grid > 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Everything in a bag to wherever it fits, the biggest first. How many things stayed.
+function Inventory.empty(from: Item, uid: string, to: Item): number
+	local bag = Inventory.holder(from, uid)
+	local all: { Item } = {}
+	for _, grid in if bag then bag.grids or {} else {} do
+		for _, placed in grid do
+			table.insert(all, placed.item)
+		end
+	end
+	local function cells(item: Item): number
+		local w, h = Inventory.size(item, false)
+		return w * h
+	end
+	table.sort(all, function(a: Item, b: Item): boolean
+		local first, second = cells(a), cells(b)
+		return if first == second then a.uid < b.uid else first > second
+	end)
+	local stayed = 0
+	for _, item in all do
+		stayed += if Inventory.send(from, item.uid, to) then 1 else 0
+	end
+	return stayed
+end
+
 -- Puts something on in the place of what is worn there. The old thing goes where
 -- the new one was, or else to the next free place there.
 function Inventory.swap(from: Item, uid: string, to: Item, holder: string, slot: Types.Slot): Problem?
