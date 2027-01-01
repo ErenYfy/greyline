@@ -75,7 +75,9 @@ local function lamps(eye: Vector3, level: Rules.Level)
 	for i, lamp in near do
 		local light = lamp.part:FindFirstChildWhichIsA("Light")
 		if light then
-			light.Shadows = i <= level.shadows and not lamp.part:GetAttribute("Plain")
+			-- The nearest one always: it would shine through the wall, and whoever turned the
+			-- shadows down would see who stands in the dark behind it.
+			light.Shadows = i <= math.max(1, level.shadows) and not lamp.part:GetAttribute("Plain")
 			light.Enabled = true
 			on[lamp.part] = true
 		end
