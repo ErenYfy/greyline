@@ -56,6 +56,20 @@ function Ears.deafen(strength: number, seconds: number)
 	end
 end
 
+local REST, BACK = 10, 8 -- seconds after a shot, and until everything else is as loud as before
+local fought = -math.huge
+
+-- Somebody shot within hearing.
+function Ears.fight()
+	fought = os.clock()
+end
+
+-- 0 while there is shooting, 1 when it has been quiet for a while: whatever only
+-- makes the place feel alive steps back behind a fight.
+function Ears.calm(): number
+	return math.clamp((os.clock() - fought - REST) / BACK, 0, 1)
+end
+
 function Ears.setVolume(volume: number)
 	base = volume
 	group.Volume = base -- a bang that is still ringing sets it again right away
