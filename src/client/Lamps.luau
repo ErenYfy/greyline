@@ -70,7 +70,7 @@ local THROWN = 60 -- studs
 -- ground and the haze throw some of it back even where there is no wall to shine at.
 -- Strong, because the night draws nothing below `black` (Sky/Town) and guns are dark:
 -- in Studio a fifteenth of this left the gun at 0 of 255. Short, so walls stay out of it.
-local GLIMMER, GLIMMER_RANGE = 4.4, 4
+local GLIMMER, GLIMMER_RANGE = 8.8, 4
 local OPEN = 0.8 -- of that, in the open
 local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
 local STRUCK = 5 -- studs from a hit at which it was theirs
