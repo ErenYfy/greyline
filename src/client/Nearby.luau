@@ -16,6 +16,7 @@ local Nearby = {}
 
 local EVERY = 0.3 -- seconds
 local TALL = 5.3 -- studs, a soldier
+local CLEARLY = 12 -- pixels more before somebody gets the full gear back
 local KEEP = 20 -- seconds the pictures stay on after they're needed, for scopes
 local HOLDERS = { "Gear", "HeldGun" }
 
@@ -126,6 +127,11 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 		Wear.plain(character, false)
 	elseif os.clock() - (wanted[character] or -KEEP) >= KEEP then
 		Wear.plain(character, true)
+	end
+	if Rules.seen(TALL, away, view, level.full + CLEARLY) then
+		Wear.light(character, false)
+	elseif not Rules.seen(TALL, away, view, level.full) then
+		Wear.light(character, true)
 	end
 	for _, name in HOLDERS do
 		local holder = character:FindFirstChild(name)

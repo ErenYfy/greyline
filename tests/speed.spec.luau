@@ -49,7 +49,7 @@ return {
 			for name, value in Speed.LEVELS[i] do
 				local below = Speed.LEVELS[i - 1][name]
 				assert(
-					if table.find({ "pixels", "pictures", "small", "casts" }, name)
+					if table.find({ "pixels", "pictures", "full", "small", "casts" }, name)
 						then value <= below
 						else value >= below,
 					name
