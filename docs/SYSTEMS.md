@@ -224,6 +224,8 @@ How a gun behaves in the hands is one line for its kind and one for how its acti
 
 Worn gear needs a reason to be picked: `tests/gear.spec` fails when a helmet, armor, rig, bag, headset or pair of goggles is beaten in everything (weight, size, protection, space, what fits on it) by one that costs no more. Colours of one model count as one. What the shop says about an item is in `Items/Facts`.
 
+Things are sold and repaired from the stash itself and from what somebody carries (`Deals.carried`: pockets, rig, bags, secure box), not from what they wear or from inside a case. The money always goes to the stash.
+
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another, and `tests/hideout.spec` when a swap and a recipe one after the other do.
 
 A trader's next level takes three things at once (`Traders.level`): the player's own level, trust, which only quests give, and what was traded with them (`traded` in the record: bought, sold and swapped). So nobody buys their way to the best guns.
