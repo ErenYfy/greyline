@@ -559,6 +559,21 @@ return {
 		instances.move(player.Character, CFrame.new(-800, 3, 0))
 		world.pass(20)
 		assert(health.condition(model).health > before + 0.1, `{before} to {health.condition(model).health}`)
+		-- The one bandage he had is used up: whoever searches him doesn't find it.
+		local body: any, left = nil, 0
+		local inventory = world.load("InventoryServer")
+		local open = inventory.open
+		inventory.open = function(item: any, ...: any)
+			body = item
+			return open(item, ...)
+		end
+		wound(world, model, player.Character, 4)
+		assert(body and not health.alive(model))
+		harness.shared("Inventory").walk(body, function(item: any)
+			left += if item.id == "bandage" then 1 else 0
+			return false
+		end)
+		assert(left == 0, `{left} bandages left`)
 	end,
 	["a crouched soldier sinks and gets up again, feet on the ground"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))

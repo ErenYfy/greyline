@@ -56,7 +56,7 @@ local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 -- The gun in its hands. Someone with only a blade has none.
 type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
-type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number }
+type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number, plan: Throws.Throw }
 
 export type Enemy = {
 	model: Model,
@@ -134,9 +134,8 @@ local SLOWEST = 3 -- with less a body doesn't get going at all
 local EASE, FIGHT = math.rad(170), math.rad(420)
 local UP = "yield" -- hands in the air
 local HEAL_TIME = 4
-local PATCH = "bandage" -- what it holds while it does
 local HEALS = 0.45 -- share of its health one patch gives back
-local REFILLS = 3
+local REFILLS = 0
 local PITCH_STEP = 2
 local REEL, FOOTING = 0.4, 1.3 -- seconds a hit stops someone, and until the next one can
 local JOLT = 0.7 -- seconds one doesn't shoot after a door hit it
@@ -145,7 +144,7 @@ local JAMMED, OUT_TIME = 1.2, 0.8 -- seconds with the barrel in a wall, and to s
 local TURN_STEP = 0.9998 -- cosine of about a degree: every change is sent to everybody
 local WILD = 3 -- degrees a throw is off at most
 local OUT = 1.2 -- studs in front of the head where a grenade leaves the hand
-local ARM = 14 -- studs at which it notices a grenade without seeing it
+local ARM = 20 -- studs at which it notices a grenade without seeing it
 local READY = "ready" -- a blade held up, between swings
 local SWING_PAUSE = 0.35
 local SEARCH = 5 -- seconds bent over a body
@@ -457,7 +456,8 @@ local function startThrow(e: Enemy, throw: Mind.Throw, now: number)
 	Mind.threw(e.mind, Enemy.world(e), throw, if plan then plan.bang else nil)
 	if plan then
 		Inventory.remove(e.person, item.uid)
-		e.throwing = { kind = kind, at = throw.at, letGoAt = now + GrenadeKinds.PULL + GrenadeKinds.RELEASE }
+		local letGoAt = now + GrenadeKinds.PULL + GrenadeKinds.RELEASE
+		e.throwing = { kind = kind, at = throw.at, letGoAt = letGoAt, plan = plan }
 		showHands(e, now, `pull {item.id}`)
 	end
 end
@@ -466,16 +466,10 @@ local function letGo(e: Enemy, throwing: Throwing, now: number)
 	e.throwing = nil
 	e.busyTill = now + GrenadeKinds.AFTER
 	local head = e.head.Position
-	local plan = Throws.plan(throwing.kind, head, throwing.at, Eyes.clear)
-	local velocity: Vector3
-	if plan then
-		velocity = Throws.spread(plan.velocity, WILD, Enemy.random)
-	else
-		-- Moved somewhere it can't throw from. It has to go anyway.
-		velocity = GrenadeKinds.velocity(((throwing.at - head) * Vector3.new(1, 0, 1)).Unit, false)
-	end
+	local plan = Throws.plan(throwing.kind, head, throwing.at, Eyes.clear) or throwing.plan
+	local velocity = Throws.hand(throwing.kind, head, plan, WILD, Enemy.random, Eyes.clear)
 	local out = head + velocity.Unit * OUT
-	showHands(e, now, if plan and plan.toss then "toss" else "throw")
+	showHands(e, now, if plan.toss then "toss" else "throw")
 	Grenades.throw(e.model, throwing.kind.id, if Eyes.clear(head, out) then out else head, velocity)
 end
 
@@ -561,7 +555,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 		look = e.gunner.direction,
 		health = condition.health,
 		bleeding = condition.bleeding,
-		heals = e.heals,
+		heals = if Kit.bandage(e.person) then e.heals else 0,
 		rounds = if arms then GunState.rounds(arms.state) else 0,
 		magSize = if arms then arms.gun.magSize else 0,
 		spares = arms ~= nil and GunState.canReload(arms.gun, arms.state),
@@ -582,8 +576,11 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	e.order = order
 	e.model:SetAttribute("Doing", order.state)
 	e.model:SetAttribute("Mood", Mood.of(order))
-	if arms and CALM[order.state] and arms.refills <= 0 then
-		arms.refills = 1 -- finds something to load in a quiet moment
+	if arms and CALM[order.state] and arms.refills <= 0 and GunState.rounds(arms.state) == 0 then
+		if not GunState.canReload(arms.gun, arms.state) then
+			arms.refills = 1 -- finds one more to load in a quiet moment
+			countRounds(e, arms)
+		end
 	end
 	if e.light then
 		-- Going through a cupboard takes light too, and is seen from the street.
@@ -611,7 +608,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	else
 		Beams.out(e.model)
 	end
-	e.model:SetAttribute("Crouched", order.crouch)
+	if e.throwing == nil then
+		e.model:SetAttribute("Crouched", order.crouch) -- not up or down with the pin out
+	end
 	local lean = if order.lean then order.lean:Dot(e.gunner.direction:Cross(Vector3.yAxis)) else 0
 	e.model:SetAttribute("Lean", if math.abs(lean) > 0.5 then math.sign(lean) else 0)
 	if order.say then
@@ -643,7 +642,7 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 	end
 	if order.heal and e.healTill == nil and e.heals > 0 and not busy then
 		e.healTill = now + HEAL_TIME
-		showHands(e, now, `treat {PATCH}`)
+		showHands(e, now, `treat {Kit.BANDAGE}`)
 	end
 	if arms and (order.reload or arms.state.wear.jammed) and e.healTill == nil and not busy then
 		GunState.startReload(arms.gun, arms.state, now)
@@ -656,6 +655,10 @@ local function finishJobs(e: Enemy, now: number)
 	if e.healTill and now >= e.healTill then
 		e.healTill = nil
 		e.heals -= 1
+		local used = Kit.bandage(e.person)
+		if used then
+			Inventory.remove(e.person, used.uid)
+		end
 		Health.patch(e.model, HEALS)
 		showHands(e, now, nil)
 	end
@@ -889,7 +892,9 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	stepOut(e, now)
 	if e.out == nil then
 		e.walker.storms = order.pace ~= "walk" and Mind.inFight(e.mind, now)
-		local to = if e.healTill then nil else order.move
+		-- With the pin out he stands still, or it goes somewhere else than he thought.
+		local still = e.healTill ~= nil or e.throwing ~= nil and order.state ~= "dodge"
+		local to = if still then nil else order.move
 		if to and order.near then
 			Walker.stop(e.walker)
 			e.humanoid:MoveTo(to)
