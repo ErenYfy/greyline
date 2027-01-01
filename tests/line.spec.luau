@@ -163,6 +163,22 @@ return {
 		assert(t.m.client("Health").using(), "and asked for again it starts")
 	end),
 
+	["giving up in the middle of a bandage ends it on the screen too"] = harness.story(function()
+		local t = raid(0.1)
+		carry(t, "bandage", "one")
+		local body = t.health.body(t.me.Character)
+		body.parts.leftArm.light = true
+		t.health.setBody(t.me.Character, body)
+		t.c:wait(2)
+		t.m.key("H")
+		t.c:wait(0.5)
+		assert(t.m.client("Health").using(), "it doesn't start")
+		t.m.shared("Net").event("RaidLeave"):FireServer("give up")
+		t.c:wait(2)
+		assert(t.me.Character == nil, "still out there")
+		assert(t.m.client("Health").using() == nil, "the next raid starts with the gun down")
+	end),
+
 	["a kit isn't emptied into a wound that stays open"] = harness.story(function()
 		local t = raid(0.1)
 		-- Nothing that closes one.

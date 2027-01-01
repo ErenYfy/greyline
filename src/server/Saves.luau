@@ -33,6 +33,7 @@ local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Roots = require(ReplicatedStorage.Shared.Inventory.Roots)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local Spare = require("./Spare")
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
@@ -98,6 +99,7 @@ export type Data = {
 	raid: boolean?, -- went into a raid with this gear, and nobody has said how it ended
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 	unknown: { Items.Item }, -- this version of the game doesn't have them, maybe a newer one does
+	odd: { [string]: any }?, -- small things that couldn't be read, kept for support
 }
 
 local START_MARKS = 60000 -- for a first look at the traders
@@ -133,6 +135,26 @@ local TEMPLATE: Data = {
 	stamp = 0,
 	lost = {},
 	unknown = {},
+}
+
+-- Small things nobody should be kept out of the game for. Gear and money aren't among them.
+local SMALL: { [string]: string } = {
+	known = "table",
+	brought = "table",
+	keys = "table",
+	drawn = "table",
+	wanted = "table",
+	builds = "table",
+	outfits = "table",
+	mail = "table",
+	blame = "table",
+	drifter = "table",
+	watch = "table",
+	injuries = "table",
+	went = "table",
+	settings = "table",
+	soldier = "table",
+	uniform = "string",
 }
 
 local Saves = {}
@@ -222,6 +244,17 @@ local function apart(person: Items.Item, stash: Items.Item)
 	end
 end
 
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
 -- Something of the wrong kind would only break later, with half of it changed.
 local function fits(data: any, template: any, name: string)
 	for key, value in template do
@@ -234,8 +267,45 @@ local function fits(data: any, template: any, name: string)
 	end
 end
 
+-- Starts a small thing anew when it can't be read, and keeps what was there.
+local function mend(player: Player, data: Data)
+	local all, template = data :: any, TEMPLATE :: any
+	local odd: { [string]: any } = {}
+	for key, kind in SMALL do
+		local there = all[key]
+		if there == nil then
+			continue
+		end
+		local ok = type(there) == kind
+		if ok and kind == "table" and template[key] then
+			ok = pcall(fits, there, template[key], "")
+		end
+		if not ok then
+			odd[key] = there
+			all[key] = deepCopy(template[key])
+		end
+	end
+	if type(data.traders) == "table" then
+		for id, record in data.traders :: { [string]: any } do
+			if type(record) ~= "table" then
+				odd[`traders.{id}`] = record
+				data.traders[id] = nil
+			end
+		end
+	end
+	if next(odd) then
+		local kept = data.odd or {}
+		for key, value in odd do
+			warn(`[Saves] {player.UserId}: {key} was a {type(value)}, started anew`)
+			kept[key] = value
+		end
+		data.odd = kept
+	end
+end
+
 -- `back` when they are in a raid again: then what they carry is the same things.
 local function prepare(player: Player, data: Data, back: boolean)
+	mend(player, data)
 	fits(data, TEMPLATE, "")
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
@@ -245,6 +315,10 @@ local function prepare(player: Player, data: Data, back: boolean)
 		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
 	end
 	data.person, data.stash = person, stash
+	person.id = "@person"
+	if Roots[stash.id] == nil then -- nothing in it would have a place
+		stash.id = Hideout.stash(Hideout.level(data.hideout, "stash"))
+	end
 	apart(person, stash)
 	local seen: { [string]: boolean } = {}
 	local loose = Inventory.repair(person, Saves.newUid, seen)
@@ -353,17 +427,6 @@ local function abandon(player: Player)
 	end
 	Saves.die(player)
 	ending[player] = nil
-end
-
-local function deepCopy(value: any): any
-	if type(value) ~= "table" then
-		return value
-	end
-	local copy = {}
-	for key, inner in value do
-		copy[key] = deepCopy(inner)
-	end
-	return copy
 end
 
 -- A practice raid is behind them: everything is as it was before. What they set in

@@ -144,7 +144,10 @@ function Supply.drop(): Vector3?
 end
 
 function Supply.start()
+	local raids = 0
 	RaidFlow.onStart(function()
+		raids += 1
+		local this = raids
 		local train, now = RaidFlow.train(), workspace:GetServerTimeNow()
 		local stands = if train then train.stands - now else nil
 		local leaves = if train then train.leaves - now else nil
@@ -154,7 +157,9 @@ function Supply.start()
 		for _, seconds in Rules.times(roll, stands, leaves) do
 			Beats.add(seconds)
 			task.delay(seconds, function()
-				Supply.drop()
+				if raids == this then -- not one of the raid before
+					Supply.drop()
+				end
 			end)
 		end
 	end)

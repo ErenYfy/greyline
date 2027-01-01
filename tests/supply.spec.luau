@@ -133,4 +133,23 @@ return {
 		assert(box:GetAttribute("Open") == true)
 		assert(world.last(player, "GrenadeBang")[2] == "grenade_smoke_red")
 	end,
+	["a crate of the last raid doesn't fall in the next one"] = function()
+		local world = Server.new()
+		world.boot({ Range = { build = function() end, hit = function() end } })
+		local flow, supply = world.load("RaidFlow"), world.load("Supply")
+		local begin: any, drops = nil, 0
+		flow.onStart = function(listener)
+			begin = listener
+		end
+		supply.drop = function()
+			drops += 1
+		end
+		supply.start()
+		for _ = 1, 20 do
+			begin()
+		end
+		world.frame = 1
+		world.pass(Raid.LENGTH)
+		assert(drops >= 1 and drops <= 2, `{drops} crates in one raid`)
+	end,
 }

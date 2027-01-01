@@ -254,6 +254,14 @@ local scenes: { [string]: any } = {
 		boxes = YARD,
 		foe = { at = 1, from = Vector3.new(16, 0, 10), walks = 12 },
 	},
+	-- Shot at from far away by somebody he can't see (Ai/Pinned).
+	pinned = {
+		habits = true,
+		people = { person(14, -84, AHEAD, "m12_harrow", "loose", OLIVE) },
+		boxes = YARD,
+		patrol = { Vector3.new(22, 0, -40), Vector3.new(14, 0, -84) },
+		misses = { from = Vector3.new(24, 0, 110), at = { 2, 2.9, 3.7, 4.6 } },
+	},
 	-- A grenade comes flying over the wall: who sees it waves the others away.
 	bomb = {
 		habits = true,
@@ -564,6 +572,15 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			end)
 			a:throw({ side = "a", name = "x", position = f.from }, kind.id, f.from, assert(plan).velocity)
 			scene.flies = nil
+		end
+		local misses = scene.misses
+		if misses and misses.at[1] and a.now >= misses.at[1] then
+			table.remove(misses.at, 1)
+			table.insert(foeShots, a.now)
+			local p = bodies[1].person
+			if arena.clear(a, misses.from + EYE, p.position + EYE) then
+				Mind.nearMiss(p.mind, arena.world(a, p), "x", misses.from, p.position)
+			end
 		end
 		if foe and a.now >= scene.foe.at then
 			local gone = scene.foe.till and a.now > scene.foe.till

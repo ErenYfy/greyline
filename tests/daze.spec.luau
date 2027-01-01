@@ -104,4 +104,13 @@ return {
 		local edge = Cloud.inside(spot, radius, Cloud.middle(spot, radius) + Vector3.new(radius * 0.8, 0, 0))
 		assert(edge > 0.3 and edge < 0.9, `{edge}`)
 	end,
+
+	["each smoke is plainly of its colour"] = function()
+		for id, strongest in { [""] = "G", _red = "R", _violet = "B" } :: { [string]: string } do
+			local colour = Grenades.get(`grenade_smoke{id}`).smoke.colour
+			local most = math.max(colour.R, colour.G, colour.B)
+			assert((colour :: any)[strongest] == most, `smoke{id}`)
+			assert(1 - math.min(colour.R, colour.G, colour.B) / most > 0.3, `smoke{id} is grey`)
+		end
+	end,
 }

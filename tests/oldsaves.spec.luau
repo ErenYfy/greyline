@@ -275,11 +275,11 @@ return {
 		assert(count(data.person, "bandage") == worn and count(data.stash, "bandage") == kept - 1)
 		assert(#data.lost == 1 and data.lost[1].uid == "two", "the copy isn't kept for support")
 	end,
-	["a save with something of the wrong kind is left alone"] = function()
+	["a save with gear or money of the wrong kind is left alone"] = function()
 		for _, break_ in
 			{
 				function(data: any)
-					data.wanted = 5
+					data.traders = 5
 				end,
 				function(data: any)
 					data.progress.xp = "many"
@@ -298,6 +298,28 @@ return {
 			assert(player.kicked ~= nil, "plays on with half a save")
 			assert(#game.saved.player_1.stash.grids > 0 and #game.saved.player_1.lost == 0)
 			world.warned = nil
+		end
+	end,
+	["a grown stash stays as big, and one that lost its name holds all it held"] = function()
+		for _, name in { "@stash_3", 7 :: any } do
+			local game: any = Server.shared()
+			local world = Server.new(game)
+			world.boot({}, "hideout")
+			local first = world.join(1)
+			world.pass(1)
+			world.quit(first)
+			local data = game.saved.player_1
+			data.hideout.rooms.stash = 3
+			data.stash.id = "@stash_3"
+			data.stash.grids[1][1].y = 50
+			local things = #data.stash.grids[1]
+			data.stash.id = name
+			world.join(1)
+			world.pass(1)
+			data = game.saved.player_1
+			assert(data.stash.id == "@stash_3", data.stash.id)
+			assert(#data.stash.grids[1] == things and #data.parcels == 0)
+			assert(data.stash.grids[1][1].y == 50)
 		end
 	end,
 }

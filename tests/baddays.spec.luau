@@ -41,6 +41,15 @@ local function stored(t: any, id: number): any
 	return found and found.Data
 end
 
+local function marksOf(data: any): number
+	local all = 0
+	Inventory.walk(data.stash, function(item)
+		all += if item.id == "marks" then Inventory.count(item) else 0
+		return false
+	end)
+	return all
+end
+
 -- Two strangers on their way into one raid. `gone` is where the raid will be.
 local function leave(third: boolean?): any
 	local game = Server.shared()
@@ -559,5 +568,27 @@ return {
 		assert(player.kicked and string.find(player.kicked, "can't be read"), player.kicked)
 		assert(stored(t, 1).stash.grids == "broken")
 		assert(cloud.read(t.sky, STORE, "player_1").MetaData.ActiveSession == nil, "nobody has it open")
+	end,
+	["letters or settings that can't be read keep nobody out"] = function()
+		local t = leave()
+		t.lobby.pass(3)
+		t.lobby.quit(t.a)
+		t.lobby.pass(3)
+		local serde = require("@lune/serde")
+		local save = cloud.read(t.sky, STORE, "player_1")
+		local marks = marksOf(save.Data)
+		save.Data.mail = "broken"
+		save.Data.drawn = 5
+		save.Data.uniform = { "no name" }
+		save.Data.injuries = { at = "never" }
+		save.Data.traders.ilse = -1
+		t.sky.raw[STORE].player_1 = serde.encode("json", save)
+		local player, data = home(t, 1)
+		assert(player.kicked == nil and data, player.kicked)
+		assert(type(data.mail.list) == "table" and next(data.drawn) == nil and data.uniform == nil)
+		assert(data.traders.ilse == nil or type(data.traders.ilse) == "table")
+		assert(data.odd.mail == "broken" and data.odd["traders.ilse"] == -1, "kept to look at")
+		assert(marksOf(data) == marks, "nothing of value changed")
+		t.lobby.pass(60)
 	end,
 }
