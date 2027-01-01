@@ -94,6 +94,37 @@ return {
 		end
 		on(nil)
 	end,
+	["every area says how many may be there"] = function()
+		on(TOWN)
+		-- One without a line counts as a test range, with room for 16. Bosses' parties
+		-- have a size of their own.
+		for _, mark in Marks.now() do
+			local zone = mark.tag == "EnemySpawn" and mark.attributes.Kind == nil and mark.attributes.Zone
+			assert(not zone or Waves.areas[zone], `{zone} has no line in Waves.areas`)
+		end
+		on(nil)
+	end,
+	["a squad of four starts close together, nobody in another, all looking one way"] = function()
+		local world = town()
+		local groups: { [string]: { any } } = {}
+		for _, part in tagged(world, "PlayerSpawn") do
+			local name = part:GetAttribute("Group")
+			groups[name] = groups[name] or {}
+			table.insert(groups[name], part.CFrame)
+		end
+		for name, places in groups do
+			assert(#places == 4, `{name} has {#places}`)
+			for i, a in places do
+				for j, b in places do
+					local apart = (a.Position - b.Position).Magnitude
+					assert(i == j or apart > 3 and apart < 9, `{name}: {i} and {j} are {apart} apart`)
+					assert(a.LookVector:Dot(b.LookVector) > 0.999, name)
+				end
+			end
+		end
+		local west = groups.west[1].LookVector
+		assert(west.Z < -0.99, `{west}`) -- a turn of 0
+	end,
 	["nobody starts at a way out that is free"] = function()
 		on(TOWN)
 		for _, start in Marks.now() do
@@ -129,7 +160,7 @@ return {
 				and ids.bus_stop == 1
 				and ids.smugglers_tunnel == 1
 		)
-		assert(#tagged(world, "PlayerSpawn") == 13 and #tagged(world, "EnemySpawn") > 40)
+		assert(#tagged(world, "PlayerSpawn") == 52 and #tagged(world, "EnemySpawn") > 40)
 		assert(Marks.where(Vector3.new(16, 1, -32)) == "Railway station")
 		assert(Marks.where(Vector3.new(0, 900, 0)) == nil)
 		on(nil)
