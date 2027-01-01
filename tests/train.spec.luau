@@ -79,7 +79,7 @@ return {
 		end
 		assert(comes > 900 and comes < 1100, comes)
 		table.sort(times)
-		assert(times[#times] - times[1] > 12 * 60, "easy to guess")
+		assert(times[#times] - times[1] > 7 * 60, "easy to guess")
 	end,
 	["it slows down to a stop where it should, and leaves the way it came"] = function()
 		local plan = { stands = 100, leaves = 340 }

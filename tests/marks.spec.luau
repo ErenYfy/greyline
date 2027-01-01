@@ -125,10 +125,11 @@ return {
 	["the supply crate has its places, and lands on each before one comes again"] = function()
 		local world = town()
 		local spots = tagged(world, "SupplySpot")
-		assert(#spots == 11, #spots)
+		assert(#spots == 13, #spots)
 		for _, spot in spots do
 			for _, mark in Marks.now() do
-				local free = if mark.tag == "Extract" then 40 elseif mark.tag == "PlayerSpawn" then 28 else 0
+				local way = mark.tag == "Extract" and mark.attributes.Id ~= "army_train"
+				local free = if way then 42 elseif mark.tag == "PlayerSpawn" then 30 else 0
 				assert((mark.at - spot.Position).Magnitude >= free, `{spot:GetAttribute("Name")}, {mark.tag}`)
 			end
 		end

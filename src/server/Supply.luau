@@ -143,7 +143,10 @@ end
 
 function Supply.start()
 	RaidFlow.onStart(function()
-		for _, seconds in Rules.times(roll) do
+		local train, now = RaidFlow.train(), workspace:GetServerTimeNow()
+		local stands = if train then train.stands - now else nil
+		local leaves = if train then train.leaves - now else nil
+		for _, seconds in Rules.times(roll, stands, leaves) do
 			task.delay(seconds, function()
 				Supply.drop()
 			end)

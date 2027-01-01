@@ -25,7 +25,7 @@ Train.ENGINE = 40 -- studs it is longer than the wagon, behind it
 Train.NOSE = 3 -- and in front of it
 Train.UNDER = 3 -- studs from the bottom of the zone down to the rails
 
-local FIRST, LAST = 11 * 60, 24 * 60 -- seconds into the raid between which it stops
+local FIRST, LAST = 10 * 60, 18 * 60 -- seconds into the raid between which it stops
 local SPEED = 32 -- studs per second it comes with
 local BRAKE = 11 -- seconds it takes to stop
 local FAR = 300 -- studs away from where it is seen, out in the mist

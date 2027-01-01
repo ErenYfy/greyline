@@ -12,18 +12,23 @@ Supply.FALL = 48 -- seconds in the air
 Supply.HIGH = 330 -- studs above the ground where the chute opens
 Supply.AWAY = 780 -- as far from the middle of the map as it can land
 
-local FIRST = { 6 * 60, 13 * 60 } -- seconds into the raid, earliest and latest
+local FIRST = { 5 * 60, 9 * 60 } -- seconds into the raid at which it is down, earliest and latest
 local AGAIN = { 19 * 60, 25 * 60 }
+local APART = 2 * 60 -- at least, between it and the army train: one thing at a time
 local SECOND = 0.35 -- chance of another one
 local SWAY = math.rad(5)
 local LEVEL = 1.5 -- studs the ground may be uneven under it
 local TRIES = 80
 
--- Seconds after the start of the raid at which one leaves the plane.
-function Supply.times(roll: () -> number): { number }
-	local times = { FIRST[1] + (FIRST[2] - FIRST[1]) * roll() }
+-- Seconds after the start of the raid at which one leaves the plane. The first is
+-- down well before the army train stops, another comes only once that has left;
+-- `stands` and `leaves` are its times in this raid, if it comes.
+function Supply.times(roll: () -> number, stands: number?, leaves: number?): { number }
+	local last = math.min(FIRST[2], (stands or math.huge) - APART)
+	local times = { FIRST[1] + (last - FIRST[1]) * roll() - Supply.FALL }
 	if roll() < SECOND then
-		table.insert(times, AGAIN[1] + (AGAIN[2] - AGAIN[1]) * roll())
+		local from = math.max(AGAIN[1], (leaves or 0) + APART)
+		table.insert(times, from + math.max(0, AGAIN[2] - from) * roll() - Supply.FALL)
 	end
 	return times
 end

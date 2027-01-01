@@ -148,23 +148,25 @@ begin(TOWN, "flats_side", 214.5, -7.2, -90.5)
 begin(FLATS, "flats_top", 10.5, -1.6, -90.5)
 
 -- Where the supply crate can land (Raid/Supply), and how the line on the screen
--- says it, with the names on the map (Map/Charts). Level ground under open sky, 6 studs to every side, away from the
--- places where squads start and get out.
+-- says it, with the names on the map (Map/Charts). Level ground under open sky, 6 studs to every side, and
+-- not where squads start or get out.
 local function drop(part: string, name: string, x: number, y: number, z: number)
 	mark("SupplySpot", part, Vector3.new(x, y, z), { Name = name })
 end
 
 drop(TOWN, "on Station Square", 15, -0.38, 39)
-drop(TOWN, "on the road to the flats", 139.5, -0.04, 28.5)
+drop(TOWN, "in front of the Goods Yard", 78, -0.1, 33)
 drop(TOWN, "at the Coal Man's Hut", -42, 0, -16.5)
-drop(TOWN, "on the tracks behind the station", 28.5, -0.9, -106.5)
-drop(TOWN, "behind the Goods Shed", 136.5, -3.25, -64.5)
-drop(TOWN, "beside the Burnt House", 49.5, -7.65, 277.5)
-drop(TOWN, "at the lower end of Upper Street", -16.5, -6.15, 237)
-drop(TOWN, "behind the Post Office", -54, -2.54, 111)
+drop(TOWN, "at the Hut across the Line", 99, -1.06, -112.5)
+drop(TOWN, "in the Allotments", 150, -0.05, -9)
+drop(TOWN, "at the lower end of the Allotments", 235.5, -14.93, -40.5)
 drop(TOWN, "on Upper Street", 16.5, -1.7, 84)
-drop(FLATS, "in front of the flats", 17.5, 0, 31.5)
-drop(FLATS, "in the yard behind the flats", 55, -0.56, -48)
+drop(TOWN, "behind the Post Office", -43.5, -2.99, 126)
+drop(TOWN, "at the lower end of Upper Street", -16.5, -6.15, 237)
+drop(TOWN, "above the Burnt House", 55.5, -6.91, 250.5)
+drop(TOWN, "at the lower end of Station Street", 15, -10.48, 376.5)
+drop(FLATS, "in front of the flats", 14.5, 0, 30)
+drop(FLATS, "in the yard behind the flats", 49, -0.28, -37.5)
 
 local Marks = {}
 
