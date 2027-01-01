@@ -9,12 +9,14 @@ local Awards = require(ReplicatedStorage.Shared.Progress.Awards)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
+local GunsmithLayout = require(ReplicatedStorage.Shared.Menu.GunsmithLayout)
 local HideoutLayout = require(ReplicatedStorage.Shared.Hideout.HideoutLayout)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Models = require("./Models")
+local PartShop = require(ReplicatedStorage.Shared.Traders.PartShop)
 local PeopleLayout = require(ReplicatedStorage.Shared.Traders.PeopleLayout)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -136,6 +138,21 @@ function Fetch.guns(): { string }
 	return list
 end
 
+local PARTS = 12 -- to buy for a gun, seen at once on the gunsmith's page
+local fitted: { [string]: boolean } = {} -- guns whose parts are ready
+
+-- What the gunsmith's page offers first for this gun.
+function Fetch.parts(gun: Items.Item, stash: Items.Item): { string }
+	local list: { string } = {}
+	local shop = PartShop.list(stash, {}, nil, workspace:GetServerTimeNow())
+	for i, one in GunsmithLayout.offers(gun, {}, shop) do
+		if i <= PARTS then
+			table.insert(list, one.part)
+		end
+	end
+	return list
+end
+
 local seen: { [any]: boolean } = {} -- roots that were looked through: a change makes them anew
 local MINE = 120 -- things of a stash, from the top
 
@@ -163,6 +180,10 @@ function Fetch.own(roots: { Items.Item })
 			local def = Items.get(item.id)
 			if def and def.gun and Gunsmith.moddable(item.id) and #guns < GUNS then
 				table.insert(guns, Written.write(item))
+				if #guns == 1 and not fitted[item.id] then
+					fitted[item.id] = true
+					table.move(Fetch.parts(item, roots[#roots]), 1, PARTS, #list + 1, list)
+				end
 			end
 			return count >= MINE
 		end)

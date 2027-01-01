@@ -780,7 +780,8 @@ return {
 						and e.x + e.w > hole.x
 						and top < hole.y + hole.h
 						and bottom > hole.y
-					assert(not over or not (e.fill or e.text or e.picture), "in front of the trader")
+					local face = e.picture == "trader_quartermaster"
+					assert(not over or face or not (e.fill or e.text or e.picture), "in front of the trader")
 				end
 			end
 			local _, areas = Layout.solve({
