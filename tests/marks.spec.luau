@@ -183,8 +183,8 @@ return {
 		end
 		assert(here.key_n9_workroom and here.key_freight_gate and count == 2, count)
 		rolls.keys(nil)
-		assert(keys().key_factory_lab)
 		on(nil)
+		assert(keys().key_factory_lab)
 	end,
 	["the old town gets none of it"] = function()
 		on(nil)
