@@ -16,6 +16,7 @@ export type Piece = {
 	colour: Colour,
 	clear: number, -- 0 solid to 1 invisible
 	solid: boolean,
+	coat: boolean?, -- paint that goes when its wall comes drawn, see Hideout/Cellar
 }
 
 export type Mark = {

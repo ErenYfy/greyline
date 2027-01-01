@@ -272,8 +272,8 @@ local function refresh(state: Hideout.State)
 		return
 	end
 	coming.things = nil
-	local function furnish(part: Place.Part): Place.Part
-		return if renewed then Cellar.renew(part) else part
+	local function furnish(part: Place.Part, id: string?): Place.Part
+		return if renewed then Cellar.renew(part, id, id and levels[id]) else part
 	end
 	local hall = drawn(Cellar.shell(stage))
 	if hall == nil then
@@ -307,7 +307,7 @@ local function refresh(state: Hideout.State)
 		look ..= if whole then " drawn" else ""
 		local old = built[room.id]
 		build(room.id, look, function()
-			local parts = { furnish(Place.room(room.id, level, worn, whole)) }
+			local parts = { furnish(Place.room(room.id, level, worn, whole), room.id) }
 			if work then
 				table.insert(parts, furnish(Place.site(room.id)))
 			end
