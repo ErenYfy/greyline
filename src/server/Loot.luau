@@ -46,8 +46,6 @@ local fresh: { [string]: { from: CFrame, till: number } } = {} -- just dropped, 
 local looks: { [string]: Items.Item } = {} -- guns and helmets on the ground
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
-local tell: (player: Player) -> ()
-
 local function floor(at: CFrame): Vector3
 	local params = RaycastParams.new()
 	params.CollisionGroup = "Debris" -- passes through people

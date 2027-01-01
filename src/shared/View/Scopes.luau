@@ -265,7 +265,7 @@ function styles.screen()
 	return c
 end
 
-local RED, GREEN, AMBER = { 255, 52, 34 }, { 120, 255, 110 }, { 255, 170, 50 }
+local RED, AMBER = { 255, 52, 34 }, { 255, 170, 50 }
 
 type Sight = { style: string, kind: Kind, colour: { number } }
 local function sight(style: string, kind: Kind, colour: { number }?): Sight
