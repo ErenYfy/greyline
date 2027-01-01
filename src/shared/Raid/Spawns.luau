@@ -102,7 +102,7 @@ local RAYS = 36 -- ten degrees apart
 local SEEN = 60 -- studs; what is free beyond that is as good
 local WIDE = 3 -- rays on either side that are in the middle of the view too
 local STRAY = 0.3 -- so much worse is an open view behind one's back
-local ENOUGH = 0.5 -- so free is good already: a squad then looks the same way
+local ENOUGH = 0.4 -- so free is good already: a squad then looks the same way
 
 -- The same place, looking where one sees something: nobody starts in front of a wall or
 -- a trunk. `free` is how far one sees in a direction.
