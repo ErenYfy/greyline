@@ -14,6 +14,9 @@ export type Mark = {
 	eye: Vector3?, -- from where it is seen leaving
 	door: Vector3?, -- where one goes in, for the paper map, when the way out is further on
 	walk: { Vector3 }?, -- the way out on foot, seen after you're out (client/WayOut)
+	turn: number?, -- degrees
+	way: CFrame?, -- how it is turned where it stands
+	solid: boolean?,
 	attributes: { [string]: any },
 }
 
@@ -137,17 +140,62 @@ mark("MainsDoor", TOWN, Vector3.new(-8.9, 9.2, 113.4), {})
 
 -- Burning drums. They stand in the town with a glow of their own (`Lit`); this
 -- gives them flames, a sound, and somebody who warms up there (Ai/Outings).
-local function drum(part: string, x: number, y: number, z: number)
-	mark("Fire", part, Vector3.new(x, y + 2.75, z), { Size = 1, Lit = true })
+-- `apart`: behind a fence, so nobody can get there.
+local function drum(part: string, x: number, y: number, z: number, apart: boolean?)
+	mark("Fire", part, Vector3.new(x, y + 2.75, z), { Size = 1, Lit = true, Apart = apart })
 end
 
 drum(TOWN, 27.6, -0.2, 14.6) -- on the station square
-drum(TOWN, 19, -12.3, 439.4) -- at the roadblock
+drum(TOWN, 19, -12.3, 439.4, true) -- at the roadblock
 
 -- The piece of rail the Foreman calls his men with (Ai/Rollcall), on chains from
 -- the roof over the dock of the goods shed. `High` is how far it hangs over the
 -- floor, `Up` how long the chains are.
 mark("Iron", TOWN, Vector3.new(108.2, 3 + 3.7, -48.5), { High = 3.7, Up = 4.9 })
+
+-- Beds somebody sleeps in at night (Ai/Outings). `x`, `y`, `z` is the floor under
+-- the middle, `high` the top of the mattress, `turn` the way to the pillow in
+-- degrees, and `side` where one gets in: 1 is to the right of that way, 0 when
+-- there is no room to (nobody sleeps in that one). The town
+-- only draws its beds, so this also makes them something one can't walk through.
+local function bed(
+	part: string,
+	x: number,
+	y: number,
+	z: number,
+	high: number,
+	wide: number,
+	long: number,
+	turn: number,
+	side: number
+)
+	table.insert(list, {
+		tag = "Bed",
+		part = part,
+		at = Vector3.new(x, y + high / 2, z),
+		size = Vector3.new(wide, high, long),
+		turn = turn,
+		solid = true,
+		attributes = { Side = side },
+	})
+end
+
+bed(TOWN, -21.1, 2.79, 338.6, 2.15, 3.4, 6, -90, 1)
+bed(TOWN, -18.4, 9.25, 87.4, 2.15, 3.8, 7, 90, 1)
+bed(TOWN, -12.1, 2.79, 341.9, 2.15, 5.6, 6.8, 90, -1)
+bed(TOWN, -9.9, 0.6, -21.3, 0.43, 2.8, 5.8, 86, 1)
+bed(TOWN, -9.75, 9.2, 137.3, 2.15, 3.4, 8.3, 90, 1)
+bed(TOWN, -9.75, 9.2, 141.2, 2.15, 3.4, 8.3, 90, 0) -- too close to the other one
+bed(TOWN, -8.4, 13.79, 345, 0.67, 3.4, 6.6, 6, -1)
+bed(TOWN, -6.3, 0.6, -28.6, 0.43, 2.8, 5.8, 8, -1)
+bed(TOWN, 23.5, 14.4, -29.1, 2.15, 3.4, 6, 0, 1)
+bed(TOWN, 43.15, 10.3, 82.3, 2.15, 5.2, 6.3, -90, -1)
+bed(TOWN, 117.4, 12, -38.4, 0.5, 2.8, 6.2, 0, -1)
+bed(TOWN, 208.5, -7.87, -27.55, 0.5, 2.7, 6.2, -90, 1)
+bed(TOWN, 293.2, -1, -8.8, 2.15, 3.6, 6.6, 0, 1)
+bed(TOWN, 293.4, -12, -8.5, 2.15, 3.8, 6.8, 0, 1)
+bed(TOWN, 327.3, 21, -8.7, 2.15, 3.6, 6.8, 0, -1)
+bed(TOWN, 328, -1, -8.8, 0.64, 3.6, 6.6, 2, -1)
 
 -- Railway station
 drifters(TOWN, "Railway station", 0.5, 16.5, 0.6, -30.5)
@@ -266,6 +314,9 @@ function Marks.now(): { Mark }
 			new.ride, new.walk = there(one.ride), there(one.walk)
 			new.door = if one.door then Here.at(one.part) * one.door else nil
 			new.eye = if one.eye then Here.at(one.part) * one.eye else nil
+			if one.turn then
+				new.way = Here.at(one.part).Rotation * CFrame.Angles(0, math.rad(one.turn), 0)
+			end
 			table.insert(now, new)
 		end
 	end

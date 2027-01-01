@@ -83,6 +83,7 @@ export type Enemy = {
 	swungAt: number,
 	steps: boolean, -- on a step straight to somebody it fights with a blade
 	meal: string?, -- eats this right now
+	laid: number, -- how far it is in a bed, 0 to 1
 	raps: boolean, -- has the hammer for the iron in its hands
 	lootTill: number?, -- when it's done searching a body
 	opened: Vector3?, -- the last cupboard it went through
@@ -235,6 +236,7 @@ function Enemy.new(spec: Spec): Enemy
 		swungAt = 0,
 		steps = false,
 		meal = nil,
+		laid = 0,
 		raps = false,
 		lootTill = nil,
 		heals = kind.heals,
@@ -680,6 +682,9 @@ local function finishJobs(e: Enemy, now: number)
 	end
 end
 
+local LIES, RISES = 3.4, 1.3 -- seconds into a bed, and out of one
+local SQUARE = 0.96 -- as straight with the back to it as somebody sits down
+
 local function aimAt(order: Mind.Order): Gunner.Target?
 	local contact = order.target
 	if contact == nil or not (contact.visible or order.blind) then
@@ -790,6 +795,38 @@ local function stepOut(e: Enemy, now: number)
 	end
 end
 
+-- In and out of bed. For the game the body stays where it sat down on the edge, held
+-- there and in nobody's way; everything that can be seen and hit lies in the bed
+-- (View/Posture). True as long as it isn't on its feet.
+local function beds(e: Enemy, order: Mind.Order, dt: number): boolean
+	local to = if e.healTill == nil then order.lies else nil
+	if e.laid == 0 then
+		local out = if to and order.look then (order.look - e.root.Position) * Vector3.new(1, 0, 1) else nil
+		if out == nil or out.Magnitude < 1 or e.root.AssemblyLinearVelocity.Magnitude > 1 then
+			return false
+		elseif not e.far and e.root.CFrame.LookVector:Dot(out.Unit) < SQUARE then
+			return false -- turns its back to the bed first
+		end
+		e.root.Anchored = true
+		e.root.CFrame = CFrame.lookAt(e.root.Position, e.root.Position + out)
+		e.root.CollisionGroup = "Debris"
+		e.model:SetAttribute("Bed", to)
+	end
+	e.laid = math.clamp(e.laid + (if to then dt / LIES else -dt / RISES), 0, 1)
+	local shown = math.ceil(e.laid * 8 - 1e-6) / 8
+	if shown == 0 then
+		e.laid = 0
+		e.root.CollisionGroup = "Enemies"
+		e.root.Anchored = false
+		e.model:SetAttribute("Laid", nil)
+		e.model:SetAttribute("Bed", nil)
+		return false
+	elseif attribute(e, "Laid", 0) ~= shown then
+		e.model:SetAttribute("Laid", shown)
+	end
+	return true
+end
+
 -- Every frame: walk, turn, aim, shoot. `others` are all living enemies.
 function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 	local order = e.order
@@ -797,6 +834,11 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		return
 	end
 	finishJobs(e, now)
+	if (e.laid > 0 or order.lies) and beds(e, order, dt) then
+		Walker.stop(e.walker)
+		e.pace = 0
+		return
+	end
 	local pace = if order.crouch then CROUCH_SPEED else SPEED[order.pace]
 	if e.model:GetAttribute("HurtNoSprint") then
 		pace = math.min(pace, SPEED.jog)

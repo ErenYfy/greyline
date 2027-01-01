@@ -85,6 +85,23 @@ local function team(
 	return new
 end
 
+-- As server/Ai/Haunts makes it: the head to -x, in from the side of the door.
+local function inBed(z: number): any
+	local head, up = -Vector3.xAxis, Vector3.new(0, 2.65, 0)
+	return {
+		kind = "bed",
+		at = Vector3.new(-9.75 - 0.45, 0, z - 2.95),
+		way = -Vector3.zAxis,
+		high = 2.15,
+		lies = CFrame.fromMatrix(
+			Vector3.new(-9.75, 0, z) + head * 1.25 + up,
+			head:Cross(-Vector3.yAxis),
+			head,
+			-Vector3.yAxis
+		),
+	}
+end
+
 local scenes: { [string]: any } = {
 	-- A patrol of the cordon runs into three people of the town (Ai/Clashes).
 	clash = {
@@ -110,6 +127,29 @@ local scenes: { [string]: any } = {
 			c = { Vector3.new(-50, 0, 10), Vector3.new(20, 0, 0) },
 			b = { Vector3.new(-30, 0, -1), Vector3.new(24, 0, 0) },
 		},
+	},
+	-- The bedroom upstairs in the station house, at night. Places as in the town,
+	-- the floor at 0.
+	beds = {
+		dark = true,
+		torch = true,
+		people = {
+			person(-10, 124, -Vector3.zAxis, "vk47_bastion", "worker", MINER),
+			person(-9, 119, -Vector3.zAxis, "ar556_sentry", "loose", HOODIE),
+		},
+		boxes = {
+			{ x0 = -15.2, x1 = -14.6, z0 = 142.6, z1 = 144.7, height = 10 },
+			{ x0 = -15.2, x1 = -14.6, z0 = 129, z1 = 138.6, height = 10 },
+			{ x0 = -7.2, x1 = -1.9, z0 = 130.8, z1 = 131.4, height = 10 },
+			{ x0 = -14.6, x1 = -11.2, z0 = 130.8, z1 = 131.4, height = 10 },
+			{ x0 = -7.1, x1 = -2.5, z0 = 133.1, z1 = 135, height = 8 },
+			{ x0 = -1.9, x1 = -0.6, z0 = 126, z1 = 146, height = 10 },
+			{ x0 = -23, x1 = -1.9, z0 = 144.7, z1 = 146, height = 10 },
+			{ x0 = -13.9, x1 = -5.6, z0 = 135.6, z1 = 139, height = 2.15 },
+			{ x0 = -13.9, x1 = -5.6, z0 = 139.5, z1 = 142.9, height = 2.15 },
+		},
+		haunts = { inBed(137.3) },
+		noise = { at = 190, from = Vector3.new(-9, 0, 90) },
 	},
 	fire = {
 		dark = true,
@@ -204,6 +244,7 @@ if name == "clash" then
 	end
 end
 local squad = arena.squad(a)
+squad.camps = name == "beds"
 local teams: { [string]: any } = {}
 if name == "foreman" then
 	squad.roll =
@@ -320,6 +361,14 @@ local function step(body: any)
 	if want.Magnitude < 0.4 and body.pace.Magnitude < 0.4 then
 		body.pace = Vector3.zero
 	end
+	-- In and out of bed, as on the server (Ai/Enemy).
+	local bed = order.lies
+	local laid = body.laid or 0
+	if laid > 0 or bed and body.pace.Magnitude < 0.5 and p.look:Dot((order.look - p.position).Unit) > 0.9 then
+		body.bed = bed or body.bed
+		body.laid = math.clamp(laid + (if bed then STEP / 3.4 else -STEP / 1.3), 0, 1)
+		body.pace = Vector3.zero
+	end
 	body.at += body.pace * STEP
 	local calm = Reflex.CALM[order.state] == true
 	local to = math.atan2(-p.look.X, -p.look.Z)
@@ -391,6 +440,10 @@ local function step(body: any)
 		idle = order.idle,
 		near = 1,
 		rig = gun.rig,
+		laid = body.laid,
+		bed = if body.bed
+			then (CFrame.new(body.at + Vector3.new(0, 3, 0)) * own):ToObjectSpace(body.bed)
+			else nil,
 	}, solved, STEP)
 	body.solved = solved
 	body.act = pose
