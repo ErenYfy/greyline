@@ -117,6 +117,14 @@ When the last player goes, Roblox closes the server and its memory is gone. So t
 
  Drifters can't come back. `tests/returning.spec` plays all of it, and `tests/journey` pulls the plug at random and counts every item.
 
+On a bad day of Roblox's (`tests/baddays.spec` has one test for each):
+
+- **Storage is down.** What a raid decided goes through `save` in `Saves`, which sends it again until it is stored. `Saves.settle` keeps people on the raid server until then, because the last one to leave takes the server with them. Nobody starts a raid with a save that can't be stored (`Lobby.start`).
+- **The server closes meanwhile.** A last save that isn't stored after 8 seconds is also put into the memory stores (`server/Spare`), and only the very next session takes it from there.
+- **A raid's server closes or crashes.** Everybody has what they went in with (`Data.raid` stays set, so the lobby can say so). Whoever got out before with something of theirs keeps it: `handOver` in `Saves` takes it out of the other save.
+- **A trip fails**, or Roblox never says another word about it: `Travel` tries five times. Whoever the raid sends back takes the reason along (`Travel.Why`). One line for people who wait goes out with `Travel.tell`.
+- **Another version.** Things this server doesn't know wait in `Data.unknown` until a server does. Raise `VERSION` in `Saves` when a save changes so that older servers would break it. A save that can't be repaired is closed untouched.
+
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
 What a player sees of it: three questions (`Raid/GoLayout`: who, where and when, ready; what follows from the choices is in `Raid/Going`), the page that counts down, the loading screen (`src/first`), and in the raid the wait for the others and a few words on where one is (`Raid/HudLayout`). The last four share the pieces of `Raid/ArriveLayout`. The places on the map of step two are data in `Raid/Grounds`, drawn on `Map/Valley` (its height lines, woods and trees come from `tools/map/valley.py`; a name that would lie on houses or roads gets a `label` of its own): only one marked `open` can be gone to, and `NOW` is the one the raid place holds. When another one is built, the server has to learn which place a raid is for.

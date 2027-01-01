@@ -276,14 +276,20 @@ end
 
 local deploy: (player: Player, runner: Runner) -> ()
 
-local function goBack(player: Player, runner: Runner)
+local function goBack(player: Player, runner: Runner, why: Travel.Why?)
 	if runner.state == "gone" or runners[player] ~= runner then
 		return
 	end
 	runner.state = "gone"
 	runner.watching, player.ReplicationFocus = nil, nil
 	if Travel.possible() then
-		Travel.toLobby(player, runner.home)
+		-- Not before it is stored how it ended for them: this may be the last one here.
+		task.spawn(function()
+			Saves.settle(player)
+			if player.Parent then
+				Travel.toLobby(player, runner.home, why)
+			end
+		end)
 		return
 	end
 	runner.state = "waiting" -- the clock below puts them back in
@@ -641,7 +647,11 @@ local function step()
 			missed = over or isReady(player) -- they weren't in it
 		end
 		if runner.state == "waiting" and missed and Travel.possible() then
-			goBack(player, runner)
+			local why: Travel.Why = if over or continued
+				then "over"
+				elseif isReady(player) then "late"
+				else "slow"
+			goBack(player, runner, why)
 		elseif runner.state == "waiting" and not missed and isReady(player) then
 			task.spawn(deploy, player, runner)
 		end
@@ -715,59 +725,66 @@ local function proceed(id: string): boolean
 end
 
 -- Which squad this player belongs to, or nil when they have no place here.
-local function admit(player: Player): (number?, string, boolean)
+-- and then why not.
+local function admit(player: Player): (number?, string, boolean, Travel.Why?)
 	if not Travel.possible() then
 		localSquads += 1
-		return localSquads, "", workspace:GetAttribute("TestDrifter") == true
+		return localSquads, "", workspace:GetAttribute("TestDrifter") == true, nil
 	end
 	local ticket = Travel.ticket(player)
 	if ticket == nil or finished[player.UserId] then
-		return nil, "", false
+		return nil, "", false, if ticket then "over" else nil
 	end
 	local back = Sleepers.of(player.UserId)
 	if back and roster and ticket == roster.id then
-		return back.runner.squad, back.runner.home, false
+		return back.runner.squad, back.runner.home, false, nil
 	end
 	-- The first one with a real place decides which raid this server is.
-	local raid = roster or Rosters.read(ticket)
+	local raid: Queue.Raid?, reached = roster, true
+	if raid == nil then
+		raid, reached = Rosters.find(ticket)
+	end
 	raid = roster or raid -- someone else may have been faster
 	if raid and roster and Queue.squadOf(raid, player.UserId) == nil then
 		-- Drifters are added to the list while the raid runs.
-		raid = Rosters.read(ticket)
+		raid, reached = Rosters.find(ticket)
+	end
+	if not reached then
+		return nil, "", false, "lists"
 	end
 	if raid == nil or raid.id ~= ticket or Queue.lost(raid, player.UserId) then
-		return nil, "", false
+		return nil, "", false, "over"
 	end
 	local squad = Queue.squadOf(raid, player.UserId)
 	local drifter = squad ~= nil and raid.squads[squad].drifter == true
 	if squad and (continued or (roster == nil and raid.endsAt)) then
 		-- It ran already, in a server that is gone. Only for who was in it.
 		if drifter or not proceed(ticket) then
-			return nil, "", false
+			return nil, "", false, "over"
 		end
-		return squad, raid.squads[squad].home, false
+		return squad, raid.squads[squad].home, false, nil
 	end
 	if not drifter and os.time() > raid.leavesAt + Rules.TICKET then
-		return nil, "", false
+		return nil, "", false, "late"
 	end
 	if squad then
 		if roster == nil then
 			Weather.setLate(raid.late == true)
 		end
 		roster = raid
-		return squad, raid.squads[squad].home, drifter
+		return squad, raid.squads[squad].home, drifter, nil
 	end
-	return nil, "", false
+	return nil, "", false, nil
 end
 
 local function join(player: Player)
-	local squad, home, drifter = admit(player)
+	local squad, home, drifter, why = admit(player)
 	if player.Parent == nil then
 		return
 	end
 	if squad == nil then
 		refused[player] = true
-		Travel.toLobby(player)
+		Travel.toLobby(player, nil, why)
 		return
 	end
 	local back = Sleepers.of(player.UserId)

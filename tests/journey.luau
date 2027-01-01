@@ -461,6 +461,10 @@ local function weather(self: any)
 		sky.slow = 5
 	elseif roll < 0.6 then
 		sky.down = true
+		if self.long then
+			self.change += 60 + self.random() * 180
+			journey.note(self, "long outages")
+		end
 	end
 	-- So do the lists of the raids and the teleports.
 	local lists, teleports = self.random() < 0.2, self.random() < 0.2
@@ -550,6 +554,8 @@ local function calm(self: any, world: any)
 	elseif text and self.shared.cloud and string.find(text, "^%[Rosters%]") then
 		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Travel%]") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Spare%]") then
 		return
 	end
 	assert(text == nil, text)

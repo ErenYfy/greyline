@@ -198,11 +198,34 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		field.marker(world, "QuestSpot", at, { Id = id })
 	end
 	for i = 1, 8 do
-		local at = CFrame.Angles(0, i * math.pi / 4, 0):PointToWorldSpace(Vector3.new(0, 3, 100))
+		local at = CFrame.Angles(0, i * math.pi / 4, 0):PointToWorldSpace(Vector3.new(0, 0, 100))
 		local key = if i % 2 == 0 then "key_freight_gate" else nil
 		field.marker(world, "DoorPoint", at, { Prop = "steel_door", Key = key })
 		if i == 1 then
 			field.marker(world, "MainsDoor", at, {})
+		end
+	end
+	-- More of them where everybody walks: wood, one with a key that a boot breaks, glass.
+	for i, at in
+		{
+			Vector3.new(190, 0, 178),
+			Vector3.new(-218, 0, 0),
+			Vector3.new(0, 0, 218),
+			Vector3.new(0, 0, -218),
+			Vector3.new(218, 0, 0),
+			Vector3.new(0, 0, 108),
+			Vector3.new(0, 0, -108),
+			Vector3.new(190, 0, 200),
+		}
+	do
+		for j = -1, 1 do
+			field.marker(world, "DoorPoint", at + Vector3.new(j * 5, 0, j * 4), {
+				Prop = if j == 1 then "steel_door" else "inner_door",
+				Key = if i % 2 == 0 and j == 0 then "key_freight_gate" else nil,
+				Weak = if i % 4 == 0 then true else nil,
+				Ajar = if (i + j) % 3 == 0 and not (i % 2 == 0 and j == 0) then 40 else nil,
+				Swing = if i % 3 == 0 then 1 else nil,
+			})
 		end
 	end
 	local boss = ({ "foreman", "dispatcher", "brandt", "ferryman" })[seed % 4 + 1]
@@ -308,6 +331,19 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 				crowd.note(self, "taken by enemies")
 			end
 		end
+	end
+	-- The dead keep their secure box, and the rounds in it.
+	local die = server.die
+	function server.die(player: any, at: any)
+		local person = server.person(player)
+		local kept = person and person.parts and person.parts.secure
+		if kept then
+			self.out += amount(kept)
+			if amount(kept) > 0 then
+				crowd.note(self, "rounds kept in the secure box")
+			end
+		end
+		return die(player, at)
 	end
 	function server.extract(player: any)
 		local person = server.person(player)
@@ -478,6 +514,8 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 end
 
 function crowd.note(self: any, what: string)
+	self.log = self.log or {}
+	table.insert(self.log, `{self.world.now} {what}`)
 	self.done[what] = (self.done[what] or 0) + 1
 end
 
@@ -661,6 +699,21 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 end
 
 local function goal(self: any, player: any): any
+	local folder = self.world.workspace:FindFirstChild("Doors")
+	if folder and self.random() < 0.6 then
+		local here = player.Character.PrimaryPart.Position
+		local list = folder:GetChildren()
+		table.sort(list, function(a, b)
+			return (a:FindFirstChild("Leaf").Position - here).Magnitude
+				< (b:FindFirstChild("Leaf").Position - here).Magnitude
+		end)
+		local at = list[math.floor(self.random() * 5) + 1]:FindFirstChild("Leaf").Position
+		return Vector3.new(
+			at.X + self.random() * 2 - 1,
+			3,
+			at.Z + (if self.random() < 0.5 then 2.5 else -2.5)
+		)
+	end
 	if self.random() < self.searches then
 		local at = rummage.goal(self, player.Character.PrimaryPart.Position)
 		if at then
@@ -732,11 +785,30 @@ local function act(self: any, player: any)
 	local doors = world.workspace:FindFirstChild("Doors")
 	for _, door in if doors then doors:GetChildren() else {} do
 		if (door:FindFirstChild("Leaf").Position - here).Magnitude < 9 then
+			crowd.note(self, "at a door")
+			player.atDoor = (player.atDoor or 0) + 1
+			if player.atDoor % 12 ~= 0 then
+				player.way = nil
+				humanoid.goal = here
+			end
 			local open = door:GetAttribute("Open")
-			world.ask(player, "DoorUse", door)
+			local how = pick(self, { "kick", "kick", "kick", "hand", "ease", "stop", "burst" })
+			local locked, kicks, bursts =
+				door:GetAttribute("Locked"), door:GetAttribute("Kicks") or 0, door:GetAttribute("Bursts") or 0
+			world.ask(player, "DoorUse", door, if how == "hand" then nil else how)
+			if how == "kick" and character:GetAttribute("HandsBusy") == "kick" then
+				crowd.note(self, "kicks")
+				if self.random() < 0.05 then
+					player.quitAt = world.now + 0.2
+				end
+			end
 			if door:GetAttribute("Open") ~= open then
 				crowd.note(self, "doors used")
 			end
+			if locked and not door:GetAttribute("Locked") then
+				crowd.note(self, "unlocked with a key")
+			end
+			break
 		end
 	end
 	local hurt = Movement.hurt(character)
@@ -862,7 +934,32 @@ function crowd.step(self: any)
 			act(self, player)
 		end
 	end
+	-- A shot that was on its way when they fell still counts.
 	for _, player in self.players do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local head = character and character:FindFirstChild("Head")
+		if head and humanoid and humanoid.Health <= 0 and player.fell ~= character then
+			player.fell = character
+			for _ = 1, 3 do
+				world.ask(
+					player,
+					"GunFire",
+					head.Position,
+					Vector3.new(self.random() - 0.5, 0, self.random() - 0.5).Unit
+				)
+			end
+			crowd.note(self, "shot while falling")
+		end
+	end
+	for id, player in table.clone(self.players) do
+		if player.quitAt and world.now >= player.quitAt then
+			player.quitAt = nil
+			crowd.note(self, "quit while kicking")
+			self:quit(id)
+			self:join(id)
+			continue
+		end
 		if player.cancels and world.now > player.cancels then
 			player.cancels = nil
 			world.ask(player, "HealthCancel")
@@ -885,7 +982,20 @@ function crowd.step(self: any)
 		self.tally[message.name] = (self.tally[message.name] or 0) + 1
 		rummage.hear(self, message)
 		if message.name == "RaidResult" then
-			crowd.note(self, `out: {message.args[1].outcome}`)
+			crowd.note(
+				self,
+				`out: {message.args[1].outcome}{if message.args[1].through then " as a run through" else ""}`
+			)
+			if message.args[1].through then
+				local data = world.saved[`player_{message.to and message.to.UserId or 0}`]
+				if data then
+					Inventory.walk(data.person, function(item)
+						assert(not item.found, `{item.id} is found in raid after a run through`)
+						return false
+					end)
+					crowd.note(self, "run through checked")
+				end
+			end
 			if message.args[1].exitId == "army_train" then
 				crowd.note(self, "out by train")
 			end
@@ -925,7 +1035,10 @@ function crowd.check(self: any)
 	local now: { [string]: string } = {}
 	local total = 0
 	local function look(root: any, name: string)
-		total += amount(root)
+		local rounds = amount(root)
+		total += rounds
+		self.per = self.per or {}
+		self.per[name] = rounds
 		Inventory.walk(root, function(item)
 			assert(where[item.uid] == nil, `{item.id} {item.uid} is in {where[item.uid]} and in {name}`)
 			assert(tables[item] == nil, `{item.id} is the same table in {tables[item]} and in {name}`)
@@ -944,6 +1057,31 @@ function crowd.check(self: any)
 	end
 	for uid, root in self.roots do
 		look(root, `{root.id} {uid}`)
+	end
+	local folder = world.workspace:FindFirstChild("Doors")
+	self.slow = self.slow or {}
+	for _, door in if folder then folder:GetChildren() else {} do
+		local turn, locked = door:GetAttribute("Turn"), door:GetAttribute("Locked")
+		assert(turn == turn and math.abs(turn) <= 130, `door at {turn}`)
+		assert(not locked or turn == 0, `a locked door stands at {turn}`)
+		assert(
+			not (locked and door:GetAttribute("Broken") and not door:GetAttribute("Mains")),
+			"locked and broken"
+		)
+		if door:GetAttribute("Material") == "metal" and door:GetAttribute("Broken") then
+			assert(door:GetAttribute("Key") == nil or not locked, "steel gave way")
+		end
+		assert((door:GetAttribute("Open") == true) == (turn ~= 0), "open or not")
+		if door:GetAttribute("Bursts") and not door.told then
+			door.told = true
+			crowd.note(self, "doors kicked in")
+		end
+		if door:GetAttribute("Broken") and not door.told2 then
+			door.told2 = true
+			crowd.note(self, "locks broken")
+		end
+		self.slow[door] = if door:GetAttribute("Slow") then (self.slow[door] or world.now) else nil
+		assert(world.now - (self.slow[door] or world.now) < 20, "eased for ever")
 	end
 	-- The save of somebody in the raid still has what they carried in, also what
 	-- others took from them. That is only for when the server goes down.
@@ -1037,6 +1175,22 @@ function crowd.check(self: any)
 		)
 	end
 	local expected = self.entered - self.out - self.shots
+	if total ~= expected then
+		for name, n in self.per do
+			if (self.last or {})[name] ~= n then
+				print("CHANGED", name, (self.last or {})[name], n)
+			end
+		end
+		for name, n in self.last or {} do
+			if self.per[name] == nil then
+				print("GONE", name, n)
+			end
+		end
+		for _, line in self.log or {} do
+			print("  ", line)
+		end
+	end
+	self.last, self.per, self.log = self.per, nil, {}
 	assert(total == expected, `{total} rounds, there should be {expected}`)
 end
 
