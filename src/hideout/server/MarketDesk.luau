@@ -55,7 +55,7 @@ local function deliver(userId: number, player: Player, items: { Items.Item })
 		return
 	end
 	table.insert(data.parcels, parcel)
-	local left = Parcels.collect(data.parcels, parcel.id, data.stash, os.time(), Saves.newUid)
+	local left = Parcels.collect(data.parcels, parcel.id, data.stash, os.time(), Saves.newUid, data.unknown)
 	if left and left > 0 then
 		Progress.say(player, "Your stash is full. The rest waits under Insurance and parcels")
 	end

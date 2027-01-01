@@ -264,11 +264,16 @@ function Server.new(together: Shared?): any
 				end
 				-- Like the real one's Reconcile: what is missing comes from a copy of the template.
 				local profile: any = { Data = deepCopy(world.saved[key] or {}) }
-				for name, value in template do
-					if profile.Data[name] == nil then
-						profile.Data[name] = deepCopy(value)
+				local function fill(data: any, from: any)
+					for name, value in from do
+						if data[name] == nil then
+							data[name] = deepCopy(value)
+						elseif type(data[name]) == "table" and type(value) == "table" then
+							fill(data[name], value)
+						end
 					end
 				end
+				fill(profile.Data, template)
 				world.saved[key] = profile.Data
 				function profile.MessageHandler(_, handler)
 					local waiting = shares.messages[key] or {}
@@ -281,8 +286,9 @@ function Server.new(together: Shared?): any
 				counts[key] = (counts[key] or 0) + 1
 				profile.SessionLoadCount = counts[key]
 				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
-				for _, name in { "AddUserId", "Reconcile" } do
-					profile[name] = function() end
+				function profile.AddUserId() end
+				function profile.Reconcile()
+					fill(profile.Data, template)
 				end
 				function profile.IsActive()
 					return shares.sessions[key] == profile

@@ -885,12 +885,29 @@ function Inventory.copy(item: Item): Item
 	return copy
 end
 
+local PILES = 100 -- at most made of one stack that is too big
+
+-- What is directly in or on it.
+function Inventory.within(item: Item): { Item }
+	local list: { Item } = {}
+	for _, part in item.parts or {} do
+		table.insert(list, part)
+	end
+	for _, grid in item.grids or {} do
+		for _, placed in grid do
+			table.insert(list, placed.item)
+		end
+	end
+	return list
+end
+
 -- Reads a saved inventory. Anything broken is taken out and handed back, never
 -- silently deleted: two items with one uid, unknown ids, or items on top of
--- each other.
-function Inventory.repair(root: Item): { Item }
+-- each other. `newUid` makes several stacks of one that is too big, and `known`
+-- holds the uids of another inventory of theirs.
+function Inventory.repair(root: Item, newUid: (() -> string)?, known: { [string]: boolean }?): { Item }
 	local loose: { Item } = {}
-	local seen: { [string]: boolean } = {}
+	local seen = known or {}
 
 	-- Read before a parent is judged, so good items inside a bad one survive.
 	local function clean(holder: Item)
@@ -959,7 +976,28 @@ function Inventory.repair(root: Item): { Item }
 		holder.grids = if #shape.grids > 0 then kept else nil
 		if holder.count then
 			local def = Items.get(holder.id)
-			holder.count = math.clamp(holder.count, 1, if def then def.stack else 1)
+			local most = if def then def.stack else 1
+			-- Stacks may have been bigger once. The rest is theirs all the same.
+			local over, piles = holder.count - most, 0
+			local plain = holder.parts == nil and holder.grids == nil and holder.rounds == nil
+			while newUid and def and plain and over >= 1 and piles < PILES do
+				local rest = table.clone(holder)
+				rest.uid, rest.count = (newUid :: () -> string)(), math.min(over, most)
+				table.insert(loose, rest)
+				over -= most
+				piles += 1
+			end
+			holder.count = math.clamp(math.floor(holder.count), 1, most)
+		end
+		-- A kind of round that is gone can't be fired.
+		if holder.chamber and Items.get(holder.chamber) == nil then
+			holder.chamber = nil
+		end
+		local rounds = holder.rounds
+		for i = #(rounds or {}), 1, -1 do
+			if Items.get((rounds :: { string })[i]) == nil then
+				table.remove(rounds :: { string }, i)
+			end
 		end
 	end
 

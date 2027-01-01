@@ -74,25 +74,36 @@ function Parcels.without(parcels: { Parcel }, uids: { [string]: boolean })
 end
 
 -- Puts what fits into the stash. Returns how many things are left, or nil when
--- there is nothing to collect.
+-- there is nothing to collect. Kinds this version of the game doesn't have go to
+-- `unknown`, and what was in them is still there.
 function Parcels.collect(
 	parcels: { Parcel },
 	id: string,
 	stash: Item,
 	now: number,
-	newUid: () -> string
+	newUid: () -> string,
+	unknown: { Item }?
 ): number?
 	for i, parcel in parcels do
 		if parcel.id == id and now >= parcel.at and now < parcel.till then
 			local left: { Item } = {}
-			for _, item in parcel.items do
+			local all = table.clone(parcel.items)
+			local at = 0
+			while at < #all do
+				at += 1
+				local item = all[at]
 				if Items.get(item.id) == nil then
-					continue -- it isn't in the game any more
-				end
-				for _, loose in Inventory.repair(item) do
-					if Items.get(loose.id) then
-						table.insert(left, loose)
+					for _, inner in Inventory.within(item) do
+						table.insert(all, inner)
 					end
+					item.parts, item.grids = nil, nil
+					if unknown then
+						table.insert(unknown, item)
+					end
+					continue
+				end
+				for _, loose in Inventory.repair(item, newUid) do
+					table.insert(all, loose)
 				end
 				Inventory.walk(item, function(inner)
 					inner.uid = newUid()

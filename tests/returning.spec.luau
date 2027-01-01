@@ -413,6 +413,23 @@ return {
 		assert(nobody == nil and string.find(why :: string, "ended", 1, true))
 		assert(times(t, "found_chain") == 0 and times(t, t.gun) == 0)
 	end,
+	["the new server may be a newer version than the one that went down"] = function()
+		local t = start()
+		t.b.humanoid.Health = 0
+		t.raid.pass(1)
+		t.raid.quit(t.b)
+		t.raid.quit(t.a)
+		down(t)
+		local keep = t.game.saved.player_1.away.keep
+		for _, name in { "builds", "lost", "unknown" } do
+			keep.data[name] = nil
+		end
+		keep.data.hideout.stands = nil
+		local back = again(t)
+		assert(back and back.Character and has(t.inventory.person(back), t.gun))
+		local data = t.game.saved.player_1
+		assert(data.builds and data.unknown and data.hideout.stands)
+	end,
 	["they get out of the new server with everything, once"] = function()
 		local t = start()
 		t.raid.quit(t.b)
