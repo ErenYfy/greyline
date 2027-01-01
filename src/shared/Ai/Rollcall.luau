@@ -223,7 +223,7 @@ local function again(m: Mind, w: World, roll: Roll): Order
 end
 
 -- Who of them has the shortest way to the iron, or nobody.
-local function runner(m: Mind, _: World, bell: Bell): any?
+local function runner(m: Mind, bell: Bell): any?
 	local iron = bell.iron
 	if iron == nil then
 		return nil
@@ -282,7 +282,7 @@ function Rollcall.alarm(m: Mind, w: World, b: Body, threat: Memory.Contact?): Or
 		end
 		bell.at = w.now + 1.5 -- asks again in a moment
 		bell.iron = bell.iron or nearest(w, m, b.position)
-		bell.runner, bell.till, bell.spot = runner(m, w, bell), w.now + GIVES, nil
+		bell.runner, bell.till, bell.spot = runner(m, bell), w.now + GIVES, nil
 	end
 	local iron = bell.iron
 	if bell.runner ~= m or iron == nil then

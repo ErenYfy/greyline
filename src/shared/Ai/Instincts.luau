@@ -68,6 +68,8 @@ function Instincts.blinded(m: Mind, w: World, b: Body, threat: Memory.Contact?):
 	return order
 end
 
+local RUNS = { 45, 22, 11 } -- studs it runs, as far as there is room
+
 -- Runs until nobody is near, never shooting back.
 local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.Contact?): Order?
 	local quiet = w.now - m.hurtAt > 6
@@ -91,10 +93,11 @@ local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.C
 		local side = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
 		-- Another way each time, so it doesn't run into the same wall again.
 		local ways = { away, away + side * 0.6, away - side * 0.6, side, -side }
-		for i = 0, #ways - 1 do
+		for i = 0, #ways * #RUNS - 1 do
 			local way = ways[(broken.tries + i) % #ways + 1]
+			local far = RUNS[i // #ways + 1] * between(w, 0.8, 1.2)
 			if way.Magnitude > 0.1 then
-				broken.to = w.ground(b.position + way.Unit * between(w, 35, 55))
+				broken.to = w.ground(b.position + way.Unit * far)
 			end
 			if broken.to then
 				broken.tries += i + (if b.stuck then 1 else 0)
@@ -103,7 +106,12 @@ local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.C
 		end
 	end
 	order.move = broken.to
-	order.crouch = broken.to == nil -- cornered
+	if broken.to == nil then
+		order.crouch = true -- cornered
+		if b.armed and b.rounds <= 0 and not b.spares and threat.visible then
+			order.state, order.look = "yield", threat.position + REACH -- and nothing to shoot with
+		end
+	end
 	return order
 end
 

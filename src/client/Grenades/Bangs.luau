@@ -19,6 +19,7 @@ local Pool = require("../Effects/Pool")
 local Recipes = require(ReplicatedStorage.Shared.Effects.Recipes)
 local Senses = require("./Senses")
 local Sfx = require("../Sfx")
+local Speed = require("../Speed")
 local Water = require("../Effects/Water")
 
 local Bangs = {}
@@ -86,10 +87,18 @@ local function shielded(from: Vector3, eye: Vector3, params: RaycastParams): num
 	return stopped / (#BODY * 2)
 end
 
+-- How strong its light is for somebody that much in cover. Without shadows a lamp
+-- shines through every wall, and a room next door would be white.
+local function glare(cover: number): number
+	return 1 - cover * (if Speed.now().shadows > 0 then 0.5 else 0.96)
+end
+
 local function frag(position: Vector3, distance: number)
 	local floor, params, at, tint = ground(position)
+	local camera = workspace.CurrentCamera
+	local cover = if camera then shielded(at.Position, camera.CFrame.Position, params) else 0
 	if not Water.blast(position) then
-		Pool.play("frag", at, 1, tint)
+		Pool.play("frag", at, 1, tint, glare(cover))
 		Pool.play("haze", at, 1)
 	end
 	if floor then
@@ -106,7 +115,6 @@ local function frag(position: Vector3, distance: number)
 	bang(HandSounds.frag, HandSounds.frag_far, position, distance)
 	-- The push comes with the bang, not with the light.
 	task.delay(distance / SPEED_OF_SOUND, function()
-		local camera = workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position else position
 		Senses.blast(position, shielded(at.Position, eye, params))
 	end)
@@ -117,7 +125,8 @@ end
 local function flash(position: Vector3, distance: number)
 	local camera = workspace.CurrentCamera
 	local floor, params, at = ground(position)
-	Pool.play("stun", at, 1)
+	local cover = if camera then shielded(at.Position, camera.CFrame.Position, params) else 0
+	Pool.play("stun", at, 1, nil, glare(cover))
 	if floor then
 		Marks.add("scorch", floor, 1.6, params)
 	end

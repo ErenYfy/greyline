@@ -148,16 +148,27 @@ function Pool.dress(spot: Spot, scale: number, tint: Color3?)
 	spot.scale, spot.tint = scale, tint
 end
 
--- One burst from a spot. `lamp` is how strong its light is, if it has one.
-function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
-	Pool.dress(spot, scale, tint)
-	spot.used = os.clock()
+local function burst(spot: Spot)
 	for i, puff in spot.recipe.puffs do
 		if spot.emitters[i].Texture ~= "" then
 			spot.emitters[i]:Emit(Rules.count(puff.count, Speed.now().puffs, puff.vital))
 		end
 	end
+end
+
+-- One burst from a spot. `lamp` is how strong its light is, if it has one.
+function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
+	Pool.dress(spot, scale, tint)
+	spot.used = os.clock()
 	Pool.light(spot, lamp or 1)
+	local from = spot.recipe.lamp
+	if from and from.ahead and (lamp or 1) > 0 then
+		RunService.Heartbeat:Once(function()
+			burst(spot)
+		end)
+	else
+		burst(spot)
+	end
 end
 
 -- Only the light of a spot, for a moment.

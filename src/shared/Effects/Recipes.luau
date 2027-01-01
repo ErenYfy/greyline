@@ -29,7 +29,16 @@ export type Puff = {
 	vital: boolean?, -- never thinned out on weak devices
 }
 
-export type Lamp = { colour: Shade, bright: number, range: number, seconds: number, dark: number? } -- `dark` times as bright at night
+-- `dark` times as bright at night. Roblox draws a new light a frame late, so with
+-- `ahead` the flame waits for it: without, it was gone once the wall lit up (Studio, copy 31).
+export type Lamp = {
+	colour: Shade,
+	bright: number,
+	range: number,
+	seconds: number,
+	dark: number?,
+	ahead: boolean?,
+}
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
 
 -- Not brighter and not paler: on a screen it all turns white, and the jets cross to a star.
@@ -88,7 +97,7 @@ recipes.flash = {
 		},
 	},
 	-- By day hardly on the walls: a whole screen that blinks hurts some people.
-	lamp = { colour = { 255, 188, 112 }, bright = 0.6, range = 14, seconds = 0.03, dark = 2.9 },
+	lamp = { colour = { 255, 188, 112 }, bright = 0.6, range = 14, seconds = 0.045, dark = 2.9, ahead = true },
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
@@ -441,7 +450,8 @@ recipes.frag = {
 			along = "flight",
 		},
 	},
-	lamp = { colour = { 255, 190, 120 }, bright = 14, range = 45, seconds = 0.07 },
+	-- A dull short knock, not a flash: brighter, whole house fronts go white (Studio, copy 30).
+	lamp = { colour = { 255, 172, 98 }, bright = 2.4, range = 26, seconds = 0.07, dark = 1.8 },
 }
 
 -- Dust that hangs where a grenade went off.
@@ -508,7 +518,7 @@ recipes.stun = {
 			wind = true,
 		},
 	},
-	lamp = { colour = { 255, 255, 255 }, bright = 40, range = 60, seconds = 0.09 },
+	lamp = { colour = { 255, 255, 255 }, bright = 18, range = 60, seconds = 0.09 },
 }
 
 -- The jet out of a smoke grenade, a second's worth. The dye gives the colour.

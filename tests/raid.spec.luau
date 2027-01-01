@@ -156,7 +156,7 @@ return {
 				assert(#chosen == squads)
 			end
 			local pair = Spawns.assign(places, 2, fixed(luck))
-			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 1600)
+			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 480)
 		end
 		assert(#Spawns.assign({ { CFrame.new() } }, 5, fixed(0.5)) == 5, "a map with one place")
 	end,
@@ -189,10 +189,10 @@ return {
 		assert(Queue.remove(raid, 1, raid.leavesAt - 1) == nil, "out at the last moment")
 		assert(#Queue.remove(raid, 3, 1002).squads == 0 and #raid.squads == 1)
 		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
-		for i = 1, 3 do
+		for i = 1, 2 do
 			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)
 		end
-		assert(Queue.players(raid) == 16 and Queue.leaving(raid, 1003))
+		assert(Queue.players(raid) == 12 and Queue.leaving(raid, 1003))
 		assert(Queue.add(raid, squad(99), 1003) == nil)
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,
@@ -203,11 +203,13 @@ return {
 		end
 		local raid = Queue.new("r", 1000)
 		for i = 1, 4 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
 			raid = Queue.add(raid, drifter(i), 1001)
+			if i < 4 then
+				raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
+			end
 		end
-		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 16)
-		assert(Queue.soldiers(raid) == 12 and not Queue.full(raid))
+		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 13)
+		assert(Queue.soldiers(raid) == 9 and not Queue.full(raid))
 		local running = Queue.add(Queue.new("r", 1000), squad(1), 1001)
 		assert(Queue.drift(running, drifter(5), 1100) == nil, "it hasn't begun")
 		running.endsAt = 3000

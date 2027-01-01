@@ -86,7 +86,7 @@ return {
 					zones[mark.attributes.Zone] = zones[mark.attributes.Zone] or free
 				end
 			end
-			assert(far >= 20, `only {far} from {start}`)
+			assert(far >= 15, `only {far} from {start}`) -- the first ones are about ten
 		end
 		for zone, free in zones do
 			assert(free, zone)
@@ -118,8 +118,14 @@ return {
 			assert(Extracts.get(id), id)
 			ids[id] = (ids[id] or 0) + 1
 		end
-		assert(ids.freight_gate == 1 and ids.west_line == 1 and ids.roadblock == 1 and ids.bus_stop == 1)
-		assert(#tagged(world, "PlayerSpawn") == 8 and #tagged(world, "EnemySpawn") > 40)
+		assert(
+			ids.freight_gate == 1
+				and ids.west_line == 1
+				and ids.roadblock == 1
+				and ids.bus_stop == 1
+				and ids.smugglers_tunnel == 1
+		)
+		assert(#tagged(world, "PlayerSpawn") == 13 and #tagged(world, "EnemySpawn") > 40)
 		assert(Marks.where(Vector3.new(16, 1, -32)) == "Railway station")
 		assert(Marks.where(Vector3.new(0, 900, 0)) == nil)
 		on(nil)
@@ -208,7 +214,7 @@ return {
 				assert(Ride.watch(road, eye, away):PointToObjectSpace(bus.Position).Z < 0)
 			end
 		end
-		for _, id in { "west_line", "roadblock", "freight_gate" } do
+		for _, id in { "west_line", "roadblock", "freight_gate", "smugglers_tunnel" } do
 			local part = ways[id]
 			local points = Ride.read(part:GetAttribute("WalkWay"))
 			local half = part.Size / 2

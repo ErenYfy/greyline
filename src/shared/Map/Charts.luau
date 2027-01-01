@@ -186,6 +186,7 @@ local all: { [string]: Chart } = {
 			{ name = "Freight Gate", x = -79, z = -43 },
 			{ name = "Roadblock", x = 16, z = 421 },
 			{ name = "Bus Stop", x = 357, z = 14 },
+			{ name = "Smuggler's Tunnel", x = -61, z = 337 },
 		},
 	},
 }

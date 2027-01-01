@@ -25,6 +25,8 @@ local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Loot = require("./Loot")
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
+local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 
 local Ai = {}
@@ -105,7 +107,8 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
-			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
+			local most = if Marks.small() then Waves.SMALL.pull else nil
+			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position, most)
 			if whom and shot and workspace:GetAttribute("Dark") == true and Eyes.clear(from, ear) then
 				Mind.flash(e.mind, now, whom, position, ear, e.gunner.direction, loudness)
 			end

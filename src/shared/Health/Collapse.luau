@@ -24,6 +24,7 @@ export type Fall = {
 	speed: Vector3, -- of the whole body
 	spin: Vector3, -- radians a second, of everything above the knees around the hips
 	fold: { Left: number, Right: number }, -- radians a second each knee bends
+	guide: Vector3?, -- studs a second faster every second, for head and chest: past what is in the way
 	curl: number, -- degrees the thighs come up at most, or they end as a kneeling heap
 }
 
@@ -178,8 +179,10 @@ end
 
 -- Studs of floor somebody needs to lie stretched out, and how much of that the
 -- legs may take on the other side of where they stood.
-local LONG, LEGS = 5.5, 2.2
+local LONG, LEGS = 5.5, 1.2
 local WAYS = 16
+local GUIDE = 60
+Collapse.GUIDED = 0.9 -- seconds of that
 local SLIDE = 2.2 -- studs a second for every stud the body has to come away from a wall
 
 -- Turns a fall to where there is floor to lie on. Against a wall, a bench or a
@@ -192,9 +195,6 @@ function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
 		then Vector3.new(-tips.Z, 0, tips.X).Unit
 		elseif goes.Magnitude > 0.3 then goes.Unit
 		else Vector3.new(0, 0, -1)
-	if free(way) >= LONG then
-		return
-	end
 	local known: { [number]: number } = {}
 	local function turned(step: number): Vector3
 		return (CFrame.Angles(0, step * 2 * math.pi / WAYS, 0):VectorToWorldSpace(way))
@@ -203,6 +203,12 @@ function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
 		local n = step % WAYS
 		known[n] = known[n] or free(turned(n))
 		return known[n]
+	end
+	if clear(0) >= LONG then
+		if math.min(clear(1), clear(-1), clear(2), clear(-2)) < LONG then
+			fall.guide = way * GUIDE -- a narrow gap: straight through it
+		end
+		return
 	end
 	-- The nearest way that has the room, or the one with the most.
 	local best, most = 0, 0
@@ -222,6 +228,7 @@ function Collapse.aim(fall: Fall, free: (way: Vector3) -> number)
 	local back = math.max(LONG - clear(best), 0) * SLIDE
 	fall.spin = Vector3.new(to.Z * much, spin.Y * 0.3, -to.X * much)
 	fall.speed = Vector3.new(to.X * (pace - back), speed.Y, to.Z * (pace - back))
+	fall.guide = to * GUIDE
 end
 
 -- How far a joint goes in this fall, by its name without the side, `age` seconds

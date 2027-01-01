@@ -84,6 +84,18 @@ list[#list].walk = {
 	Vector3.new(-5.6, -12.5, 449),
 	Vector3.new(-4, -12.9, 462),
 }
+-- The hatch in the smuggler's shed behind Number 9. The free way out of the south,
+-- as far as one can get there from every start: at least 140 studs on foot.
+way(TOWN, "smugglers_tunnel", -61, -10.6, 337, Vector3.new(9, 10, 11))
+-- Down the steps, along the tunnel and around its corner into the dark.
+list[#list].walk = {
+	Vector3.new(-59.8, -10.6, 338.5),
+	Vector3.new(-59.8, -10.6, 337),
+	Vector3.new(-59.8, -18.6, 330),
+	Vector3.new(-59.8, -18.6, 326),
+	Vector3.new(-64, -18.6, 324),
+	Vector3.new(-95, -18.6, 324),
+}
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
 
 -- Up the hill from the mist, in the lane beside the houses. Made with the map
@@ -194,15 +206,22 @@ party(TOWN, "Goods yard", 0.5, "lookout", 116.5, 12, -30.5)
 walk(TOWN, "Checkpoint road", 160.5, 0, 29.5)
 walk(TOWN, "Checkpoint road", 205.5, -9, 27.5)
 walk(TOWN, "Checkpoint road", 180.5, -1.7, 29.5)
--- Never close to a way out that is free.
-begin(TOWN, "south", -19.5, -9.1, 329.5)
-begin(TOWN, "south_end", 47.5, -10.5, 380.5)
-begin(TOWN, "west", -59.5, -5.2, 178.5)
-begin(TOWN, "east", 60.5, -5.8, 205.5)
-begin(TOWN, "tracks", 60.5, -0.1, -106.5)
-begin(TOWN, "gardens", 220.5, -13.1, -10.5)
-begin(TOWN, "flats_side", 214.5, -7.2, -90.5)
-begin(FLATS, "flats_top", 10.5, -1.6, -90.5)
+-- Thirteen places for four squads (Raid/Spawns), so nobody can guess where the
+-- others are. Each is out of sight of all the others, behind something, and not
+-- close to a way out that is free. Found with starts.py next to tools/raids.
+begin(TOWN, "roadblock_yard", -78, -14.2, 438)
+begin(TOWN, "south_end", 61.5, -10.4, 376.5)
+begin(TOWN, "south_yards", -51, -8.3, 276)
+begin(TOWN, "south_gap", 63, -8, 291)
+begin(TOWN, "west", -73.5, -4.4, 163.5)
+begin(TOWN, "middle_yard", 30, -5.5, 205.5)
+begin(TOWN, "west_fence", -73.5, -1.6, 79.5)
+begin(TOWN, "tracks", 39, -0.9, -106.5)
+begin(TOWN, "sidings", 142.5, -3.2, -70.5)
+begin(TOWN, "checkpoint_road", 151.5, 0, 51)
+begin(TOWN, "flats_road", 247.5, -15, 42)
+begin(TOWN, "gardens", 252, -16.8, -99)
+begin(TOWN, "flats_back", 388.5, -16.8, -96)
 
 -- Where the supply crate can land (Raid/Supply), and how the line on the screen
 -- says it, with the names on the map (Map/Charts). Level ground under open sky, 6 studs to every side, and

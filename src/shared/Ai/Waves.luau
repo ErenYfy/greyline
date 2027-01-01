@@ -14,7 +14,7 @@ local Waves = {}
 Waves.MOST = 26 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
-Waves.SMALL = { most = 18, clear = 70, start = 90 } -- the same in the new town; from players only
+Waves.SMALL = { most = 18, clear = 70, start = 140, boss = 200, pull = 150, calm = { 15, 200 } } -- the same in the new town; from players only
 
 local AGAIN = { 4 * 60, 7 * 60 } -- seconds until an area may get more
 local LAST = 28 * 60 -- nobody new so close to the end
