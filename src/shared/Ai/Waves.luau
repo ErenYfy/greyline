@@ -22,9 +22,9 @@ Waves.SMALL = {
 	start = 140,
 	boss = 200,
 	pull = 150,
-	calm = { 15, 200 },
-	early = 90, -- seconds: until then `start` counts for the first ones
-	full = 12,
+	calm = { 45, 280 },
+	early = 120, -- seconds: until then `start` counts for the first ones
+	full = 10,
 	alone = 0.8,
 }
 

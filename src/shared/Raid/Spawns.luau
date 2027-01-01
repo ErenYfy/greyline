@@ -5,7 +5,10 @@ local Spawns = {}
 
 Spawns.GAP = 5 -- studs between squad mates
 
-local ROOM = 0.33 -- of the way across the map; whoever is that far away is no neighbour
+-- Share of the way across the map that is room enough, by the number of squads: few
+-- begin further apart, or two alone in a town would still meet in the first minute.
+local ROOM = { 0, 0.5, 0.4 }
+local CROWDED = 0.33
 local TRIES = 24
 
 -- One place to start: one or more points close together.
@@ -45,7 +48,7 @@ function Spawns.assign(places: { Place }, squads: number, random: () -> number):
 			wide = math.max(wide, distance(a, b))
 		end
 	end
-	local enough = ROOM * wide
+	local enough = (ROOM[squads] or CROWDED) * wide
 	local best: { number }, most = {}, -1
 	for _ = 1, TRIES do
 		local chosen: { number } = {}
