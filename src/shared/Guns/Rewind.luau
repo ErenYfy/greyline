@@ -4,8 +4,8 @@
 -- bodies as they stood in the picture its shooter aimed at (server/Rewind).
 --
 -- The client says where it drew the one it aimed at. That is only ever looked up
--- in what the server saw itself, and never further back than MOST, so a lie gets
--- nobody more than somebody with a slow connection has anyway.
+-- in what the server saw itself, never further back than MOST, and hardly further
+-- than their own connection explains, so a lie is worth very little.
 local Rewind = {}
 
 export type Frame = { at: number, root: Vector3, parts: { CFrame } }
@@ -14,6 +14,7 @@ export type Box = { t: number, normal: Vector3, part: number, place: CFrame }
 
 Rewind.MOST = 0.35 -- seconds
 Rewind.FAIR = 0.2 -- and only so far for somebody who is behind something by now
+Rewind.SLACK = 0.12 -- on top of what their connection explains, for packets that got lost
 Rewind.KEEP = 0.5
 Rewind.EVERY = 1 / 30
 Rewind.DRAWN = 0.1 -- seconds Roblox draws the others late, on top of the way there and back
@@ -49,9 +50,9 @@ local function around(track: Track, at: number): (Frame?, Frame?, number)
 end
 
 -- How many seconds ago the body was where they say they saw it. `likely` is what
--- their connection says, which decides when it stood still. Nil when it was never
--- there.
-function Rewind.back(track: Track, now: number, seen: Vector3, likely: number): number?
+-- their connection says, which decides when it stood still, and `most` how far back
+-- it may be. Nil when it was never there.
+function Rewind.back(track: Track, now: number, seen: Vector3, likely: number, most: number): number?
 	local frames = track.frames
 	local best: number?, least = nil, math.huge
 	for i, frame in frames do
@@ -68,7 +69,7 @@ function Rewind.back(track: Track, now: number, seen: Vector3, likely: number): 
 			local back = now - (frame.at + (on.at - frame.at) * share)
 			local off = (frame.root + move * share - seen).Magnitude
 			local score = off + math.abs(back - likely) * PULL
-			if back <= Rewind.MOST and off <= OFF and score < least then
+			if back <= most and off <= OFF and score < least then
 				best, least = math.max(0, back), score
 			end
 		end

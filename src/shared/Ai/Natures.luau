@@ -382,9 +382,9 @@ local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 end
 
 -- Shoots from where it is. When it gets hit it ducks, like anybody, and it
--- doesn't lie there either once somebody stands right in front of it.
+-- doesn't stay there either once somebody was right in front of it.
 local function post(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
-	if w.now - m.hurtAt < HURT or (c.visible and flat(c.position, b.position) < CAUGHT) then
+	if w.now - m.hurtAt < HURT or flat(c.position, b.position) < CAUGHT then
 		return nil
 	end
 	local order = plain(if c.visible then "shoot" else "watch")

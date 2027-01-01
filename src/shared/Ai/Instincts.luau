@@ -179,6 +179,18 @@ function Instincts.losingIt(m: Mind, w: World, b: Body, threat: Memory.Contact?)
 	return order
 end
 
+-- An empty gun, nothing to load, and they see it: hands up or as far away as it
+-- can get. Only some ever give up.
+function Instincts.empty(m: Mind, w: World, b: Body, threat: Memory.Contact): Order?
+	if m.rage or m.kind.nature == "shift" or m.kind.nature == "command" or m.kind.nature == "brother" then
+		m.running, m.runTill = nil, 0 -- a boss doesn't run, he looks for something better to stand behind
+		return nil
+	end
+	local up = m.kind.breaks > 0 and flat(threat.position, b.position) < HANDS_UP and w.random() < 0.5
+	m.broken = { up = up, till = w.now + between(w, 5, 9), hurtAt = m.hurtAt, to = nil, tries = 0 }
+	return Instincts.losingIt(m, w, b, threat)
+end
+
 function Instincts.wantsOut(m: Mind, w: World, b: Body, threat: Memory.Contact?): boolean
 	if b.healing then
 		return true

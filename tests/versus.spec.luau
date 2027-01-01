@@ -75,6 +75,15 @@ return {
 		fire(t, seen, seen)
 		assert(not hit(t), "reached more than half a second back")
 	end,
+	["a good connection can't claim to have seen the others long ago"] = function()
+		for _, case in { { ping = 0.03, back = 0.25 }, { ping = 0.25, back = 0.34 } } do
+			local t = start(case.ping)
+			run(t)
+			local seen = t.root.Position - Vector3.new(18 * 0.33, 0, 0)
+			local back = t.world.load("Rewind").back(t.a, t.b.Character, seen)
+			assert(math.abs(back - case.back) < 0.04, `{back} s with {case.ping}`)
+		end
+	end,
 	["nonsense for who and where is no error and gives nothing"] = function()
 		local t = start()
 		run(t)
@@ -187,5 +196,15 @@ return {
 		t.world.pass(1)
 		assert(#times == 6, `{#times} of 6`)
 		assert(times[6] - times[1] > every * 5 - 0.15, `all in {times[6] - times[1]} s`)
+		-- The same, but whoever sent it stands behind a wall by then.
+		table.clear(times)
+		for _ = 1, 8 do
+			t.world.ask(t.a, "GunFire", Vector3.new(0, 4.6, -1.5), Vector3.new(0, 0, -1))
+		end
+		t.world.wall = function(from: any, move: any): any
+			return { Position = from + move / 2, Distance = move.Magnitude / 2 }
+		end
+		t.world.pass(1)
+		assert(#times < 6, `{#times} out of cover`)
 	end,
 }

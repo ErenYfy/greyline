@@ -55,6 +55,37 @@ local function drop(p: any)
 end
 
 return {
+	["caught by surprise, one of them still runs to the iron, once"] = function()
+		local struck, late, guards = 0, 0, 0
+		for seed = 1, 12 do
+			local a, party, iron = night(seed)
+			-- There from the first second, and doesn't shoot.
+			local at = Vector3.new(if seed % 2 == 0 then -45 else 45, 0, 40)
+			local other = a:add({ side = "raiders", at = at, brain = false })
+			a:run(40, function()
+				other.health, other.alive = 100, true
+				return #(a.struck or {}) >= 5
+			end)
+			if #(a.struck or {}) >= 5 then
+				struck += 1
+				late = math.max(late, a.struck[1])
+				for i, p in party do
+					if (p.position - iron.at).Magnitude < 5 and i > 1 then
+						guards += 1
+						break
+					end
+				end
+			end
+			a:run(40, function()
+				other.health, other.alive = 100, true
+				return false
+			end)
+			assert(#(a.struck or {}) <= 5, `{#(a.struck or {})} strokes`)
+		end
+		assert(struck == 12, `only {struck} of 12`)
+		assert(late < 25, `not before {late} s`)
+		assert(guards >= 6, `a guard only {guards} times`)
+	end,
 	["he strikes three times, every guard answers, and again a good minute later"] = function()
 		for seed = 1, 4 do
 			local a, party, iron = night(seed)

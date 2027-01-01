@@ -10,7 +10,6 @@ local Own = require("./Own")
 
 local Walls = {}
 
-local AROUND = 4 -- studs, that close it is oneself
 local STOREY = 7 -- studs under the ears where the feet of somebody downstairs may be
 local ROOF = 40 -- studs up to it
 local ROOM = 0.9 -- seconds a room rings on, as heard from the street
@@ -39,7 +38,7 @@ function Walls.muffle(sound: Sound, position: Vector3, dull: boolean?, room: boo
 	end
 	local ear = camera.CFrame.Position
 	local way = position - ear
-	if way.Magnitude < AROUND then
+	if way.Magnitude < Muffling.CLOSE then
 		return
 	end
 	local walls = count(ear, position)
