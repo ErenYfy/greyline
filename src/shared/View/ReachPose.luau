@@ -104,16 +104,44 @@ local OVER = 1.35 -- studs the head goes forward at most
 local LOWER = 0.7 -- and down
 local BESIDE = 1.7 -- closer than that it doesn't go to what it bends over
 
+local RISES, NEARER = 0.45, 0.9 -- and up and forward, to look down into something high
+local KNEELS, LEVEL = 2.5, 0.7 -- and down before an oven, until it's this much over its middle
+
+-- Which way one looks into a thing: from above like into a drawer or a chest, or
+-- from the front like into a safe.
+export type Into = "above" | "front"
+
 -- Where the head goes for a thing at `spot`, seen from the eyes of somebody who
--- stands straight: x right, y up, -z ahead. What is high enough needs none of it.
-function ReachPose.bend(spot: Vector3): Vector3
+-- stands straight: x right, y up, -z ahead. What is high enough needs none of it,
+-- unless one looks into it from above, like a till on a counter: its front would
+-- hide what lies in it. Before something low with a door they kneel.
+function ReachPose.bend(spot: Vector3, into: Into?): Vector3
 	local flat = Vector3.new(spot.X, 0, spot.Z)
 	local low = Ease.ramp(-spot.Y, 2.3, 3.5)
-	if low == 0 or flat.Magnitude < 1e-3 then
+	local high = if into == "above" then Ease.ramp(-spot.Y, 2.3, 1.5) else 0
+	if flat.Magnitude < 1e-3 then
 		return Vector3.zero
+	elseif high > 0 then
+		local nearer = math.clamp(flat.Magnitude - BESIDE, 0, NEARER)
+		return flat.Unit * (nearer * high) + Vector3.new(0, RISES * high, 0)
+	elseif low == 0 then
+		return Vector3.zero
+	end
+	if into == "front" then
+		local down = Ease.ramp(-spot.Y, 2.3, 2.8)
+		return Vector3.new(0, -math.clamp(-spot.Y - LEVEL, 0, KNEELS) * down, 0)
 	end
 	local ahead = math.clamp(flat.Magnitude - BESIDE, 0, OVER)
 	return flat.Unit * (ahead * low) - Vector3.new(0, LOWER * low, 0)
+end
+
+-- How far the view turns up, in radians, so that the thing stays where it was in the
+-- picture when the head has moved by `head`.
+function ReachPose.tilt(spot: Vector3, head: Vector3): number
+	local function up(at: Vector3): number
+		return math.atan2(at.Y, math.max(0.5, math.sqrt(at.X * at.X + at.Z * at.Z)))
+	end
+	return up(spot - head) - up(spot)
 end
 
 -- A key's model lies flat with its ring behind it and to the right.

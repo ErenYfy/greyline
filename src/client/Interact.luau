@@ -195,7 +195,7 @@ local function use()
 	end
 	-- Both hands and the eyes are in there: the gun hangs down until they're done.
 	GunController.stow("search", true)
-	FreeHand.bend(part.Position)
+	FreeHand.bend(part.Position, Containers.into(part))
 	Containers.look(part)
 	local wait = Containers.open(part)
 	if wait == nil then
