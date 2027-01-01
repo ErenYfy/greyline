@@ -65,7 +65,7 @@ local function look(
 		pc.step(1 / 60)
 	end
 	local seen: any = { pc = pc, lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
-	for _, thing in pc.workspace.Lamps:GetDescendants() do
+	for _, thing in pc.workspace.GunLamps:GetDescendants() do
 		if thing:IsA("SpotLight") and thing.Enabled then
 			table.insert(seen.lights, thing)
 		elseif thing:IsA("Part") and thing.Shape == roblox.Enum.PartType.Ball and thing.Transparency < 1 then
@@ -130,7 +130,7 @@ return {
 				pc.camera.CFrame = CFrame.new(0, 5, -i / 60)
 				pc.client("Lamps").film(pc.camera.CFrame)
 				local lights = 0
-				for _, thing in pc.workspace.Lamps:GetDescendants() do
+				for _, thing in pc.workspace.GunLamps:GetDescendants() do
 					if thing:IsA("SpotLight") and thing.Enabled then
 						lights += 1
 						assert(thing.Parent.CFrame.Position.Z <= -i / 60, "it stays behind")
