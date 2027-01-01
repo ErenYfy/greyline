@@ -105,18 +105,19 @@ function AreaSounds.main(x: number, z: number): Area?
 end
 
 -- One of the area's single sounds that fits the hour and the weather. `roll` is
--- 0 to 1. `watched` is where the dogs only bark at people (shared/Dogs).
+-- 0 to 1. `watched` is where dogs and crows only make a noise because of somebody
+-- (shared/Dogs, shared/Crows): there it stays quiet instead.
 function AreaSounds.single(area: Area, clock: number, rain: number, roll: number, watched: boolean?): string?
 	local light = clock > 6 and clock < 20
 	local fits: { string } = {}
 	for _, single in AreaSounds.SINGLES[area] do
 		local hour = single.when == nil or (single.when == "day") == light
-		local lies = watched and single.name == "ambience/dog"
-		if hour and not lies and not (rain > WET and ANIMAL[single.name]) then
+		if hour and not (rain > WET and ANIMAL[single.name]) then
 			table.insert(fits, single.name)
 		end
 	end
-	return fits[math.min(#fits, math.floor(roll * #fits) + 1)]
+	local name = fits[math.min(#fits, math.floor(roll * #fits) + 1)]
+	return if watched and ANIMAL[name] then nil else name
 end
 
 -- Where it comes from, seen from the listener. Both rolls are 0 to 1.

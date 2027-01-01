@@ -16,6 +16,7 @@ local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
 local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Nearby = require("./Nearby")
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Sfx = require("./Sfx")
@@ -63,8 +64,11 @@ local BACK, BACK_RANGE, BACK_AWAY = 0.55, 16, 1.6 -- brightness right in front o
 local THROWN = 60 -- studs
 -- The same light on the own gun and hands, or they'd be a black paper cutout. The
 -- ground and the haze throw some of it back even where there is no wall to shine at.
-local GLIMMER, GLIMMER_RANGE = 1.8, 6
-local OPEN = 0.6 -- of that, in the open
+-- Strong, because the night draws nothing below `black` (Sky/Town) and guns are dark:
+-- in Studio a fifteenth of this left the gun at 0 of 255. Short, so walls stay out of it.
+local GLIMMER, GLIMMER_RANGE = 8.8, 4
+local OPEN = 0.8 -- of that, in the open
+local BORROWED = 0.7 -- of it, under somebody else's lamp: without, it was cut out of the picture
 local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
@@ -221,6 +225,7 @@ local back: PointLight -- there is only one
 local glimmer: PointLight
 local backAt = 0 -- how bright it is this frame
 local shining = 0 -- how strong the own light is, 0 to 1
+local borrowed = 0 -- and what comes from a lamp of the map
 
 local function throwBack(owner: Instance?, at: CFrame, strength: number, colour: Color3)
 	local hit = workspace:Raycast(at.Position, at.LookVector * THROWN, Own.ray(owner))
@@ -571,8 +576,17 @@ local function step(dt: number)
 		drawOthers(camera.CFrame.Position, dt)
 	end
 	back.Enabled, back.Brightness = backAt > 0.01, backAt
-	glimmer.Enabled = shining > 0.01
-	glimmer.Brightness = (shining * OPEN + backAt / BACK * (1 - OPEN)) * GLIMMER
+	local glow, tone = Nearby.glow()
+	if workspace:GetAttribute("Dark") ~= true then
+		glow = 0
+	end
+	borrowed += (glow * BORROWED - borrowed) * (1 - math.exp(-dt * 5))
+	local own = shining * OPEN + backAt / BACK * (1 - OPEN)
+	glimmer.Enabled = math.max(own, borrowed) > 0.01
+	glimmer.Brightness = math.max(own, borrowed) * GLIMMER
+	if borrowed > own then
+		glimmer.Color = tone
+	end
 	if camera then
 		(glimmer.Parent :: Part).CFrame = CFrame.new(camera.CFrame * GLIMMER_AT)
 	end

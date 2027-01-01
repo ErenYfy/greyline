@@ -377,28 +377,28 @@ recipes.helmet.puffs[2].count = 3
 
 recipes.frag = {
 	puffs = {
-		{ -- fire, gone before the eye is on it
+		{ -- fire: one dull orange ball, gone before the eye is on it, but there by day too
 			picture = "flash",
-			count = 5,
-			life = { 0.05, 0.1 },
+			count = 6,
+			life = { 0.11, 0.18 },
 			speed = { 10, 26 },
 			spread = 180,
 			size = { { 0, 2.6 }, { 1, 5.5 } },
-			clear = { { 0, 0 }, { 0.4, 0.25 }, { 1, 1 } },
-			colour = { { 255, 214, 156 }, { 226, 112, 48 } },
-			light = 1,
-			bright = 3,
+			clear = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
+			colour = { { 255, 190, 116 }, { 206, 88, 34 } },
+			light = 0.7,
+			bright = 2.4,
 			spin = { -200, 200 },
 			vital = true,
 		},
-		{ -- dirty ball of smoke
+		{ -- dirty ball of smoke, thin at first: thick from the start it hid the fire (Studio, copy 32)
 			picture = "smoke",
 			count = 22,
 			life = { 1.8, 4.2 },
 			speed = { 8, 50 },
 			spread = 180,
 			size = { { 0, 2.4 }, { 0.06, 6 }, { 0.3, 8 }, { 1, 10 } },
-			clear = { { 0, 0.05 }, { 0.2, 0.25 }, { 0.6, 0.65 }, { 1, 1 } },
+			clear = { { 0, 1 }, { 0.03, 0.8 }, { 0.07, 0.1 }, { 0.2, 0.25 }, { 0.6, 0.65 }, { 1, 1 } },
 			colour = { { 78, 73, 67 }, { 142, 136, 127 } },
 			drag = 6,
 			rise = 1,

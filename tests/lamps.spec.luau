@@ -95,7 +95,7 @@ return {
 		local light = part("tac_scout", "light")
 		local open = look(light, "light", nil, nil, nil, 1000).near
 		local wall = look(light, "light", nil, nil, nil, 4).near
-		assert(open > 0.15 and wall > open and wall <= 2, `{open} {wall}`)
+		assert(open > 4 and wall > open and wall <= 9, `{open} {wall}`)
 		assert(look(light, nil).near == 0 and look(part("tac_laser", "laser"), "laser").near == 0)
 	end,
 	["a visible laser is a dot of its own colour and lights nothing"] = function()

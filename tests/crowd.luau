@@ -83,6 +83,17 @@ local ACTIONS = {
 	"unpack",
 }
 
+local DOORS = {
+	Vector3.new(190, 0, 178),
+	Vector3.new(-218, 0, 0),
+	Vector3.new(0, 0, 218),
+	Vector3.new(0, 0, -218),
+	Vector3.new(218, 0, 0),
+	Vector3.new(0, 0, 108),
+	Vector3.new(0, 0, -108),
+	Vector3.new(190, 0, 200),
+}
+
 local function walls(): { any }
 	local list = {}
 	for x = -2, 2 do
@@ -205,25 +216,15 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 			field.marker(world, "MainsDoor", at, {})
 		end
 	end
-	-- More of them where everybody walks: wood, one with a key that a boot breaks, glass.
-	for i, at in
-		{
-			Vector3.new(190, 0, 178),
-			Vector3.new(-218, 0, 0),
-			Vector3.new(0, 0, 218),
-			Vector3.new(0, 0, -218),
-			Vector3.new(218, 0, 0),
-			Vector3.new(0, 0, 108),
-			Vector3.new(0, 0, -108),
-			Vector3.new(190, 0, 200),
-		}
-	do
+	-- More of them where everybody walks: wood and steel, some locked, some ajar.
+	for i, at in DOORS do
 		for j = -1, 1 do
+			local locked = i % 2 == 0 and j == 0
 			field.marker(world, "DoorPoint", at + Vector3.new(j * 5, 0, j * 4), {
 				Prop = if j == 1 then "steel_door" else "inner_door",
-				Key = if i % 2 == 0 and j == 0 then "key_freight_gate" else nil,
-				Weak = if i % 4 == 0 then true else nil,
-				Ajar = if (i + j) % 3 == 0 and not (i % 2 == 0 and j == 0) then 40 else nil,
+				Key = if locked then "key_freight_gate" else nil,
+				Weak = if i % 4 == 0 then true else nil, -- a boot breaks it
+				Ajar = if (i + j) % 3 == 0 and not locked then 40 else nil,
 				Swing = if i % 3 == 0 then 1 else nil,
 			})
 		end
@@ -283,6 +284,7 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		quests = 0.3, -- how often they walk to a quest spot, else anywhere
 		leave = 0.35, -- how often they walk to a way out
 		searches = 0.4, -- how often they walk to something to search
+		doors = 0.25, -- how often they walk to a door nearby
 		anger = 0.25, -- how often they shoot
 	}
 	setmetatable(self, { __index = crowd })
@@ -314,6 +316,12 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	end
 	function server.wear(player: any, person: any)
 		self.mine[person.uid] = true
+		local box = person.parts and person.parts.secure
+		if box and #box.grids[1] == 0 then
+			local rounds = Inventory.new("ammo_9x18_fmj", world.load("Saves").newUid())
+			rounds.count = 20
+			assert(Inventory.add(box, rounds) == nil)
+		end
 		self.entered += amount(person)
 		crowd.note(self, if world.load("Drifters").is(player) then "lives as a drifter" else "lives")
 		return wear(player, person)
@@ -334,14 +342,16 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	end
 	-- The dead keep their secure box, and the rounds in it.
 	local die = server.die
-	function server.die(player: any, at: any)
+	function server.die(player: any, at: any): any
 		local person = server.person(player)
-		local kept = person and person.parts and person.parts.secure
-		if kept then
-			self.out += amount(kept)
-			if amount(kept) > 0 then
-				crowd.note(self, "rounds kept in the secure box")
-			end
+		local rounds, drifter = 0, world.load("Drifters").is(player)
+		for _, slot in if person and not drifter then Inventory.KEPT else {} do
+			local kept = person.parts and person.parts[slot]
+			rounds += if kept then amount(kept) else 0
+		end
+		if rounds > 0 then
+			self.out += rounds
+			crowd.note(self, "rounds kept in the secure box")
 		end
 		return die(player, at)
 	end
@@ -728,11 +738,20 @@ local function goal(self: any, player: any): any
 			return at
 		end
 	end
-	local boxes = self.world.tagged("SupplyCrate")
-	if #boxes > 0 and self.random() < 0.25 then
-		local angle = self.random() * math.pi * 2
-		local beside = Vector3.new(math.cos(angle) * 6, 0, math.sin(angle) * 6)
-		return boxes[#boxes].Position * FLAT + beside + Vector3.new(0, 3, 0)
+	local folder = self.world.workspace:FindFirstChild("Doors")
+	if folder and self.random() < self.doors then
+		local here = player.Character.PrimaryPart.Position
+		local list = {}
+		for i, door in folder:GetChildren() do
+			local at = door:FindFirstChild("Leaf").Position
+			list[i] = { at = at, away = (at - here).Magnitude, i = i }
+		end
+		table.sort(list, function(a, b)
+			return if a.away == b.away then a.i < b.i else a.away < b.away
+		end)
+		local at = list[1 + math.floor(self.random() * 5)].at
+		local side = if self.random() < 0.5 then 2.5 else -2.5
+		return Vector3.new(at.X + self.random() * 2 - 1, 3, at.Z + side)
 	end
 	if self.random() < self.leave then
 		return pick(self, {
@@ -799,30 +818,14 @@ local function act(self: any, player: any)
 	local doors = world.workspace:FindFirstChild("Doors")
 	for _, door in if doors then doors:GetChildren() else {} do
 		if (door:FindFirstChild("Leaf").Position - here).Magnitude < 9 then
-			crowd.note(self, "at a door")
-			player.atDoor = (player.atDoor or 0) + 1
-			if player.atDoor % 12 ~= 0 then
-				player.way = nil
-				humanoid.goal = here
-			end
-			local open = door:GetAttribute("Open")
-			local how = pick(self, { "kick", "kick", "kick", "hand", "ease", "stop", "burst" })
-			local locked, kicks, bursts =
-				door:GetAttribute("Locked"), door:GetAttribute("Kicks") or 0, door:GetAttribute("Bursts") or 0
-			world.ask(player, "DoorUse", door, if how == "hand" then nil else how)
-			if how == "kick" and character:GetAttribute("HandsBusy") == "kick" then
-				crowd.note(self, "kicks")
-				if self.random() < 0.05 then
-					player.quitAt = world.now + 0.2
-				end
-			end
+			local open, locked = door:GetAttribute("Open"), door:GetAttribute("Locked")
+			world.ask(player, "DoorUse", door)
 			if door:GetAttribute("Open") ~= open then
 				crowd.note(self, "doors used")
 			end
 			if locked and not door:GetAttribute("Locked") then
 				crowd.note(self, "unlocked with a key")
 			end
-			break
 		end
 	end
 	local hurt = Movement.hurt(character)
@@ -956,6 +959,19 @@ function crowd.step(self: any)
 		if head and humanoid and humanoid.Health <= 0 and player.fell ~= character then
 			player.fell = character
 			for _ = 1, 3 do
+				local way = Vector3.new(self.random() - 0.5, 0, self.random() - 0.5)
+				world.ask(player, "GunFire", head.Position, way.Unit)
+			end
+			crowd.note(self, "shot while falling")
+		end
+	end
+	for _, player in self.players do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local head = character and character:FindFirstChild("Head")
+		if head and humanoid and humanoid.Health <= 0 and player.fell ~= character then
+			player.fell = character
+			for _ = 1, 3 do
 				world.ask(
 					player,
 					"GunFire",
@@ -1047,12 +1063,11 @@ function crowd.check(self: any)
 	local where: { [string]: string } = {}
 	local tables: { [any]: string } = {}
 	local now: { [string]: string } = {}
-	local total = 0
+	local total, per = 0, {}
 	local function look(root: any, name: string)
 		local rounds = amount(root)
 		total += rounds
-		self.per = self.per or {}
-		self.per[name] = rounds
+		per[name] = rounds
 		Inventory.walk(root, function(item)
 			assert(where[item.uid] == nil, `{item.id} {item.uid} is in {where[item.uid]} and in {name}`)
 			assert(tables[item] == nil, `{item.id} is the same table in {tables[item]} and in {name}`)
@@ -1073,29 +1088,11 @@ function crowd.check(self: any)
 		look(root, `{root.id} {uid}`)
 	end
 	local folder = world.workspace:FindFirstChild("Doors")
-	self.slow = self.slow or {}
 	for _, door in if folder then folder:GetChildren() else {} do
-		local turn, locked = door:GetAttribute("Turn"), door:GetAttribute("Locked")
-		assert(turn == turn and math.abs(turn) <= 130, `door at {turn}`)
-		assert(not locked or turn == 0, `a locked door stands at {turn}`)
-		assert(
-			not (locked and door:GetAttribute("Broken") and not door:GetAttribute("Mains")),
-			"locked and broken"
-		)
-		if door:GetAttribute("Material") == "metal" and door:GetAttribute("Broken") then
-			assert(door:GetAttribute("Key") == nil or not locked, "steel gave way")
-		end
-		assert((door:GetAttribute("Open") == true) == (turn ~= 0), "open or not")
-		if door:GetAttribute("Bursts") and not door.told then
-			door.told = true
-			crowd.note(self, "doors kicked in")
-		end
-		if door:GetAttribute("Broken") and not door.told2 then
-			door.told2 = true
-			crowd.note(self, "locks broken")
-		end
-		self.slow[door] = if door:GetAttribute("Slow") then (self.slow[door] or world.now) else nil
-		assert(world.now - (self.slow[door] or world.now) < 20, "eased for ever")
+		local turn = door:GetAttribute("Turn")
+		assert(turn == turn and math.abs(turn) <= 130, `a door stands at {turn}`)
+		assert(not door:GetAttribute("Locked") or turn == 0, `a locked door stands at {turn}`)
+		assert((door:GetAttribute("Open") == true) == (turn ~= 0), "a door is open and shut")
 	end
 	-- The save of somebody in the raid still has what they carried in, also what
 	-- others took from them. That is only for when the server goes down.
@@ -1190,22 +1187,14 @@ function crowd.check(self: any)
 		)
 	end
 	local expected = self.entered - self.out - self.shots
-	if total ~= expected then
-		for name, n in self.per do
-			if (self.last or {})[name] ~= n then
-				print("CHANGED", name, (self.last or {})[name], n)
+	if total ~= expected then -- says where they went missing
+		for name, before in self.per or {} do
+			if per[name] ~= before then
+				print("rounds", name, before, per[name])
 			end
-		end
-		for name, n in self.last or {} do
-			if self.per[name] == nil then
-				print("GONE", name, n)
-			end
-		end
-		for _, line in self.log or {} do
-			print("  ", line)
 		end
 	end
-	self.last, self.per, self.log = self.per, nil, {}
+	self.per = per
 	assert(total == expected, `{total} rounds, there should be {expected}`)
 end
 

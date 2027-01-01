@@ -44,6 +44,7 @@ function RaidInsurance.start()
 			end
 		end
 		Parcels.without(data.parcels, fetched)
+		Parcels.tidy(data.parcels, os.time())
 		if #before == 0 then
 			return
 		end

@@ -189,10 +189,10 @@ return {
 		assert(Queue.remove(raid, 1, raid.leavesAt - 1) == nil, "out at the last moment")
 		assert(#Queue.remove(raid, 3, 1002).squads == 0 and #raid.squads == 1)
 		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
-		for i = 1, 2 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)
-		end
-		assert(Queue.players(raid) == 12 and Queue.leaving(raid, 1003))
+		raid = Queue.add(raid, squad(10, 11, 12, 13), 1003)
+		assert(Queue.add(raid, squad(30, 31, 32), 1003) == nil, "three where two fit")
+		raid = Queue.add(raid, squad(20, 21), 1003)
+		assert(Queue.players(raid) == 10 and Queue.leaving(raid, 1003))
 		assert(Queue.add(raid, squad(99), 1003) == nil)
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,

@@ -259,6 +259,80 @@ return {
 		assert(count > 200, "hardly walk")
 		assert(far / count > 3.5 and far / count < 11, `{far / count} apart`)
 	end,
+	["at night some go to bed, one stays awake in the room, they change over, noise gets them up"] = function()
+		local slept, changes, raids = 0, 0, 0
+		for seed = 1, 6 do
+			local lies = harness.CFrame.new(0, 2, 0)
+			local function bed(x: number): any
+				return { kind = "bed", at = Vector3.new(x, 0, -3), way = WAY, high = 2, lies = lies }
+			end
+			local one = { x0 = -1.7, x1 = 1.7, z0 = -1.5, z1 = 1.5, height = 2 }
+			local two = { x0 = 8.3, x1 = 11.7, z0 = -1.5, z1 = 1.5, height = 2 }
+			local a, people = watch(seed, 3, true, { one, two }, { bed(0), bed(10) }, 1)
+			local guard, most = nil, 0
+			a:run(280, function()
+				local outing = people[1].mind.squad.outing
+				if outing == nil then
+					guard = nil
+					return false
+				end
+				local asleep = 0
+				for i, p in people do
+					if p.order.lies then
+						asleep += 1
+						assert(p.velocity.Magnitude < 3, "walks about in bed")
+						assert(p.mind ~= outing.guard, "nobody on watch")
+						for k, other in people do
+							assert(
+								k == i
+									or other.order.lies == nil
+									or (other.position - p.position).Magnitude > 5,
+								"two in one bed"
+							)
+						end
+					end
+				end
+				slept += asleep / 20
+				most = math.max(most, asleep)
+				if guard and guard ~= outing.guard then
+					changes += 1
+				end
+				guard = outing.guard
+				return false
+			end)
+			assert(most <= 2, `{most} of 3 in bed`)
+			raids += if most > 0 then 1 else 0
+			a:run(300, function()
+				return people[1].mind.seat == "sleep"
+			end)
+			if people[1].mind.seat == "sleep" then
+				a:noise(
+					{ side = "a", name = "shot" },
+					Vector3.new(-30, 0, 30),
+					harness.shared("Ai/Senses").LOUDNESS.shot
+				)
+				a:run(0.5)
+				assert(people[1].order.lies == nil, "sleeps through a shot")
+			end
+		end
+		assert(raids >= 4 and slept > 300, `in bed in {raids} of 6 nights, {slept} s`)
+		assert(changes >= 4, `{changes} changes`)
+		local _, _, day = watch(1, 3, false, {}, {
+			{ kind = "bed", at = Vector3.zero, way = WAY, high = 2, lies = harness.CFrame.new(0, 2, 0) },
+		}, 90)
+		assert(day.bed == nil, "in bed by day")
+	end,
+	["the beds of the town can be lain in"] = function()
+		local beds = 0
+		for _, mark in Marks.list do
+			if mark.tag == "Bed" then
+				beds += 1
+				assert(mark.solid and mark.size.Z > 5.5 and mark.size.X > 2.5 and mark.size.Y < 2.5, "no bed")
+				assert(math.abs(mark.attributes.Side) <= 1, "no side")
+			end
+		end
+		assert(beds >= 14, `{beds} beds`)
+	end,
 	["both burning drums of the town are marked"] = function()
 		local drums = 0
 		for _, mark in Marks.list do
