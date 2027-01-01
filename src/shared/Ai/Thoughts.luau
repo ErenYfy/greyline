@@ -124,6 +124,7 @@ export type Order = {
 	throw: Throw?,
 	say: Words?, -- shouts this
 	strike: boolean, -- swings its blade
+	warns: boolean?, -- the first round goes past: they don't expect one from there
 	near: boolean?, -- the way is a step or two: straight there, no path
 	loot: Vector3?, -- searches the body lying here
 	dark: boolean, -- puts the lamp on its hat out

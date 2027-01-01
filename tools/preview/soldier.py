@@ -54,6 +54,8 @@ def textured(item, files, alpha):
     nodes, links = m.node_tree.nodes, m.node_tree.links
     shader = nodes["Principled BSDF"]
     for key, target in (("BaseColor", "Base Color"), ("Roughness", "Roughness"), ("Metalness", "Metallic"), ("Normal", None)):
+        if key not in files:  # heads are only painted
+            continue
         node = nodes.new("ShaderNodeTexImage")
         node.image = bpy.data.images.load(f"{folder}/{item}/{files[key]}", check_existing=True)
         if key != "BaseColor":
@@ -143,6 +145,9 @@ if parts > 1:
 os.makedirs(out, exist_ok=True)
 for outfit in data["outfits"][part - 1 :: parts]:
     shown = []
+    faced = any(placed["name"] == "Head_Face" for placed in outfit["meshes"])
+    for ob in body:  # a painted head lies exactly over the plain one
+        ob.hide_render = ob["part"] == "Head" and faced
 
     for placed in outfit["meshes"]:
         mesh, size = load(placed["item"])[placed["name"]]
