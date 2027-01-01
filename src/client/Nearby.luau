@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Speed)
 local Speed = require("./Speed")
 local Wear = require("./Wear")
@@ -28,8 +29,6 @@ local wanted: { [Model]: number } = {} -- when somebody was last close enough fo
 -- What burning lamps do to something at the eyes, 0 to 1, and their colour.
 local glow, tone = 0, Color3.new(1, 1, 1)
 local GLOW = 1.5 -- a street lamp a few steps away is all of it
-local sight = RaycastParams.new()
-sight.FilterType = Enum.RaycastFilterType.Exclude
 
 -- The gun in front of the eyes is only lit from behind it (client/Lamps).
 function Nearby.glow(): (number, Color3)
@@ -49,9 +48,8 @@ local function shine(eye: Vector3, on: { [BasePart]: boolean })
 	end
 	glow = 0
 	if best and light then
-		sight.FilterDescendantsInstances = { best, Players.LocalPlayer.Character :: any }
 		local way = best.Position - eye
-		local hit = workspace:Raycast(eye, way, sight)
+		local hit = workspace:Raycast(eye, way, Own.ray(best))
 		-- The glass and the post around the bulb don't count.
 		if hit == nil or (hit.Position - best.Position).Magnitude < 2.5 then
 			glow, tone = math.min(1, most * GLOW), light.Color
