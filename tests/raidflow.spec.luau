@@ -800,6 +800,26 @@ return {
 		assert(#lobby.trips == 10)
 		assert(lobby.trips[9].options.ReservedServerId ~= lobby.trips[1].options.ReservedServerId)
 	end,
+	["the server's log says what everybody took in and out"] = function()
+		local world, player, inventory = studio()
+		local function last(): string
+			for i = #world.lines, 1, -1 do
+				if string.find(world.lines[i], "^%[Raid%]") then
+					return world.lines[i]
+				end
+			end
+			return ""
+		end
+		assert(string.find(last(), " 1 goes in, %d+ things: "), last())
+		carry(inventory, player, "bandage", 3)
+		player.Character:FindFirstChildOfClass("Humanoid").Health = 0
+		world.pass(0.5)
+		local line = last()
+		assert(string.find(line, " 1 dies, ") and string.find(line, "bandage x3"), line)
+		assert(#line <= 904, "Studio would cut it")
+		local things, names = world.load("RaidLog").list({ id = "pmc", uid = "a", parts = {} })
+		assert(things == 0 and names == "")
+	end,
 	["nonsense from a client changes nothing"] = function()
 		local lobby = lobbyServer(Server.shared())
 		local player = lobby.join(1)

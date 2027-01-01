@@ -138,6 +138,8 @@ What a player sees of it: three questions (`Raid/GoLayout`: who, where and when,
 
 The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
 
+`server/RaidLog` writes one line into the server's log whenever somebody goes in, comes back, gets out, dies, loses the connection or is still inside at the end, with all they carry. The game's owner reads it in the game: F9, Log, Server. Look there first when somebody says that gear is gone.
+
 ## Quests
 
 Quests are data in `shared/Progress/QuestList`; three daily ones and a weekly one are worked out from the date in `Daily`. Never change the `id` of a quest: it is in people's saves. Kills, ways out and things left behind count at once, so dying doesn't undo them. Handing in and rewards happen in the lobby, from and into the stash.
