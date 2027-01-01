@@ -63,6 +63,8 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
+local READ = 6 -- the same for a line that isn't about the squad
+local LINES = 4 -- at most that many wait
 local FIRST = 8 -- the same for what is said while the loading screen is still up
 local JOINS = 3 -- seconds in which the answer to a yes comes
 local SLIP = 1 -- seconds: START turns into CANCEL under the mouse, and people click twice
@@ -73,6 +75,8 @@ local notice: string? = nil
 local noticeUntil = 0
 local early = false -- nobody can have read it yet
 local news = false -- it is nothing that went wrong
+local lines: { string } = {} -- what else there is to say, one after the other
+local line: string? = nil -- the one that is the notice now
 local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
@@ -114,6 +118,8 @@ local PAGES: { [string]: Page } = {
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
+local TELLS: { [string]: boolean } =
+	{ hideout = true, insurance = true, market = true, messages = true, player = true, quests = true }
 local page: string? = nil
 local theirs: { Belongings.Theirs }? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
@@ -378,6 +384,12 @@ local function asked(width: number, height: number): Going.Screen
 	if early then
 		early = ReplicatedFirst:GetAttribute("Ready") ~= true
 		noticeUntil = os.clock() + FIRST
+	elseif os.clock() >= noticeUntil then
+		line = table.remove(lines, 1)
+		if line then
+			notice, noticeUntil, news = line, os.clock() + READ, true
+			early = ReplicatedFirst:GetAttribute("Ready") ~= true
+		end
 	end
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	local last = progress and progress.record.last[1]
@@ -494,8 +506,22 @@ function LobbyScreen.start()
 		theirs = new
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
+		if line and os.clock() < noticeUntil - READ / 2 then
+			table.insert(lines, 1, line) -- nobody can have read that yet
+		end
+		line = nil
 		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
 		early = ReplicatedFirst:GetAttribute("Ready") ~= true
+	end)
+	-- Some pages show such lines themselves. Otherwise they wait for the main menu or the
+	-- steps into a raid.
+	Net.event("ProgressNews").OnClientEvent:Connect(function(text: string)
+		if page == nil or not TELLS[page] then
+			table.insert(lines, text)
+			if #lines > LINES then
+				table.remove(lines, 1)
+			end
+		end
 	end)
 	Pointer.onMoved(function(by)
 		if Input.inMenu() then
