@@ -256,6 +256,23 @@ local function withPart(id: string, kind: string, look: (gun: any, part: string,
 end
 
 return {
+	["looking into something, every gun sinks out of sight's way and stays in both hands"] = function()
+		local high = math.tan(math.rad(35)) -- half the view of 70 degrees
+		for _, gun in Guns.list do
+			local pose = GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0, aside = 1 })
+			for _, at in { gun.rig.points.Muzzle, Vector3.new(0, gun.rig.max.Y, gun.rig.min.Z) } do
+				local seen = pose.gun * at
+				assert(seen.Y < 0.5 * high * seen.Z, `{gun.id} still hides what they look at`)
+			end
+			local hip = GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0 })
+			local held = pose.gun:PointToObjectSpace(pose.support)
+			assert(
+				(held - hip.gun:PointToObjectSpace(hip.support)).Magnitude < 0.9,
+				`{gun.id}: a hand let go`
+			)
+		end
+	end,
+
 	["both hands touch every gun in every pose"] = function()
 		check(only("gun"), function(frame, side, on)
 			local gun = assert(Guns.get(frame.id))

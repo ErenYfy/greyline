@@ -527,6 +527,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end
 		stubs.GunController.jolt = nothing
 		stubs.GunController.stow = nothing
+		stubs.GunController.aside = nothing
 		stubs.Mover = {
 			stamina = function()
 				return { legs = 100, arms = 100 }

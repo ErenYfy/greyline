@@ -73,6 +73,9 @@ local SPRINT_TIME = 0.22
 local WALL_TIME = 0.16
 local WEARY = 0.4 -- how much longer tired arms take to bring the sights up
 local STOW_TIME = 0.28
+local ASIDE_TIME, BACK_TIME = 0.35, 0.14 -- seconds to sink out of the way, and to be back
+local ASIDE_AFTER = 1.5 -- seconds after a shot before it sinks
+local FIRES = 0.1 -- how far aside the gun may still be to fire
 local REST_EVERY = 0.1 -- seconds between looks for something to rest the gun on
 local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun takes longer
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
@@ -113,6 +116,7 @@ local heldListeners: { (uid: string?) -> () } = {}
 local aim, sprint, wall = 0, 0, 0
 local raised = false -- the sights are coming up
 local stowed = 0
+local aside, looksIn = 0, false -- sunk while they look into something open
 local WHOLE = 1.5 -- seconds a gun waits out of sight for its meshes at most
 local firm = true -- the hands aren't on the ground
 local stowing: { [string]: boolean } = {} -- who wants the gun away
@@ -421,7 +425,15 @@ end
 local function tryFire(h: Held, camera: Camera, now: number)
 	local mode = GunState.fireMode(h.gun, h.state)
 	local wants = if mode == "auto" then Input.held("fire") else now - pressedAt < PRESS_BUFFER
-	if not wants or checking > 0.1 or wall > 0.5 or sprint > 0.35 or stowed > 0.05 or not firm then
+	if
+		not wants
+		or checking > 0.1
+		or wall > 0.5
+		or sprint > 0.35
+		or stowed > 0.05
+		or aside > FIRES
+		or not firm
+	then
 		return
 	end
 	local why = if h.whole then GunState.blocked(h.gun, h.state, now) else "empty"
@@ -436,6 +448,26 @@ local function tryFire(h: Held, camera: Camera, now: number)
 		pressedAt = -10
 		shoot(h, camera, now)
 	end
+end
+
+-- They look into something that stands open, or at a body: the gun gets out of
+-- the way until they aim, shoot or turn away.
+function GunController.aside(away: boolean)
+	looksIn = away
+end
+
+local function stepAside(h: Held, now: number, dt: number)
+	local wants = looksIn
+		and h.state.reload == nil
+		and checking == 0
+		and not Input.held("aim")
+		and not Input.held("fire")
+		and not Mover.sprinting()
+		and now - math.max(lastShot, pressedAt) > ASIDE_AFTER
+	if aside > FIRES and now - pressedAt < PRESS_BUFFER + dt then
+		pressedAt = now -- that shot comes as soon as the gun is up
+	end
+	aside = Ease.approach(aside, if wants then 1 else 0, dt / (if wants then ASIDE_TIME else BACK_TIME))
 end
 
 -- The hands are on a bandage instead of the gun.
@@ -805,6 +837,7 @@ function GunController.step(dt: number)
 		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed * heft, SEATED_BACK * heft) -- the butt meets the shoulder
 	end
 	stepRest(camera, now, dt)
+	stepAside(h, now, dt)
 	local legs = Mover.stamina().legs
 	Steady.step(breath, dt, aiming and aim > 0.6 and Input.held("sprint"), legs)
 	local shown = Ease.smooth(aim)
@@ -822,6 +855,7 @@ function GunController.step(dt: number)
 		checked = (now - checkedAt) / Check.TIME,
 		looks = looking,
 		away = stowed,
+		aside = aside,
 		reload = reload,
 		cycle = cycle,
 		sway = Screen.arms(shown) * Ailing.gun(badArm(), shown, now) * tremble(now, shown, seen) * (if heave
