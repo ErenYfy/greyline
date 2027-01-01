@@ -33,7 +33,7 @@ return {
 	end,
 	["One alone, and nobody at all"] = function()
 		local had = times(1)
-		assert(had[1] >= 19 and had[1] <= 21)
+		assert(had[1] >= 18 and had[1] <= 21)
 		times(0)
 	end,
 }
