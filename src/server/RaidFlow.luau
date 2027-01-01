@@ -31,6 +31,8 @@ local Marks = require("./Marks")
 local Meets = require("./Meets")
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
+local Newcomers = require("./Newcomers")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RaidLog = require("./RaidLog")
@@ -659,11 +661,35 @@ function deploy(player: Player, runner: Runner)
 	end)
 end
 
+-- Newcomers get the start of the draw that is nearest to a way out (Raid/Newcomer).
+local function draw(squads: number): { number }
+	local new: { boolean }, any = table.create(squads, false), false
+	for player, runner in runners do
+		if not runner.drifter and runner.squad <= squads and Newcomers.is(player) then
+			new[runner.squad], any = true, true
+		end
+	end
+	if not any then
+		return Spawns.assign(places, squads, roll)
+	end
+	local draws = {}
+	for i = 1, Newcomer.DRAWS do
+		draws[i] = Spawns.assign(places, squads, roll)
+	end
+	return Newcomer.starts(draws, new, function(place)
+		local least = math.huge
+		for _, zone in zones do
+			least = math.min(least, (zone.at.Position - places[place][1].Position).Magnitude)
+		end
+		return least
+	end)
+end
+
 -- Everybody is here: a few seconds to get the hands on the keys, and for the
 -- screens to load the street they will stand in.
 local function countDown(time: number)
 	startsAt = time + Rules.COUNT
-	starts = Spawns.assign(places, math.max(1, if roster then #roster.squads else localSquads), roll)
+	starts = draw(math.max(1, if roster then #roster.squads else localSquads))
 	for player, runner in runners do
 		if runner.state == "waiting" and not runner.drifter then
 			player.ReplicationFocus = markers[placeOf(runner)[1].Position] -- or only the middle of the map is sent

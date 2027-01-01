@@ -27,6 +27,7 @@ local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
 local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
@@ -297,6 +298,8 @@ local function prepare(player: Player, data: Data, back: boolean)
 		for _, item in Kit.give(person, stash, Saves.newUid) do
 			table.insert(loose, item)
 		end
+	elseif Newcomer.is(data.progress.record) then
+		Kit.dress(person, stash, Saves.newUid)
 	end
 	-- What was in something that is gone from the game is still there.
 	local i = 1

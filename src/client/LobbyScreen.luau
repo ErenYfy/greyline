@@ -33,6 +33,7 @@ local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
@@ -69,7 +70,7 @@ local notice: string? = nil
 local noticeUntil = 0
 local early = false -- nobody can have read it yet
 local news = false -- it is nothing that went wrong
-local late = false -- which of the two times of day the leader picked
+local late: boolean? = nil -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
@@ -324,6 +325,11 @@ local function damage(): Deals.Damage?
 		else nil
 end
 
+-- Until they pick one themselves, a newcomer is offered the time of day with more light.
+local function bright(progress: Quests.Progress?): boolean
+	return progress ~= nil and Newcomer.is(progress.record) and Newcomer.late(workspace:GetServerTimeNow())
+end
+
 -- What the main menu and the pages before a raid have to know.
 local function asked(width: number, height: number): Going.Screen
 	if early then
@@ -349,7 +355,7 @@ local function asked(width: number, height: number): Going.Screen
 		person = InventoryClient.person(),
 		stash = stash,
 		notes = notes(),
-		late = late,
+		late = if late ~= nil then late else bright(progress),
 		step = step,
 		place = pin,
 		drifts = drifts,
