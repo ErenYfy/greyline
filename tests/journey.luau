@@ -393,6 +393,7 @@ local function act(self: any, id: number, at: any)
 		end
 		return
 	end
+	crowd.age(self.lobby, player)
 	if #data.stash.grids[1] < POOR then
 		give(self, data, "marks", 200000)
 	end
