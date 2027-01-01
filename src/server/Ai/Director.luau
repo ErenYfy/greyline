@@ -333,8 +333,8 @@ end
 
 -- Nobody gets up from a fire or out of a bed for a walk.
 local function rests(squad: Squad.Squad): boolean
-	local camps, outing = (squad :: any).camps, (squad :: any).outing
-	return camps == true or (outing ~= nil and (outing.kind == "fire" or outing.kind == "bed"))
+	local outing = squad.outing
+	return squad.camps or (outing ~= nil and (outing.kind == "fire" or outing.kind == "bed"))
 end
 
 -- Whoever has had nobody near for too long hears some of those who are there come past.
@@ -499,6 +499,8 @@ local function nextUp(now: number, time: number): Group?
 			local area = if new.zone then areas[new.zone] else nil
 			if area then
 				area.came -= #new.kinds
+				area.fresh = if area.came == 0 then true else nil
+				camps -= if new.camps then 1 else 0
 				if area.next then -- soon again: a quiet street must not stay empty for minutes
 					area.next = math.min(area.next, time + EMPTY)
 				end
