@@ -10,6 +10,15 @@ export type House = {
 	open: boolean?, -- one can go in
 }
 
+-- A map that somebody drew of it by hand, for whoever carries the item. Its picture is
+-- cut in four: `picture`_1 and _2 above, _3 and _4 below.
+export type Drawing = {
+	item: string,
+	picture: string,
+	from: { x: number, z: number }, -- what the whole sheet covers
+	to: { x: number, z: number },
+}
+
 export type Chart = {
 	name: string,
 	sheet: string, -- the small print in the corner
@@ -35,6 +44,7 @@ export type Chart = {
 	outside: { Rect }?, -- where nobody gets
 	shut: { { x: number, z: number, text: string } }, -- where nobody gets through
 	ways: { { name: string, x: number, z: number } }, -- out, for looking at home
+	drawing: Drawing?,
 }
 
 local Charts = {}
@@ -43,6 +53,12 @@ local all: { [string]: Chart } = {
 	station_street = {
 		name = "Lower Town",
 		sheet = "Town of Halvard, sheets 6 to 8",
+		drawing = {
+			item = "town_map",
+			picture = "town_map_sheet",
+			from = { x = -160.2, z = -152.2 },
+			to = { x = 442.1, z = 464.2 },
+		},
 		from = { x = -222, z = -124 },
 		to = { x = 420, z = 440 },
 		roads = { { 0, 60, 34, 430 }, { -54, 20, 392, 46 } },

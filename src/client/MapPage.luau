@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charts = require(ReplicatedStorage.Shared.Map.Charts)
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local DrawnMap = require(ReplicatedStorage.Shared.Menu.DrawnMap)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
 local InventoryClient = require("./InventoryClient")
@@ -15,6 +17,7 @@ local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
+local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
@@ -22,12 +25,15 @@ type Exit = { id: string, position: Vector3, open: boolean }
 
 local MapPage = {}
 
+local STEP = 1.3 -- closer with every click of the wheel
 local TOP, FOOT, EDGE = 84, 74, 36 -- free around it, at 1920 x 1080
 
 local exits: { Exit } = {}
 local pencil: Pencil.Kind = "cross" -- what the next click draws
 local drawn: { Pencil.Sheet } = {} -- yours, and that of the squad
 local told: () -> () = function() end
+local view: DrawnMap.View? = nil -- of the map drawn by hand
+local room: any = nil -- where it was the last time
 
 -- The ways out of the raid that is on; none before it.
 function MapPage.exits(new: { Exit })
@@ -133,6 +139,42 @@ function MapPage.press(action: { name: string, arg: any }, x: number, y: number)
 	return true
 end
 
+-- The map drawn by hand, while they carry it. Everybody has the printed one.
+local function drawing(chart: Charts.Chart): Charts.Drawing?
+	local map, person = chart.drawing, InventoryClient.person()
+	if map == nil or person == nil or Pictures[`{map.picture}_1`] == nil then
+		return nil
+	end
+	local there = Deals.carries(person, map.item) > 0
+	for slot, item in person.parts or {} :: { [string]: any } do
+		there = there or string.sub(slot, 1, 7) == "special" and item.id == map.item
+	end
+	return if there then map else nil
+end
+
+-- The wheel over the map, or a stick or finger that pushes it. Returns whether it did.
+function MapPage.closer(pixels: number, x: number, y: number): boolean
+	local chart = MapPage.chart()
+	local map = if chart then drawing(chart) else nil
+	local now = view
+	if map == nil or now == nil or room == nil or x > room.x + room.w then
+		return false
+	end
+	view = DrawnMap.closer(map, now, room, if pixels > 0 then 1 / STEP else STEP, x, y)
+	return true
+end
+
+function MapPage.push(by: Vector2): boolean
+	local chart = MapPage.chart()
+	local map = if chart then drawing(chart) else nil
+	local now = view
+	if map == nil or now == nil or room == nil or now.zoom <= 1 then
+		return false
+	end
+	view = DrawnMap.moved(map, now, room, by.X, by.Y)
+	return true
+end
+
 -- `changed` is called when somebody drew something.
 function MapPage.start(changed: () -> ())
 	told = changed
@@ -147,7 +189,9 @@ function MapPage.start(changed: () -> ())
 end
 
 function MapPage.input(chart: Charts.Chart, width: number, height: number, s: number): MapSheet.Input
-	return {
+	local map = drawing(chart)
+	view = if map then view or DrawnMap.whole(map) else nil
+	local input: MapSheet.Input = {
 		x = EDGE * s,
 		y = TOP * s,
 		w = width - EDGE * 2 * s,
@@ -158,8 +202,11 @@ function MapPage.input(chart: Charts.Chart, width: number, height: number, s: nu
 		quests = quests(chart),
 		pencil = pencil,
 		drawn = drawn,
+		view = view,
 		night = Night.depth(Lighting.ClockTime),
 	}
+	room = MapSheet.room(input)
+	return input
 end
 
 return MapPage

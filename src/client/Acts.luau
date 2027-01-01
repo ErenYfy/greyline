@@ -561,10 +561,14 @@ local function step(a: Actor, now: number, dt: number)
 	end
 end
 
--- Footfalls so far of someone whose legs move here, or nil.
-function Acts.steps(character: Model): number?
+-- Footfalls so far of someone whose legs move here, and whether the last one was
+-- the right foot's. Or nil.
+function Acts.steps(character: Model): (number?, boolean?)
 	local a = actors[character]
-	return if a and not a.still then a.motion.steps else nil
+	if a and not a.still then
+		return a.motion.steps, a.motion.rightFoot
+	end
+	return nil, nil
 end
 
 local function forget(character: Model)

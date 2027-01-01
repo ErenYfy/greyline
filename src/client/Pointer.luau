@@ -50,6 +50,8 @@ local scrolled: { (pixels: number) -> boolean? } = {}
 local moved: { (by: Vector2) -> () } = {}
 local turned: { () -> () } = {}
 local back: { () -> () } = {}
+local confirmed: { () -> () } = {}
+local typed = 0 -- when something was last typed into a box
 local flipped: { (by: number) -> () } = {}
 local covers: { (at: Vector2) -> boolean } = {}
 
@@ -75,6 +77,11 @@ end
 
 function Pointer.onTurned(callback: () -> ())
 	table.insert(turned, callback)
+end
+
+-- Enter: whatever the one light button of the page does.
+function Pointer.onConfirmed(callback: () -> ())
+	table.insert(confirmed, callback)
 end
 
 function Pointer.onBack(callback: () -> ())
@@ -190,6 +197,29 @@ end
 -- Touches come without the bar at the top and the notch, our screens with them.
 local function place(input: InputObject): Vector2
 	return Vector2.new(input.Position.X, input.Position.Y) - gui.AbsolutePosition
+end
+
+-- Backspace goes back and Enter presses the light button, as long as there is a menu
+-- and nobody types.
+local function keyboard()
+	UserInputService.TextBoxFocusReleased:Connect(function()
+		typed = os.clock()
+	end)
+	UserInputService.InputBegan:Connect(function(input, used)
+		if
+			used
+			or UserInputService:GetFocusedTextBox()
+			or os.clock() - typed < 0.3
+			or resting
+			or not (always or Input.inMenu())
+		then
+			return
+		elseif input.KeyCode == Enum.KeyCode.Backspace then
+			call(back)
+		elseif input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
+			call(confirmed)
+		end
+	end)
 end
 
 local function touches()
@@ -354,6 +384,7 @@ function Pointer.start()
 	cursor.Parent = gui
 	touches()
 	mouse()
+	keyboard()
 	RunService.RenderStepped:Connect(step)
 end
 

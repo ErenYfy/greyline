@@ -18,5 +18,8 @@
 	"vp20_shrike": { "RearAperture": [-0.015, 0, 0.036] },
 	"vp54_thresher": { "RearAperture": [0.0515, 0, 0.06927], "Handguard": [0.2, 0, -0.0463] },
 	"vs12_brute": { "RearAperture": [0.16238, 0, 0.04232] },
-	"vs9_hush": { "RearAperture": [0.21337, 0, 0.0365] }
+	"vs9_hush": { "RearAperture": [0.21337, 0, 0.0365] },
+	"optic_dot_kobra": { "EyeRear": [-0.04875, -0.024, 0.09692], "EyeFront": [0.05025, -0.024, 0.09692] },
+	"optic_reflex_rook": { "EyeRear": [-0.032, 0.0, 0.04706], "EyeFront": [0.062, 0.0, 0.04706] },
+	"irons_416": { "RearAperture": [-0.02, 0, 0.03571] }
 }

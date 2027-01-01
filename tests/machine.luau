@@ -84,6 +84,7 @@ local EVENTS = {
 	"StateChanged",
 	"TouchEnabledChanged",
 	"WindowFocusReleased",
+	"TextBoxFocusReleased",
 	"GamepadDisconnected",
 	"WindowFocused",
 	"Seated",
@@ -116,7 +117,13 @@ local WITHOUT: { [string]: any } = {
 
 -- `world` is the server it is on (tests/server), or nil for a machine alone.
 -- `me` is the player there.
-function machine.new(options: { width: number, height: number, world: any, me: any, models: boolean? }): any
+function machine.new(options: {
+	width: number,
+	height: number,
+	world: any,
+	me: any,
+	models: (boolean | (name: string, make: any) -> any)?,
+}): any
 	local self: any = {
 		width = options.width,
 		height = options.height,
@@ -972,13 +979,16 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		for _, name in names do
 			local file = `assets/{name}.rbxm`
 			local way = string.split(name, "/")
-			if library == nil or not fs.isFile(file) then
+			local own = if type(options.models) == "function"
+				then (options.models :: any)(name, self.make)
+				else nil
+			if library == nil or not own and not fs.isFile(file) then
 				table.insert(missing, name)
 				continue
 			end
 			local shelf = library:FindFirstChild(way[1]) or self.make("Folder", way[1], library)
 			if shelf:FindFirstChild(way[2]) == nil then
-				local model = real(roblox.deserializeModel(fs.readFile(file))[1])
+				local model = own or real(roblox.deserializeModel(fs.readFile(file))[1])
 				model.Name = way[2]
 				model.Parent = shelf
 			end

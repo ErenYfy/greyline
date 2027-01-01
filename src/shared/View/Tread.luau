@@ -8,6 +8,7 @@ local Ailing = require("./Ailing")
 export type Tread = {
 	phase: number, -- steps taken; a foot lands at every whole number
 	steps: number,
+	wont: number, -- 0 to 1, how used they are to limping
 	lame: number, -- -1 to 1, which leg is bad and how much; see View/Ailing
 	pace: number, -- 0 standing, about 0.6 walking, 1 running
 	fell: number, -- studs per second downwards while in the air
@@ -33,6 +34,7 @@ local HARD = 9 -- studs per second a landing starts to be felt at
 local WORST = 40
 local GIVE = 0.55 -- how much of the fall the knees take
 local EASES = 5 -- how quickly a limp comes and goes
+local WONT, LEAVES = 12, 0.45 -- after about so many seconds of limping the view swings only this much: long rocking makes people sick
 local LURCH = { down = 0.27, side = 0.13, pitch = 1.5, roll = 2.6 } -- over the bad leg: studs and degrees
 local PUSH = 60 -- studs per second squared that lean the head all the way
 
@@ -40,6 +42,7 @@ function Tread.new(): Tread
 	return {
 		phase = FIRST,
 		steps = 0,
+		wont = 0,
 		lame = 0,
 		pace = 0,
 		fell = 0,
@@ -65,6 +68,7 @@ function Tread.step(self: Tread, velocity: Vector3, grounded: boolean, dt: numbe
 	self.pace += ((if walks then math.min(1, speed / FAST) else 0) - self.pace) * (1 - math.exp(-dt * 8))
 	if walks then
 		local before = math.floor(self.phase)
+		self.wont += ((if bad == 0 then 0 else 1) - self.wont) * (1 - math.exp(-dt / WONT))
 		-- Off a bad leg quickly, and a long time on the other one.
 		self.phase += speed * dt / WorldSounds.stride(speed) * Ailing.hurry(self.lame, Tread.side(self))
 		self.steps += math.floor(self.phase) - before
@@ -124,6 +128,7 @@ function Tread.head(self: Tread, aim: number, share: number?): Head
 	local lean = self.lean.position
 	-- Over the bad leg the body sinks and tips to that side, and hurries on.
 	local lurch = Tread.bad(self, 0.04) * math.min(1, self.pace * 2) * (1 - 0.55 * aim) * (share or 1)
+	lurch *= 1 - (1 - LEAVES) * self.wont
 	local way = math.sign(self.lame)
 	return {
 		offset = Vector3.new(

@@ -219,12 +219,14 @@ function SettingsLayout.slide(sheet: Sheet.Sheet, id: string, x: number): number
 	return value
 end
 
+local HEADING = 1.5 -- rows: what a second heading in a column takes
+
 local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, y: number, w: number)
 	local s, px = area.s, area.px
 	local most, count, columns = 0, 0, 0
 	for _, group in Keys.GROUPS do
 		if group.under then
-			count += 1 -- its heading
+			count += HEADING
 		else
 			count, columns = 0, columns + 1
 		end
@@ -239,12 +241,12 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 	local gap, button = px(GAP), px(if view.pad then 220 else 170)
 	local columnW = (w - gap * (columns - 1)) // columns
 	local top = y + px(48)
-	local step = math.min((area.bottom - px(76) - top) // most, px(58))
+	local step = math.min((area.bottom - px(76) - top) / most, px(58)) // 1
 	local left, at = x - columnW - gap, top
 	for _, group in Keys.GROUPS do
 		if group.under then
-			Look.heading(sheet, left, at + step - px(48), columnW, s, group.name)
-			at += step
+			at += math.floor(step * HEADING)
+			Look.heading(sheet, left, at - px(48), columnW, s, group.name)
 		else
 			left, at = left + columnW + gap, top
 			Look.heading(sheet, left, y, columnW, s, group.name)

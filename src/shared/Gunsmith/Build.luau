@@ -198,27 +198,44 @@ local FOLDED: { [string]: true } = {
 	ov762_verdict = true,
 }
 local STANDING = "irons_fold_poly"
+local BEHIND = "irons_fix_rear" -- instead of it where a front sight is fitted, as high as that
 -- Irons that go on any rail and have a small hole to look through, not a notch.
-local RING: { [string]: true } = { irons_fix_rear = true, irons_fold_poly = true }
+local RING: { [string]: true } = { irons_fix_rear = true, irons_fold_poly = true, irons_lancer = true }
+
+-- A fitted front sight that stands where the gun had its own, but higher: the gun's
+-- own rear sight is too low for it, and there is no other front sight to use.
+local function instead(gun: Item, spot: Fit.Spot, part: Types.Part): boolean
+	local base = Guns.get(gun.id)
+	local post: Vector3? = part.points and part.points.FrontPost
+	if base == nil or post == nil then
+		return false
+	end
+	local off = spot.frame * post - base.rig.points.FrontPost
+	return math.abs(off.Z) < 0.1 and math.abs(off.Y) > 0.03
+end
 
 local function raised(gun: Item): Item
-	if not FOLDED[gun.id] or (gun.parts and gun.parts.irons) then
+	if gun.parts and gun.parts.irons then
 		return gun
 	end
+	local standing: string? = if FOLDED[gun.id] then STANDING else nil
 	for _, spot in Fit.spots(gun) do
 		local part = spot.part
-		if
-			part
-			and not spot.closed
-			and (part.kind == "frontsight" or part.kind == "optic" and main(spot))
-		then
+		if part == nil or spot.closed then
+			continue
+		elseif part.kind == "optic" and main(spot) then
 			return gun
+		elseif part.kind == "frontsight" and (standing or instead(gun, spot, part)) then
+			standing = BEHIND
 		end
+	end
+	if standing == nil then
+		return gun
 	end
 	local up = table.clone(gun)
 	up.parts = table.clone(gun.parts or {})
 	local own: any = up.parts
-	own.irons = { uid = `{gun.uid}+irons`, id = STANDING }
+	own.irons = { uid = `{gun.uid}+irons`, id = standing :: string }
 	return up
 end
 

@@ -36,8 +36,10 @@ export type Element = {
 	gun: string?, -- the picture is of a gun with these parts on it, see Inventory/Shown
 	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
+	piece: { x: number, y: number, w: number, h: number }?, -- only this part of it, in shares; fills the box
 	shape: boolean?, -- only the dark outline of the picture: something like this goes here
 	action: Action?, -- what a click does
+	main: boolean?, -- the light button: Enter does it too
 	cover: boolean?, -- nothing under it can be clicked
 	within: { top: number, bottom: number }?, -- clicks only count between these
 	cut: { number }?, -- only what is between these two heights is there, see Sheet.cut
@@ -163,6 +165,20 @@ function Sheet.at(sheet: Sheet, x: number, y: number): (Action?, number?)
 		end
 	end
 	return nil, nil
+end
+
+-- What Enter does: the action of the one light button, if there is only one.
+function Sheet.main(sheet: Sheet): Action?
+	local found: Action? = nil
+	for _, e in sheet do
+		if e.main and e.action then
+			if found then
+				return nil
+			end
+			found = e.action
+		end
+	end
+	return found
 end
 
 -- 125 is "2:05".

@@ -266,6 +266,19 @@ function Squad.facing(squad: Squad, mind: any): Vector3?
 	return if member then member.facing else nil
 end
 
+-- Which way somebody came to where they stand, over the last few steps. Nil before
+-- they have walked anywhere.
+function Squad.came(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	local trail: { Vector3 } = if member then member.trail else {}
+	if #trail < 2 then
+		return nil
+	end
+	local last, before: Vector3 = trail[#trail], trail[math.max(#trail - BENDS, 1)]
+	local way = (last - before) * Vector3.new(1, 0, 1)
+	return if way.Magnitude > 1 then way.Unit else nil
+end
+
 -- Round the leader instead: the first two ahead of him to both sides, the third
 -- behind him.
 local RING = { math.rad(50), math.rad(-50), math.rad(180), math.rad(110), math.rad(-110) }

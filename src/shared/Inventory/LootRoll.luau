@@ -82,6 +82,7 @@ local LUGGAGE = table.clone(CLOTHES)
 LUGGAGE.brass_lighter = 1
 LUGGAGE.silver_coin = 0.6
 LUGGAGE.tea_tin = 0.6
+LUGGAGE.town_map = 0.4
 LUGGAGE.old_watch = 0.4
 LUGGAGE.pocket_compass = 0.3
 LUGGAGE.gold_chain = 0.3
