@@ -14,6 +14,7 @@ local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
+local Visits = require(ReplicatedStorage.Shared.Ai.Visits)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 
 type Group = {
@@ -54,6 +55,7 @@ local areas: { [string]: Area } = {}
 local waiting: { Group } = {}
 local clashes: { Clashes.Clash } = {}
 local meeting: { patrol: Squad.Squad, found: Squad.Squad, since: number, fell: Vector3, most: number }? = nil
+local alone: { [BasePart]: Visits.Wait } = {} -- by player: when an enemy was last near
 local leaving: { { squad: Squad.Squad, from: number } } = {}
 
 local function group(kinds: { string }, place: string): Group
@@ -314,6 +316,53 @@ local function clash(now: number, time: number, prey: { Enemy.Prey }, alive: { E
 	end
 end
 
+-- Whoever has had nobody near for too long hears some of those who are there come past.
+local function visit(now: number, time: number, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
+	local there: { [BasePart]: boolean } = {}
+	for _, p in prey do
+		local at, root = p.root.Position, p.root
+		there[root] = true
+		local wait = alone[root] or Visits.wait(now, Enemy.random)
+		alone[root] = wait
+		for _, e in alive do
+			if (e.root.Position - at).Magnitude < Visits.NEAR then
+				wait.near = now
+				break
+			end
+		end
+		if time < Visits.FIRST or not Visits.due(wait, now) then
+			continue
+		end
+		local squads: { Squad.Squad }, groups: { Visits.Group } = {}, {}
+		for _, e in alive do
+			local fine = e.kind.folk == "drifter" and e.kind.nature ~= "post"
+			if fine and not table.find(squads, e.squad) and not Mind.inFight(e.mind, now) then
+				table.insert(squads, e.squad)
+				table.insert(groups, { at = e.root.Position, size = #e.squad.members })
+			end
+		end
+		local found = Visits.pick(groups, at)
+		local past = Visits.past(patrol(nil), at, Enemy.random)
+		if found and past then
+			for _, e in living(squads[found], alive) do
+				Mind.seek(e.mind, now, past)
+			end
+			-- Time to walk here comes on top, for everybody who is with him.
+			for _, other in prey do
+				local theirs = alone[other.root]
+				if theirs and (other.root.Position - at).Magnitude < Visits.NEAR then
+					alone[other.root] = Visits.wait(now + 45, Enemy.random)
+				end
+			end
+		end
+	end
+	for root in alone do
+		if not there[root] then
+			alone[root] = nil
+		end
+	end
+end
+
 -- Until they have met, the patrol goes where the others are. The last one of
 -- those who were found doesn't stay there: he gets the next group to come along.
 local function meet(now: number, alive: { Enemy.Enemy })
@@ -451,6 +500,9 @@ function Director.step(
 	plan(now - started, #prey, alive, places)
 	clash(now, now - started, prey, alive)
 	meet(now, alive)
+	if Marks.small() then
+		visit(now, now - started, prey, alive)
+	end
 	-- One group at a time, so a wave never costs a whole frame.
 	local new = nextUp(now, now - started)
 	if new == nil then
