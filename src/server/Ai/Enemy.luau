@@ -75,6 +75,7 @@ export type Enemy = {
 	arms: Arms?,
 	light: boolean, -- has one on its gun
 	glimpseAt: number, -- when it looks for lights again
+	careless: boolean, -- has it on by day too; the night shift always does
 	shines: boolean, -- walks its round at night with it on, for all to see
 	lamp: string?, -- on its hat, for work
 	blade: Melee.Weapon?,
@@ -146,6 +147,7 @@ local READY = "ready" -- a blade held up, between swings
 local SWING_PAUSE = 0.35
 local SEARCH = 5 -- seconds bent over a body
 local BESIDE, SHOULDER = 9, Vector3.new(0, 0.9, 0) -- studs, and from the head down to the gun
+local CARELESS = 0.2 -- how many use their light by day
 local SHUT = 1.3 -- seconds it sees someone past the barrel before it shoots all the same
 local NOSE = 4 -- studs in front of the barrel that have to be free for that
 local BEYOND = 120 -- studs behind the target where a miss could still hit a friend
@@ -222,6 +224,7 @@ function Enemy.new(spec: Spec): Enemy
 		light = arms ~= nil and #Lamps.of(arms.item, arms.gun) > 0,
 		glimpseAt = 0,
 		shines = dice:NextNumber() < SHINES,
+		careless = kind.nature == "shift" or kind.ward ~= nil or dice:NextNumber() < CARELESS,
 		lamp = nil,
 		blade = if bladeDef and bladeDef.melee then Melee.get(bladeDef.melee) else nil,
 		swingTill = 0,
@@ -562,7 +565,9 @@ function Enemy.think(e: Enemy, prey: { Prey }, now: number)
 				or order.opens ~= nil
 				or order.lights == true
 			)
-		local on = not CALM[order.state] or (walks and workspace:GetAttribute("Dark") == true)
+		local dark = workspace:GetAttribute("Dark") == true
+		-- By day a light helps nobody but whoever shoots at it. Only a few forget that.
+		local on = if dark then walks or not CALM[order.state] else e.careless and not CALM[order.state]
 		e.model:SetAttribute("Lamps", if on then "light" else nil)
 	end
 	if e.lamp then
