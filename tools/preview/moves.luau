@@ -14,11 +14,13 @@ local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
 local dress = require("./sleeves")
+local Build = harness.shared("Gunsmith/Build")
 local Blow = harness.shared("View/Blow")
 local ArmPose = harness.shared("View/ArmPose")
 local Check = harness.shared("Guns/Check")
 local Cycles = harness.shared("View/Cycles")
 local Ease = harness.shared("Core/Ease")
+local Fit = harness.shared("Gunsmith/Fit")
 local GunParts = harness.shared("View/GunParts")
 local GunPose = harness.shared("View/GunPose")
 local GunSounds = harness.shared("Guns/Sounds")
@@ -39,7 +41,22 @@ local id, out, acts = process.args[1], process.args[2], process.args[3]
 local FPS = tonumber(process.args[4] or "30") :: number
 local uniform = process.args[5]
 assert(id and out and acts, "usage: moves.luau <gun id> <out.json> <act,act,...> [fps]")
-local gun = assert(Guns.get(id), `no gun {id}`)
+-- As it comes, with the parts that `slot=part+slot=part` puts on it or ("slot=") takes off.
+local item: any = { uid = "shown", id = id }
+local made = 0
+Fit.factory(item, function()
+	made += 1
+	return `own{made}`
+end)
+for _, pair in string.split(process.args[6] or "", "+") do
+	local slot, part = string.match(pair, "^(%w+)=(.*)$")
+	if slot then
+		made += 1
+		item.parts[slot] = if part == "" then nil else { uid = `own{made}`, id = part }
+	end
+end
+local layout = Build.layout(item)
+local gun = assert(Build.gun(item), `no gun {id}`)
 local STEP = 1 / 120 -- the springs run finer than the video
 
 local function numbers(cf: any): { number }
@@ -415,6 +432,18 @@ for _, act in string.split(acts, ",") do
 	label = act
 	assert(ACTS[act], `no act {act}`)()
 end
+local off, fitted = {}, {}
+for mesh, at in layout.own do
+	if at == false then
+		table.insert(off, mesh)
+	end
+end
+for _, part in layout.parts do
+	table.insert(
+		fitted,
+		{ id = part.id, at = numbers(part.frame), without = part.without, stretch = part.stretch }
+	)
+end
 fs.writeFile(
 	out,
 	serde.encode("json", {
@@ -425,6 +454,8 @@ fs.writeFile(
 		muzzle = { gun.rig.points.Muzzle.X, gun.rig.points.Muzzle.Y, gun.rig.points.Muzzle.Z },
 		sounds = heard,
 		frames = frames,
+		off = off,
+		fitted = fitted,
 	})
 )
 print(`{id}: {#frames} frames`)
