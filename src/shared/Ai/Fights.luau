@@ -48,6 +48,8 @@ local LOSING = 0.5 -- of its health: goes back instead of forward
 local FLASH = 1.2 -- seconds it shoots at where a gun flashed in the dark
 local WAIT = 3 -- seconds it waits for a friend to shoot before it goes round
 local STALK = 22 -- studs from where someone was at which it slows down
+local ONWARD = 0.8 -- how often the next step in the open goes the same way
+local ASIDE = 5 -- studs
 local STEPS = 10 -- studs to cover it still walks with an empty gun
 
 local function newFight(who: any, now: number): Fight
@@ -66,6 +68,7 @@ local function newFight(who: any, now: number): Fight
 		nextCover = 0,
 		nextBlind = 0,
 		step = nil,
+		side = nil,
 		stepTill = 0,
 		hits = 0,
 		peeks = 0,
@@ -147,6 +150,16 @@ local function reloads(m: Mind, b: Body): boolean
 end
 
 -- Behind something: down, up, shoot, down again.
+-- Out from behind a wall and back is a step or two, straight there: no way to look
+-- for, which would say that it's there already.
+local function aside(w: World, b: Body, to: Vector3?): boolean?
+	return if to
+			and flat(b.position, to) < ASIDE
+			and w.clear(b.position + Cover.LOW, to + Cover.LOW)
+		then true
+		else nil
+end
+
 local function fromCover(m: Mind, w: World, b: Body, f: Fight, spot: Cover.Spot, c: Memory.Contact): Order
 	local order = plain("cover")
 	order.look = c.position + REACH
@@ -167,6 +180,7 @@ local function fromCover(m: Mind, w: World, b: Body, f: Fight, spot: Cover.Spot,
 	if f.phase == "hide" then
 		order.crouch = true
 		order.move = if distance > 1.5 then spot.position else nil
+		order.near = aside(w, b, order.move)
 		order.reload = reloads(m, b)
 		if c.visible and flat(c.position, b.position) < 45 then
 			order.target = c -- they came round the corner
@@ -196,6 +210,7 @@ local function fromCover(m: Mind, w: World, b: Body, f: Fight, spot: Cover.Spot,
 	end
 	local short = flat(b.position, peek)
 	order.move = if short > (if lean then 0.4 else 1) then peek else nil
+	order.near = aside(w, b, order.move)
 	order.lean = if short < 2 then lean else nil
 	order.pace = "jog"
 	order.target = c
@@ -225,13 +240,19 @@ local function inTheOpen(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact
 		f.stepTill = w.now + between(w, 1, 2.6)
 		local toward = (c.position - b.position) * Vector3.new(1, 0, 1)
 		local side = if toward.Magnitude > 0.1 then toward.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
-		local way = if w.random() < 0.5 then side else -side
+		-- Mostly on the same way as before: back and forth on one spot looks lost.
+		local same = f.side and f.side:Dot(side) > 0 or f.side == nil and w.random() < 0.5
+		if f.side and w.random() > ONWARD then
+			same = not same
+		end
+		local way = if same then side else -side
 		-- Away from a friend who stands too close, so they aren't one big target.
 		local crowd = Squad.beside(m.squad, m, b.position, TOO_NEAR * math.min(1, m.character.apart))
 		if crowd then
 			way = if (b.position - crowd):Dot(side) >= 0 then side else -side
 			f.step = nil
 		end
+		f.side = way
 		if m.kind.bold > w.random() and distance > 30 then
 			way += toward.Unit
 		end
@@ -544,7 +565,12 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 	end
 	local f = m.fight
 	if f == nil or f.who ~= c.who then
+		local old = f
 		f = newFight(c.who, w.now)
+		if old and old.spot and Cover.shields(w, old.spot, c.position + Cover.EYE) then
+			-- Somebody else now, but what it hides behind is good against them too.
+			f.spot, f.phase, f.till, f.bad = old.spot, old.phase, old.till, old.bad
+		end
 		-- Shoots first when it has the drop on someone, and looks for cover after.
 		f.nextCover = w.now + (if c.visible then between(w, 0.8, 2.2) else 0)
 		m.fight, m.frozen = f, m.frozen and w.now - m.hurtAt < 4
@@ -575,7 +601,10 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 
 	local order: Order? = Natures.fight(m, w, b, c, f.since)
 	local far = m.kind.reach or b.reach
-	if order == nil and far and distance > far and (c.visible or w.now - c.seenAt < LOST) then
+	local beyond = far ~= nil and distance > far and (c.visible or w.now - c.seenAt < LOST)
+	if beyond and spot and f.phase ~= "go" and Cover.shields(w, spot, eye) then
+		f.phase, f.till = "hide", math.max(f.till, w.now + 1) -- as good as any other place
+	elseif order == nil and beyond then
 		order = Natures.away(m, w, b, c) -- waits where they can't see it, or gets closer unseen
 	end
 	if order then
@@ -598,6 +627,9 @@ function Fights.fighting(m: Mind, w: World, b: Body, c: Memory.Contact): Order
 			local found = Rooms.window(w, b.position, eye, WINDOW, taken)
 				or Cover.find(w, b.position, eye, 38, false, w.random(), taken)
 			local use = found ~= nil and (hurt or dry or Cover.shoots(w, found, eye))
+			if found and far and not (hurt or dry) and flat(found.position, c.position) > far then
+				use = false -- his gun doesn't get that far
+			end
 			if found and use and not leashed(m, found.position) then
 				takeCover(f, found)
 				order = fromCover(m, w, b, f, found, c)
