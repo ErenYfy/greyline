@@ -46,6 +46,7 @@ export type Motion = {
 	low: number,
 	armed: number,
 	away: number,
+	drawn: boolean, -- it comes from the back
 	doing: number,
 	gun: GunTypes.Gun?,
 	act: ActPose.Pose?,
@@ -109,6 +110,7 @@ function BodyMotion.new(): Motion
 		low = 0,
 		armed = 0,
 		away = 0,
+		drawn = false,
 		doing = 0,
 		gun = nil,
 		act = nil,
@@ -233,11 +235,12 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 
 	local swapped = false
 	if wants.gun and m.gun == nil or wants.gun and m.gun and wants.gun.id ~= m.gun.id then
-		m.away = 1 -- a new one is taken up
+		m.away, m.drawn = 1, true -- a new one is taken up
 		swapped = m.gun ~= nil
 	end
 	m.gun = wants.gun
 	m.away = toward(m.away, if wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
+	m.drawn = m.drawn and m.away > 0 and not wants.stow
 
 	m.armed =
 		toward(m.armed, if wants.gun and not wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
@@ -284,6 +287,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		low = m.low,
 		armed = m.armed,
 		away = m.away,
+		drawn = m.drawn,
 		reload = reload,
 		cycle = cycle,
 		kick = math.max(0, 1 - (m.now - m.shotAt) / KICK),

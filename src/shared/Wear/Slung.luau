@@ -13,6 +13,8 @@ local Slung = {}
 
 local STEEP, FLAT = math.rad(24), math.rad(62) -- off straight down, across the back
 local STOCK, STOCK_MOST = 0.75, 1.15 -- how far the butt is above the middle of the chest; higher and it hides the head
+local LONG, OVER = 3.9, 1.1 -- a gun longer than this looks over the shoulder, a stud longer this far
+local ASIDE = 0.25 -- the middle of it is at most this far beside the spine, or the barrel would stick out like a pole
 local KNEES = -2.4 -- the muzzle stays above this, or it would drag along the ground on the way down
 local OUT = 0.03 -- studs of air
 local APART = 0.42 -- two of them lie beside each other, not in each other
@@ -54,13 +56,15 @@ function Slung.places(worn: { string }, guns: { GunTypes.Gun }): { Hung }
 		local thick = rig.max.X - rig.min.X
 		-- The longer it is, the flatter it hangs, and then the higher.
 		local long = rig.max.Z - rig.min.Z
-		local tilt = math.clamp(math.acos(math.min(1, (STOCK - KNEES) / long)), STEEP, FLAT)
-		local stock = math.clamp(KNEES + long * math.cos(tilt), STOCK, STOCK_MOST)
+		local top = STOCK + OVER * math.clamp(long - LONG, 0, 1)
+		local tilt = math.clamp(math.acos(math.min(1, (top - KNEES) / long)), STEEP, FLAT)
+		local stock = math.clamp(KNEES + long * math.cos(tilt), STOCK, math.max(STOCK_MOST, top))
 		-- Lying on its right side: the bolt handle would dig into the back otherwise.
 		local muzzle = Vector3.new(-math.sin(tilt) * side, -math.cos(tilt), 0)
 		local up = Vector3.new(math.cos(tilt) * side, -math.sin(tilt), 0)
 		local turn = CFrame.fromMatrix(Vector3.zero, up:Cross(-muzzle), up, -muzzle)
-		local butt = Vector3.new(0.3 * math.sin(tilt) / math.sin(STEEP) * side, stock, back + OUT + thick / 2)
+		local beside = math.max(0.3 * math.sin(tilt) / math.sin(STEEP), long / 2 * math.sin(tilt) - ASIDE)
+		local butt = Vector3.new(beside * side, stock, back + OUT + thick / 2)
 		table.insert(places, {
 			body = "UpperTorso",
 			at = CFrame.new(butt) * turn * CFrame.new(-middle.X, -middle.Y, -rig.max.Z),

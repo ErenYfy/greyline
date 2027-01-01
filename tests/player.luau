@@ -271,6 +271,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				steps[name] = step
 			end,
 		},
+		TweenService = {
+			Create = function()
+				return { Play = function() end, Cancel = function() end }
+			end,
+		},
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		Debris = { AddItem = function() end },
 		SoundService = {},
@@ -526,6 +531,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		workspace = space,
+		TweenInfo = { new = function() end },
 		RaycastParams = {
 			new = function()
 				return { AddToFilter = nothing }

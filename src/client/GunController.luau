@@ -74,6 +74,7 @@ local DRAW = 1.7 -- times as long as bringing the sights up, so a heavy gun take
 local BUSY_AFTER_SHOT = 0.25 -- seconds before sprinting again
 local PRESS_BUFFER = 0.09 -- a click just before the gun is ready still counts
 local TRACER_EVERY = 4 -- rounds of a belt
+local LEGS_DOWN = 0.35 -- seconds a bipod takes to fold out
 local CHECK_TURN = 0.3 -- seconds to hold the gun up
 local SEATED = Vector3.new(-0.32, 0.12, 0.5) -- radians a second, as the sights come to rest
 local SEATED_BACK = 0.35 -- studs a second
@@ -119,6 +120,7 @@ local looking: Reloads.Kind = "check" -- the look they are taking, or took last
 local seen: Check.Seen = "all" -- what they know since `seenAt`
 local seenAt = -10 -- when they last saw how full it is
 local checking = 0
+local legsDown = 0 -- of a bipod, 0 folded
 local pressedAt = -10
 local heardTo, bumpsPlayed = -1, 0 -- of the reload or look that runs
 local ejected = false
@@ -643,7 +645,7 @@ local function hasBipod(item: Items.Item?): boolean
 end
 
 -- Looks now and then whether there is something to rest the gun on.
-local function stepRest(camera: Camera, now: number)
+local function stepRest(camera: Camera, now: number, dt: number)
 	if aim < 0.6 then
 		rest = 0
 	elseif now - restLookedAt > REST_EVERY then
@@ -660,6 +662,7 @@ local function stepRest(camera: Camera, now: number)
 				bipod
 			)
 	end
+	legsDown = Ease.approach(legsDown, if rest > 0 then 1 else 0, dt / LEGS_DOWN)
 end
 
 -- Whether the gun lies on something.
@@ -754,7 +757,7 @@ function GunController.step(dt: number)
 	if aim == 1 and before < 1 then
 		Kickback.knock(kickback, SEATED * h.gun.recoil.aimed * heft, SEATED_BACK * heft) -- the butt meets the shoulder
 	end
-	stepRest(camera, now)
+	stepRest(camera, now, dt)
 	local legs = Mover.stamina().legs
 	Steady.step(breath, dt, aiming and aim > 0.6 and Input.held("sprint"), legs)
 	local shown = Ease.smooth(aim)
@@ -815,6 +818,7 @@ function GunController.step(dt: number)
 			lift = pose.lift,
 			open = pose.open,
 			stuck = stuck,
+			rested = legsDown,
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)

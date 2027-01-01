@@ -233,7 +233,7 @@ return {
 					end
 				end
 				assert(near > back - 0.05, `{gun.id} is {back - near} studs inside the gear`)
-				assert(low > -3 and high < 1.6, `{gun.id} goes from {low} to {high}`)
+				assert(low > -3 and high < 2.1, `{gun.id} goes from {low} to {high}`)
 			end
 		end
 	end,

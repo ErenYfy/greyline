@@ -3,6 +3,7 @@
 local Build = require("./Build")
 local Data = require("./Data/Guns")
 local Guns = require("../Guns")
+local Hinges = require("./Hinges")
 local ItemTypes = require("../Items/Types")
 
 export type Piece = { part: BasePart, name: string, rest: CFrame }
@@ -58,7 +59,12 @@ function Pieces.of(find: Find, id: string, item: ItemTypes.Item?, light: boolean
 	local pieces: { Piece } = {}
 	local gun = Guns.get(id)
 	local ownMagazine = true
+	local legs: Hinges.Hinge? = nil -- of a bipod that belongs to the gun
 	for _, fitted in if layout then layout.parts else {} do
+		local hinged = Hinges.list[fitted.id]
+		if hinged and hinged.at == nil then
+			legs = hinged
+		end
 		local model = pick(find, "GunParts", fitted.id, light)
 		if model then
 			local name = fitted.id
@@ -80,6 +86,12 @@ function Pieces.of(find: Find, id: string, item: ItemTypes.Item?, light: boolean
 				if part.Name == "SightFront" then
 					rest = fitted.frame * CFrame.new(0, 0, -fitted.stretch) * part.CFrame
 				end
+				local hinge = Hinges.list[fitted.id]
+				if hinge and hinge.at and hinge.legs[part.Name] then
+					rest = fitted.frame * Hinges.folded(hinge, hinge.at) * part.CFrame
+					table.insert(pieces, { part = part, name = "Bipod", rest = rest })
+					return
+				end
 				table.insert(pieces, { part = part, name = name, rest = rest })
 			end)
 		elseif fitted.kind ~= "magazine" then
@@ -94,6 +106,9 @@ function Pieces.of(find: Find, id: string, item: ItemTypes.Item?, light: boolean
 		local moved = if layout then layout.own[part.Name] else nil
 		if moved ~= false and (ownMagazine or part.Name ~= "Magazine") then
 			local rest = if moved then (moved :: CFrame) * part.CFrame else part.CFrame
+			if part.Name == "Bipod" and legs and gun then
+				rest = Hinges.folded(legs, gun.rig.pivots.Bipod) * rest
+			end
 			table.insert(pieces, { part = part, name = part.Name, rest = rest })
 		end
 	end)

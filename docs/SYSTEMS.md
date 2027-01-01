@@ -78,7 +78,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 - The comma twice drops the backpack.
 - Injuries stay after a raid (`Health/Injuries`, `server/Injuries`, `hideout/server/CareDesk`): what is badly hurt heals slowly by itself, faster with a medical room (`Home.help(player, "mend")`), or at once for Marks in the lobby, everything or one part (`CareDesk`, `Menu/HealthSheet`). Who comes home hurt lands on that page first (`LobbyScreen`, `hurting`). Energy and water go home the same way: they fill up by 4 a minute, somebody who died has 70, nobody starts a raid with less than 50, and below `LOW` the lobby says so and offers a meal with the treatment. In a raid a lost stomach burns both five times as fast (`EMPTY` in `Health/Body`). Not up to level 5 and not for drifter runs. `ON` at the top of `Health/Injuries` turns all of it off.
 - A grenade can be laid as a tripwire ("Set as tripwire" in the right-click menu, in a raid): `Grenades/Tripwire` finds the wire's two ends, `server/Tripwires` keeps it and sets it off, `client/Tripwires` draws it and offers to cut it.
-- Aiming over a sill, a wall or a crate rests the gun on it, a bipod also on the ground (`Guns/Rest`): less kick, less shaking.
+- Aiming over a sill, a wall or a crate rests the gun on it, a bipod also on the ground (`Guns/Rest`): less kick, less shaking. Its legs lie folded under the barrel until then (`Gunsmith/Hinges`, moved by `View/GunParts`); in other hands they come down for somebody who lies still.
 - Nothing on the screen gives away what lies in total darkness: `client/Dim` says whether any light falls on a thing, and `client/Interact` asks it.
 - What a blow does once it lands is `shared/View/Contact` (air, a person, something hard): where in the swing the weapon is then, how it shakes and what the view does. `client/Melee` looks in the same fan as the server which of them it is; damage stays the server's.
 - A blast and a flash go through `shared/Effects/Daze`, drawn by `client/Grenades/Senses`: a shove away from the blast and a few seconds of swimming sight close by, a tremble up to 380 studs. A flash may only ever be one rise and one slow way back, however many go off (`tests/daze`): flicker can hurt people. The setting "Stun grenades" makes it dark instead of white. Inside smoke (`Cloud.inside`) eight sheets of it hang in front of the eyes.
@@ -384,6 +384,8 @@ or nothing; `Menu/SetsLayout` draws the page, a tab beside the gear. What is nev
 ## Checking the hands
 
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and item to use in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose`, `UsePose` or `ActPose`.
+
+`lune run tools/preview/outside <out.jsonl> <first gun> <last gun> <builds per gun>` writes where the body, the gun and the guns on the back are in every moment others can see, for measuring what goes through what.
 
 No hand is placed by eye. `Guns/Grips` has the underside, the magazine and the bolt or charging handle of every gun, measured on its model, and the poses put the hands there. After a new gun or a changed model run `python tools/holds/grips.py <claude-items>` (after `tools/gun_points.luau`). `tests/holds.spec.luau` fails when a gun isn't measured or a hand is off it in any pose.
 

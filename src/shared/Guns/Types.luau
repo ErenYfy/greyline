@@ -91,6 +91,7 @@ export type Gun = {
 	sight: string?, -- the part one aims through
 	magnified: boolean?, -- a magnifier stands behind it
 	clip: string?, -- what is clipped on in front of it
+	legs: string?, -- the bipod with legs that fold, around the pivot Bipod
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds, with a magazine of the usual weight
 	usualLoad: number?, -- that weight in kg, with its rounds
