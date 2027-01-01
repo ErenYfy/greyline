@@ -1,8 +1,9 @@
 """Films enemies in peace: at a burning drum at night, on a round for two, at a cupboard, or
 the Foreman with his shift. PART=2/3 in the environment draws only the second third.
-Usage: crowd.py <item models> <out folder> <fire|round|search|foreman> <seconds> [seed] [every] [WxH]
+Usage: crowd.py <item models> <out folder> <fire|round|search|foreman|clash> <seconds> [seed] [every] [WxH]
 Needs lune, node with playwright, and three.js in $THREE."""
 import json, os, subprocess, sys
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "../wear")]
 import moves, soldiers
@@ -28,8 +29,16 @@ SHOTS = dict(
     search=[dict(**{"from": 0}, at=[-8, 6.4, -10.5], look=[1.2, 2.7, -2.6], to=[-7.4, 5.6, -8.6], time=11, fov=46)],
 )
 
+SHOTS["clash"] = [
+    dict(**{"from": 0}, at=[-66, 5.2, -16], look=[-86, 3.2, 7], to=[-65, 5, -14], then=[-76, 3.2, 6], time=5, fov=34),
+    dict(**{"from": 5}, at=[-24, 5.4, -16], look=[-44, 3, 6], to=[-20, 5, -15], then=[-32, 3, 4], time=4, fov=42),
+    dict(**{"from": 9}, at=[2, 4.6, -18], look=[-9, 2.6, 0], to=[0, 4.4, -17], then=[-11, 1.8, -1], time=3.5, fov=42),
+    dict(**{"from": 12.5}, at=[36, 5.6, -10], look=[22, 2.8, 8], to=[34, 5.2, -9], then=[23, 1.8, 8], time=3.5, fov=42),
+    dict(**{"from": 16}, at=[97, 5, -6], look=[72, 3, 9], to=[96, 4.8, -5], then=[74, 2.4, 10], time=5, fov=42),
+    dict(**{"from": 21}, at=[66, 5.6, -5], look=[79, 1.8, 11], to=[67.5, 5, -3], then=[79, 1.6, 11], time=7.5, fov=42)]
+
 # Which seconds of a long night the film shows.
-CUTS = dict(night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
+CUTS = dict(clash=[(3, 8), (13, 20.5), (40, 43.5), (57, 62), (65.3, 72.8)], night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
 
 def cut(data, cuts):
     """Keeps only these seconds, one after the other."""
@@ -45,6 +54,23 @@ def cut(data, cuts):
     def moved(t):
         return next((t + by for a, b, by in times if a <= t < b), None)
     data["foe"] = [t for t in map(moved, data["foe"]) if t is not None]
+    data["shots"] = [[t, gun] for t, gun in ((moved(s[0]), s[1]) for s in data["shots"]) if t is not None]
+
+def drop(data, out):
+    """Lets everybody who died fall (falls.py), from the frame on in which he did."""
+    json.dump({k: data[k] for k in ("falls", "body", "limits", "stiff", "rests", "pull", "heavy")}, open(out + "/falls.json", "w"))
+    subprocess.run([sys.executable, os.path.join(HERE, "falls.py"), out + "/falls.json", out + "/fell.json", "--seconds", "3"], check=True)
+    for fall, frames in zip(data["falls"], json.load(open(out + "/fell.json"))):
+        root, person = fall["root"], data["people"][fall["who"]]
+        at, turn = np.array(root[:3]), np.array(root[3:]).reshape(3, 3)
+        def world(cf):
+            return [*(at + turn @ np.array(cf[:3])).tolist(), *(turn @ np.array(cf[3:]).reshape(3, 3)).flatten().tolist()]
+        for n in range(fall["from"], len(person["frames"])):
+            fell, frame = frames[min(n - fall["from"], len(frames) - 1)], person["frames"][n]
+            frame["body"] = {part: world(cf) for part, cf in fell["body"].items()}
+            frame["gun"] = world(fell["gun"])
+            g = np.array(frame["gun"][3:]).reshape(3, 3)
+            frame["magazine"] = [*(np.array(frame["gun"][:3]) + g @ np.array(person["pivot"]) * 1).tolist(), *frame["gun"][3:]]
 
 def main():
     items, out, scene, seconds = sys.argv[1:5]
@@ -52,6 +78,10 @@ def main():
     os.makedirs(out, exist_ok=True)
     subprocess.run(["lune", "run", os.path.join(HERE, "crowd.luau"), out + "/frames.json", scene, seconds, seed], check=True)
     data = json.load(open(out + "/frames.json"))
+    data["body"]["HumanoidRootPart"] = [2, 2, 1]
+    if data.get("falls"):
+        drop(data, out)
+    data["body"].pop("HumanoidRootPart")
     if scene in CUTS:
         cut(data, CUTS[scene])
     data["shots"] = SHOTS[scene]

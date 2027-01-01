@@ -156,6 +156,18 @@ local skills: { [string]: Skill } = {
 		pause = 0.65,
 		head = 0.06,
 	},
+	-- A soldier who was sent to walk along a fence, not to fight.
+	drafted = {
+		reaction = 1.05,
+		wild = 6,
+		steady = 1.15,
+		settle = 0.9,
+		kick = 0.42,
+		turn = 220,
+		burst = 3,
+		pause = 0.95,
+		head = 0.02,
+	},
 	-- Long bursts that keep heads down more than they hit.
 	gunner = {
 		reaction = 0.8,
@@ -937,6 +949,18 @@ end
 function Kinds.skill(kind: Kind, danger: number, random: () -> number): Skill
 	local place = math.clamp(danger + (random() - 0.5) * 0.5, 0, 0.999)
 	return skills[kind.skills[math.floor(place * #kind.skills) + 1]]
+end
+
+-- Whether these two start on each other: soldiers of the cordon and ordinary people
+-- of the town. Bosses, their men and whoever waits at a window are left for the players.
+function Kinds.rivals(a: Kind, b: Kind): boolean
+	local other = if a.side == "cordon" then b else a
+	return a.side ~= b.side and other.folk == "drifter" and other.nature ~= "post"
+end
+
+-- Somebody of a small patrol shoots like this, whoever he is.
+function Kinds.drafted(): Skill
+	return skills.drafted
 end
 
 -- The outfit of its own somebody of this kind wears, if any.

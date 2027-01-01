@@ -161,7 +161,9 @@ return {
 		raid.quit(t.a)
 		raid.pass(1)
 		local chest = body:FindFirstChild("UpperTorso")
-		local from, move = chest.Position + Vector3.new(0, 0, 20), Vector3.new(0, 0, -40)
+		-- From behind, whichever way they face: no arm in front.
+		local look = body.HumanoidRootPart.CFrame.LookVector
+		local from, move = chest.Position - look * 20, look * 40
 		local hit = raid.load("Rewind").cast(t.b.Character, from, from, move, 0.2, {})
 		assert(hit and hit.Instance == chest, "they go through them")
 		for _ = 1, 40 do

@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ai = require("./Ai")
+local Beats = require("./Beats")
 local Characters = require("./Characters")
 local Grenades = require("./Grenades")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
@@ -147,6 +148,7 @@ function Supply.start()
 		local stands = if train then train.stands - now else nil
 		local leaves = if train then train.leaves - now else nil
 		for _, seconds in Rules.times(roll, stands, leaves) do
+			Beats.add(seconds)
 			task.delay(seconds, function()
 				Supply.drop()
 			end)

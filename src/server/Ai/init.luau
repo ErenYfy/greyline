@@ -23,11 +23,14 @@ local Guns = require(ReplicatedStorage.Shared.Guns)
 local GunSounds = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
+local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
+local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
 local Loot = require("./Loot")
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
+local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 
 local Ai = {}
 
@@ -40,7 +43,9 @@ local RISES = 0.05 -- seconds between looks at who gets over something
 local BULLET = 1500 -- studs a passing shot is followed
 local FEW = 6 -- foes looked at in one thought
 local DEAFENS = 45 -- studs at which a flash still rings in the ears
-local FOES = 300 -- studs at which the two sides start on each other
+local DRAWN = 90 -- studs from which others come to a fight that isn't theirs; the rest only listen
+local STRAY = 120 -- studs from which a bullet of theirs still bothers anybody
+local FOES = 200 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
 local STARTLED = 0.6 -- seconds between two times someone ducks
@@ -57,6 +62,7 @@ local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in day
 local folder: Folder
 local alive: { Enemy.Enemy } = {}
 local byModel: { [Model]: Enemy.Enemy } = {}
+local divided = false -- people of both sides are out there
 local lastDeath: { at: Vector3, when: number }? = nil
 
 local function prey(): { Enemy.Prey }
@@ -83,6 +89,9 @@ end
 -- `who` is known by the noise: where it comes from is where they are.
 local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?, shot: boolean?)
 	local now = os.clock()
+	local target = if shot and maker and maker.order then maker.order.target else nil
+	-- Also the last rounds of a burst, when he is dead already.
+	local brawl = target ~= nil and (target.who :: Model):GetAttribute("Enemy") ~= nil
 	for _, e in alive do
 		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
 			continue
@@ -97,6 +106,11 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 		end
 		local ear = e.head.Position
 		local distance = (ear - position).Magnitude
+		if brawl and distance > DRAWN then
+			-- Otherwise one shot between them empties the whole town.
+			Mind.listens(e.mind, now)
+			continue
+		end
 		if distance >= loudness * e.kind.eyes.ears then
 			continue
 		end
@@ -172,12 +186,19 @@ end
 local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vector3, loud: number)
 	local _, _, carries = GunSounds.fired(gun.sounds, loud)
 	Ai.hear(origin, Senses.shot(carries), by, true)
-	if byModel[by] then
+	local shooter = byModel[by]
+	if shooter and not divided then
 		return
 	end
 	local stop = Eyes.stop(origin, origin + direction * BULLET)
 	local reach = if stop then (stop - origin).Magnitude else BULLET
 	for _, e in alive do
+		-- A round that went astray between others doesn't bring somebody from two streets away.
+		local theirs = shooter ~= nil
+			and (not Kinds.rivals(shooter.kind, e.kind) or (e.root.Position - origin).Magnitude > STRAY)
+		if theirs then
+			continue
+		end
 		local miss = Senses.passing(origin, direction, reach, e.head.Position)
 		if miss and miss < CRACK and not Drifters.friend(by, e.kind.id) then
 			Mind.nearMiss(e.mind, Enemy.world(e), by, origin, e.root.Position)
@@ -217,6 +238,9 @@ local function onDeath(model: Model, death: Health.Death)
 	end
 	local function at(): Vector3
 		return e.root.Position
+	end
+	if death.by and byModel[death.by] then
+		Kit.spent(e.person, Enemy.random)
 	end
 	InventoryServer.open(e.person, at)
 	Loot.body(e.person, model, at)
@@ -311,7 +335,7 @@ end
 local function foes(e: Enemy.Enemy): { Enemy.Prey }
 	local list = {}
 	for _, other in alive do
-		if other.kind.side ~= e.kind.side then
+		if Kinds.rivals(e.kind, other.kind) then
 			local away = (other.root.Position - e.root.Position).Magnitude
 			local chest = other.model:FindFirstChild("UpperTorso")
 			if away < FOES and chest and chest:IsA("BasePart") then
@@ -350,6 +374,7 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 			table.insert(due, e)
 		end
 	end
+	divided = sides.cordon == true and sides.halvard == true
 	table.sort(due, function(a: Enemy.Enemy, b: Enemy.Enemy): boolean
 		return a.thinkAt < b.thinkAt
 	end)
@@ -360,7 +385,7 @@ local function thinkAll(list: { Enemy.Prey }, now: number)
 		e.far = nearest(e, list) > FAR
 		e.thinkAt = now + (if e.far then THINK_FAR else THINK)
 		local prey = if friends then strangers(e, list) else list
-		if sides.cordon and sides.halvard and not e.far then
+		if divided and not e.far then
 			prey = table.clone(prey)
 			table.move(foes(e), 1, FEW, #prey + 1, prey)
 		end
@@ -406,7 +431,7 @@ function Ai.start()
 			end
 			-- A friend's stray bullet doesn't make them an enemy.
 			local shooter = if by then byModel[by] else nil
-			local friend = shooter ~= nil and shooter.kind.side == e.kind.side
+			local friend = shooter ~= nil and not Kinds.rivals(shooter.kind, e.kind)
 			Enemy.hurt(e, if friend then nil else by, os.clock())
 		end
 	end)
@@ -432,6 +457,13 @@ function Ai.start()
 				if news and os.clock() - news.when < NEWS then
 					Mind.toll(e.mind, news.at)
 				end
+			end
+			for _, e in Director.left(os.clock(), prey(), alive) do
+				table.remove(alive, table.find(alive, e))
+				byModel[e.model] = nil
+				Squad.leave(e.squad, e.mind) -- nobody looks for him
+				Enemy.finish(e)
+				e.model:Destroy()
 			end
 			task.wait(1)
 		end

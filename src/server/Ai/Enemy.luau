@@ -119,6 +119,7 @@ export type Spec = {
 	patrol: { Vector3 },
 	parent: Instance,
 	to: Vector3?, -- where it was called to
+	green: boolean?, -- no great shot
 }
 
 local Enemy = {}
@@ -203,7 +204,10 @@ function Enemy.new(spec: Spec): Enemy
 	turn.Parent = body.root
 
 	local arms = if gunItem then armed(person, gunItem) else nil
-	local skill = Kinds.tuned(Kinds.skill(kind, spec.danger, Enemy.random), character)
+	local skill = Kinds.tuned(
+		if spec.green then Kinds.drafted() else Kinds.skill(kind, spec.danger, Enemy.random),
+		character
+	)
 	local plain = if arms then Guns.get(arms.gun.id) else nil
 	local e: Enemy = {
 		model = body.model,
@@ -714,7 +718,7 @@ local function shoot(
 	local distance = (target.point - muzzle).Magnitude
 	local friends = {}
 	for _, other in others do
-		if other ~= e and other.kind.side == e.kind.side then
+		if other ~= e and not Kinds.rivals(other.kind, e.kind) then
 			table.insert(friends, other.root.Position)
 		end
 	end
