@@ -336,6 +336,12 @@ function Input.start()
 		table.clear(held)
 		table.clear(down)
 	end)
+	-- Nor may a controller whose battery is empty: the gun would fire on.
+	UserInputService.GamepadDisconnected:Connect(function()
+		table.clear(held)
+		table.clear(latched)
+		table.clear(down)
+	end)
 end
 
 return Input
