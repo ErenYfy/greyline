@@ -52,7 +52,7 @@ Keys.GROUPS = {
 	{ id = "gun", name = "Guns" },
 	{ id = "body", name = "Moving and gear" },
 	{ id = "squad", name = "Lights and squad" },
-	{ id = "gear", name = "In your gear", under = true },
+	{ id = "gear", name = "Menus and gear", under = true },
 } :: { { id: string, name: string, under: boolean? } }
 
 -- Keys that stay as they are, for whoever looks for them on the settings page.
@@ -66,7 +66,10 @@ Keys.FIXED = {
 	},
 	{ name = "Walk", key = "#W #A #S #D", pad = "Left stick", group = "body" },
 	{ name = "Slower or faster", key = "Mouse wheel", pad = "Left stick", group = "body" },
+	{ name = "Lean by degrees", key = "Step aside + #A #D", pad = "-", group = "body" },
 	{ name = "Jump, climb", key = "Space", pad = "{ButtonA}", group = "body" },
+	{ name = "Back in a menu", key = "Backspace", pad = "{ButtonB}", group = "gear" },
+	{ name = "Press the bright button", key = "Enter", pad = "{ButtonA} on it", group = "gear" },
 	{ name = "Turn what you carry", key = "#R", pad = "{ButtonY}", group = "gear" },
 	{ name = "Quick move", key = "Ctrl + click", pad = "{ButtonY}", group = "gear" },
 	{ name = "Equip", key = "Alt + click", pad = "{ButtonX}, Equip", group = "gear" },

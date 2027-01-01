@@ -239,7 +239,7 @@ for i, kill in
 		{ "A drifter", "drifter", 655, "stomach", 12, "Brannoch K-45P Thorn" },
 		{ "Lena", "player", 902, "thorax", 47, "Vostrel AR-556 Sentry" },
 		{ "The Foreman", "foreman", 1120, "head", 22, "Vostrel AR-556 Sentry" },
-		{ "A guard", "guard", 1141, nil, nil, "Frag grenade" },
+		{ "A guard", "guard", 1141, nil, nil, "Fragmentation grenade" },
 	} :: { any }
 do
 	table.insert(kills, {
@@ -639,8 +639,20 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+local solo = table.clone(two)
+solo.squad, solo.invites = { two.squad[1] }, {}
+for name, step in { ["go-ready-friends"] = "ready", ["lobby-friends"] = "" } do
+	go(name, solo, {
+		step = if step ~= "" then step else nil,
+		friends = {
+			{ id = 11, name = "Tariq", raid = false },
+			{ id = 12, name = "mika_2011", raid = true },
+		},
+	})
+end
 go("go-ready-card", two, {
 	step = "ready",
+	stranger = 2,
 	card = {
 		id = 2,
 		name = "mika_2011",
@@ -1220,6 +1232,20 @@ for room, level in { workbench = 1, kitchen = 0, light = 1 } do
 	early.rooms = table.clone(rooms.rooms)
 	early.rooms[room], early.jobs = if level > 0 then level else nil, {}
 	hideout(`hideout-buy-{room}`, "workbench", { room = room, state = early })
+end
+do
+	-- What the kitchen still lacks is in the backpack.
+	local home, early = harness.shared("Hideout"), table.clone(rooms)
+	early.rooms = table.clone(rooms.rooms)
+	early.rooms.kitchen, early.jobs = nil, {}
+	local carries = harness.shared("Inventory").copy(person)
+	carries.grids = { {} }
+	for i, need in home.next(early, "kitchen").goods do
+		local item = harness.shared("Inventory").new(need.id, `need{i}`)
+		item.count = need.count
+		table.insert(carries.grids[1], { item = item, x = i, y = 0 })
+	end
+	hideout("hideout-carried", "workbench", { room = "kitchen", state = early, person = carries })
 end
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })

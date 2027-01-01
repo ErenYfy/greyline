@@ -378,6 +378,70 @@ return {
 		assert(math.abs(left - chart.from.x) < 1 and math.abs(top - chart.from.z) < 1)
 		assert(MapSheet.place(paper.x - 5, paper.y) == nil)
 	end,
+	["the map drawn by hand can be looked at closer, and a click still means the same place"] = function()
+		local Charts = harness.shared("Map/Charts")
+		local DrawnMap = harness.shared("Menu/DrawnMap")
+		local MapSheet = harness.shared("Menu/MapSheet")
+		local chart = Charts.get("station_street")
+		local map = chart.drawing
+		assert(
+			harness.shared("Items").get(map.item)
+				and map.from.x <= chart.ways[1].x
+				and map.to.x >= chart.ways[4].x
+		)
+		local input: any = {
+			x = 30,
+			y = 60,
+			w = 1800,
+			h = 900,
+			s = 1,
+			chart = chart,
+			ways = { { name = "Bus Stop", x = 357, z = 14, open = false, note = "Closed today" } },
+			quests = {},
+			pencil = "loot",
+			drawn = { { who = 1, marks = { { x = 20, z = 30, kind = "loot" } } } },
+			view = DrawnMap.whole(map),
+		}
+		local room = MapSheet.room(input)
+		local function random(from: number, to: number): number
+			return from + math.random() * (to - from)
+		end
+		for _ = 1, 300 do
+			local x = room.x + math.random() * room.w
+			local y = room.y + math.random() * room.h
+			local before = MapSheet.build(input) and { MapSheet.place(x, y) }
+			if math.random() < 0.5 then
+				input.view = DrawnMap.closer(map, input.view, room, random(0.6, 1.7), x, y)
+			else
+				input.view = DrawnMap.moved(map, input.view, room, random(-400, 400), 90)
+			end
+			local sheet = MapSheet.build(input)
+			assert(input.view.zoom >= 1 and input.view.zoom <= DrawnMap.NEAREST and before)
+			local area = 0
+			for _, e in sheet do
+				if e.picture then
+					local piece = e.piece
+					area += e.w * e.h
+					assert(e.x >= room.x and e.y >= room.y and e.x + e.w <= room.x + room.w + 1)
+					assert(piece.x >= -0.01 and piece.y >= -0.01, "off the picture")
+					assert(piece.x + piece.w <= 1.01 and piece.y + piece.h <= 1.01, "off the picture")
+				elseif e.action and e.action.name == "draw" then
+					assert(math.abs(area - e.w * e.h) < 4000, `a hole in the paper: {area} of {e.w * e.h}`)
+				end
+			end
+		end
+		-- What is under the mouse stays there.
+		input.view = DrawnMap.whole(map)
+		MapSheet.build(input)
+		local x0, z0 = MapSheet.place(room.x + room.w / 2, room.y + room.h / 2)
+		input.view = DrawnMap.closer(map, input.view, room, 2, room.x + room.w / 2, room.y + room.h / 2)
+		MapSheet.build(input)
+		local x1, z1 = MapSheet.place(room.x + room.w / 2, room.y + room.h / 2)
+		assert(math.abs(x0 - x1) < 2 and math.abs(z0 - z1) < 2, `{x0} {z0}, then {x1} {z1}`)
+		input.view = nil
+		MapSheet.build(input)
+		assert(MapSheet.place(5, 5) == nil, "the printed one again")
+	end,
 	["the map shows ways out and quests on its paper, not where you are"] = harness.story(function()
 		local Charts = harness.shared("Map/Charts")
 		local MapSheet = harness.shared("Menu/MapSheet")

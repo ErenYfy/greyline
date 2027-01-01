@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Ailing = require(ReplicatedStorage.Shared.View.Ailing)
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local FreeHand = require("./FreeHand")
@@ -28,9 +29,12 @@ local ducks = false -- the crouch key came while off the ground
 local rose = 0 -- got up this far since the last step, 1 from lying to standing
 local lost = 0 -- the share of their speed a landing took
 local softUntil = 0 -- the hands take the weight of coming down behind a wall
+local limp = 0 -- which leg is bad: -1 the left one, 1 the right one
+local faced: number? = nil -- where the body looked a frame ago, in radians
 local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
 local stepping = 0 -- what the keys ask for
-local leaning = 0 -- -1 left, 1 right: what the keys ask for
+local leaning = 0 -- -1 left, 1 right: what the keys ask for, as others are told
+local eased = 0 -- how far over they chose to stay, by degrees
 local lean = 0 -- how far over they are
 local bow, bowed = 0, Vector3.zero -- how far they bend over what they search, and where the head is then
 local tilt, tilted = 0, 0 -- how far the view turns with it, and has turned so far
@@ -87,7 +91,7 @@ end
 
 -- How far over to the side, -1 to 1.
 function Mover.lean(): number
-	return Ease.smooth(math.abs(lean)) * math.sign(lean)
+	return Movement.over(lean)
 end
 
 -- Is there room from the body in this direction?
@@ -307,6 +311,7 @@ local function walk(body: Humanoid, root: BasePart, camera: Camera, way: Vector3
 	body:Move(if speed > 0.05 then going / speed else Vector3.zero, false)
 end
 
+local EASES_AHEAD = 0.1 -- of a lean, that the keys may be ahead of the body
 local LEFT = 0.75 -- studs beside the middle
 local AIMS = 0.3 -- with the sights up further than this both hands stay on the gun
 
@@ -340,12 +345,26 @@ local function land(burden: number, dt: number)
 		tread.fell = math.min(tread.fell, SOFT)
 	end
 	Heave.land(heave, tread.fell, burden)
-	local share = Movement.land(tread.fell, burden)
+	local share = Movement.land(tread.fell, burden, limp)
 	if share > lost then
 		lost = share
 		going *= 1 - share
 	end
 end
+
+-- A leg that breaks under them gives way; one that was bad before only drags.
+local function favour(now: number)
+	local worse = math.abs(now) - math.abs(limp)
+	limp = now
+	if worse > Ailing.BREAKS and stance ~= "prone" and climb == nil and Mover.grounded then
+		Heave.buckle(heave, math.sign(now))
+		lost = math.max(lost, Ailing.BUCKLES)
+		going *= 1 - Ailing.BUCKLES
+	end
+end
+
+-- How loaded they are, 0 to 1.
+Mover.load = load
 
 function Mover.stamina(): Stamina.Stamina
 	return stamina
@@ -368,6 +387,13 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 	Mover.velocity = root.AssemblyLinearVelocity
 	Mover.grounded = standing(body, root)
 	local way = asked(body, camera)
+	-- With Alt the keys to the side lean instead, a little at a time, and it stays.
+	local steps = Input.held("aside")
+	local easing = 0
+	if steps and stance ~= "prone" and climb == nil then
+		easing = way.X
+		way *= Vector3.new(0, 1, 1)
+	end
 	local forward = -way.Z
 	local wants = Input.held("sprint") and not Input.held("aim") -- then it holds the breath
 	local burden = load()
@@ -404,9 +430,11 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 		walking = if climb then 0 else going.Magnitude / Movement.WALK,
 	})
 	jumped, climbed, rose = false, 0, 0
+	favour(number(character, "Limp", 0))
 	body.JumpPower = if Stamina.canJump(stamina)
 			and stance == "stand"
 			and climb == nil
+			and hurt.sprint -- not off a broken leg
 			and Heave.firm(heave)
 			and os.clock() - upAt > 0.4
 		then Movement.jump(burden)
@@ -422,19 +450,40 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 			top *= GROPES
 		elseif stance == "prone" then
 			top *= Heave.surge(heave)
+		else
+			top *= 1 - Ailing.DRAGS * Tread.bad(tread)
 		end
 		walk(body, root, camera, way, top, dt)
 	end
 	treads = true
-	Tread.step(tread, root.CFrame:VectorToObjectSpace(Mover.velocity), Mover.grounded or climb ~= nil, dt)
+	Tread.step(
+		tread,
+		root.CFrame:VectorToObjectSpace(Mover.velocity),
+		Mover.grounded or climb ~= nil,
+		dt,
+		if stance == "prone" then 0 else limp
+	)
 	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
 	if sprinting or stance == "prone" or climb then
-		side = 0
+		side, eased = 0, 0
 	end
 	-- With Alt it's a step instead, and only while standing still.
-	local steps = Input.held("aside")
 	local still = way.Magnitude < 0.1
-	setStance(stance, if steps then 0 else side, if steps and still then side else 0)
+	local aims = eased
+	if side ~= 0 and not steps then
+		aims, eased = side, 0
+	elseif easing ~= 0 then
+		-- Not on into a wall, or they'd have to come all the way back from there.
+		if math.abs(easing) > 0.1 and eased * easing > 0 then
+			eased = math.clamp(eased, -math.abs(lean) - EASES_AHEAD, math.abs(lean) + EASES_AHEAD)
+		end
+		eased = math.clamp(eased + easing * dt / Movement.LEAN_SLOW / slowness, -1, 1)
+		aims = eased
+	end
+	setStance(stance, Movement.told(aims), if steps and still then side else 0)
+	local _, yaw = root.CFrame:ToOrientation()
+	local turned = if faced then (yaw - faced + math.pi) % (2 * math.pi) - math.pi else 0
+	faced = yaw
 	Heave.step(heave, dt, {
 		velocity = root.CFrame:VectorToObjectSpace(Mover.velocity),
 		grounded = Mover.grounded and climb == nil,
@@ -442,6 +491,7 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 		sprinting = sprinting,
 		lean = Mover.lean(),
 		load = burden,
+		turn = turned / math.max(dt, 1e-3),
 	}, Tread.beat(tread))
 	plant(root, aim)
 	eye.speed = 9.5 / slowness
@@ -450,11 +500,11 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 	local weight = Heave.head(heave, aim, bob, Tread.beat(tread)).offset
 	-- Not further than the wall next to the head.
 	local space = 1
-	if leaning ~= 0 then
-		local reach = Vector3.new(leaning * (Movement.LEAN_SIDE + 0.4), 0, 0)
+	if aims ~= 0 then
+		local reach = Vector3.new(math.sign(aims) * (Movement.LEAN_SIDE + 0.4), 0, 0)
 		space = math.max(0, room(root, Vector3.new(0, 1.5 + height + heave.height, 0), reach) - 0.3) / 0.7
 	end
-	lean = Ease.approach(lean, leaning * space, dt / Movement.LEAN_TIME / slowness)
+	lean = Ease.approach(lean, math.clamp(aims, -space, space), dt / Movement.LEAN_TIME / slowness)
 	local free = 1
 	if stepping ~= 0 then
 		local reach = Vector3.new(stepping * (Movement.ASIDE + 0.6), 0, 0)
@@ -582,6 +632,8 @@ function Mover.start()
 		stance, leaning, lean, climb = "stand", 0, 0, nil
 		depth, stepping, aside, bow, tilted = 1, 0, 0, 0, 0
 		FreeHand.bend(nil)
+		faced, eased = nil, 0
+		limp = number(character, "Limp", 0) -- hurt before they came
 		pace, ducks, rose, lost, climbed, softUntil = 1, false, 0, 0, 0, 0
 		stamina = Stamina.new()
 		tread, heave, going, leaptAt = Tread.new(), Heave.new(), Vector3.zero, nil

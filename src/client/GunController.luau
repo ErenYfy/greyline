@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ahead = require("./Ahead")
+local Ailing = require(ReplicatedStorage.Shared.View.Ailing)
 local Aimed = require("./Aimed")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
@@ -31,6 +32,7 @@ local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Kickback = require(ReplicatedStorage.Shared.View.Kickback)
+local Laden = require(ReplicatedStorage.Shared.View.Laden)
 local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Mover = require("./Mover")
 local Nerves = require("./Effects/Nerves")
@@ -53,6 +55,7 @@ local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local ScopeView = require("./ScopeView")
 local SightGlass = require("./SightGlass")
+local SightLine = require("./SightLine")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Sleeves = require("./Sleeves")
@@ -92,6 +95,7 @@ type Held = {
 	arms: Sleeves.Sleeves,
 	times: number, -- how much closer the sight shows things, turned all the way up
 	glass: SightGlass.SightGlass?,
+	line: SightLine.SightLine?,
 	scope: ScopeView.ScopeView?,
 	bare: number, -- the view while aiming without a scope (aimZoom)
 	ports: CFrame,
@@ -277,6 +281,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		arms = Sleeves.new(view),
 		times = bare.aimZoom / gun.aimZoom,
 		glass = SightGlass.new(gun, model),
+		line = SightLine.new(gun, model),
 		scope = ScopeView.new(gun, view),
 		bare = bare.aimZoom,
 		ports = CFrame.new(gun.rig.points.Port),
@@ -359,6 +364,12 @@ local function throwCase(h: Held)
 	Effects.brass(h.gun.caliber, ejectionPort(h, camera), Mover.velocity, Own.ignored(), true)
 end
 
+-- Which arm is bad: -1 the left one, 1 the right one.
+local function badArm(): number
+	local character = player.Character
+	return if character then (character:GetAttribute("BadArm") :: number?) or 0 else 0
+end
+
 local function shoot(h: Held, camera: Camera, now: number)
 	shots += 1
 	burst = if now - lastShot < 0.35 then burst + 1 else 1
@@ -403,7 +414,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 
 	local character = player.Character
 	local skill = character and character:GetAttribute("SkillRecoil") :: number?
-	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), skill)
+	local kick = Recoil.shot(h.gun.recoil, burst, aim, Mover.stance(), (skill or 1) * Ailing.kick(badArm()))
 	Kickback.shot(kickback, kick, Rest.kick(rest), h.gun.recoil.settle)
 end
 
@@ -774,11 +785,18 @@ function GunController.step(dt: number)
 	end
 	raised = aiming
 	local before = aim
-	local heft = Sway.heft(h.gun.aimTime)
+	local load = Mover.load()
+	local heft = Sway.heft(h.gun.aimTime) * Laden.trails(load)
 	aim = Ease.approach(
 		aim,
 		if aiming then 1 else 0,
-		dt / (h.gun.aimTime * (1 + WEARY * Stamina.weary(Mover.stamina())))
+		dt
+			/ (
+				h.gun.aimTime
+				* (1 + WEARY * Stamina.weary(Mover.stamina()))
+				* Ailing.slower(badArm())
+				* Laden.raises(load)
+			)
 	)
 	-- A heavy gun takes longer to swing up from a run.
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / (SPRINT_TIME * heft ^ 0.7))
@@ -806,7 +824,7 @@ function GunController.step(dt: number)
 		away = stowed,
 		reload = reload,
 		cycle = cycle,
-		sway = Screen.arms(shown) * tremble(now, shown, seen) * (if heave
+		sway = Screen.arms(shown) * Ailing.gun(badArm(), shown, now) * tremble(now, shown, seen) * (if heave
 			then Heave.gun(heave, shown)
 			else CFrame.identity) * Sway.step(
 			sway,
@@ -851,6 +869,9 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	if h.line then
+		h.line:step(shown)
+	end
 	if h.glass then
 		h.glass:step(shown, pose.gun, camera.FieldOfView)
 	end
@@ -1018,7 +1039,9 @@ function GunController.start()
 			Stick.step(camera, dt)
 		end
 		Mover.step(dt, aim, GunController.busy(), {
-			burden = if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1,
+			burden = (if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1) * Ailing.tires(
+				badArm()
+			) * Laden.tires(Mover.load()),
 			breath = if breath.holding then Steady.COST else 0,
 		})
 		GunController.stow("climb", Mover.climbing())

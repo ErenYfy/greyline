@@ -228,6 +228,73 @@ return {
 		assert(view(lobby, b).queue)
 	end,
 
+	["one goes to a friend in another lobby, and only to a friend"] = function()
+		local game = Server.shared()
+		local one, two = lobbyServer(game), lobbyServer(game)
+		local a, b = one.join(1), two.join(2)
+		one.pass(3)
+		two.pass(3)
+		two.playing = { [1] = { LOBBY, one.job } }
+		assert(view(two, b).raids == RAID)
+		ask(two, b, "visit", 1)
+		expect(said(two, b), "You can only go to friends")
+		two.friends = { ["2 1"] = true }
+		ask(two, b, "visit", "1")
+		ask(two, b, "visit", 1.5)
+		assert(#two.trips == 0)
+		two.playing = { [1] = { RAID, "raid 7" } }
+		ask(two, b, "visit", 1)
+		expect(said(two, b), "They are in a raid now")
+		two.playing = nil
+		ask(two, b, "visit", 1)
+		expect(said(two, b), "They aren't playing any more")
+		-- With a squad of their own they'd leave it behind.
+		two.playing = { [1] = { LOBBY, one.job } }
+		local c = two.join(3)
+		two.pass(1)
+		ask(two, c, "invite", 2)
+		ask(two, b, "accept", 3)
+		ask(two, b, "visit", 1)
+		expect(said(two, b), "Leave your squad first")
+		ask(two, b, "leave")
+		ask(two, b, "visit", 1)
+		assert(#two.trips == 1)
+		local options = two.trips[1].options
+		expect(options.ServerInstanceId, one.job)
+		two.quit(b)
+		one.friends = two.friends
+		b = one.join(2, nil, options.data)
+		one.pass(3)
+		expect(said(one, a), "Player2 came to you. They are asked into your squad")
+		assert(view(one, b).invites[1].id == 1)
+		-- Somebody who only says that they came for a friend is asked by nobody.
+		local d = one.join(4, nil, { visit = 1 })
+		one.pass(3)
+		assert(#view(one, d).invites == 0)
+	end,
+
+	["friends who play: those one can go to first, nobody twice"] = function()
+		local Friends = harness.shared("Raid/Friends")
+		local function at(id: number, name: string, place: number?): any
+			return { VisitorId = id, UserName = name, DisplayName = "", PlaceId = place }
+		end
+		local list = Friends.pick({
+			at(1, "Zoe", LOBBY),
+			at(2, "Ada", RAID),
+			at(3, "Bo", LOBBY),
+			at(4, "Cy", 5),
+			at(5, "Di"),
+			at(6, "Eve", LOBBY),
+		}, LOBBY, RAID, { [6] = true })
+		local names = {}
+		for _, friend in list do
+			table.insert(names, `{friend.name}{if friend.raid then " raid" else ""}`)
+		end
+		expect(table.concat(names, ", "), "Bo, Zoe, Ada raid")
+		-- Before there is a raid place nobody is in one.
+		assert(#Friends.pick({ at(2, "Ada", RAID) }, LOBBY, nil, {}) == 0)
+	end,
+
 	["both home at once in different lobbies find together again"] = function()
 		local game = Server.shared()
 		local world, a, b = raid(game)

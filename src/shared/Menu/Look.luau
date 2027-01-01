@@ -254,6 +254,7 @@ function Look.button(
 		align = if button.middle then "middle" else "left",
 		inset = inset,
 		action = button.action,
+		main = main or nil,
 	})
 	if button.note then
 		add(sheet, {

@@ -147,6 +147,32 @@ save("traders-sell", {
 	given = { battery.uid, motor.uid, chain.uid },
 	takes = { electric_motor = 1, duct_tape = 2 },
 })
+do
+	-- Just home from a raid, with a full bag.
+	local person = new("@person")
+	local bag = new("daypack")
+	person.parts = { backpack = bag }
+	for _, id in
+		{
+			"electric_motor",
+			"car_battery",
+			"gold_chain",
+			"silver_coin",
+			"old_watch",
+			"duct_tape",
+			"chocolate_bar",
+			"pliers",
+		}
+	do
+		if harness.shared("Items").get(id) then
+			Inventory.add(bag, new(id))
+		end
+	end
+	Inventory.add(person, new("bandage", 1))
+	local first = Inventory.find(bag, bag.grids[1][1].item.uid).item.uid
+	save("traders-carried", { trader = "broker", person = person, carried = true, given = { first } })
+	save("traders-carried-not", { trader = "broker", person = person, mode = "sell", given = {} })
+end
 save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
 save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })

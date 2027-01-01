@@ -141,6 +141,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			"LastInputTypeChanged",
 			"WindowFocused",
 			"WindowFocusReleased",
+			"TextBoxFocusReleased",
 			"GamepadDisconnected",
 		}
 	do
@@ -276,6 +277,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 	local steps: { [string]: (number) -> () } = {}
 	-- This player as their own game sees them. Everybody else is just there.
 	local own = setmetatable({
+		GetAttributeChangedSignal = function()
+			return signal() -- nobody here goes from the lobby into a raid
+		end,
 		WaitForChild = function()
 			return gui
 		end,

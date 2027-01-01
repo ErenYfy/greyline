@@ -37,6 +37,8 @@ export type View = {
 	notes: { [string]: string }?, -- for the tabs, see Menu/Page
 	now: number, -- Unix time
 	stash: Item,
+	person: Item?, -- you, with what you carry
+	carried: boolean?, -- that is shown to sell from, instead of the stash
 	records: { [string]: Deals.Record },
 	progress: Quests.Progress?,
 	mode: Mode,
@@ -500,25 +502,55 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		h = bottom - px(STASH.y),
 		most = 0,
 	}
+	-- What you carry lies there without its bags, in the same cells.
+	local mine = if selling and view.person then Deals.carried(view.person) else {}
+	local carried = view.carried == true and selling and #mine > 0
+	local root, carriedRows = view.stash, 0
+	if carried then
+		local sizes: { Size }, grid = {}, {}
+		for i, item in mine do
+			local w, h = Inventory.size(item, false)
+			sizes[i] = { w = w, h = h }
+		end
+		local spots, rows = pack(sizes, STASHED)
+		for i, item in mine do
+			grid[i] = { item = item, x = spots[i].x, y = spots[i].y, turned = false }
+		end
+		carriedRows = math.max(rows, stash.h // cell)
+		root = { id = view.stash.id, uid = view.stash.uid, grids = { grid } } :: any
+	end
 	local layout = InventoryLayout.solve({
 		width = view.width,
 		height = view.height,
 		scale = s,
-		person = view.stash, -- nobody is looked at
-		others = { view.stash },
+		person = root, -- nobody is looked at
+		others = { root },
 		alone = stash,
 		scroll = { other = view.scroll.stash } :: any,
 	})
-	local given: { Item } = {}
+	-- Things on the table lie there also when the other list is shown.
+	local given: { Item }, shown: { [string]: boolean } = {}, {}
 	local missed: string? = nil -- on the table, and the hideout takes it
 	local held: { [string]: number }, sold: { [string]: number } = {}, {}
+	local function has(id: string): number
+		local all = held[id]
+		if all == nil then
+			all = Deals.has(view.stash, id)
+			for _, item in mine do
+				all += if item.id == id then Inventory.count(item) else 0
+			end
+			held[id] = all
+		end
+		return all
+	end
 	first = #sheet + 1
 	for _, zone in layout.zones do
-		cells(stash, zone.y, zone.cols, zone.rows, cell)
+		cells(stash, zone.y, zone.cols, if carried then carriedRows else zone.rows, cell)
 	end
 	for _, thing in layout.tiles do
 		local item = thing.item
 		local chosen = selling and table.find(view.given, item.uid) ~= nil
+		shown[item.uid] = true
 		if chosen then
 			table.insert(given, item)
 		end
@@ -526,11 +558,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 		local takes = if selling and view.takes then view.takes[item.id] else nil
 		local need = false
 		if takes then
-			local all = held[item.id] or Deals.has(view.stash, item.id)
-			held[item.id] = all
-			need = all <= takes
-			sold[item.id] = (sold[item.id] or 0) + (if chosen then Inventory.count(item) else 0)
-			missed = if chosen and all - sold[item.id] < takes then item.id else missed
+			need = has(item.id) <= takes
 		end
 		if thing.y + thing.h <= stash.y or thing.y >= bottom then
 			continue
@@ -556,8 +584,60 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			fade = if wanted then nil else AWAY,
 		}, { name = "give", arg = item.uid })
 	end
-	close(stash, first, layout.content.other, view.scroll.stash)
-	Look.heading(sheet, stash.x, top - px(2), stash.w, s, "Stash", InventoryLayout.used(view.stash))
+	close(stash, first, if carried then carriedRows * cell else layout.content.other, view.scroll.stash)
+	local lying: { any } = if view.stash.grids then view.stash.grids[1] or {} else {}
+	for _, item in mine do
+		if not shown[item.uid] and table.find(view.given, item.uid) then
+			table.insert(given, item)
+		end
+	end
+	for _, placed in if carried then lying else {} do
+		if table.find(view.given, placed.item.uid) then
+			table.insert(given, placed.item)
+		end
+	end
+	for _, item in given do
+		local takes = if view.takes then view.takes[item.id] else nil
+		sold[item.id] = (sold[item.id] or 0) + Inventory.count(item)
+		if takes and has(item.id) - sold[item.id] < takes then
+			missed = item.id
+		end
+	end
+	Look.heading(
+		sheet,
+		stash.x,
+		top - px(2),
+		stash.w,
+		s,
+		if #mine > 0 then "" else "Stash",
+		InventoryLayout.used(view.stash)
+	)
+	if #mine > 0 then
+		-- Your bags beside it: with a full stash that is the only way to sell what you found.
+		local x = stash.x
+		for i, text in { "Stash", `On you  {#mine}` } do
+			local on = (i == 2) == carried
+			local w = math.ceil(Look.width(text, Look.head, s) * 1.08)
+			if on then
+				add({ x = x, y = stash.y - px(6), w = w, h = math.max(2, px(3)), fill = Look.bone })
+			else
+				add({
+					x = x - px(8),
+					y = top - px(8),
+					w = w + px(16),
+					h = stash.y - top + px(6),
+					over = Look.line,
+					action = { name = "carried", arg = i == 2 },
+				})
+			end
+			Look.words(sheet, x, top - px(2), w, s, text, {
+				size = Look.head,
+				bold = on,
+				colour = if on then Look.text else Look.dim,
+			})
+			x += w + px(28)
+		end
+	end
 
 	-- The middle: the deal.
 	local dealX = goods.x + goods.w + px(DEAL.x - GOODS.x - ACROSS * CELL)
@@ -791,8 +871,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			for i, words in
 				{
 					if trader.repairs
-						then "Click things in your stash to sell or repair them"
-						else "Click things in your stash to sell them",
+						then "Click your things to sell or repair them"
+						else "Click your things to sell them",
 					"Green price: nobody pays more. Faded: they don't take it",
 				}
 			do

@@ -41,6 +41,7 @@ export type Going = {
 	sprinting: boolean,
 	lean: number, -- -1 to 1
 	load: number, -- 0 to 1
+	turn: number?, -- radians a second, to the left
 }
 
 export type Head = { offset: Vector3, pitch: number, roll: number } -- studs, radians
@@ -107,12 +108,14 @@ local BRAKES = 3.6 -- degrees the head goes forward when a run stops
 local SETS_OFF = 1.7 -- and when it starts
 local WALKS = 0.8 -- the same for a walk
 local HARD = 34 -- studs per second squared that count as all of it
+local TURNS, SWINGS = 9, 0.7 -- radians a second of turning that swing the bag this much
 local RUNNING = 3 -- per second a run is forgotten
 
 local FELT = 12 -- studs per second a landing starts to be felt at
 local WORST = 48
 local KNEES = 0.55 -- so bad, and they go down on one
 local KNEEL = 1.25 -- studs
+local BUCKLE = 0.8 -- of it when a leg gives way
 local KNEEL_TIME = 0.8 -- seconds
 
 local PULL = 1.3 -- seconds from one pull along the ground to the next
@@ -239,6 +242,13 @@ function Heave.land(self: Heave, fell: number, load: number)
 	end
 end
 
+-- A leg gives way: down on that knee and up again. `way` is 1 for the right one.
+function Heave.buckle(self: Heave, way: number)
+	self.knees, self.hard = 1, math.max(self.hard, BUCKLE)
+	self.tilt:push(Vector3.new(-26, 0, -34 * way))
+	self.pack:push(Vector3.new(0, -5, 0))
+end
+
 -- How much of the usual speed there is right now while crawling: an arm pulls,
 -- then the other one goes ahead. Over a whole pull it comes to 1.
 function Heave.surge(self: Heave): number
@@ -298,11 +308,11 @@ function Heave.step(
 	local forward = if z > 0
 		then z * (WALKS + (BRAKES - WALKS) * self.running)
 		else -z * (if going.sprinting then SETS_OFF * 2 else WALKS)
-	self.tilt.target = Vector3.new(-forward * (1 + 0.5 * self.load), 0, 0)
+	self.tilt.target = Vector3.new(-forward * (1 + 0.65 * self.load), 0, 0)
 	self.tilt:step(dt)
 	-- The bag wants to stay where it is, and swings.
 	self.pack.target = Vector3.new(
-		math.clamp(-gain.X / HARD, -1, 1),
+		math.clamp(-gain.X / HARD, -1, 1) + math.clamp((going.turn or 0) / TURNS, -1, 1) * SWINGS,
 		-step.weight * step.pace,
 		if going.grounded then math.clamp(-gain.Z / HARD, -1, 1) else 0
 	)

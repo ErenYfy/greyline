@@ -216,6 +216,24 @@ return {
 		local none = open:world(open:add({ side = "a", at = Vector3.zero }))
 		assert(Cover.find(none, Vector3.zero, Vector3.new(0, 4.6, -80), 38, false, 0, nil) == nil)
 	end,
+	["a pole or a thin tree is no cover"] = function()
+		local threat = Vector3.new(0, 4.6, -70)
+		local function behind(wide: number): any
+			local a = arena.new({ box(0, -10, wide, wide) }, 1, 260)
+			return a:world(a:add({ side = "a", at = Vector3.zero }))
+		end
+		local function hides(wide: number, x: number): boolean
+			local spot: any = { position = Vector3.new(x, 0, -5), low = false, peek = Vector3.zero }
+			return Cover.shields(behind(wide), spot, threat)
+		end
+		assert(not hides(0.44, 0), "a signpost")
+		assert(not hides(1.2, 0) and not hides(1.2, 0.5), "a lamp post")
+		assert(hides(4, 0) and hides(4, 1.7), "not even a shed will do")
+		for turn = 0, 0.9, 0.1 do
+			local spot = Cover.find(behind(0.44), Vector3.new(0, 0, -2), threat, 38, false, turn, nil)
+			assert(spot == nil, "runs to a signpost")
+		end
+	end,
 	["from low cover some stay down and lean round its end"] = function()
 		local a = arena.new({ box(0, -10, 6, 1.5, 3.6) }, 1, 260)
 		local map = a:world(a:add({ side = "a", at = Vector3.zero }))
@@ -371,6 +389,33 @@ return {
 			assert(seen[point.X], `never went to {point.X}`)
 		end
 		assert(Routes.next(Routes.new({}), Vector3.zero, random) == nil)
+	end,
+	["a round leads onward, not back where they came from"] = function()
+		-- A ring of eight: whoever walks along it has somewhere ahead every time.
+		local points = {}
+		for i = 1, 8 do
+			local angle = i / 8 * 2 * math.pi
+			points[i] = Vector3.new(math.cos(angle) * 60, 0, math.sin(angle) * 60)
+		end
+		local back, legs = 0, 0
+		for seed = 1, 10 do
+			local route, random = Routes.new(points), arena.random(seed)
+			local at, came = points[1], nil :: any
+			for _ = 1, 12 do
+				local to = Routes.next(route, at, random, came)
+				local way = (to - at).Unit
+				if came then
+					legs += 1
+					back += if way:Dot(came) < -0.5 then 1 else 0
+				end
+				at, came = to, way
+			end
+		end
+		assert(back < legs * 0.15, `{back} of {legs} times straight back`)
+		-- With nowhere else to go, back it is.
+		local route = Routes.new({ Vector3.zero, Vector3.new(0, 0, 50) })
+		local to = Routes.next(route, Vector3.new(0, 0, 50), arena.random(1), Vector3.zAxis)
+		assert(to and to.Z == 0, "stays in the dead end for ever")
 	end,
 	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)
@@ -666,6 +711,17 @@ return {
 			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
 		end
 	end,
+	["in the black night nobody without a light is seen from far off"] = function()
+		local Senses = harness.shared("Ai/Senses")
+		local function sees(eyes: any, far: number, light: number): boolean
+			local seen = { position = Vector3.new(0, 0, -far), speed = 16, crouched = false, light = light }
+			return Senses.notice(eyes, Vector3.zero, -Vector3.zAxis, seen) > 0
+		end
+		for id, kind in Kinds.all do
+			assert(not sees(kind.eyes, 55, 0.02), `{id} sees somebody who is dark from 55 studs`)
+			assert(sees(kind.eyes, 100, 0.75), `{id} misses somebody with a lamp at 100 studs`)
+		end
+	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
 			leftShoulder = Vector3.new(-1, 0.56, 0),
@@ -684,6 +740,19 @@ return {
 					assert(far <= body.arm, `{gun.id} {how}: {far} studs away`)
 				end
 			end
+			-- Squatting, the gun lies level over the knees and not with its muzzle in the ground.
+			for _, squat in { 0.5, 1 } do
+				local frame = CarryPose.gun(gun.rig, body, 0, "low", false, nil, squat)
+				local left = frame * CarryPose.support(gun.rig, body, frame, "low")
+				local right = frame * CarryPose.trigger(gun.rig, "low")
+				local far =
+					math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
+				assert(far <= body.arm, `{gun.id} squatting: {far} studs away`)
+			end
+			local stands = CarryPose.gun(gun.rig, body, 0, "low")
+			local squats = CarryPose.gun(gun.rig, body, 0, "low", false, nil, 1)
+			local muzzle = Vector3.new(0, 0, gun.rig.min.Z)
+			assert((squats * muzzle).Y > (stands * muzzle).Y + 0.5, `{gun.id}: muzzle in the ground`)
 			-- Chest and gun together point exactly where the soldier looks.
 			for _, pitch in { -0.6, 0, 0.6 } do
 				local frame = CarryPose.waist(pitch, 0, false, CarryPose.turned(gun.rig, 1))

@@ -125,7 +125,7 @@ function clicker.watch(self: any)
 	end
 end
 
-function clicker.new(seed: number, width: number, height: number, save: Save, models: boolean?): any
+function clicker.new(seed: number, width: number, height: number, save: Save, models: any?): any
 	math.randomseed(seed)
 	local random = arena.random(seed)
 	local world = Server.new()
@@ -642,7 +642,7 @@ end
 function clicker.raid(
 	width: number,
 	height: number,
-	models: boolean?,
+	models: any?,
 	before: ((m: any) -> ())?,
 	into: { world: any, me: any }?
 ): any
@@ -679,7 +679,7 @@ function clicker.fighter(
 	seed: number,
 	width: number,
 	height: number,
-	into: { world: any, me: any, models: boolean? }?
+	into: { world: any, me: any, models: any? }?
 ): any
 	math.randomseed(seed)
 	local self: any = setmetatable({
@@ -694,7 +694,7 @@ function clicker.fighter(
 	clicker.raid(width, height, if into then into.models else nil, function(m: any)
 		self.m, self.world, self.player = m, m.world, m.me
 		self:watch()
-	end, into)
+	end, if into and into.world then into else nil)
 	self.where = function(): string
 		local gear = self.m.player.PlayerGui.Inventory.Enabled
 		return if gear then "gear" elseif self.m.client("Input").inMenu() then "page" else "raid"

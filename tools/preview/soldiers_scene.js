@@ -92,6 +92,8 @@ async function soldier(film) {
     const ob = new THREE.Mesh(new THREE.BoxGeometry(...p.size), new THREE.MeshStandardMaterial({ color: p.colour || 0x8d8578, roughness: 0.95 }));
     ob.castShadow = ob.receiveShadow = true;
     scene.add(ob);
+    // `frame`: where it stands seen from the body's middle, turned as well.
+    if (p.frame) ob.applyMatrix4(matrix(p.frame));
     return [ob, p.at];
   });
   return (i) => {
@@ -125,7 +127,7 @@ async function soldier(film) {
     const middle = new THREE.Vector3(0, -0.55 - f.height * 0.6, 0);
     camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(17).add(middle);
     camera.lookAt(middle);
-    for (const [ob, at] of props) ob.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
+    for (const [ob, at] of props) if (at) ob.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
     if (film.fixed) {
       // A camera that stands still while they go by.
       const [at, to] = film.fixed;

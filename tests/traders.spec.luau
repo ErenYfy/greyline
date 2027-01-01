@@ -149,7 +149,7 @@ return {
 		local Kind = harness.shared("Traders/Kinds")
 		for _, trader in All.list do
 			for level = 1, #trader.traded do
-				local list = People.next(trader.id, level)
+				local list = People.from(trader.id, level + 1)
 				local worth, new = {}, 0
 				for _, offer in All.offers(trader.id) do
 					if offer.level == level + 1 and not offer.wants then
@@ -464,6 +464,34 @@ return {
 				and count(mine.stash, "bandage") == 0
 		)
 		harness.near(mine.traders.ilse.traded, 2500 * 0.5 * Traders.BARE + 7000 * (0.5 + Traders.ALONE), 1e-6)
+	end,
+	["what one carries sells with a full stash, but not what one wears or what is in another thing"] = function()
+		local money = new("marks")
+		money.count = 1000
+		local mine = account({ money })
+		while Inventory.add(mine.stash, new("fuel_canister")) == nil do
+		end
+		while Inventory.add(mine.stash, new("bandage")) == nil do
+		end
+		local person, bag, gun = new("@person"), new("daypack"), new("ar556_sentry")
+		local kit, water = new("bandage"), new("water_bottle")
+		mine.person, person.parts = person, { backpack = bag, primary = gun }
+		Inventory.add(person, kit)
+		Inventory.add(bag, water)
+		local before = count(mine.stash, "marks")
+		assert(Deals.sell(mine, "ilse", { kit.uid, kit.uid }, NOW, uid) == "gone")
+		assert(Deals.sell(mine, "ilse", { kit.uid, bag.uid }, NOW, uid) == "gone")
+		assert(Deals.sell(mine, "quartermaster", { gun.uid }, NOW, uid) == "gone")
+		assert(count(person, "bandage") == 1 and count(mine.stash, "marks") == before)
+		-- Together with something from the stash.
+		local other = Inventory.find(mine.stash, mine.stash.grids[1][#mine.stash.grids[1]].item.uid).item
+		local pays = Deals.quote(Traders.get("ilse"), { kit, water, other }).total
+		assert(Deals.sell(mine, "ilse", { kit.uid, other.uid, water.uid }, NOW, uid) == nil)
+		assert(count(person, "bandage") == 0 and count(person, "water_bottle") == 0)
+		assert(Inventory.find(mine.stash, other.uid) == nil and count(mine.stash, "marks") == before + pays)
+		-- A worn gun isn't repaired from here either, one in the bag is.
+		gun.durability = 40
+		assert(Deals.repair(mine, "tinker", { gun.uid }) == "gone")
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")

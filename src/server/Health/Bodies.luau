@@ -196,7 +196,6 @@ local function rise(character: Model, root: BasePart)
 		joint.C0 = CFrame.new(0, -root.Size.Y / 2, 0)
 		root.CFrame = at * joint.C1 * joint.C0:Inverse()
 	end
-	root.Anchored = false
 end
 
 -- Drops the character. `struck` is the part the last bullet hit. With `now` the
@@ -205,6 +204,7 @@ function Bodies.drop(character: Model, player: Player?, now: boolean, struck: Ba
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
 		rise(character, root)
+		root.Anchored = false -- held by the hips nobody falls, only the chest folds over
 		fallDown(character, root, plan(character, root, struck, direction))
 	end
 	if struck and direction then

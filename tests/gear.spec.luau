@@ -136,8 +136,8 @@ return {
 		local function with(id: string): number
 			return Stamina.load(weight + Items.get(id).weight, 1).speed
 		end
-		assert(with("vest_soft") == 1 and with("armor_featherline") == 1)
-		assert(with("armor_rampart") < 0.96 and with("armor_citadel") < with("armor_rampart"))
+		assert(with("vest_soft") > 0.95 and with("armor_featherline") > 0.95, "hardly to be felt")
+		assert(with("armor_rampart") < 0.92 and with("armor_citadel") < with("armor_rampart"))
 	end,
 	["goggles shorten a flash, a headset softens a bang"] = function()
 		local function wears(slot: string, id: string): any
