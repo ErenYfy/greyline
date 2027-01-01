@@ -137,7 +137,7 @@ return {
 		local clear = Town.look(12, Sky.kind("clear"))
 		assert(clear.fogEnd > dry.fogEnd * 1.5 and clear.reach > dry.reach * 1.5)
 	end,
-	["green lamps and street lamps are weaker by day"] = function()
+	["green lamps, street lamps and lamps in rooms are weaker by day"] = function()
 		local s = start()
 		local spawn = instances.new("Part", "PlayerSpawn", s.world.workspace)
 		spawn.CFrame, spawn.Position = harness.CFrame.new(0, 0, -700), Vector3.new(0, 0, -700)
@@ -152,8 +152,15 @@ return {
 		s.world.workspace:SetAttribute("Power", true)
 		assert(post.Brightness > bright * 0.4 and post.Brightness < bright * 0.8, post.Brightness)
 		assert(light.Brightness > 0 and light.Brightness < night * 0.5, light.Brightness)
+		-- In a room the lamp makes up for what the windows don't give.
+		local lamp = s.room:FindFirstChildWhichIsA("PointLight")
+		s.world.workspace:SetAttribute("Windows", 1)
+		local noon = lamp.Brightness
+		assert(noon > 0.5 and noon < 1.2, `a black gun is grey next to it: {noon}`)
+		s.world.workspace:SetAttribute("Windows", 0.2)
+		assert(lamp.Brightness > noon * 2, "the room is dark at dawn")
 		s.world.workspace:SetAttribute("Power", false)
-		assert(light.Brightness == night and post.Brightness == bright)
+		assert(light.Brightness == night and post.Brightness == bright and lamp.Brightness == 2.4)
 	end,
 	["the server lights the town, and its lamps count and break"] = function()
 		local s = start()
