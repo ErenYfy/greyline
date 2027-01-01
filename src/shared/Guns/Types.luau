@@ -88,6 +88,7 @@ export type Gun = {
 	aimZoom: number, -- field of view multiplier while aiming, with the sight turned all the way
 	magnifies: Magnifies?, -- how far that sight can be turned
 	optic: boolean?, -- aimed through a sight with glass, not the gun's own irons
+	ring: true?, -- fitted irons with a small hole to look through
 	sight: string?, -- the part one aims through
 	magnified: boolean?, -- a magnifier stands behind it
 	clip: string?, -- what is clipped on in front of it
