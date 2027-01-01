@@ -540,7 +540,7 @@ return {
 		local Clashes = harness.shared("Ai/Clashes")
 		local plan, chances = Clashes.plan, {}
 		Clashes.plan = function()
-			return { { at = 12, size = 3 } }
+			return { { at = 12 } }
 		end
 		for i, party in Bosses.list do
 			chances[i], party.chance = party.chance, 0
@@ -564,7 +564,7 @@ return {
 				local soldiers = living(world).cordon or {}
 				most = math.max(most, #soldiers)
 			end
-			assert(most == 3, `{most} soldiers came`)
+			assert(most == 2 or most == 3, `{most} soldiers came`)
 			assert(dead > 0, "they passed each other by")
 		end)
 		Clashes.plan = plan

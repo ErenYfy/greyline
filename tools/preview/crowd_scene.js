@@ -8,7 +8,7 @@ const ask = new URLSearchParams(location.search);
 const W = Number(ask.get("w")), H = Number(ask.get("h"));
 const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) => fetch(f).then((r) => r.json())));
 const yard = data.scene === "foreman";
-const camp = data.scene === "night";
+const camp = data.scene === "night", clash = data.scene === "clash";
 const night = data.scene === "fire" || camp || yard, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
@@ -177,6 +177,26 @@ if (yard) {
     box(-20, 8, 15, 70, 16, 1, brick), box(-20, 1, 14.6, 70, 2, 0.9, grey), box(38, 7, 17, 40, 14, 1, grey);
     for (let x = -48; x < 14; x += 11) box(x, 8.4, 14.6, 4, 5.4, 0.4, paint(0x23292c, 0.25)), box(x, 5.4, 14.3, 4.8, 0.5, 0.9, paint(0x8a8478));
     box(-20, 0.25, 11.5, 130, 0.5, 6, grey);
+    if (clash) {
+      const wood = rows(512, 100, [112, 90, 64], "#2a2018", 0.3, [1, 1]), tarp = paint(0x4b5444, 0.95), tyre = paint(0x1c1c1c);
+      box(-100, 8, 15.2, 90, 16, 1, grey), box(70, 8, 15.2, 30, 16, 1, brick);
+      box(132, 9, -4, 30, 18, 90, grey), box(112, 6, 34, 24, 12, 20, brick), box(-165, 9, 0, 20, 18, 90, brick);
+      for (const b of data.boxes.slice(1)) {
+        const w = b.x1 - b.x0, d = b.z1 - b.z0, x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+        if (b.height > 9) box(x, b.height / 2, z, w, b.height, d, brick), box(x, b.height + 0.2, z, w + 0.6, 0.4, d + 0.6, grey);
+        else if (b.height > 5) {
+          // A lorry with a tarpaulin.
+          box(x + 1.3, 4.3, z, w - 2.6, 4.4, d, tarp), box(x - w / 2 + 1.2, 3.2, z, 2.4, 3.8, d - 0.4, paint(0x5d6b58));
+          for (const a of [-3.4, 2, 3.9]) for (const s of [-1, 1]) {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.7, 20), tyre);
+            wheel.rotation.x = Math.PI / 2, wheel.position.set(x + a, 1.05, z + s * (d / 2 - 0.4)), wheel.castShadow = true, scene.add(wheel);
+          }
+        } else {
+          for (let k = 0; k < Math.round(w / 2.5); k++) box(b.x0 + 1.25 + k * 2.5, 0.9, z, 2.4, 1.8, d, wood), k % 2 === 0 && box(b.x0 + 1.25 + k * 2.5, 2.7, z, 2.4, 1.8, d, wood);
+          box(x, b.height / 2, z, w - 0.3, b.height - 0.1, d - 0.3, wood);
+        }
+      }
+    }
     for (const x of [-34, 10]) box(x, 9, 9.4, 0.4, 18, 0.4, paint(0x39403c));
   }
 }
@@ -218,9 +238,9 @@ function flashLight() {
   return (f) => {
     const at = new THREE.Vector3(0, 0.1, -3.6).applyMatrix4(matrix(f.gun));
     light.position.copy(at), glow.position.copy(at);
-    light.intensity = f.flash ? 100 : 0;
+    light.intensity = f.flash ? (clash ? 12 : 100) : 0;
     glow.visible = f.flash;
-    glow.scale.setScalar(2.6);
+    glow.scale.setScalar(clash ? 1.5 : 2.6);
   };
 }
 
@@ -275,7 +295,7 @@ async function soldier(person) {
   const pivot = new THREE.Matrix4().makeTranslation(...person.pivot).invert();
   const lamp = yard && hatLamp(data.people.indexOf(person));
   const held = (camp || (yard && data.people.indexOf(person) === 0)) && (await build(scene, models.items.held));
-  const fire = (yard || camp) && flashLight();
+  const fire = (yard || camp || clash) && flashLight();
   const torch = camp && gunLamp();
   return (i) => {
     const f = person.frames[i];

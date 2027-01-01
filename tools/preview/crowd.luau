@@ -188,6 +188,21 @@ end
 
 local a = arena.new(scene.boxes, SEED, 300)
 a.dark, a.haunts = scene.dark, scene.haunts
+if name == "clash" then
+	-- One of them searches a body, as on the server.
+	local world, taker = arena.world, nil
+	arena.world = function(self: any, p: any): any
+		local w = world(self, p)
+		w.body = function()
+			if self.body and (taker == nil or taker == p) then
+				taker = p
+				return self.body
+			end
+			return nil
+		end
+		return w
+	end
+end
 local squad = arena.squad(a)
 local teams: { [string]: any } = {}
 if name == "foreman" then

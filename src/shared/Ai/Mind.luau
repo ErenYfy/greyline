@@ -117,14 +117,22 @@ function Mind.hurt(m: Mind, w: World, by: any?, from: Vector3?, at: Vector3)
 end
 
 -- A noise, or a bullet going past. `position` is already a guess.
-function Mind.hear(m: Mind, w: World, who: any?, position: Vector3, weight: number, at: Vector3)
+function Mind.hear(
+	m: Mind,
+	w: World,
+	who: any?,
+	position: Vector3,
+	weight: number,
+	at: Vector3,
+	most: number? -- studs it goes for it on a small map
+)
 	if Mind.asleep(m, w.now) then
 		if weight < WAKES then
 			return
 		end
 		weight *= DROWSY
 	end
-	if flat(position, at) <= m.kind.curious then
+	if flat(position, at) <= math.min(m.kind.curious, most or math.huge) then
 		Memory.hear(m.memory, who, position, weight, w.now)
 	end
 	m.wary = math.max(m.wary, w.now + 20)

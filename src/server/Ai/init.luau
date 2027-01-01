@@ -27,6 +27,8 @@ local Kinds = require(ReplicatedStorage.Shared.Ai.Kinds)
 local Kit = require(ReplicatedStorage.Shared.Ai.Kit)
 local Loot = require("./Loot")
 local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
+local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
 
@@ -42,6 +44,7 @@ local BULLET = 1500 -- studs a passing shot is followed
 local FEW = 6 -- foes looked at in one thought
 local DEAFENS = 45 -- studs at which a flash still rings in the ears
 local DRAWN = 90 -- studs from which others come to a fight that isn't theirs; the rest only listen
+local STRAY = 120 -- studs from which a bullet of theirs still bothers anybody
 local FOES = 200 -- studs at which the two sides start on each other
 local NEWS = 8 * 60 -- seconds a death is still worth a walk
 local CRACK = 9 -- studs from the ear at which a passing bullet is noticed
@@ -87,7 +90,8 @@ end
 local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, who: Model?, shot: boolean?)
 	local now = os.clock()
 	local target = if shot and maker and maker.order then maker.order.target else nil
-	local brawl = target ~= nil and byModel[target.who] ~= nil
+	-- Also the last rounds of a burst, when he is dead already.
+	local brawl = target ~= nil and (target.who :: Model):GetAttribute("Enemy") ~= nil
 	for _, e in alive do
 		if e == maker or (maker and maker.squad == e.squad) or now < e.deafTill then
 			continue
@@ -117,7 +121,8 @@ local function noise(position: Vector3, loudness: number, maker: Enemy.Enemy?, w
 			local angle = Enemy.random() * 2 * math.pi
 			local off = Senses.doubt(strength, distance) * math.sqrt(Enemy.random())
 			local guess = position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * off
-			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position)
+			local most = if Marks.small() then Waves.SMALL.pull else nil
+			Mind.hear(e.mind, Enemy.world(e), whom, guess, strength, e.root.Position, most)
 			if whom and shot and workspace:GetAttribute("Dark") == true and Eyes.clear(from, ear) then
 				Mind.flash(e.mind, now, whom, position, ear, e.gunner.direction, loudness)
 			end
@@ -188,7 +193,10 @@ local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vect
 	local stop = Eyes.stop(origin, origin + direction * BULLET)
 	local reach = if stop then (stop - origin).Magnitude else BULLET
 	for _, e in alive do
-		if shooter and not Kinds.rivals(shooter.kind, e.kind) then
+		-- A round that went astray between others doesn't bring somebody from two streets away.
+		local theirs = shooter ~= nil
+			and (not Kinds.rivals(shooter.kind, e.kind) or (e.root.Position - origin).Magnitude > STRAY)
+		if theirs then
 			continue
 		end
 		local miss = Senses.passing(origin, direction, reach, e.head.Position)

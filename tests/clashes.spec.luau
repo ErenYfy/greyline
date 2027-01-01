@@ -14,7 +14,6 @@ return {
 			counts[#plan] += 1
 			for _, one in plan do
 				assert(one.at >= 5 * 60 and one.at <= 24 * 60, `after {one.at} s`)
-				assert(one.size == 2 or one.size == 3, `{one.size} soldiers`)
 			end
 			assert(#plan < 2 or plan[2].at - plan[1].at >= Clashes.APART, "one right after the other")
 		end
@@ -31,15 +30,13 @@ return {
 			{ at = Vector3.new(700, 0, 0), size = 3 },
 		}
 		for _ = 1, 40 do
-			assert(Clashes.pick(groups, players, 3, random) == 4, "not the ones who are as many")
+			assert(Clashes.pick(groups, players, true, random) == 4, "somebody on his own before three")
 		end
 		table.remove(groups, 4)
-		assert(Clashes.pick(groups, players, 3, random) == 3)
+		assert(Clashes.pick(groups, players, false, random) == nil, "somebody on his own at once")
+		assert(Clashes.pick(groups, players, true, random) == 3)
 		table.remove(groups, 3)
-		assert(
-			Clashes.pick(groups, players, 3, random) == nil,
-			"nobody would hear it, or right beside a player"
-		)
+		assert(Clashes.pick(groups, players, true, random) == nil, "nobody would hear it")
 	end,
 	["soldiers and townspeople start on each other, bosses and lookouts stay out of it"] = function()
 		local Kinds = harness.shared("Ai/Kinds")
