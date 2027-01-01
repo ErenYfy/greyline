@@ -27,7 +27,7 @@ type Group = {
 }
 
 -- `next` is when it may get more drifters, `came` how many it had.
-type Area = { next: number?, came: number }
+type Area = { next: number?, came: number, fresh: boolean? }
 
 local Director = {}
 
@@ -153,13 +153,16 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 		if point.kind ~= "drifter" then
 			continue
 		end
-		local area = areas[zone] or { next = 0, came = 0 } :: Area
-		local first = areas[zone] == nil
+		local calm = Waves.SMALL.calm
+		local begins = if small then calm[1] + (calm[2] - calm[1]) * Enemy.random() else 0
+		local area = areas[zone] or { next = begins, came = 0, fresh = true } :: Area
+		local first = area.fresh == true
 		areas[zone] = area
 		local at = area.next
 		if at == nil or time < at then
 			continue
 		end
+		area.fresh = nil
 		area.next = Waves.again(time, Enemy.random)
 		local size = Waves.size(
 			Waves.crowd(zone, players),
@@ -183,6 +186,11 @@ end
 local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
 	local keep, small = {}, Marks.small()
 	local clear = if not small then Waves.CLEAR elseif new.first then Waves.SMALL.start else Waves.SMALL.clear
+	-- A boss and his men never stand next to where somebody begins: they come once
+	-- there is room, or as soon as those have gone elsewhere.
+	if small and #new.kinds > 1 and new.place ~= "drifter" then
+		clear = Waves.SMALL.boss
+	end
 	for _, p in prey do
 		table.insert(keep, { position = p.root.Position, distance = clear })
 	end

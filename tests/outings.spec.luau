@@ -156,6 +156,17 @@ return {
 		m.wary = 0
 		assert(Mind.sharpness(m, w.now) < 0.6, "sees the dark as well out of the light")
 	end,
+	["in the small town they look up from a far shot, but only go for a closer one"] = function()
+		local Mind, Memory = harness.shared("Ai/Mind"), harness.shared("Ai/Memory")
+		local a = arena.new({}, 4, 300)
+		local p = a:add({ side = "b", at = Vector3.zero })
+		local m, w = p.mind, arena.world(a, p)
+		m.wary = 0
+		Mind.hear(m, w, nil, Vector3.new(160, 0, 0), 0.8, Vector3.zero, 150)
+		assert(Memory.freshLead(m.memory, w.now) == nil and m.wary > w.now, "goes for it")
+		Mind.hear(m, w, nil, Vector3.new(140, 0, 0), 0.8, Vector3.zero, 150)
+		assert(Memory.freshLead(m.memory, w.now), "stays")
+	end,
 	["at night the one on watch goes round and shines a light, and a gun flash is seen"] = function()
 		local Mind = harness.shared("Ai/Mind")
 		local a, people = watch(3, 3, true, { DRUM }, { fire() }, 1)

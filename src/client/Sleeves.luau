@@ -34,6 +34,7 @@ type Hidden = {
 export type Sleeves = {
 	show: (self: Sleeves, side: Side, arm: ArmPose.Arm?, world: CFrame) -> (),
 	shin: (self: Sleeves, block: ArmPose.Block?, world: CFrame) -> (), -- the leg that's treated
+	warm: (self: Sleeves, at: CFrame) -> boolean,
 	destroy: (self: Sleeves) -> (),
 }
 
@@ -41,6 +42,7 @@ local Sleeves = {}
 Sleeves.__index = Sleeves
 
 local AWAY = CFrame.new(0, -5000, 0)
+local SPECK = 0.004 -- studs
 local BARE = Color3.fromRGB(86, 90, 66)
 
 local function still(part: BasePart, parent: Instance)
@@ -250,18 +252,17 @@ end
 -- what is worn.
 function Sleeves.shin(self: any, at: ArmPose.Block?, world: CFrame)
 	local me = self :: Hidden
-	if at == nil and me.leg == nil then
-		return
-	end
-	local leg = me.leg or block("LeftShin", me.parent)
-	me.leg = leg
 	if at == nil then
-		leg.CFrame = AWAY
+		if me.leg then
+			me.leg.CFrame = AWAY
+		end
 		for _, cloth in me.trousers do
 			cloth.part.CFrame = AWAY
 		end
 		return
 	end
+	local leg = me.leg or block("LeftShin", me.parent)
+	me.leg = leg
 	if me.cut ~= me.uniform then
 		trousers(me)
 	end
@@ -272,6 +273,20 @@ function Sleeves.shin(self: any, at: ArmPose.Block?, world: CFrame)
 			put(cloth.part, piece.size, world * piece.cframe * cloth.turn)
 		end
 	end
+end
+
+-- Roblox reads the pictures on trousers and boot only once they are drawn, and the
+-- very first kick would be a plain block: so they are drawn once before, as a speck.
+-- False while they aren't here yet.
+function Sleeves.warm(self: any, at: CFrame): boolean
+	local me = self :: Hidden
+	if me.cut ~= me.uniform then
+		trousers(me)
+	end
+	for _, cloth in me.trousers do
+		put(cloth.part, Vector3.one * SPECK, at)
+	end
+	return next(me.trousers) ~= nil
 end
 
 function Sleeves.destroy(self: any)
