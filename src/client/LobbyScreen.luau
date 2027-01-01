@@ -180,6 +180,15 @@ local function lobbyAsk(action: Sheet.Action)
 	Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 end
 
+-- Off this page; from the range back to the gun they tried there.
+local function off()
+	local gun = HideoutScreen.tried()
+	leave()
+	if gun then
+		go("guns", gun)
+	end
+end
+
 local function press(action: Sheet.Action)
 	if Returning.asked() then
 		Returning.press(action)
@@ -197,9 +206,17 @@ local function press(action: Sheet.Action)
 		go("messages", action.arg)
 	elseif action.name == "quest" then
 		go("quests", action.arg)
+	elseif action.name == "try" then
+		local why = HideoutScreen.untried(action.arg)
+		if why then
+			notice, noticeUntil, news = why, os.clock() + NOTICE, false
+			GunsmithScreen.say(why)
+		else
+			go("hideout", action.arg)
+		end
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
-			leave()
+			off()
 		end
 	elseif action.name == "late" then
 		late = action.arg
@@ -344,7 +361,7 @@ function LobbyScreen.start()
 		if Input.inMenu() or back and back() then
 			return
 		elseif page then
-			leave()
+			off()
 		elseif step and view then
 			forward(Going.back(view, asked(0, 0)))
 		end
@@ -434,7 +451,8 @@ function LobbyScreen.start()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if page and shown == nil then
-			leave()
+			off()
+			shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		end
 		-- The inventory lies over the same soldier.
 		local soldier, gear = InventoryScreen.soldier(), InventoryScreen.isOpen()

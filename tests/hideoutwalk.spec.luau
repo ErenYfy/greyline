@@ -83,6 +83,21 @@ local function start(): any
 				return false
 			end,
 			putDown = function() end,
+			stand = function(there: boolean)
+				world.there = there
+			end,
+			frame = function() end,
+		},
+		["./RangeTargets"] = {
+			build = function() end,
+			light = function(on: boolean)
+				world.lever = on
+			end,
+		},
+		["./Vision"] = {
+			lift = function(ambient: any, exposure: number)
+				return ambient, exposure
+			end,
 		},
 		["./Models"] = {
 			here = function()
@@ -463,5 +478,42 @@ return {
 			local tx, tz = Place.at(spot, 0, deep)
 			assert(at(x, z, tx, tz) == spot.id, `{spot.id}: {at(x, z, tx, tz)}`)
 		end
+	end,
+	["the range's switch puts out its lamps and no others, until you leave"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms.range, state.rooms.light = 3, 1
+		state.power = { on = true, left = 1e6, at = 0 }
+		local now = 0
+		world.now = 0
+		local function frame()
+			now += 0.5
+			world.now = now
+			world.place.frame(0.5, state, "walk", nil, true)
+		end
+		local function burning(inside: boolean): number
+			return count(world, "PointLight", function(light: any)
+				return light.Enabled and (light.Parent.Position.X > 50) == inside
+			end) + count(world, "SpotLight", function(light: any)
+				return light.Enabled and (light.Parent.Position.X > 50) == inside
+			end)
+		end
+		frame()
+		world.place.toRange()
+		for _ = 1, 4 do
+			frame()
+		end
+		assert(world.there and world.place.near() == "bench")
+		local lamps, others, bright = burning(true), burning(false), world.lighting.Ambient.R
+		assert(lamps > 2 and others > 2, `{lamps} {others}`)
+		world.place.press()
+		frame()
+		assert(burning(true) == 0 and burning(false) == others, `{burning(true)} {burning(false)}`)
+		assert(world.lighting.Ambient.R < bright / 5 and world.lever == false)
+		world.keys.S = true
+		for _ = 1, 8 do
+			frame()
+		end
+		assert(not world.there and burning(true) == lamps, "they left it in the dark")
 	end,
 }

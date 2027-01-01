@@ -21,6 +21,7 @@ local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
+local Trying = require("./Trying")
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Lamps = {}
@@ -501,7 +502,7 @@ end
 
 -- The own gun is drawn by GunController, so its lamps sit there.
 local function drawOwn(camera: CFrame)
-	local character = player.Character
+	local character = Trying.body()
 	local mode = character and character:GetAttribute("Lamps")
 	local held = GunController.view()
 	if mode == nil or held == nil then
@@ -576,7 +577,7 @@ local function step(dt: number)
 	local camera = workspace.CurrentCamera
 	if camera then
 		drawOwn(camera.CFrame)
-		local character = player.Character
+		local character = Trying.body()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		-- After dying the camera may be with somebody else.
 		if character and humanoid and humanoid.Health > 0 then
@@ -614,7 +615,7 @@ function Lamps.start()
 	folder.Parent = workspace
 	Input.onPressed("lamps", function()
 		local held = GunController.view()
-		local character = player.Character
+		local character = Trying.body()
 		if held == nil or character == nil or #held.lamps == 0 then
 			return
 		end
@@ -624,12 +625,15 @@ function Lamps.start()
 			return view.frame * lamp.Position
 		end, function()
 			local now = (character:GetAttribute("Lamps") or "off") :: any
-			Net.event("GunLamps"):FireServer(GunLamps.next(held.lamps, now, Eyes.through() == "night"))
+			local mode = GunLamps.next(held.lamps, now, Eyes.through() == "night")
+			if not Trying.lamps(mode) then
+				Net.event("GunLamps"):FireServer(mode)
+			end
 			GunSounds.handling(held.gun.sounds, "selector")
 		end)
 	end)
 	Input.onPressed("headLight", function()
-		local character = player.Character
+		local character = Trying.body()
 		local text = character and character:GetAttribute("Worn")
 		if type(text) ~= "string" or HeadLight.of(Worn.read(text)) == nil then
 			return
@@ -637,7 +641,9 @@ function Lamps.start()
 		FreeHand.own("cap", function()
 			return Vector3.zero
 		end, function()
-			Net.event("WearSwing"):FireServer("headLight")
+			if not Trying.swing("headLight") then
+				Net.event("WearSwing"):FireServer("headLight")
+			end
 			Sfx.at(Sounds.takes("work/switch"), workspace.CurrentCamera.CFrame.Position, 0.3, 12)
 		end)
 	end)

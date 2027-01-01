@@ -208,6 +208,18 @@ local function drawTrail(flight: Flight, trail: Trail, eye: Vector3)
 	trail.beam.Width0, trail.beam.Width1 = wide * 0.4, wide
 end
 
+-- Somebody who wants to know where the own bullets land, and true when they draw the
+-- hole themselves.
+local landed: ((RaycastResult) -> boolean)? = nil
+
+function Bullets.onLanded(listener: (RaycastResult) -> boolean)
+	landed = listener
+end
+
+local function taken(hit: RaycastResult): boolean
+	return landed ~= nil and landed(hit)
+end
+
 local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 	local left = dt
 	local bullet, shot = flight.bullet, flight.shot
@@ -233,7 +245,7 @@ local function fly(flight: Flight, dt: number, eye: Vector3): boolean
 			end
 		end
 		if hit then
-			Bullets.impact(hit, move, power, true)
+			Bullets.impact(hit, move, power, not (shot.mine and taken(hit)))
 			if not shot.mine and not someone(hit.Instance) then
 				local struck = hit.Instance
 				local tint = if struck:IsA("BasePart") and not struck:IsA("Terrain")

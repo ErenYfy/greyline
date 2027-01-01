@@ -571,6 +571,8 @@ function GunsmithScreen.click(action: Sheet.Action): boolean
 	return true
 end
 
+GunsmithScreen.say = say
+
 function GunsmithScreen.start()
 	InventoryClient.onChanged(function()
 		if open then

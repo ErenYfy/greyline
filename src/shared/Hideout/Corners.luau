@@ -4,6 +4,7 @@
 -- so most of them have no walls of their own.
 local Draw = require("./Draw")
 local Pegs = require("./Pegs")
+local Papers = require("./Papers")
 local Spots = require("./Spots")
 
 type Room = Draw.Room
@@ -442,19 +443,59 @@ bare.range = function(room: Room)
 	room.part.fire:prop("wall_lamp", x + 5, 8.6, -RANGE.z + 0.1, 0)
 end
 
-local function lane(room: Room, benches: number, targets: number, id: string, bright: number, colour: Colour)
+-- What a paper target hangs on (Papers, client/RangeTargets).
+local function paperStand(room: Room, at: Papers.Paper)
+	local s, x = room.part.main, at.x + 0.1
+	local half, top = Papers.WIDE / 2, at.high + at.tall / 2
+	for _, side in { -half + 0.1, half - 0.1 } do
+		s:box(
+			"planks",
+			{ 128, 100, 66 },
+			{ x, 0, at.z + side - 0.08 },
+			{ x + 0.16, top + 0.1, at.z + side + 0.08 }
+		)
+		s:box(
+			"planks",
+			{ 112, 88, 60 },
+			{ x - 0.7, 0, at.z + side - 0.1 },
+			{ x + 0.9, 0.16, at.z + side + 0.1 }
+		)
+	end
+	s:box(
+		"card",
+		{ 150, 122, 84 },
+		{ x - 0.06, top - at.tall - 0.08, at.z - half - 0.06 },
+		{ x, top + 0.06, at.z + half + 0.06 }
+	)
+end
+
+-- What the screen with the hits hangs on.
+local function screenRods(room: Room)
+	local s, at = room.part.lid, Papers.SCREEN
+	for _, side in { -0.9, 0.9 } do
+		s:box(
+			"steel",
+			STEEL,
+			{ at.x + 0.06, at.y + 0.5, at.z + side - 0.04 },
+			{ at.x + 0.14, HIGH, at.z + side + 0.04 }
+		)
+	end
+end
+
+local function lane(room: Room, level: number, id: string, bright: number, colour: Colour)
 	local s, x0 = room.part.main, RANGE.from
 	s:prop("range_bench", x0 + 7, 0, -2.6, -90)
-	if benches > 1 then
+	if level > 1 then
 		s:prop("range_bench", x0 + 7, 0, 3.2, -90)
 	else
 		s:prop("sandbags", x0 + 7, 0, 3.2, -90, 0.5)
 	end
-	for i, target in { { 29, -3 }, { 49, 2.6 }, { 73, -1 } } do
-		if i <= targets then
-			s:prop("target_man", x0 + target[1], 0, target[2], -90)
+	for _, paper in Papers.list do
+		if level >= paper.level then
+			paperStand(room, paper)
 		end
 	end
+	screenRods(room)
 	s:prop("bullet_trap", RANGE.to - 2.4, 0, 0, -90, 0.74)
 	for x = x0 + 19, RANGE.to - 11, 20 do
 		room.part.lid:prop(id, x, HIGH, 0, 90)
@@ -482,16 +523,16 @@ end
 
 levels.range = {
 	function(room: Room)
-		lane(room, 1, 1, "cord_lamp", 0.9, WARM)
+		lane(room, 1, "cord_lamp", 0.9, WARM)
 		room.part.main:prop("wood_crate", RANGE.from + 3, 0, -4.2, 10)
 	end,
 	function(room: Room)
-		lane(room, 2, 2, "ceiling_light", 1, WARM)
+		lane(room, 2, "ceiling_light", 1, WARM)
 		room.part.main:prop("ammo_boxes", RANGE.from + 2.6, 0, -4.4)
 	end,
 	function(room: Room)
 		local s, x0 = room.part.main, RANGE.from
-		lane(room, 2, 3, "ceiling_light", 1.2, COOL)
+		lane(room, 3, "ceiling_light", 1.2, COOL)
 		s:prop("ammo_boxes", x0 + 2.6, 0, -4.4)
 		s:box(
 			"paint",

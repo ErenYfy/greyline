@@ -15,6 +15,7 @@ local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Wear.Vision)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Trying = require("./Trying")
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Vision = {}
@@ -113,6 +114,12 @@ end
 -- The server moves the sun all the time (Weather). Whatever isn't as it was
 -- left here is new from there, and counts as the usual light from now on.
 local function light(device: Rules.Device)
+	if Trying.on() then
+		-- The hideout says every frame what the light is (Vision.lift), and it has no mist.
+		local look = Rules.look(device, 0, false)
+		colours.Brightness, colours.Contrast = look.brightness, look.contrast
+		return
+	end
 	local now = readLight()
 	local base, was = usual or now, lit or now
 	base = {
@@ -275,7 +282,7 @@ local function watchLife(thing: Instance)
 end
 
 local function step(gui: ScreenGui, dt: number)
-	local character = Players.LocalPlayer.Character
+	local character = Trying.body()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local text = character and character:GetAttribute("Worn")
 	local worn = if humanoid and humanoid.Health > 0 and type(text) == "string" then Worn.read(text) else {}
@@ -337,6 +344,16 @@ local function step(gui: ScreenGui, dt: number)
 	end
 end
 
+-- The hideout's light as the tubes show it: Ambient and ExposureCompensation.
+function Vision.lift(ambient: Color3, exposure: number): (Color3, number)
+	local device = shown
+	if device == nil then
+		return ambient, exposure
+	end
+	local look = Rules.look(device, 0, false)
+	return brighter(ambient, look.lift), exposure + look.exposure
+end
+
 -- What the eyes look through right now, if anything.
 function Vision.through(): string?
 	return if shown then shown.kind else nil
@@ -344,7 +361,7 @@ end
 
 -- The hand goes to the helmet, and once it has hold of it the server swings it.
 local function swing(what: "nightVision" | "visor", attribute: string, sound: string)
-	local character = Players.LocalPlayer.Character
+	local character = Trying.body()
 	local text = character and character:GetAttribute("Worn")
 	local worn = if type(text) == "string" then Worn.read(text) else {}
 	local has = if what == "visor" then Rules.visor(worn) else Rules.device(worn)
@@ -355,7 +372,9 @@ local function swing(what: "nightVision" | "visor", attribute: string, sound: st
 	FreeHand.own(way, function()
 		return Vector3.zero
 	end, function()
-		Net.event("WearSwing"):FireServer(what)
+		if not Trying.swing(what) then
+			Net.event("WearSwing"):FireServer(what)
+		end
 		Sfx.at(Sounds.takes(`gear/{sound}_{way}`), workspace.CurrentCamera.CFrame.Position, HINGE, 20)
 	end)
 end

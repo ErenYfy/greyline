@@ -464,3 +464,9 @@ Two more rules in `GunServer`: a shot that comes at most 0.15 s after its shoote
 How late Roblox really draws the others isn't known yet (`Rewind.DRAWN` is a guess, only used when a shot can't say it itself). With the attribute `LogRewind` on Workspace the server prints one `GLFEEL looked back` line for each player and minute, without names.
 
 How far one sees in the town depends on the weather (`far` in `shared/Sky`): 380 studs when it's clear, 280 overcast, 230 usually, 165 in rain, 115 in fog. Enemies see a bit less than half of that. The attribute `SkyFar` on Workspace sets it for a try.
+
+## Trying guns at the hideout's range
+
+- `Hideout/Papers` holds where the paper targets, the screen and the light switch are and what a hit counts. `client/RangeTargets` draws them without any picture, so nothing needs an upload. `Corners` builds what they hang on. A new target is one line in `Papers.list`; tests/papers.spec checks that nothing hides it from the bench.
+- `client/Trying` stands in for the character at the range, so the lamps, lasers and night vision somebody wears work there as in a raid (`client/Lamps`, `client/Vision` ask `Trying.body`).
+- "Try it" in the gunsmith opens the range with that gun (`HideoutScreen.open(uid)`) and leads back to it. What is fired is a copy: no rounds, no wear, nothing is sent to the server.

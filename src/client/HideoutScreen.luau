@@ -27,6 +27,9 @@ local open = false
 local room: string? = nil
 local walking = false
 local last = 0 -- when it was drawn
+local tried: string? = nil -- the gun they came to try, from the gunsmith
+local taken = false -- it is in their hands
+local done = false -- back to where they came from
 local shown: Sheet.Sheet = {} -- what was drawn then
 
 local function who(): Hideout.Who?
@@ -88,6 +91,10 @@ local function frame(now: Hideout.State)
 		elseif room then "room"
 		else "above"
 	HideoutPlace.frame(dt, now, how, room, HideoutScreen.free(), over)
+	if tried and not taken and walking and HideoutPlace.near() == "bench" then
+		taken = true
+		HideoutRange.take(tried)
+	end
 	Pointer.rest(HideoutScreen.free())
 	UserInputService.MouseBehavior = if HideoutScreen.free()
 		then Enum.MouseBehavior.LockCenter
@@ -99,12 +106,19 @@ function HideoutScreen.early()
 	HideoutPlace.early(HomeClient.state)
 end
 
-function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
+function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet?
 	local now = HomeClient.state()
 	if now then
 		frame(now)
 	end
+	if done then
+		return nil -- LobbyScreen leads them back
+	end
 	local near = if walking then HideoutPlace.near() else nil
+	local atSwitch, burns = false, true
+	if walking then
+		atSwitch, burns = HideoutPlace.switch()
+	end
 	over = if now then pointed() else nil
 	shown = HideoutLayout.solve({
 		width = width,
@@ -121,7 +135,12 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		walking = walking,
 		near = near,
 		device = Input.device(),
-		offer = if near == "bench" then HideoutRange.offer() else nil,
+		offer = if atSwitch
+			then if burns then "Lights off" else "Lights on"
+			elseif near == "bench" then HideoutRange.offer()
+			else nil,
+		has = if near == "bench" then HideoutRange.has() else nil,
+		tried = tried ~= nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,
 		pointed = over,
@@ -130,22 +149,46 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 	return shown
 end
 
--- With a room's id its panel is open too.
+-- Why this gun can't be tried yet.
+function HideoutScreen.untried(uid: string): string?
+	local now = HomeClient.state()
+	return if now == nil or Hideout.level(now, "range") == 0
+		then "Build the shooting range in your hideout first"
+		elseif not HideoutRange.ready(uid) then "It can't fire: parts are missing"
+		else nil
+end
+
+-- With a room's id its panel is open too. With the uid of a gun they are at the
+-- range at once, with that gun in their hands.
 function HideoutScreen.open(at: string?): string?
-	open, walking = true, false
-	goTo(if at and Hideout.room(at) then at else nil)
+	local room = if at and Hideout.room(at) then at else nil
+	local uid = if room then nil else at
+	open, walking = true, uid ~= nil
+	tried, taken, done = uid, false, false
+	goTo(room)
+	if uid then
+		HideoutPlace.toRange()
+	end
 	Net.event("TraderAsk"):FireServer("look") -- some upgrades ask for trust
 	return nil
 end
 
+-- The gun to go back to the gunsmith with.
+function HideoutScreen.tried(): string?
+	return if open then tried else nil
+end
+
 function HideoutScreen.close()
-	open = false
+	open, tried, done = false, nil, false
 	Pointer.rest(false)
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 end
 
 -- From a room to where you came from, from walking to the look from above.
 function HideoutScreen.back(): boolean
+	if tried then
+		return false -- to the gunsmith
+	end
 	local deep = room ~= nil or walking
 	if room == nil then
 		walking = false
@@ -195,7 +238,9 @@ function HideoutScreen.start()
 			return
 		end
 		local near = HideoutPlace.near()
-		if near == "bench" then
+		if HideoutPlace.switch() then
+			HideoutPlace.press()
+		elseif near == "bench" then
 			HideoutRange.next()
 		else
 			room = if room then nil else near
@@ -203,7 +248,9 @@ function HideoutScreen.start()
 	end)
 	Input.onPressed("holster", HideoutRange.putDown)
 	Input.onPressed("leave", function()
-		if open then
+		if open and tried then
+			done = true
+		elseif open then
 			room, walking = nil, false
 		end
 	end)
@@ -211,10 +258,10 @@ function HideoutScreen.start()
 	Input.onPressed("crouch", function()
 		if Input.device() ~= "pad" or not HideoutScreen.free() then
 			return
-		elseif HideoutRange.holding() then
+		elseif HideoutRange.holding() and tried == nil then
 			HideoutRange.putDown()
-		else
-			HideoutScreen.back()
+		elseif not HideoutScreen.back() then
+			done = true
 		end
 	end)
 end
