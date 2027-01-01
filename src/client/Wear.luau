@@ -105,8 +105,9 @@ local function paint(now: Dressed, plain: boolean)
 end
 
 -- The light model of this item, or nothing while it is on its way.
-local lights: { [string]: Meshes } = {}
-local function lightOf(id: string): Meshes?
+local lights: { [string]: Meshes } = {} -- by the light model's own name: colours share one
+local function lightOf(item: string): Meshes?
+	local id = Light[item]
 	if lights[id] == nil then
 		lights[id] = {}
 		Models.with({ `WearLite/{id}` }, function()
@@ -135,13 +136,16 @@ function Wear.light(character: Model, light: boolean)
 	for _, piece in now.meshes do
 		local meshes = if light then lightOf(piece.item) else load(piece.item)
 		if meshes == nil then
+			if light and Models.missing(`WearLite/{Light[piece.item]}`) then
+				continue -- this copy has none: that one thing stays full
+			end
 			return -- again in a moment: all of it, or the coat would fit badly to itself
 		end
 		from[piece.item] = meshes
 	end
 	now.light = light
 	for _, piece in now.meshes do
-		local source = from[piece.item][piece.name]
+		local source = (from[piece.item] or {})[piece.name]
 		if source then
 			local size = piece.mesh.Size
 			piece.mesh:ApplyMesh(source)

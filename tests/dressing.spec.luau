@@ -64,11 +64,12 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 		},
 		["./Own"] = { ray = function() end },
 		["./Models"] = {
+			with = function() end, -- no light models in this copy
 			here = function()
 				return true
 			end,
 			missing = function(name)
-				return name == "Wear/head_nobody"
+				return name == "Wear/head_nobody" or string.find(name, "WearLite/") ~= nil
 			end,
 			find = function(_, id)
 				table.insert(found, id)
