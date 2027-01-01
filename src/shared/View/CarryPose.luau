@@ -32,16 +32,18 @@ local SQUAT, SQUAT_UP = across(Vector3.new(-1, 0.16, -0.5)), Vector3.new(0.02, 0
 local LOW_GRIP = Vector3.new(-0.48, -1.02, -1.12) -- the pistol grip, from the right shoulder joint
 local LOW_HAND, LOW_UNDER = Vector3.new(-0.24, -0.3, 0.12), Vector3.new(-0.15, -0.35, 0)
 local SHORT_LOW = CFrame.Angles(math.rad(-38), 0, 0) -- a pistol, muzzle to the ground
--- Running: across the chest, the muzzle up to the left. The arms carry the weight.
-local RUN = CFrame.Angles(0, math.rad(50), 0)
-	* CFrame.Angles(math.rad(24), 0, 0)
-	* CFrame.Angles(0, 0, math.rad(-14))
-local RUN_BUTT = Vector3.new(-0.16, -0.52, -0.8) -- in front of a thick vest
-local RELOAD = CFrame.Angles(math.rad(16), math.rad(-8), math.rad(-22))
+-- Running: the same, but the muzzle up to the left. Pointing ahead, the left fist
+-- would hide it from the front and the barrel would cross the face.
+local RUN = across(Vector3.new(-1, 0.35, -0.45))
+local RUN_GRIP = Vector3.new(-0.38, -0.9, -1.18) -- in front of a thick vest
+-- Loading: as low as the chest, or the arms would hide the face and the gun. A
+-- pistol turns its side to the front.
+local RELOAD = CFrame.Angles(math.rad(30), math.rad(14), math.rad(-15))
+local SHORT_RELOAD = CFrame.Angles(math.rad(10), math.rad(25), math.rad(-25))
 -- End of the stock, from the right shoulder joint and as the gun points: in the
 -- shoulder beside the face. Further left the gun would come out of the head.
 local BUTT = Vector3.new(0, 0.3, -0.5)
-local RELOAD_BUTT = Vector3.new(0.06, 0.14, -0.5) -- a bit lower, or it would go through the chest
+local RELOAD_BUTT = Vector3.new(0.4, -0.3, -0.9) -- lower, and beside the vest
 local PRONE_BUTT = Vector3.new(0, 0.42, -0.4)
 local MOST_BACK = 1.1 -- studs further back over the shoulder a long gun goes
 
@@ -194,17 +196,20 @@ function CarryPose.gun(
 	local turn = ahead * CFrame.Angles(up, 0, 0)
 	if how == "low" and not short(rig) then
 		turn *= LOW:Lerp(SQUAT, down)
-	elseif how == "run" then
+	elseif how == "run" and not short(rig) then
 		turn *= RUN
-	elseif how == "reload" then
+	elseif how == "reload" and not short(rig) then
 		turn *= RELOAD
 	end
 	if short(rig) then
-		local out = turn * Vector3.new(-0.95, if how == "reload" then -0.05 else 0.42, -body.arm * 0.8)
-		if how == "run" then
+		local out = turn * Vector3.new(-0.95, 0.42, -body.arm * 0.8)
+		if how == "reload" then
+			out = ahead * Vector3.new(-1.05, -0.65, -body.arm)
+			turn *= SHORT_RELOAD
+		elseif how == "run" then
 			-- Close to the chest on both fists. Upright it would vanish between them.
-			turn *= RUN:Inverse() * CFrame.Angles(math.rad(14), math.rad(25), 0)
-			out = Vector3.new(-0.85, -0.05, -body.arm * 0.7)
+			turn *= CFrame.Angles(math.rad(8), math.rad(25), 0)
+			out = Vector3.new(-0.85, -0.25, -body.arm * 0.7)
 		elseif how == "low" then
 			-- Down in front of the belly, both arms nearly straight. Held across like a long
 			-- gun it would vanish behind the hands.
@@ -215,15 +220,15 @@ function CarryPose.gun(
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how, 0) else gun
 	end
-	if how == "low" then
+	if how == "low" or how == "run" then
 		-- What is behind the grip comes back towards the chest.
 		local behind = rig.max.Z - rig.points.PistolGrip.Z
 		local out = Vector3.new(0, 0, -0.35 * math.max(0, behind - 1.1))
-		local grip = CFrame.new(body.rightShoulder + LOW_GRIP + out + SQUAT_UP * down) * turn
+		local at = if how == "run" then RUN_GRIP else LOW_GRIP + SQUAT_UP * down
+		local grip = CFrame.new(body.rightShoulder + at + out) * turn
 		return near(rig, body, grip * CFrame.new(-rig.points.PistolGrip), how, 0)
 	end
-	local butt = body.rightShoulder
-		+ (if how == "run" then RUN_BUTT else ahead * (if how == "reload" then RELOAD_BUTT else BUTT))
+	local butt = body.rightShoulder + ahead * (if how == "reload" then RELOAD_BUTT else BUTT)
 	return near(rig, body, CFrame.new(butt) * turn * CFrame.new(0, 0, -rig.max.Z), how, MOST_BACK)
 end
 
