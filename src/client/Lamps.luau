@@ -643,7 +643,7 @@ function Lamps.start()
 			if not Trying.lamps(mode) then
 				Net.event("GunLamps"):FireServer(mode)
 			end
-			GunSounds.handling(held.gun.sounds, "selector")
+			GunSounds.handling(held.gun, "selector")
 		end)
 	end)
 	Input.onPressed("headLight", function()

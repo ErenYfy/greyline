@@ -421,6 +421,10 @@ To see a gun's moves without Studio: `python tools/preview/moves.py <claude-item
 
 `Guns/SoundLeads` says how long into each recording its click comes, so a sound is started early enough to land on the move. Run `python tools/sounds/leads.py <guns/parts/handling>` after changing a recording. `client/RoundInHand` shows the round or clip that goes in next.
 
+Where a click belongs is worked out, not typed: `View/OnTime` puts every sound in `View/Reloads` on the moment its part stops (a bolt at the back and at the front, a magazine at the catch) or comes loose (an old magazine, a cover), so the time written there only has to be near. The ones of a bolt or pump between shots are in `View/Cycles`.
+
+No two guns sound the same: `Guns/Sounds.pitch` plays the shot of the heavier of two guns with the same recordings a little deeper, and with a silencer, where all rifles share one recording, the bigger round deeper and louder. How far down the street each recording carries at full volume is measured (`python tools/sounds/levels.py <real/parts/guns>` writes `Guns/SoundLevels`), so a shot never gets louder as you walk away. Run it, and `leads.py`, when those recordings change.
+
 ## Notes of the private test place
 
 While Workspace has the attribute `TestNotes` (only the build for a private test sets it, never the project files), both places write down what a tester won't: errors and warnings on server and client, what didn't load, frames and memory every minute, START, trips and loading, who went in with what, who died where to what. F8 marks "something is wrong here" with place, time and direction. `shared/Notes` is the rules, `server/TestNotes` keeps the book, `server/RaidNotes` adds what only a raid knows, `client/TestNotes` is the tester's half.

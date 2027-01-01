@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 
 local Ears = require("./Ears")
 local Echo = require("./Echo")
+local Guns = require(ReplicatedStorage.Shared.Guns)
 local Sounds = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Takes = require(ReplicatedStorage.Shared.Sounds)
 local Surroundings = require(ReplicatedStorage.Shared.Surroundings)
@@ -34,7 +35,9 @@ local function play(
 	parent: Instance,
 	range: number?,
 	full: number?,
-	from: Vector3?
+	from: Vector3?,
+	into: number?,
+	pitch: number?
 )
 	if #takes == 0 then
 		return
@@ -43,7 +46,7 @@ local function play(
 	local sound = Instance.new("Sound")
 	sound.SoundId = takes[turn % #takes + 1]
 	sound.Volume = volume
-	sound.PlaybackSpeed = 1 + (math.random() - 0.5) * 0.04
+	sound.PlaybackSpeed = (pitch or 1) * (1 + (math.random() - 0.5) * 0.04)
 	if range then
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = full or 12
@@ -54,23 +57,26 @@ local function play(
 		Walls.muffle(sound, from)
 	end
 	sound.Parent = parent
+	sound.TimePosition = into or 0
 	sound:Play()
 	Debris:AddItem(sound, 6)
 end
 
 -- The player's own gun. `loud` is 1, or less with a silencer.
-function GunSounds.shot(set: string, loud: number)
-	local sounds, volume = Sounds.fired(set, loud)
-	play(sounds.shot, volume, SoundService)
+function GunSounds.shot(gun: Guns.Gun, loud: number)
+	local sounds, volume = Sounds.fired(gun.sounds, loud)
+	local pitch = Sounds.pitch(gun.id, sounds)
+	play(sounds.shot, volume, SoundService, nil, nil, nil, nil, pitch)
 	local now = os.clock()
 	if now - ownTail >= TAIL_GAP then
 		ownTail = now
-		play(Sounds.tail(sounds, Echo.tail), volume, SoundService)
+		play(Sounds.tail(sounds, Echo.tail), volume, SoundService, nil, nil, nil, nil, pitch)
 	end
 end
 
-function GunSounds.handling(set: string, name: Sounds.Handling)
-	play(Sounds.part(set, name), 0.45, SoundService)
+-- `into`: seconds of the recording to leave out.
+function GunSounds.handling(gun: Guns.Gun, name: Sounds.Handling, into: number?)
+	play(Sounds.part(gun.sounds, name), 0.45, SoundService, nil, nil, nil, into, Sounds.weight(gun.id))
 	if name == "magOut" or name == "magOutLoaded" or name == "open" then
 		play(Takes.takes("guns/handling_soft/gear"), GEAR, SoundService)
 	end
@@ -97,8 +103,9 @@ local function around(position: Vector3): Surroundings.Tail?
 end
 
 -- Someone else's gun, arriving as late as real sound would.
-function GunSounds.shotAt(set: string, position: Vector3, loud: number)
-	local sounds, volume, carries = Sounds.fired(set, loud)
+function GunSounds.shotAt(gun: Guns.Gun, position: Vector3, loud: number)
+	local sounds, volume, carries = Sounds.fired(gun.sounds, loud)
+	local pitch = Sounds.pitch(gun.id, sounds)
 	local camera = workspace.CurrentCamera
 	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
 	if distance > carries then
@@ -110,10 +117,10 @@ function GunSounds.shotAt(set: string, position: Vector3, loud: number)
 		spot.WorldPosition = position
 		spot.Parent = workspace.Terrain
 		local takes, full = Sounds.heard(sounds, distance)
-		play(takes, volume, spot, carries, full, position)
+		play(takes, volume, spot, carries, full, position, nil, pitch)
 		local place = if takes == sounds.shot then around(position) else nil
 		if place then
-			play(Sounds.tail(sounds, place), volume, spot, carries, full, position)
+			play(Sounds.tail(sounds, place), volume, spot, carries, full, position, nil, pitch)
 		end
 		Debris:AddItem(spot, 6)
 	end)

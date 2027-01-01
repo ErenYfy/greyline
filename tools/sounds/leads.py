@@ -1,10 +1,10 @@
 """Measures how long each handling sound runs before its loudest click.
 
-    python tools/sounds/leads.py <sounds/guns/parts/handling>
+    python tools/sounds/leads.py <sounds/guns/parts/handling> [file]
 
-Writes src/shared/Guns/SoundLeads.luau, so the click falls on the moment the
-magazine clicks in or the bolt slams shut. What is pulled or taken out counts
-from its first loud moment instead. Run it when a handling sound changed.
+Writes src/shared/Guns/SoundLeads.luau or that file, so the click falls on the moment the
+magazine clicks in or the bolt stops, at the back or at the front. What comes
+loose or flies out counts from its first loud moment instead. Run it when a handling sound changed.
 """
 
 import os
@@ -15,7 +15,8 @@ import wave
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIRST = ("magOut", "magOutLoaded", "chamberBack", "boltUp", "open", "spin")
+FIRST = ("magOut", "magOutLoaded", "open", "spin", "eject")
+AT_ONCE = ("dry", "selector")  # answer a finger, so nothing starts them early
 
 
 def lead(path, first):
@@ -38,15 +39,18 @@ def main():
         "local leads: { [string]: { [string]: number } } = {",
     ]
     for kind in sorted(os.listdir(folder)):
+        if not os.path.isdir(f"{folder}/{kind}"):
+            continue
         takes = {}
         for file in sorted(os.listdir(f"{folder}/{kind}")):
             name = re.sub(r"(_\d+)?\.wav$", "", file)
             takes.setdefault(name, []).append(lead(f"{folder}/{kind}/{file}", name in FIRST))
         lines.append(f"\t{kind} = {{")
-        lines += [f"\t\t{name} = {np.mean(all_):.2f}," for name, all_ in takes.items() if np.mean(all_) >= 0.005]
+        lines += [f"\t\t{name} = {np.median(all_):.2f}," for name, all_ in takes.items() if np.median(all_) >= 0.005 and name not in AT_ONCE]
         lines.append("\t},")
     lines += ["}", "", "return leads", ""]
-    with open(os.path.join(HERE, "../../src/shared/Guns/SoundLeads.luau"), "w") as file:
+    path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "../../src/shared/Guns/SoundLeads.luau")
+    with open(path, "w") as file:
         file.write("\n".join(lines))
 
 
