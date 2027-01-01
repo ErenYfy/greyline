@@ -18,6 +18,7 @@ type Shape = Types.Shape
 type Placed = Types.Placed
 
 export type Pose = {
+	packEmptied: number?, -- of a dead one that was searched: 1 is half of it, 2 all
 	visorDown: boolean?,
 	nightVisionDown: boolean?,
 	lying: boolean?,
@@ -233,6 +234,24 @@ local function forward(helmet: string, worn: { string }, slide: number): number
 	return if deep > 0 then math.max(0, deep - SOFT - ahead) else 0
 end
 
+-- A pack with little in it lies flatter: what stands out behind the cut comes in towards it.
+local FLATTER = { 0.75, 0.5 }
+local function slacken(list: { Placed }, flatter: number)
+	local bag: { Placed } = {}
+	local cut = math.huge
+	for _, placed in list do
+		local shape = Shapes.get(placed.item)
+		if shape and shape.kind == "pack" and placed.body == "UpperTorso" and placed.offset.Z > MIDDLE then
+			table.insert(bag, placed)
+			cut = math.min(cut, placed.offset.Z - placed.size.Z / 2)
+		end
+	end
+	for _, placed in bag do
+		placed.offset += Vector3.new(0, 0, (placed.offset.Z - cut) * (flatter - 1))
+		placed.size *= Vector3.new(1, 1, flatter)
+	end
+end
+
 -- Where every mesh of the worn items goes. Items with no model are left out.
 function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	local pose: Pose = posed or {}
@@ -287,6 +306,9 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	torso(list, layers, pose.lying == true)
 	for _, id in bands do
 		band(list, id, Shapes.get(id) :: Shape, layers)
+	end
+	if pose.packEmptied then
+		slacken(list, FLATTER[pose.packEmptied] or 1)
 	end
 	return list
 end
