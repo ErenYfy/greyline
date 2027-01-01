@@ -234,6 +234,10 @@ It is a real place, on each player's own screen only: one open hall, with more b
 
 Secure containers have no price, so they are never loot, for sale or insured. Everyone gets the small one; the Broker swaps the bigger ones after a quest.
 
+**What to build next** is a card on the page: `Progress/Early.goal` picks the room that needs the least, until three stand. A build button that can't be pressed says why on itself.
+
+**Nothing may be black or grey on the way in or out.** Lamps need 1.5 seconds to shine on what the camera comes to, so the place of the menu hangs within 110 studs of whoever looks at the hideout: above it, or below its floor while they are in a room (`MenuPlace.rest`). Roblox lets go of surfaces that aren't drawn, so `Warm.surfaces` draws a small piece of each of the hideout's all the time, `Fetch.own` keeps the pictures of what they own.
+
 ## Worn item models
 
 `shared/Wear/Fit` places all worn gear with one rule: every layer (uniform, armor, rig, pack) is pushed out by what is under it. The measurements in `shared/Wear/Shapes` come from the Blender files. After a worn item is added or changed, run `python tools/wear/shapes.py <folder with the items>`, then `python tools/wear/far.py <folder with the items> <out of tools/upload/export.py> src/shared/Wear/Far.luau`, and then StyLua.

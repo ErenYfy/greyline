@@ -55,6 +55,7 @@ local function start(): any
 	end
 	local shared = path("")
 	local services: { [string]: any } = {
+		ContentProvider = { PreloadAsync = function() end },
 		Lighting = world.lighting,
 		MaterialService = { FindFirstChild = function() end },
 		ReplicatedStorage = { Shared = shared },
@@ -88,6 +89,11 @@ local function start(): any
 				return world.here
 			end,
 			with = function() end,
+		},
+		["./Warm"] = {
+			surfaces = function()
+				world.warm = (world.warm or 0) + 1
+			end,
 		},
 		["./HideoutShow"] = { refresh = function() end },
 		["./Mover"] = {},
@@ -132,6 +138,11 @@ local function start(): any
 			Color3 = roblox.Color3,
 			Enum = Enum,
 			warn = function() end,
+			task = {
+				spawn = function(act: () -> ())
+					act()
+				end,
+			},
 			os = {
 				clock = function()
 					return world.now or os.clock()
@@ -216,6 +227,7 @@ return {
 		assert(all > 50 and most < all * 0.8, `{most} of {all} parts in one frame`)
 		assert(#world.workspace:GetChildren() == 0, "it stands in the menu")
 		assert(asked < 60, "it goes on for ever")
+		assert(world.warm == 1, "its walls are grey at first")
 		world.place.frame(0.02, state, "walk", nil, true)
 		instances.new = new
 		assert(built == all, `{built - all} parts were built only now`)

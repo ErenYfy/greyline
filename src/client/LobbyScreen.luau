@@ -421,12 +421,13 @@ function LobbyScreen.start()
 				Net.event("TraderAsk"):FireServer("look") -- for what the main menu says comes next
 			end
 			Fetch.start()
+			Fetch.own({ InventoryClient.person(), InventoryClient.stash() } :: any)
 		end
 		if page ~= "hideout" then
 			HideoutPlace.hide() -- before the page or the menu sets its own camera
 		end
 		if page == "hideout" then
-			MenuPlace.rest() -- the same the other way round
+			MenuPlace.rest(HideoutPlace.aloft()) -- the same the other way round
 			GunsmithScreen.hide()
 		elseif MenuPlace.lit() then
 			GunsmithScreen.early()

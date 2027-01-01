@@ -66,6 +66,18 @@ return {
 		assert(marks > 5, tostring(marks))
 	end,
 
+	["the hideout says what is missing for the next room"] = function()
+		local home = Hideout.new()
+		local goal = Early.goal(home, stash({}), who)
+		assert(goal and #goal.lacks > 0)
+		local said = table.concat(goal.lacks, ", ")
+		assert(string.find(said, "Marks", 1, true) and string.find(said, " × ", 1, true), said)
+		for _, room in Hideout.list do
+			home.rooms[room.id] = 1
+		end
+		assert(Early.goal(home, stash({}), who) == nil, "they know how it goes")
+	end,
+
 	["the first room comes before selling, and only the first"] = function()
 		local room = Hideout.room("door")
 		local things: { { any } } = { { "marks", nil, room.steps[1].marks }, { "gold_chain", true } }
@@ -77,7 +89,10 @@ return {
 		local root, home = stash(things), Hideout.new()
 		local step = Early.step(home, root, {}, who)
 		assert(step.sale == nil and step.room, "no room")
+		local goal = Early.goal(home, root, who)
+		assert(goal.id == step.room.id and goal.first and #goal.lacks == 0, "the hideout says another one")
 		assert(Hideout.build(home, root, step.room.id, 0, who) == nil, "it can't be built")
+		assert(Early.goal(home, root, who) == nil, "one is on its way")
 		assert(Early.step(home, root, {}, who).room == nil)
 	end,
 } :: { [string]: () -> () }

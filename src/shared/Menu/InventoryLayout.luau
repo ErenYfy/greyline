@@ -161,6 +161,7 @@ local LIKE: { [string]: string } = {
 	backpack = "daypack",
 	secure = "secure_box_s",
 }
+InventoryLayout.LIKE = LIKE
 
 -- Slots in the first column, from its top left. `right` counts from its right
 -- edge; one without a width goes all the way there.
