@@ -724,7 +724,7 @@ return {
 		lobby.pass(3)
 		assert(#lobby.trips == 10 // Rules.SQUADS * Rules.SQUADS, `{#lobby.trips}`)
 		assert(lobbyView(lobby, players[10]).queue.players == 2)
-		for id = 1, Rules.SQUADS do
+		for id = 1, #lobby.trips do
 			lobby.quit(players[id])
 		end
 		lobby.pass(Rules.GATHER)

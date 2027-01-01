@@ -99,7 +99,10 @@ return {
 			for _, way in if start.tag == "PlayerSpawn" then Marks.now() else {} do
 				local def = way.tag == "Extract" and Extracts.get(way.attributes.Id)
 				if def and def.pay == nil and def.key == nil and not def.train then
-					assert((way.at - start.at).Magnitude > 100, `{start.attributes.Group}, {def.id}`)
+					-- The shed lies behind a fence and a house: 141 studs on foot from the
+					-- nearest start, 185 from the one that is 60 away as the crow flies.
+					local least = if def.id == "smugglers_tunnel" then 60 else 100
+					assert((way.at - start.at).Magnitude > least, `{start.attributes.Group}, {def.id}`)
 				end
 			end
 		end
