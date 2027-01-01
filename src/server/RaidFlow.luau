@@ -110,7 +110,7 @@ type Runner = {
 	back: Sleepers.Sleeper?, -- their soldier was waiting for them; until they stand again
 }
 
-type Zone = { id: string, at: CFrame, size: Vector3 }
+type Zone = { id: string, at: CFrame, size: Vector3, door: Vector3 }
 
 local RaidFlow = {}
 
@@ -212,7 +212,13 @@ local function readMap()
 			continue -- a map without the train itself has no such way out
 		end
 		if part:IsA("BasePart") and type(id) == "string" and def then
-			table.insert(zones, { id = id, at = part.CFrame, size = part.Size })
+			local door = part:GetAttribute("Door")
+			table.insert(zones, {
+				id = id,
+				at = part.CFrame,
+				size = part.Size,
+				door = if typeof(door) == "Vector3" then door else part.Position,
+			})
 		else
 			warn(`[RaidFlow] {part.Name} is an extract without a known Id`)
 		end
@@ -270,7 +276,7 @@ local function tell(player: Player, runner: Runner)
 		if phase == "running" and not listed[zone.id] then
 			listed[zone.id] = true
 			-- Whether a train comes at all is for them to find out.
-			table.insert(list, { id = zone.id, position = zone.at.Position, open = exits[zone.id].open })
+			table.insert(list, { id = zone.id, position = zone.door, open = exits[zone.id].open })
 		end
 	end
 	local state: State = {

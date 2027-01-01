@@ -12,6 +12,7 @@ export type Mark = {
 	size: Vector3?,
 	ride: { Vector3 }?, -- the road of the bus that comes there (client/Ride)
 	eye: Vector3?, -- from where it is seen leaving
+	door: Vector3?, -- where one goes in, for the paper map, when the way out is further on
 	walk: { Vector3 }?, -- the way out on foot, seen after you're out (client/WayOut)
 	attributes: { [string]: any },
 }
@@ -84,17 +85,17 @@ list[#list].walk = {
 	Vector3.new(-5.6, -12.5, 449),
 	Vector3.new(-4, -12.9, 462),
 }
--- The hatch in the smuggler's shed behind Number 9. The free way out of the south,
--- as far as one can get there from every start: at least 140 studs on foot.
-way(TOWN, "smugglers_tunnel", -61, -10.6, 337, Vector3.new(9, 10, 11))
--- Down the steps, along the tunnel and around its corner into the dark.
+-- The far end of the smugglers' tunnel. Its hatch is in the shed behind Number 9,
+-- the place in the south furthest from every start: 140 studs on foot, or more.
+way(TOWN, "smugglers_tunnel", -85, -20.2, 334.3, Vector3.new(17, 8, 14))
+list[#list].door = Vector3.new(-60, -10.4, 335)
+-- Along the tunnel into the dark.
 list[#list].walk = {
-	Vector3.new(-59.8, -10.6, 338.5),
-	Vector3.new(-59.8, -10.6, 337),
-	Vector3.new(-59.8, -18.6, 330),
-	Vector3.new(-59.8, -18.6, 326),
-	Vector3.new(-64, -18.6, 324),
-	Vector3.new(-95, -18.6, 324),
+	Vector3.new(-77, -20.2, 330.2),
+	Vector3.new(-82, -20.2, 332.4),
+	Vector3.new(-90, -20.2, 336.6),
+	Vector3.new(-93.5, -20.2, 338.1),
+	Vector3.new(-135, -20.2, 354),
 }
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
 
@@ -263,6 +264,7 @@ function Marks.now(): { Mark }
 				return if points then moved else nil
 			end
 			new.ride, new.walk = there(one.ride), there(one.walk)
+			new.door = if one.door then Here.at(one.part) * one.door else nil
 			new.eye = if one.eye then Here.at(one.part) * one.eye else nil
 			table.insert(now, new)
 		end

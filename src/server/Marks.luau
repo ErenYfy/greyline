@@ -45,6 +45,7 @@ function Marks.lay()
 			part:SetAttribute("RideWay", Ride.write(mark.ride))
 			part:SetAttribute("RideEye", mark.eye)
 		end
+		part:SetAttribute("Door", mark.door)
 		if mark.walk then
 			part:SetAttribute("WalkWay", Ride.write(mark.walk))
 		end
