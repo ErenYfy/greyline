@@ -345,6 +345,10 @@ In the lobby everything can be changed. In a raid a part takes a few seconds, an
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
 
+Labels and locks (`Inventory/Labels`): `item.label` is the number of a fixed word on something with room in it, never reorder
+`Labels.WORDS`; `item.locked` keeps it from being sold, swapped or built with. Request `label`, only at home. Both go off when
+it is dropped, lies on a body or stands on the market.
+
 The right side with no place chosen: your parts that fit, "To buy" (`GunsmithLayout.offers`: up to four for each
 place, free places first; first for somebody who owns no part that fits) or saved builds.
 

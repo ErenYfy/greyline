@@ -6,6 +6,7 @@ local GunWear = require("./Guns/Wear")
 local Gunsmith = require("./Gunsmith")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
+local Labels = require("./Inventory/Labels")
 local LootRoll = require("./Inventory/LootRoll")
 local People = require("@self/People")
 local Types = require("./Items/Types")
@@ -290,6 +291,7 @@ export type No =
 	"unwanted" -- not their kind of thing
 	| "issued"
 	| "filled" -- there is something in it
+	| "locked" -- its owner keeps it
 
 -- Quests paid for more than half of what a player owns. While there are none the
 -- traders give this much more of the price (tools/career), but only for what was
@@ -309,6 +311,8 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 		return nil, "unwanted"
 	elseif item.issued then
 		return nil, "issued"
+	elseif Labels.locked(item) then
+		return nil, "locked"
 	end
 	for _, grid in item.grids or {} do
 		if #grid > 0 then

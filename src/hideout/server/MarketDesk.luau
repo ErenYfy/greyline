@@ -170,7 +170,7 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 	-- The buyer's one: nobody sells it on.
 	local copy = Inventory.copy(item)
 	Inventory.walk(copy, function(inner)
-		inner.found, inner.insured = nil, nil
+		inner.found, inner.insured, inner.label = nil, nil, nil
 		return false
 	end)
 	local shelfId = Market.shelf(item.id) :: string

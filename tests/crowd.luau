@@ -81,6 +81,7 @@ local ACTIONS = {
 	"fit",
 	"examine",
 	"unpack",
+	"label",
 	"send",
 	"swap",
 	"search",

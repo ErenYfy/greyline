@@ -414,6 +414,8 @@ export type Tile = {
 	gun: string?, -- its parts, from Inventory/Shown
 	sort: LootRoll.Sort,
 	name: string,
+	label: string?, -- what its owner wrote on it: stands there instead of the name
+	locked: boolean?,
 	apart: boolean?, -- the picture starts under the name, also on a big one
 	note: string?, -- rounds, count or condition
 	turned: boolean?,
@@ -467,7 +469,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		fade = tile.fade,
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
-	local name = tile.name
+	local name = tile.label or tile.name
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
 	local top = 0
 	if name and name ~= "" and (small or tile.apart or h < 100 * s) then
@@ -512,6 +514,21 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			})
 		end
 	end
+	if tile.label then
+		-- Like a strip of tape with a word on it.
+		local long = 0
+		for _, line in lines do
+			long = math.max(long, Letters.width(line, letters))
+		end
+		add(sheet, {
+			x = x + edge,
+			y = y,
+			w = math.min(w - edge, math.ceil(long) + px(8, s)),
+			h = math.ceil(letters * (1.3 + (#lines - 1) * 0.92)),
+			fill = Look.bone,
+			fade = tile.fade,
+		})
+	end
 	for i, line in lines do
 		if line ~= "" then
 			add(sheet, {
@@ -522,7 +539,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				text = line,
 				look = true,
 				size = letters,
-				colour = Look.text,
+				colour = if tile.label then Look.ink else Look.text,
 				align = "left",
 				down = "top",
 				inset = px(3, s),
@@ -566,6 +583,14 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				fade = tile.fade,
 			})
 		end
+	end
+	if tile.locked then
+		local box = px(if small then 20 else 24, s)
+		-- In the corner, above the number if there is one.
+		local noted = tile.note ~= nil and tile.note ~= ""
+		local top = y + h - box - (if noted then px(24, s) else 0)
+		add(sheet, { x = x + w - box, y = top, w = box, h = box, fill = Look.back, fade = tile.fade or 0.2 })
+		Look.padlock(sheet, x + w - box, top, box)
 	end
 	if tile.busy then
 		local thick = math.max(3, px(5, s))
@@ -791,7 +816,7 @@ end
 
 Look.LOCK = "lock" -- instead of a key's name: a padlock, no key does anything here
 
-local function padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
+function Look.padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
 	local w, body = math.floor(h * 0.56), math.floor(h * 0.42)
 	local left, top = x + (h - w) // 2, y + math.floor(h * 0.46)
 	local bow, thick = math.floor(w * 0.68), math.max(2, math.floor(h * 0.09))
@@ -848,7 +873,7 @@ function Look.prompt(
 		sheet[#sheet].action = action
 	end
 	if key == Look.LOCK then
-		padlock(sheet, x, y, h)
+		Look.padlock(sheet, x, y, h)
 	elseif key then
 		add(sheet, {
 			action = action,

@@ -12,6 +12,7 @@ local GunServer = require("./GunServer")
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Labels = require(ReplicatedStorage.Shared.Inventory.Labels)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -602,6 +603,7 @@ function InventoryServer.onBody(listener: (body: Item, character: Model?, at: ()
 end
 
 local function dropAt(item: Item, at: CFrame, by: Player?, unknown: { string }?)
+	Labels.clear(item)
 	laid = if by then { by = by, unknown = unknown or {} } else nil
 	for _, listener in dropListeners do
 		task.spawn(listener, item, at)
@@ -626,6 +628,7 @@ function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	Net.event("InventoryRoot"):FireClient(player, root.item.uid, nil)
 	local body = Saves.die(player)
 	if body then
+		Labels.clear(body)
 		InventoryServer.layBody(body, player.Character, at)
 	end
 	return body
@@ -1034,6 +1037,24 @@ local actions: { [string]: Action } = {
 			return nil
 		end, Examine.TIME)
 		return nil
+	end,
+	-- root, item, word or lock: what they write on their own things, at home
+	label = function(player, args)
+		local root, uid, what = reach(player, args[1]), args[2], args[3]
+		if root == nil or not root.safe or type(uid) ~= "string" then
+			return "gone"
+		end
+		local place = Inventory.find(root.item, uid)
+		if place == nil then
+			return "gone"
+		end
+		local done = if type(what) == "boolean"
+			then Labels.lock(place.item, what)
+			else Labels.write(place.item, what)
+		if done then
+			changed(root)
+		end
+		return if done then nil else "gone"
 	end,
 	stop = function(player)
 		working[player], waiting[player] = nil, nil

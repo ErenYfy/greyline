@@ -8,6 +8,7 @@
 local HealthSheet = require("./HealthSheet")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Labels = require("../Inventory/Labels")
 local LootRoll = require("../Inventory/LootRoll")
 local Roots = require("../Inventory/Roots")
 local Types = require("../Items/Types")
@@ -52,6 +53,8 @@ export type Tile = {
 	needed: boolean, -- for a quest
 	wanted: boolean, -- for the hideout or your own list
 	key: string?, -- 4 to 9 when it's on a quick key
+	label: string?, -- what its owner wrote on it, instead of the name
+	locked: boolean?,
 	slot: boolean, -- worn: it fills a slot instead of cells
 }
 
@@ -556,6 +559,8 @@ function InventoryLayout.solve(input: Input): Layout
 				wanted = not hidden and input.wanted ~= nil and input.wanted(item),
 				key = if input.keyOf and not hidden then input.keyOf(item.id) else nil,
 				name = if hidden then "?" else def.short,
+				label = if hidden then nil else Labels.of(item),
+				locked = item.locked,
 				slot = inSlot == true,
 				note = if hidden then "" else InventoryLayout.note(item),
 				found = item.found == true,
@@ -774,7 +779,14 @@ function InventoryLayout.solve(input: Input): Layout
 			layout.closers,
 			{ column = column, uid = open.bag.uid, x = x, y = y, w = wide, h = px(HEAD) }
 		)
-		y = heading("other", x, y, wide, title(open.bag), "Close")
+		y = heading(
+			"other",
+			x,
+			y,
+			wide,
+			if Labels.of(open.bag) then `{title(open.bag)}: {Labels.of(open.bag)}` else title(open.bag),
+			"Close"
+		)
 		y = grids("other", open.root, open.bag, x, y) + px(SPACE)
 	end
 	if #input.others == 0 and #opened == 0 then

@@ -9,6 +9,7 @@
 -- their saves: whatever breaks in between, the shelf still knows.
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Labels = require("../Inventory/Labels")
 local LootRoll = require("../Inventory/LootRoll")
 
 type Item = Items.Item
@@ -134,6 +135,8 @@ end
 function Market.refuses(item: Item): string?
 	if Market.shelf(item.id) == nil then
 		return "Nobody buys this"
+	elseif Labels.locked(item) then
+		return "It's locked. Unlock it in your stash first"
 	end
 	for _, grid in item.grids or {} do
 		if #grid > 0 then
