@@ -200,6 +200,17 @@ export type Search = {
 	with: any?, -- the friend it goes along with, to watch their back
 }
 
+-- Under fire from somebody it can't see (Pinned).
+export type Pin = {
+	from: Vector3, -- where it thinks they are
+	shotAt: number,
+	spot: Cover.Spot?,
+	phase: "go" | "down" | "look",
+	till: number,
+	since: number, -- when it got down
+	looked: boolean, -- round the corner, since it got here
+}
+
 export type Mind = {
 	kind: Kinds.Kind,
 	character: Characters.Character,
@@ -266,6 +277,7 @@ export type Mind = {
 	blocked: boolean, -- somebody stands where it wanted to go (Apart)
 	aside: { at: Vector3, till: number }?, -- makes room
 	nextAside: number,
+	pinned: Pin?,
 	beat: { to: Vector3, angle: number, till: number, rest: number? }?, -- walks alone (Rollcall)
 }
 

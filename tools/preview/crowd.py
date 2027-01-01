@@ -1,6 +1,6 @@
 """Films enemies in peace: at a burning drum at night, on a round for two, at a cupboard, or
 the Foreman with his shift. PART=2/3 in the environment draws only the second third.
-Usage: crowd.py <item models> <out folder> <fire|round|search|foreman|clash|beds> <seconds> [seed] [every] [WxH]
+Usage: crowd.py <item models> <out folder> <a name in SHOTS> <seconds> [seed] [every] [WxH]
 Needs lune, node with playwright, and three.js in $THREE."""
 import json, os, subprocess, sys
 import numpy as np
@@ -59,6 +59,11 @@ SHOTS["toss"] = [
     dict(**{"from": 2.6}, at=[13.6, 4.6, 9], look=[13.6, 3.6, -14], to=[13.6, 4.6, 8], then=[13.6, 1.2, -3], time=1.4, fov=44),
     dict(**{"from": 4}, at=[13.6, 4.6, 8], look=[13.6, 1.2, -3], to=[-7, 4.6, 7.4], then=[13.6, 2, 0], time=1.9, fov=58),
     dict(**{"from": 5.9}, at=[-7, 4.6, 7.4], look=[13.6, 2, 0], to=[-8, 4.5, 7.4], then=[13.6, 3, 0], time=2, fov=58)]
+
+SHOTS["pinned"] = [
+    dict(**{"from": 0}, at=[30, 5.4, -58], look=[15, 3.2, -78], to=[29, 5.2, -60], then=[17, 2.6, -74], time=6.5, fov=40),
+    dict(**{"from": 6.5}, at=[2, 8, -90], look=[18, 3, -73], to=[6, 7.6, -88], then=[28, 2.6, -50], time=6.5, fov=46),
+    dict(**{"from": 13}, at=[43, 6, -60], look=[29, 2.8, -46], to=[41, 5.6, -61], time=6.5, fov=40)]
 
 # Which seconds of a long night the film shows.
 CUTS = dict(bomb=[(.8, 7.7)], toss=[(5.6, 13.4)], crew=[(8.6, 12.2), (12.2, 17.6)], wary=[(1, 11)], signs=[(1.5, 6.5), (11.5, 16), (79.5, 84.5)], beds=[(0, 8), (19.5, 24.5), (81.5, 93), (189, 193)], clash=[(3, 8), (13, 20.5), (40, 43.5), (57, 62), (65.3, 72.8)], night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
