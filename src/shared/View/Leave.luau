@@ -17,6 +17,7 @@ Leave.PLAIN = 3.4 -- and where there is nothing to be seen: it only goes dark
 local STARTS = 0.7 -- seconds until you walk at that pace
 local TURNS = 1.1 -- and until you look where you go
 local DARKENS = 1.7 -- seconds it takes at the end
+local SOON = 1.1 -- the same on foot, where the steps into the light are the picture
 local AHEAD = 9 -- studs to where you look
 local CORNER = 2 -- studs before and after a corner that it is rounded
 local STRIDE, BOB, SWAY = 5.2, 0.11, 0.05 -- studs: between two steps, down at each, to the sides
@@ -43,7 +44,8 @@ function Leave.dark(how: How?, since: number): number
 	elseif how == nil then
 		return smooth(since / Leave.PLAIN)
 	end
-	return smooth((since - Leave.time(how) + DARKENS + 0.1) / DARKENS)
+	local takes = if how == "walk" then SOON else DARKENS
+	return smooth((since - Leave.time(how) + takes + 0.1) / takes)
 end
 
 -- Studs walked.
