@@ -93,7 +93,8 @@ end
 function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
 	harness.shared("Raid/Rules").COUNT = 0 -- a spec about the countdown sets its own
-	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
+	local world: any =
+		{ now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {}, lines = {} }
 	world.saved = shares.saved
 	world.messages = shares.messages
 	-- Nobody can travel until a spec fills these in.
@@ -631,6 +632,9 @@ function Server.new(together: Shared?): any
 				return math.floor(EPOCH + world.now)
 			end,
 		}, { __index = os }),
+		print = function(text: string)
+			table.insert(world.lines, text)
+		end,
 		warn = function(text: string)
 			world.warned = text
 		end,

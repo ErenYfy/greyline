@@ -155,6 +155,8 @@ The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid
 
 No empty map and no black gap on the way: when the countdown starts, everybody is told only their own place (`at` in `RaidState`), the server streams it to them (`ReplicationFocus`) and `client/Curtain` loads the street there. The last moment of the countdown goes to black, and the curtain opens once the body stands in a drawn street. `client/Leaving` puts up the loading screen of the other place from the click on, both ways, and takes it away if the way failed. What takes long says so: after 15 seconds on the loading screen, after 7 behind the curtain. The server's own words for it come as `TravelNews` and win.
 
+`server/RaidLog` writes one line into the server's log whenever somebody goes in, comes back, gets out, dies, loses the connection or is still inside at the end, with all they carry. The game's owner reads it in the game: F9, Log, Server. Look there first when somebody says that gear is gone.
+
 ## Quests
 
 **Switched off for now** (`shared/Features`, `quests = false`): the base game comes first, a story later. `Quests.offered`, `running`, `take`, `give` and `finish` then do nothing, so pages, marks, letters and counting go quiet by themselves; saves keep what was taken. Trust isn't asked for, what a quest opened at a trader opens a level later (`Traders.offers`), and raids give 3.3 times the experience (`Levels`), because three quarters of it came from quests (`tools/career`). Traders give 8 points more of the price (`Traders.ALONE`) for what was found in a raid; for anything else buying, swapping and crafting in circles would pay. Tests of quests turn them on with `harness.story`; `noquests.spec` reads every page for a leftover.
