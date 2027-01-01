@@ -673,6 +673,34 @@ return {
 		end
 		assert(Deals.has(saved.stash, "marks") == marks - 15000)
 	end,
+	["everything that is finished is taken out at once, and only that"] = function()
+		local world = Server.new()
+		world.boot({}, "hideout")
+		local player = world.join(1)
+		world.pass(0.5)
+		local saved = world.saved.player_1
+		local home = saved.hideout
+		home.rooms = { generator = 1, workbench = 1, medical = 1, water = 1, light = 1 }
+		home.made.water = 2
+		for _, recipe in { "fmj", "bandages" } do
+			for _, need in Hideout.recipe(recipe).needs do
+				assert(Deals.receive(saved.stash, need.id, need.count, uid))
+			end
+			world.ask(player, "HideoutAsk", "make", recipe)
+		end
+		assert(home.jobs.workbench and home.jobs.medical)
+		world.pass(0.5)
+		local water = Hideout.room("water").makes.id
+		local had = Deals.has(saved.stash, water)
+		world.ask(player, "HideoutAsk", "all", "")
+		assert(Deals.has(saved.stash, water) == had + 2, "no water")
+		assert(home.jobs.workbench and home.jobs.medical, "not finished yet")
+		world.pass(40000)
+		home.work.light = 1 -- built, that one is opened by itself
+		world.ask(player, "HideoutAsk", "all", "")
+		assert(home.jobs.workbench == nil and home.jobs.medical == nil)
+		assert(home.work.light and #Hideout.finished(home, 0) == 0)
+	end,
 	["what is missing costs what it says, or nothing is bought"] = function()
 		local progress = { xp = 30000, skills = {}, quests = {}, done = {} }
 		local places = 0

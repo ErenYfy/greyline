@@ -962,6 +962,15 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		if view.device ~= "touch" then -- a phone has no stick to walk with
 			button(sheet, area, "Walk around", "walk")
 		end
+		local finished = #Hideout.finished(state, view.now)
+		if finished > 0 then
+			Look.button(sheet, area.x, area.y + area.px(66), area.px(220), area.px(54), area.s, {
+				text = "Take it all out",
+				note = if finished > 1 then `{finished}` else nil,
+				middle = finished == 1,
+				action = { name = "all", arg = "" },
+			})
+		end
 		goal(sheet, view, state, stash, area, area.y)
 	end
 	local marks = if stash then `{Sheet.number(Deals.has(stash, "marks"))} Marks` else nil

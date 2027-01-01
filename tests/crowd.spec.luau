@@ -217,6 +217,7 @@ return {
 				"build",
 				"finish",
 				"shop",
+				"all",
 				"make",
 				"collect",
 				"fuel",

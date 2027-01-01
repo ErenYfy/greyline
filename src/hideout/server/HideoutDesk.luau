@@ -73,6 +73,16 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return Hideout.make(ask.state, ask.stash, id, ask.now)
 	end,
 	collect = collect,
+	-- Everything that is finished, from all rooms. What doesn't fit stays there.
+	all = function(ask)
+		local first: string? = nil
+		Hideout.pass(ask.state, ask.now)
+		for _, id in Hideout.finished(ask.state, ask.now) do
+			local why = collect(ask, id)
+			first = first or why
+		end
+		return first
+	end,
 	-- "room/<id>" or "make/<id>": what is missing for it, from whoever sells it.
 	shop = function(ask, id)
 		local kind, of = string.match(id, "^(%a+)/([%w_]+)$")
