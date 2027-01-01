@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Ending = require("./Ending")
+local Curtain = require("./Curtain")
 local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
@@ -25,6 +26,7 @@ local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local MapPage = require("./MapPage")
+local Leaving = require("./Leaving")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
@@ -63,6 +65,8 @@ type State = {
 	phase: "waiting" | "running" | "over",
 	here: number,
 	expected: number,
+	startsAt: number?,
+	at: Vector3?,
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number },
@@ -76,6 +80,7 @@ local arrivedAt: number? = nil -- when you stood there and could see it
 local screen: ScreenGui? = nil
 local exit: any = nil
 local result: any = nil
+local leaving = false -- on the way home
 local reminded: Reminders.State = {} -- in this raid
 local hint: string? = nil -- the one on the screen
 local resultAt = 0
@@ -311,6 +316,7 @@ local function turn(by: number)
 	if page + by > #pages or #pages == 0 then
 		if by > 0 then
 			Net.event("RaidLeave"):FireServer()
+			leaving = true
 		end
 	elseif page + by >= 1 then
 		page, turnedAt = page + by, os.clock()
@@ -371,7 +377,13 @@ function RaidHud.start()
 			waitedSince = os.clock()
 			table.clear(reminded)
 		end
-		state, result, told = new, nil, true
+		if new.at and state.at == nil then
+			Curtain.prepare(new.at)
+		end
+		if new.phase == "running" then
+			Curtain.expect()
+		end
+		state, result, told, leaving = new, nil, true, false
 		MapPage.exits(if new.phase == "running" then new.exits else {})
 		Watching.stop()
 	end)
@@ -387,7 +399,7 @@ function RaidHud.start()
 		end
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function(new: any)
-		exit, result, resultAt = nil, new, os.clock()
+		exit, result, resultAt, leaving = nil, new, os.clock(), false
 		page, turnedAt = EndLayout.first(new), resultAt
 		InventoryScreen.close()
 	end)
@@ -445,6 +457,10 @@ function RaidHud.start()
 		before = left
 		local root = middle()
 		arrive(root ~= nil)
+		-- Who reads for too long is sent home without a click.
+		leaving = leaving or (result ~= nil and Watching.name() == nil and now() >= result.backAt)
+		Leaving.set(leaving)
+		local black, shut = Curtain.now()
 		Input.setOver((result ~= nil or Health.death() ~= nil) and Watching.name() == nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
@@ -463,6 +479,9 @@ function RaidHud.start()
 			place = Grounds.called(workspace:GetAttribute("Chart")),
 			when = when(),
 			waited = os.clock() - waitedSince,
+			startsAt = state.startsAt,
+			black = black,
+			shut = shut,
 			mates = if state.phase == "waiting" then mates() else {},
 			arrived = if arrivedAt and not Input.inMenu() then os.clock() - arrivedAt else nil,
 			outlook = Outlook.share(),

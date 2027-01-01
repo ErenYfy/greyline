@@ -368,6 +368,18 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return { frame = thing("ViewportFrame", full), refresh = nothing, rest = nothing }
 			end,
 		},
+		Leaving = {
+			set = function(on: boolean)
+				me.leaving = on
+			end,
+		},
+		Curtain = {
+			expect = nothing,
+			prepare = nothing,
+			now = function()
+				return 0, 0
+			end,
+		},
 		MenuSounds = { play = nothing, setVolume = nothing },
 		Ears = { setVolume = nothing },
 		Speed = {

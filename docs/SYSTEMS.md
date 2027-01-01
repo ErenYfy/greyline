@@ -116,7 +116,7 @@ The model comes with the map, tagged `ArmyTrain`, standing where it will stop: i
 
 1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
 2. `Travel` sends them to the raid place with the raid's id. The raid server lets in only who is on that raid's list, once.
-3. `RaidFlow` waits for everyone (45 seconds at most), puts squads on the map and starts the 35 minutes.
+3. `RaidFlow` waits for everyone (45 seconds at most), counts down (`Rules.COUNT`, 6 seconds), puts squads on the map and starts the 35 minutes.
 4. Out, dead or out of time: the gear is saved, the result shows, and they go back to the lobby server they came from. Their squad is still there.
 
 Whoever loses the connection in the middle of a raid can come back until its time is up (`server/Sleepers`; `RETURN` in `Raid/Rules` turns it off). Their soldier stays at the last place the server saw them get to (`Characters.stood`), hurt as it was, and can be shot and searched. The save says at once that they died, and `Data.away` says where they were. The raid server has what takes that back (`Saves.rest`): the save from before and what they carried. When they are back, `Saves` puts both in place before anything else sees the save. The lobby asks before their gear is loaded (`hideout/server/Returning`, `Raid/ReturnLayout`), so nothing can change in between: that is why nobody can end up with their things twice. Killed meanwhile, or given up: then the save stays as it is. A raid with no place for them any more (its server crashed) counts that in `Data.away.refused`, and after two the lobby says it is over.
@@ -130,6 +130,8 @@ Places on the map: a `PlayerSpawn` part lies on the ground and faces where peopl
 What a player sees of it: three questions (`Raid/GoLayout`: who, where and when, ready; what follows from the choices is in `Raid/Going`), the page that counts down, the loading screen (`src/first`), and in the raid the wait for the others and a few words on where one is (`Raid/HudLayout`). The last four share the pieces of `Raid/ArriveLayout`. The places on the map of step two are data in `Raid/Grounds`, drawn on `Map/Valley` (its height lines, woods and trees come from `tools/map/valley.py`; a name that would lie on houses or roads gets a `label` of its own): only one marked `open` can be gone to, and `NOW` is the one the raid place holds. When another one is built, the server has to learn which place a raid is for.
 
 The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid (`Raid.rbxl`). They find each other by name: the raid's name has "raid" in it, the lobby's doesn't (`shared/Raid/Places`). Until both are published, and in Studio, nobody travels: the raid place gives everyone a new life instead.
+
+No empty map and no black gap on the way: when the countdown starts, everybody is told only their own place (`at` in `RaidState`), the server streams it to them (`ReplicationFocus`) and `client/Curtain` loads the street there. The last moment of the countdown goes to black, and the curtain opens once the body stands in a drawn street. `client/Leaving` puts up the loading screen of the other place from the click on, both ways, and takes it away if the way failed. What takes long says so: after 15 seconds on the loading screen, after 7 behind the curtain. The server's own words for it come as `TravelNews` and win.
 
 ## Quests
 
