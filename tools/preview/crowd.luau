@@ -11,6 +11,9 @@ local serde = require("@lune/serde")
 local arena = require("../../tests/arena")
 local harness = require("../../tests/harness")
 local ActPose = harness.shared("View/ActPose")
+local Collapse = harness.shared("Health/Collapse")
+local Kinds = harness.shared("Ai/Kinds")
+local Squads = harness.shared("Ai/Squad")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
 local Fit = harness.shared("Wear/Fit")
@@ -30,7 +33,15 @@ local SECONDS, SEED = tonumber(process.args[3]) :: number, tonumber(process.args
 local FPS, SUB = 30, 4
 local STEP = 1 / FPS / SUB
 
-type Person = { at: any, look: any, gun: string, worn: { string }, stance: string, kind: string? }
+type Person = {
+	at: any,
+	look: any,
+	gun: string,
+	worn: { string },
+	stance: string,
+	kind: string?,
+	team: string?,
+}
 
 local function person(x: number, z: number, look: any, gun: string, stance: string, worn: string): Person
 	return {
@@ -56,7 +67,50 @@ local function one(kind: string, x: number, z: number, gun: string, stance: stri
 	return new
 end
 
+local COAT = "uniform_cordon_coat+hat_cordon_hood+face_grimwald_gp5_smoke+rig_grimwald_lifchik"
+
+-- Of the patrol, or of those it runs into.
+local function team(
+	side: string,
+	kind: string,
+	x: number,
+	z: number,
+	way: any,
+	gun: string,
+	stance: string,
+	worn: string
+)
+	local new = person(x, z, way, gun, stance, worn)
+	new.kind, new.team = kind, side
+	return new
+end
+
 local scenes: { [string]: any } = {
+	-- A patrol of the cordon runs into three people of the town (Ai/Clashes).
+	clash = {
+		people = {
+			team("c", "cordon", -92, 9, -W, "ar556_sentry", "drilled", COAT),
+			team("c", "cordon", -98, 7, -W, "ar556_sentry", "drilled", COAT),
+			team("c", "cordon", -103, 11, -W, "ar556_sentry", "drilled", COAT),
+			team("b", "drifter", 24, 0, W, "vk47_bastion", "worker", MINER),
+			team("b", "drifter", 29, 4, W, "ar556_sentry", "loose", OLIVE),
+			team("b", "drifter", 31, -5, W, "vk47_bastion", "loose", HOODIE),
+		},
+		boxes = {
+			{ x0 = -130, x1 = 80, z0 = 14.5, z1 = 60, height = 14 },
+			{ x0 = -58, x1 = -55, z0 = -70, z1 = 6, height = 11 }, -- they come through the gap
+			{ x0 = -21, x1 = -16, z0 = -4, z1 = -1, height = 3.6 },
+			{ x0 = -38, x1 = -33, z0 = 4, z1 = 7, height = 3.6 },
+			{ x0 = 3, x1 = 13, z0 = 3, z1 = 8, height = 6.5 },
+			{ x0 = 20, x1 = 25, z0 = -11, z1 = -8, height = 3.6 },
+			{ x0 = 30, x1 = 34, z0 = 7, z1 = 10, height = 3.6 },
+			{ x0 = -12, x1 = -8, z0 = -15, z1 = -12, height = 3.6 },
+		},
+		ways = {
+			c = { Vector3.new(-50, 0, 10), Vector3.new(20, 0, 0) },
+			b = { Vector3.new(-30, 0, -1), Vector3.new(24, 0, 0) },
+		},
+	},
 	fire = {
 		dark = true,
 		people = {
@@ -135,6 +189,7 @@ end
 local a = arena.new(scene.boxes, SEED, 300)
 a.dark, a.haunts = scene.dark, scene.haunts
 local squad = arena.squad(a)
+local teams: { [string]: any } = {}
 if name == "foreman" then
 	squad.roll =
 		{ next = 0.5, phase = "off", till = 0, strokes = 0, beat = 0, heard = {}, at = 0, missed = 0 }
@@ -145,14 +200,20 @@ if foe then
 end
 local bodies = {}
 for i, p in scene.people do
+	local side = p.team or "b"
+	if p.team then
+		teams[side] = teams[side] or Squads.new()
+		teams[side].strips, teams[side].nextOuting = true, math.huge
+	end
 	local mind = a:add({
-		side = "b",
+		side = side,
+		skill = if p.team == "c" then Kinds.drafted() else nil,
 		kind = p.kind,
 		torch = scene.torch,
 		at = p.at,
 		look = p.look,
-		squad = squad,
-		patrol = scene.patrol or { p.at },
+		squad = teams[side] or squad,
+		patrol = if scene.ways then scene.ways[side] else scene.patrol or { p.at },
 	})
 	if name == "search" then
 		mind.mind.kind = setmetatable({ loots = true }, { __index = mind.mind.kind })
@@ -161,6 +222,7 @@ for i, p in scene.people do
 	motion.seed = i * 7.31
 	bodies[i] = {
 		person = mind,
+		seed = i,
 		motion = motion,
 		reflex = reflex,
 		gun = Size.gun(assert(Guns.get(p.gun))),
@@ -181,6 +243,57 @@ end
 
 local opened: number? = nil
 local rang: { number }, knocks: { number }, shots: { any } = {}, {}, {}
+local falls: { any } = {}
+
+local function triple(v: any): { number }
+	return { v.X, v.Y, v.Z }
+end
+
+-- What falls.py needs to let him fall, from the pose he has now.
+local function dies(body: any, frame: number)
+	local own = CFrame.Angles(0, body.facing, 0)
+	local killer = body.person.killer
+	local push = if killer then (body.at - killer.position).Unit else Vector3.zAxis
+	local plan = Collapse.plan({
+		zone = "thorax",
+		push = own:VectorToObjectSpace(push),
+		velocity = own:VectorToObjectSpace(body.pace),
+		crouched = body.person.crouched,
+		prone = false,
+		lean = 0,
+		roll = (body.seed * 0.37) % 1,
+	})
+	local places, parts, starts, joints, limits = BodyPose.parts(body.solved), {}, {}, {}, {}
+	for part, at in places do
+		parts[part] = { at:GetComponents() }
+		local fast, spin = Collapse.starts(plan, part, at.Position - Vector3.new(0, -1, 0))
+		starts[part] = { speed = triple(fast), spin = triple(spin) }
+	end
+	for joint, of in BodyPose.JOINTS do
+		joints[joint] = { upper = of[1], lower = of[2], from = triple(of[3]), to = triple(of[4]) }
+	end
+	for age = 0, Collapse.OPEN + 0.05, 0.05 do
+		table.insert(
+			limits,
+			{ Hip = Collapse.limits(plan, "Hip", age), Knee = Collapse.limits(plan, "Knee", age) }
+		)
+	end
+	table.insert(falls, {
+		name = plan.name,
+		parts = parts,
+		starts = starts,
+		joints = joints,
+		stiff = plan.stiff,
+		limits = limits,
+		gun = { (places.UpperTorso * body.solved.gun):GetComponents() },
+		struck = "thorax",
+		push = triple(own:VectorToObjectSpace(push)),
+		who = body.seed - 1,
+		from = frame - 1,
+		root = { (CFrame.new(body.at + Vector3.new(0, 3, 0)) * own):GetComponents() },
+	})
+end
+
 local function step(body: any)
 	local p, gun = body.person, body.gun
 	local order = p.order or { state = "patrol", pace = "walk" }
@@ -248,7 +361,7 @@ local function step(body: any)
 		low = calm,
 		stow = free or pose ~= nil,
 		act = pose,
-		limp = 0,
+		limp = if p.health < 0.7 then 0.75 else 0,
 		mood = Mood.of(order),
 	}, STEP)
 	Reflex.step(body.reflex, {
@@ -258,7 +371,7 @@ local function step(body: any)
 		low = calm,
 		busy = pose ~= nil,
 		calm = calm,
-		hurt = 0,
+		hurt = if p.health < 0.7 then 0.7 else 0,
 		glance = body.motion.glance,
 		idle = order.idle,
 		near = 1,
@@ -296,7 +409,12 @@ for frame = 1, math.floor(SECONDS * FPS) do
 		a:step()
 	end
 	for _, body in bodies do
-		for _ = 1, SUB do
+		if not body.person.alive and not body.dead then
+			body.dead = true
+			dies(body, frame)
+			a.body = body.person.position
+		end
+		for _ = 1, if body.dead then 0 else SUB do
 			step(body)
 		end
 		local root = CFrame.new(body.at + Vector3.new(0, 3, 0)) * CFrame.Angles(0, body.facing, 0)
@@ -332,7 +450,7 @@ for frame = 1, math.floor(SECONDS * FPS) do
 				or nil,
 			lamp = not (body.person.order and body.person.order.dark),
 			look = { body.person.look.X, body.person.look.Y, body.person.look.Z },
-			flash = body.flash ~= nil and now - body.flash < 0.05,
+			flash = not body.dead and body.flash ~= nil and now - body.flash < 0.05,
 			item = if body.act and body.act.item
 				then numbers(
 					CFrame.new(root * placed.RightHand * Vector3.new(0, -0.15, 0))
@@ -405,6 +523,13 @@ fs.writeFile(
 		knocks = knocks,
 		shots = shots,
 		iron = pieces,
+		boxes = scene.boxes,
+		falls = falls,
+		limits = Collapse.LIMITS,
+		stiff = Collapse.STIFF,
+		rests = Collapse.RESTS,
+		pull = Collapse.PULL,
+		heavy = Collapse.HEAVY,
 		foe = foeShots,
 		scene = name,
 		fps = FPS,

@@ -536,4 +536,41 @@ return {
 		assert(Inventory.contains(own, "pot") and not Inventory.contains(dead, "pot"), "took nothing")
 		assert(bodies.near(taker, at) == nil, "searched twice")
 	end,
+	["a patrol of the cordon runs into drifters, and they fight"] = function()
+		local Clashes = harness.shared("Ai/Clashes")
+		local plan, chances = Clashes.plan, {}
+		Clashes.plan = function()
+			return { { at = 12, size = 3 } }
+		end
+		for i, party in Bosses.list do
+			chances[i], party.chance = party.chance, 0
+		end
+		local ok, problem = pcall(function()
+			local wall = field.block("Wall", Vector3.new(98, 0, -400), Vector3.new(102, 30, 400))
+			local world = field.new({ wall }, 9)
+			for i, x in { 200, 330, 560 } do
+				local at = Vector3.new(x, 0, 0)
+				field.marker(world, "EnemySpawn", at, { Zone = `Yard {i}`, Danger = 0.9 })
+				field.marker(world, "EnemyPatrol", at, { Zone = `Yard {i}` })
+			end
+			boot(world)
+			world.join(1, Vector3.new(0, 3, 0))
+			local most, dead = 0, 0
+			world.load("Health").onDeath(function(model)
+				dead += if model:GetAttribute("Enemy") then 1 else 0
+			end)
+			for _ = 1, 180 do
+				world.pass(1)
+				local soldiers = living(world).cordon or {}
+				most = math.max(most, #soldiers)
+			end
+			assert(most == 3, `{most} soldiers came`)
+			assert(dead > 0, "they passed each other by")
+		end)
+		Clashes.plan = plan
+		for i, party in Bosses.list do
+			party.chance = chances[i]
+		end
+		assert(ok, problem)
+	end,
 }

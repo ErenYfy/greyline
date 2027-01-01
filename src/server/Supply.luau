@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ai = require("./Ai")
+local Beats = require("./Beats")
 local Characters = require("./Characters")
 local Grenades = require("./Grenades")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
@@ -120,6 +121,7 @@ end
 function Supply.start()
 	RaidFlow.onStart(function()
 		for _, seconds in Rules.times(roll) do
+			Beats.add(seconds)
 			task.delay(seconds, function()
 				Supply.drop()
 			end)

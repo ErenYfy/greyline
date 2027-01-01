@@ -348,6 +348,26 @@ function Mind.sent(m: Mind, w: World, to: Vector3)
 	Memory.hear(m.memory, nil, to, 1, w.now)
 end
 
+-- Others are at it somewhere. It keeps its eyes open and stays where it is.
+function Mind.listens(m: Mind, now: number)
+	m.wary = math.max(m.wary, now + 20)
+end
+
+-- Has somewhere to be: goes there as soon as nothing else is the matter.
+function Mind.seek(m: Mind, now: number, to: Vector3)
+	m.squad.holds, m.squad.nextOuting = false, now + 30
+	m.patrolTo, m.restTill = to, 0
+end
+
+-- The last one of his people goes along with others.
+function Mind.joins(m: Mind, squad: Squad.Squad)
+	Squad.leave(m.squad, m)
+	m.squad = squad
+	m.patrolTo, m.post, m.body = nil, nil, nil
+	Squad.join(squad, m)
+	m.lane = Squad.lane(squad)
+end
+
 -- On edge it notices people sooner.
 function Mind.sharpness(m: Mind, now: number): number
 	if Mind.asleep(m, now) then

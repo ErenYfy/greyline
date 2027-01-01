@@ -404,6 +404,35 @@ function Kit.spoils(body: Items.Item): { string }
 	return uids
 end
 
+local SPENT = { 0.25, 0.55 } -- of a gun's condition is left
+local USED = 0.5 -- how often a bandage, a grenade or a magazine is gone
+
+-- What a long fight among themselves leaves of somebody's things. Whoever comes
+-- afterwards finds a battered gun and half of the rest, not a shop.
+function Kit.spent(person: Items.Item, random: () -> number)
+	local gone: { string } = {}
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if def == nil then
+			return false
+		elseif def.gun then
+			local left = SPENT[1] + (SPENT[2] - SPENT[1]) * random()
+			item.durability = math.ceil((item.durability or 100) * left)
+		elseif (def.medical or def.grenade) and random() < USED then
+			table.insert(gone, item.uid)
+		elseif item.rounds and def.magazine then
+			local rounds = item.rounds :: { any }
+			for _ = 1, math.floor(#rounds * random()) do
+				table.remove(rounds)
+			end
+		end
+		return false
+	end)
+	for _, uid in gone do
+		Inventory.remove(person, uid)
+	end
+end
+
 -- A grenade of this sort ("frag", "flash" or "smoke") in someone's pockets.
 function Kit.grenade(person: Items.Item, sort: string): Items.Item?
 	local found: Items.Item? = nil
