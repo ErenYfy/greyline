@@ -493,7 +493,8 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		y += px(46)
 	end
 	y = SquadLayout.invites(sheet, view, area.x, y + px(14), w, bottom, s)
-	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom, seen)
+	y = SquadLayout.friends(sheet, area, view, screen.friends or {}, area.x, y + px(6), w, bottom)
+	SquadLayout.people(sheet, area, view, area.x, y, w, bottom, seen)
 
 	w = px(RIGHT)
 	local x = area.x + area.w - w
@@ -602,7 +603,8 @@ function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
 		SquadLayout.names(sheet, view, screen, area.s)
 	end
 	if screen.card and step == "ready" and view.queue == nil then
-		PersonLayout.draw(sheet, area.s, area.x + area.px(LEFT + 14), area.px(Look.NAV + 28), screen.card)
+		local x, y = area.x + area.px(LEFT + 14), area.px(Look.NAV + 28)
+		PersonLayout.draw(sheet, area.s, x, y, screen.card, screen.stranger == screen.card.id)
 	end
 	head(sheet, area, view, screen, step)
 	return sheet

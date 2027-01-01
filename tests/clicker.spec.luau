@@ -511,6 +511,55 @@ return {
 		assert(not reads("Player2 left the game"))
 	end,
 
+	["a friend in another lobby is named in the main menu, and one click asks to go there"] = function()
+		local c = clicker.new(5, 1920, 1080, "some")
+		local asked = 0
+		local function online(): any
+			asked += 1
+			local place = 11
+			return { { VisitorId = 7, UserName = "zoe_7", DisplayName = "Zoe", PlaceId = place } }
+		end
+		c.m.methods(c.m.player, {
+			GetFriendsOnlineAsync = online,
+			IsFriendsWithAsync = function()
+				return false
+			end,
+		})
+		c.m.methods(c.m.game, { PlaceId = 11 })
+		press(c, "back")
+		c:wait(1)
+		local function reads(what: string): boolean
+			for _, front in c:front() do
+				for _, element in front.sheet do
+					if element.text and string.find(element.text, what, 1, true) then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		assert(reads("Zoe is playing"))
+		for _, to in { "who", "where", "ready" } do
+			press(c, "step", to)
+		end
+		c:wait(0.5)
+		assert(reads("Friends playing") and asked == 1, `asked {asked} times`)
+		press(c, "visit", 7)
+		c:wait(0.5)
+		assert(reads("Raids open when the game is published")) -- nobody travels in here
+		-- Somebody new to you can be made a friend from their card, oneself can't.
+		c.world.join(2)
+		c:wait(1)
+		press(c, "look", 2)
+		c:wait(0.5)
+		press(c, "befriend", 2)
+		c:wait(0.5)
+		assert(button(c, "befriend") == nil)
+		press(c, "look", 1)
+		c:wait(0.5)
+		assert(button(c, "befriend") == nil)
+	end,
+
 	["on a phone the main menu opens at its buttons and can be moved"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")
