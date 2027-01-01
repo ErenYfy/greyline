@@ -158,6 +158,33 @@ return {
 		assert(lit == #spots + 1, lit)
 		on(nil)
 	end,
+	["a key found in the new town fits something there"] = function()
+		local world = town(function(world)
+			local point = instances.new("Part", "Door", world.workspace)
+			point:AddTag("DoorPoint")
+			point:SetAttribute("Key", "key_n9_workroom")
+		end)
+		local rolls = harness.shared("Inventory/LootRoll")
+		local function keys(): { [string]: boolean }
+			local found: { [string]: boolean } = {}
+			for _, place in rolls.places do
+				for id in rolls.chances(place) do
+					if string.sub(id, 1, 4) == "key_" then
+						found[id] = true
+					end
+				end
+			end
+			return found
+		end
+		local here, count = keys(), 0
+		for _ in here do
+			count += 1
+		end
+		assert(here.key_n9_workroom and here.key_freight_gate and count == 2, count)
+		rolls.keys(nil)
+		assert(keys().key_factory_lab)
+		on(nil)
+	end,
 	["the old town gets none of it"] = function()
 		on(nil)
 		assert(#Marks.now() == 0 and not Marks.small())

@@ -125,7 +125,16 @@ function Pockets.fill(
 			end
 			local def = if name == "round" then round else Items.get(name)
 			if def == nil and bySort[name] then
-				def = Pockets.byPrice(bySort[name], price, random)
+				local choices = bySort[name]
+				if name == "key" then
+					choices = {}
+					for _, key in bySort.key do
+						if LootRoll.fits(key) then
+							table.insert(choices, key)
+						end
+					end
+				end
+				def = Pockets.byPrice(choices, price, random)
 			end
 			if def == nil or had[def.id] or room(def) > most then
 				continue

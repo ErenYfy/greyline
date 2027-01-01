@@ -240,7 +240,7 @@ There is no stock list. `Traders/People` says which kinds of item each trader se
 
 A trader's next level takes three things at once (`Traders.level`): the player's own level, trust, which only quests give, and what was traded with them (`traded` in the record: bought, sold and swapped). So nobody buys their way to the best guns.
 
-What lies where is in `Inventory/LootRoll`: a place has sorts (`LootRoll.heap`, finer than the sort on a tile) and single things by id in `also`. How rare something is follows from its price among its own sort (`LootRoll.rarity`: common, uncommon, rare, very rare); nothing too big for a drawer is looked for there. `lune run tools/loot` prints what each container and a raid through a street is worth, and in how many raids each thing turns up; add `weapon=2` or `bin=9` to try another number of them.
+What lies where is in `Inventory/LootRoll`: a place has sorts (`LootRoll.heap`, finer than the sort on a tile) and single things by id in `also`. How rare something is follows from its price among its own sort (`LootRoll.rarity`: common, uncommon, rare, very rare); nothing too big for a drawer is looked for there. `lune run tools/loot` prints what each container and a raid through a street is worth, and in how many raids each thing turns up; add `weapon=2` or `bin=9` to try another number of them. In the new town only keys that fit one of its doors or ways out are found (`LootRoll.keys`, set by `server/Loot` from the map), in furniture and in pockets.
 
 The Tinker repairs guns and armor for Marks (`Traders.repair`). Prices, loot, quests and trust are held together by `tests/economy.spec`: when it fails after a new item, look at the price first.
 

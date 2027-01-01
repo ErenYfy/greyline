@@ -11,9 +11,11 @@ local ServerStorage = game:GetService("ServerStorage")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Cells = require(ReplicatedStorage.Shared.Core.Cells)
 local Containers = require("./Containers")
+local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
@@ -119,9 +121,28 @@ function Loot.drop(item: Items.Item, at: CFrame)
 	end)
 end
 
+-- Those of the doors here, and of the ways out.
+local function keys(): { [string]: boolean }
+	local fit = {}
+	for _, point in CollectionService:GetTagged("DoorPoint") do
+		local key = point:GetAttribute("Key")
+		if type(key) == "string" then
+			fit[key] = true
+		end
+	end
+	for _, one in Marks.now() do
+		local def = if one.tag == "Extract" then Extracts.get(one.attributes.Id) else nil
+		if def and def.key then
+			fit[def.key] = true
+		end
+	end
+	return fit
+end
+
 -- Fills every LootPoint on the map and all furniture for this raid. A point with a `Space` is a
 -- spot on a table, a bed or a shelf: only what fits there turns up, and it lies just as the point does.
 function Loot.fill()
+	LootRoll.keys(if Marks.small() then keys() else nil)
 	local random = Random.new()
 	local function roll(): number
 		return random:NextNumber()
