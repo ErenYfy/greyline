@@ -214,6 +214,26 @@ local places: { [string]: Place } = {
 		sorts = { ammo = 4, box = 6, magazine = 1.5, grenade = 1 },
 		also = { case_ammo = 0.008 },
 	},
+	-- What a crew kept on the outside of its tank: for the engine, for the gun, and their own things.
+	stowage = {
+		empty = 0.06,
+		rolls = { 2, 4 },
+		rarity = 0.8,
+		sorts = {
+			tool = 6,
+			box = 2.5,
+			magazine = 1.5,
+			part = 1.5,
+			bag = 0.8,
+			gear = 0.8,
+			medical = 0.8,
+			grenade = 0.8,
+			food = 0.8,
+			device = 0.4,
+			gun = 0.25,
+		},
+		also = { fuel_canister = 2 },
+	},
 	-- The crate from the plane (Raid/Supply).
 	supply = {
 		empty = 0,
