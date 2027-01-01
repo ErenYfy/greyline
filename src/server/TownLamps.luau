@@ -32,12 +32,16 @@ local GLASS = Vector3.new(1.06, 1.1, 1.06) -- hides the bulb, which is one piece
 
 local BY_DAY = 0.3 -- of a way out's green lamp: at full strength it paints whole walls
 local STREET = 0.6 -- of a street lamp: the post office was all yellow at noon (Studio, copy 35)
+-- Of a lamp in a room: at full strength it made everything near it pale at noon, a black
+-- gun 94 of 255 instead of 23 and a white stove 245 (Studio, copy 41).
+local ROOM = 0.35
 local FAINT = 0.55 -- of the glowing mist around lamps is enough in the dark
 
 local lamps = Cells.new(CELL)
 local halos: { BillboardGui } = {}
 -- Lamps that are weaker by day: how bright at night, and what is left of that.
 local weak: { [Light]: { bright: number, day: number } } = {}
+local rooms: { [Light]: number } = {} -- those in rooms: how bright at night
 local cut: { [Lamp]: boolean } = {} -- those without power at night
 
 -- A glass of its own goes dark; one that hangs together with others gets a cover.
@@ -108,6 +112,11 @@ local function power()
 	end
 	for light, lamp in weak do
 		light.Brightness = lamp.bright * (if on then lamp.day else 1)
+	end
+	-- As dim as the day outside is bright: at dawn a room still needs its lamp.
+	local day = if on then (workspace:GetAttribute("Windows") :: number?) or 1 else 0
+	for light, bright in rooms do
+		light.Brightness = bright * (1 + (ROOM - 1) * day)
 	end
 	for lamp in cut do
 		show(lamp)
@@ -219,6 +228,8 @@ function TownLamps.start()
 		local far = light.Range >= 30
 		if part:GetAttribute("WayOut") or far then
 			weak[light] = { bright = light.Brightness, day = if far then STREET else BY_DAY }
+		else
+			rooms[light] = light.Brightness
 		end
 		-- Street lamps reach far and light only what is under them.
 		part:SetAttribute("Inside", not far or nil)
@@ -237,6 +248,7 @@ function TownLamps.start()
 		end
 	end
 	workspace:GetAttributeChangedSignal("Power"):Connect(power)
+	workspace:GetAttributeChangedSignal("Windows"):Connect(power)
 	power()
 	GunServer.onPath(path)
 	Grenades.onBang(blast)
