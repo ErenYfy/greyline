@@ -1,6 +1,7 @@
 --!strict
 -- The shelter round the stations of the hideout: ground, floors, stairs, walls,
 -- pillars, rails and ceilings, in three looks.
+local Cellar = require("./Cellar")
 local Draw = require("./Draw")
 local Sketch = require("../Map/Sketch")
 local Spots = require("./Spots")
@@ -14,13 +15,19 @@ local HALL, RANGE, WING, BREACH = Spots.HALL, Spots.RANGE, Spots.WING, Spots.BRE
 local UP, DECK, PIT = Spots.UP, Spots.DECK, Spots.PIT
 local DOOR = { from = 50, to = 55, low = 0, high = 8 } -- from the range to the rooms south of it
 local CUT = 17 -- walls end here when looking in from above
+local CROWN = 21.3 -- over the vault of the drawn hall
 
 -- What the shared space looks like at each stage.
 local FLOORS: { Colour } = { { 128, 124, 114 }, { 146, 144, 136 }, { 176, 174, 166 } }
 local WALLS_RAW: { Colour } = { { 138, 134, 124 }, { 172, 170, 162 }, { 206, 208, 202 } }
 
-local function shape(p: Part, stage: number)
+-- `drawn`: the hall comes as it was drawn in one piece (Cellar). What is here
+-- then only stops feet and light: it stays just behind the drawn surfaces, or
+-- isn't seen at all.
+local function shape(p: Part, stage: number, drawn: boolean)
 	local s = p.main
+	local top = if drawn then CROWN else TOP
+	local unseen = if drawn then 1 else nil
 	local ground, raw = FLOORS[stage + 1], WALLS_RAW[stage + 1]
 	-- Ground cut open all round, as high as the walls.
 	local soil: Colour = { 24, 22, 20 }
@@ -38,12 +45,12 @@ local function shape(p: Part, stage: number)
 	s:box("soil", { 14, 13, 12 }, { -110, -8, HALL.south + 1 }, { 170, -5, 110 })
 	p.near:box("soil", soil, { -110, -5, HALL.south + 1 }, { 170, CUT, 100 })
 	-- Floors. The platform and the deck are solid down to the ground.
-	s:box("concrete", ground, { -48, -4, -8 }, { 48, 0, 6 })
-	s:box("concrete", ground, { 24, -4, -36 }, { 48, 0, -8 })
-	s:box("concrete", ground, { -48, -4, 6 }, { 26, 0, 30 })
-	s:box("concrete", ground, { 26, -4, 6 }, { 48, PIT, 30 })
-	s:box("concrete", raw, { -48, -4, -36 }, { 0, UP, -8 })
-	s:box("concrete", raw, { 0, -4, -36 }, { 24, DECK, -8 })
+	s:box("concrete", ground, { -48, -4, -8 }, { 48, 0, 6 }, { clear = unseen })
+	s:box("concrete", ground, { 24, -4, -36 }, { 48, 0, -8 }, { clear = unseen })
+	s:box("concrete", ground, { -48, -4, 6 }, { 26, 0, 30 }, { clear = unseen })
+	s:box("concrete", ground, { 26, -4, 6 }, { 48, PIT, 30 }, { clear = unseen })
+	s:box("concrete", raw, { -48, -4, -36 }, { 0, UP, -8 }, { clear = unseen })
+	s:box("concrete", raw, { 0, -4, -36 }, { 24, DECK, -8 }, { clear = unseen })
 	s:box("concrete", FLOORS[2], { RANGE.from, -1, WING.north }, { RANGE.to, 0, WING.south })
 	s:box("concrete", ground, { WING.from, -1, HALL.north }, { WING.to, 0, WING.north })
 	s:box("concrete", ground, { WING.from, -1, WING.south }, { WING.to, 0, HALL.south })
@@ -65,12 +72,12 @@ local function shape(p: Part, stage: number)
 			if axis == "z" then
 				from, till = { stair.x[1], low - 0.5, a }, { stair.x[2], y, b }
 			end
-			s:box("concrete", raw, from, till, { solid = false })
+			s:box("concrete", raw, from, till, { solid = false, clear = unseen })
 		end
 	end
 	-- Outside walls, the upper end only when standing inside.
 	local skin: Sketch.Skin = { surface = "concrete", colour = raw, thick = 1 }
-	for _, half in { { s, -4, CUT }, { p.lid, CUT, TOP } } :: { any } do
+	for _, half in { { s, -4, CUT }, { p.lid, CUT, top } } :: { any } do
 		local sketch, low, high = half[1], half[2], half[3]
 		local front = if low < 0 then p.near else p.lid
 		local wide, north, south = HALL.x, HALL.north, HALL.south
@@ -216,7 +223,8 @@ local function rail(
 	z0: number,
 	x1: number,
 	z1: number,
-	y: number
+	y: number,
+	clear: number?
 )
 	local surface = if stage == 0 then "rust" else "paint"
 	local colour: Colour = if stage == 0 then { 120, 84, 60 } elseif stage == 1 then STEEL else GOLD
@@ -228,30 +236,31 @@ local function rail(
 			colour,
 			{ x0 - 0.1, y + high - 0.2, z0 - 0.1 },
 			{ x1 + 0.1, y + high, z1 + 0.1 },
-			{ solid = high > 3 }
+			{ solid = high > 3, clear = clear }
 		)
 	end
 	local posts = math.max(1, math.ceil(long / 5))
 	for i = 0, posts do
 		local x = x0 + (if alongX then (x1 - x0) * i / posts else 0)
 		local z = z0 + (if alongX then 0 else (z1 - z0) * i / posts)
-		s:box(surface, colour, { x - 0.12, y, z - 0.12 }, { x + 0.12, y + 3.2, z + 0.12 })
+		s:box(surface, colour, { x - 0.12, y, z - 0.12 }, { x + 0.12, y + 3.2, z + 0.12 }, { clear = clear })
 	end
 end
 
-local function rails(s: Sketch.Sketch, stage: number)
-	rail(s, stage, -47.8, -8.3, -28.2, -8.3, UP)
-	rail(s, stage, -17.8, -8.3, -0.2, -8.3, UP)
-	rail(s, stage, 0.2, -8.3, 23.7, -8.3, DECK)
-	rail(s, stage, 23.7, -15.6, 23.7, -8.3, DECK)
-	rail(s, stage, 25.7, 7.4, 25.7, 14.3, 0)
-	rail(s, stage, 25.7, 21.7, 25.7, 29.8, 0)
+local function rails(s: Sketch.Sketch, stage: number, clear: number?)
+	rail(s, stage, -47.8, -8.3, -28.2, -8.3, UP, clear)
+	rail(s, stage, -17.8, -8.3, -0.2, -8.3, UP, clear)
+	rail(s, stage, 0.2, -8.3, 23.7, -8.3, DECK, clear)
+	rail(s, stage, 23.7, -15.6, 23.7, -8.3, DECK, clear)
+	rail(s, stage, 25.7, 7.4, 25.7, 14.3, 0, clear)
+	rail(s, stage, 25.7, 21.7, 25.7, 29.8, 0, clear)
 end
 
 -- Ceilings: low over the stations, high over the middle, and what hangs there.
-local function above(p: Part, stage: number)
+local function above(p: Part, stage: number, drawn: boolean)
 	local s, raw = p.lid, WALLS_RAW[stage + 1]
-	s:box("concrete", raw, { -49, TOP, -37 }, { 49, TOP + 1, 31 })
+	local top = if drawn then CROWN else TOP
+	s:box("concrete", raw, { -49, top, -37 }, { 49, top + 1, 31 })
 	s:box("concrete", RAW, { 49, HIGH, -RANGE.z - 1 }, { RANGE.to + 1, HIGH + 1, RANGE.z + 1 })
 	for _, wing in { { HALL.north - 1, WING.north }, { WING.south, HALL.south + 1 } } do
 		s:box("concrete", raw, { WING.from, HIGH, wing[1] }, { WING.to + 1, HIGH + 1, wing[2] })
@@ -265,9 +274,9 @@ local function above(p: Part, stage: number)
 		local low = spot.y + HIGH
 		local x0, x1 = math.min(ax, bx), math.max(ax, bx)
 		local z0, z1 = math.min(az, bz), math.max(az, bz)
-		s:box("concrete", raw, { x0, low, z0 }, { x1, TOP, z1 })
+		s:box("concrete", raw, { x0, low, z0 }, { x1, top, z1 })
 		-- Its name over the front.
-		local x, z = Spots.at(spot, 0, -0.05)
+		local x, z = Spots.at(spot, 0, if drawn then -0.12 else -0.05)
 		s:prop(`sign_{spot.id}`, x, low + (if spot.y == DECK then 0.4 else 1.3), z, spot.turn, 1.6)
 		if stage > 1 then
 			local gx, gz = Spots.at(spot, -WIDE, 0)
@@ -280,6 +289,9 @@ local function above(p: Part, stage: number)
 				{ solid = false }
 			)
 		end
+	end
+	if drawn then
+		return
 	end
 	for x = -39, 39, 13 do
 		s:box("concrete", EDGE, { x - 0.8, TOP - 1.4, -14 }, { x + 0.8, TOP, 30 })
@@ -369,14 +381,20 @@ local function filth(p: Part)
 end
 
 -- What is always there, and what others left behind.
-local function rest(p: Part, stage: number)
+local function rest(p: Part, stage: number, drawn: boolean)
 	local s, lid = p.main, p.lid
-	lid:prop("sign_way_out", -47.95, 11.4, 0, 90)
-	lid:prop("sign_range", 47.95, 10.6, 0, -90)
+	local wall = if drawn then 47.88 else 47.95
+	lid:prop("sign_way_out", -wall, 11.4, 0, 90)
+	lid:prop("sign_range", wall, 10.6, 0, -90)
 	-- One lamp by the door has its own battery.
 	p.fire:prop("wall_lamp", -47.9, 9.4, 5, 90)
 	p.fire:light(-45, 9, 5, 34, 0.7, { 196, 214, 236 })
-	if stage == 0 then
+	if drawn then
+		if stage > 0 then
+			s:prop("kit_stand", -45.6, 0, -12, 90)
+		end
+		return
+	elseif stage == 0 then
 		filth(p)
 		s:prop("rubble", 36, 0, -3, 200)
 		s:prop("rubble", -24, 0, 2, 20)
@@ -400,12 +418,15 @@ end
 
 -- Everything that isn't a station. It gets better with all of them together,
 -- see Place.
-local function shell(stage: number): Part
+local function shell(stage: number, drawn: boolean?): Part
 	local p = Draw.part()
-	shape(p, stage)
-	rails(p.main, stage)
-	above(p, stage)
-	if stage == 1 then
+	local whole = drawn == true
+	shape(p, stage, whole)
+	rails(p.main, stage, if whole then 1 else nil)
+	above(p, stage, whole)
+	if whole then
+		Cellar.hall(p, stage)
+	elseif stage == 1 then
 		coat(p, "paint", { 78, 92, 86 }, 0, 4.4, 0.06)
 		coat(p, "paint", { 48, 58, 54 }, 4.4, 4.6, 0.08)
 	elseif stage == 2 then
@@ -424,7 +445,7 @@ local function shell(stage: number): Part
 			p.main:box("paint", GOLD, { line[1], 0, line[2] }, { line[3], 0.05, line[4] }, { solid = false })
 		end
 	end
-	rest(p, stage)
+	rest(p, stage, whole)
 	return p
 end
 
