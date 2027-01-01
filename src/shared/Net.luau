@@ -46,7 +46,7 @@ export type Name =
 	| "RaidSquad" -- server to owner: after RaidResult, what became of the others since
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
-	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "RaidLeave" -- client: done with the result, back to the lobby; with "give up": out of the raid one is still in
 	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "PersonCard" -- server to who asked with "look": how somebody here has done, see Progress/Card
@@ -62,7 +62,7 @@ export type Name =
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels, and gear of mates they have, see Economy/Belongings
 	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), collect and a parcel id, or giveBack and the user id of a mate
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
-	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
+	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id, all (take out what is finished), errand with room/<id> or make/<id>
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id), lately (item id)
 	| "MarketLately" -- server, answer to lately: item id, Economy/Lately.Seen or nil
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
