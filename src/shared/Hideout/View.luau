@@ -56,9 +56,9 @@ end
 -- finished hideout an outage must be felt. Fires and lanterns are what one sees by.
 View.GLOOM = { 54, 58, 76 } :: Colour
 View.OUTAGE = 0.35 -- and from above, where no lamp is seen, so much exposure
-local MISSED = { [0] = 0.3, 0.7, 1 }
+local MISSED = { 0.3, 0.7, 1 } -- from stage 0 on
 function View.gloom(stage: number, on: boolean): number
-	return if on then 0 else MISSED[stage] or 0
+	return if on then 0 else MISSED[stage + 1] or 0
 end
 
 -- How much one is above it all: 0 inside, 1 where the whole place is to be seen.
