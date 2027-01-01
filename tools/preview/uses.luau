@@ -4,6 +4,7 @@
 --
 --   lune run tools/preview/uses.luau <item id> <rig.json> <out.json> <act,act,...> <fps>
 --
+-- Each frame also has the place of the eye for weight_scene.js, which shows a street.
 -- Acts: use, throw, toss, quick, back, heavy, and unlock or take for the free hand.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -17,6 +18,7 @@ local Contact = harness.shared("View/Contact")
 local Grenades = harness.shared("Grenades")
 local HandPose = harness.shared("View/HandPose")
 local Items = harness.shared("Items")
+local Kneel = harness.shared("View/Kneel")
 local Melee = harness.shared("Melee")
 local ReachPose = harness.shared("View/ReachPose")
 local Spots = harness.shared("Progress/Spots")
@@ -31,6 +33,8 @@ local form = shape(serde.decode("json", fs.readFile(rigFile)))
 local frames: { any } = {}
 local sounds: { any } = {}
 local GONE = CFrame.new(0, -500, 0)
+local EYE = CFrame.new(0, 4.6, -14)
+local kneel = Kneel.new()
 
 -- Colours of what's drawn as plain blocks, as in client/ItemView.
 local CLOTH = {
@@ -114,10 +118,15 @@ local function add(name: string, pose: any)
 			at = numbers(pose.given.at * CFrame.new(-middle)),
 		}
 	end
+	local head = pose.head or Vector3.zero
+	local turn, sinks = Kneel.step(kneel, pose.kneel or 0, 0, 0, 1 / FPS)
+	head += Vector3.new(turn, 0, 0)
+	local eye = EYE * CFrame.new(0, -sinks, 0) * CFrame.Angles(head.X, 0, head.Z)
 	table.insert(frames, {
+		camera = numbers(eye),
 		bits = if #bits > 0 then bits else nil,
 		given = given,
-		head = if pose.head then { pose.head.X, pose.head.Y, pose.head.Z } else nil,
+		head = { head.X, head.Y, head.Z },
 		name = name,
 		fov = 70,
 		gun = numbers(pose.item),

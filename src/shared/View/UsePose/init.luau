@@ -119,6 +119,7 @@ local function mirrored(pose: Pose): Pose
 		from = flipSide(pose.fromRight or HandPose.RIGHT),
 		fromRight = flipSide(pose.from or HandPose.LEFT),
 		leg = if pose.leg then { cframe = flip(pose.leg.cframe), size = pose.leg.size } else nil,
+		kneel = pose.kneel,
 		bits = bits,
 		given = if pose.given then { which = pose.given.which, at = flip(pose.given.at) } else nil,
 		head = if pose.head then pose.head * Vector3.new(1, -1, -1) else nil,
@@ -140,6 +141,9 @@ function UsePose.solve(use: Using.Use, now: number, length: number, shape: Shape
 	local hands, head = Common.jolted(plan.beats, t)
 	local pose = move.pose(plan, use, t, till, shape, hands - Vector3.new(0, LOW * hidden, 0))
 	pose.head = (pose.head or Vector3.zero) * (1 - math.clamp(hidden, 0, 1)) + head
+	if pose.kneel then
+		pose.kneel *= 1 - math.clamp(hidden, 0, 1)
+	end
 	if swapped and ON_LIMB[use.move] then
 		return mirrored(pose)
 	end
