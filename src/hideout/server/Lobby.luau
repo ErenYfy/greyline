@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Card = require(ReplicatedStorage.Shared.Progress.Card)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Meets = require(ServerScriptService.Common.Meets)
@@ -438,6 +439,20 @@ local alone: { [string]: (player: Player) -> string? } = {
 
 local function onAsk(player: Player, name: unknown, arg: unknown)
 	if type(name) ~= "string" or not limit:allow(player, os.clock()) or leaving[player.UserId] then
+		return
+	end
+	if name == "look" then
+		-- How somebody who is here has done so far.
+		local who = if Validate.integer(arg, -2 ^ 53, 2 ^ 53)
+			then Players:GetPlayerByUserId(arg :: number)
+			else nil
+		local data = if who then Saves.data(who) else nil
+		if who and data then
+			local called = who:GetAttribute(Names.ATTRIBUTE)
+			local soldier = if type(called) == "string" then called else nil
+			Net.event("PersonCard")
+				:FireClient(player, Card.of(who.UserId, who.DisplayName, soldier, data.progress))
+		end
 		return
 	end
 	local why: string?

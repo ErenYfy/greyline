@@ -4,6 +4,7 @@
 local Belongings = require("../Economy/Belongings")
 local Going = require("./Going")
 local Injuries = require("../Health/Injuries")
+local Inventory = require("../Inventory")
 local Insurance = require("../Economy/Insurance")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
@@ -53,12 +54,13 @@ local function offer(
 	if not slim then
 		Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
 	end
-	local can = it.price == nil or screen.money ~= nil and screen.money >= it.price
+	local price = it.price or 0
+	local can = it.price == nil or screen.money ~= nil and screen.money >= price
 	local edge = if slim then px(6) else px(12)
 	local bx, by, high = x + w - button - px(12), y + edge, h - 2 * edge
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
-		note = if it.price and it.price > 0 then Sheet.number(it.price) else nil,
+		note = if price > 0 then Sheet.number(price) else nil,
 		middle = it.price == nil,
 		noteSize = Look.body,
 		noteColour = if can then Look.text else Look.bad,
@@ -155,7 +157,7 @@ function CarryLayout.draw(
 		s,
 		"You carry",
 		if worth > 0
-			then `worth {Sheet.number(worth)} Marks`
+			then `{math.floor(Inventory.weight(person) + 0.5)} kg, worth {Sheet.number(worth)} Marks`
 			elseif #has.rows > 0 then "free start gear"
 			else nil
 	)

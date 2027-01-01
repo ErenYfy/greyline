@@ -421,6 +421,10 @@ return {
 		local function join(id: number): any
 			local mate = world.join(id)
 			c:wait(1)
+			world.ask(me, "LobbyAsk", "look", id)
+			local card = world.last(me, "PersonCard")[1]
+			assert(card.id == id and card.raids == 0 and card.level == 1)
+			world.ask(me, "LobbyAsk", "look", { id })
 			world.ask(me, "LobbyAsk", "invite", id)
 			world.ask(mate, "LobbyAsk", "accept", 1)
 			c:wait(3)

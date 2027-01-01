@@ -30,7 +30,8 @@ function SquadLayout.draw(
 	view: View,
 	x: number,
 	y: number,
-	w: number
+	w: number,
+	seen: number? -- whose card is open
 ): number
 	local s, px = area.s, area.px
 	local h = px(56)
@@ -46,7 +47,8 @@ function SquadLayout.draw(
 				h = h,
 				fill = Look.panel,
 				fade = if member then 0.1 else 0.5,
-				line = Look.line,
+				line = if member and member.id == seen then Look.bone else Look.line,
+				action = if member and not member.away then { name = "look", arg = member.id } else nil,
 			} :: Sheet.Element
 		)
 		if member == nil then
@@ -236,7 +238,8 @@ function SquadLayout.people(
 	x: number,
 	y: number,
 	w: number,
-	bottom: number
+	bottom: number,
+	seen: number?
 )
 	local s, px = area.s, area.px
 	local h = px(52)
@@ -264,7 +267,16 @@ function SquadLayout.people(
 		end
 		table.insert(
 			sheet,
-			{ x = x, y = y, w = w, h = h, fill = Look.panel, fade = 0.1, line = Look.line } :: Sheet.Element
+			{
+				x = x,
+				y = y,
+				w = w,
+				h = h,
+				fill = Look.panel,
+				fade = 0.1,
+				line = if person.id == seen then Look.bone else Look.line,
+				action = { name = "look", arg = person.id },
+			} :: Sheet.Element
 		)
 		local from = level(sheet, x + px(18), y, h, s, person.level)
 		Page.word(sheet, from, y, x + w - px(124) - from, h, s, person.name)
