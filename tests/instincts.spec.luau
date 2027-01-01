@@ -377,14 +377,17 @@ return {
 		assert(alone.think().state ~= "flee", "was never with anybody")
 	end,
 	["while they wait they lean, talk and look over their guns"] = function()
-		local a = arena.new({ box(8, -2, 40, 2), box(-14, 10, 2, 20) }, 9, 600)
-		local squad = Squad.new()
-		local list = {}
-		for i = 1, 3 do
-			table.insert(list, a:add({ side = "a", at = Vector3.new(i * 5, 0, 5), squad = squad }))
-		end
+		local a, list
 		local seen, talks = {}, 0
-		for _ = 1, 900 do
+		for time = 0, 1199 do
+			if time % 400 == 0 then -- three times, since each of them has its own ways
+				a = arena.new({ box(8, -2, 40, 2), box(-14, 10, 2, 20) }, 8 + time // 400, 600)
+				list = {}
+				local squad = Squad.new()
+				for i = 1, 3 do
+					table.insert(list, a:add({ side = "a", at = Vector3.new(i * 5, 0, 5), squad = squad }))
+				end
+			end
 			a:run(0.2)
 			for i, p in list do
 				local idle = p.order and p.order.idle

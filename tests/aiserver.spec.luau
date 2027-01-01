@@ -258,6 +258,26 @@ return {
 		Walker.step(walker, down, 0)
 		assert(walker.stuck, "jumped off")
 	end,
+	["where the way ends at the wrong side of a wall they give up"] = function()
+		local world = start({})
+		boot(world)
+		local here = Vector3.new(0, 3, 0)
+		world.path = function(from)
+			return { from }
+		end
+		local Walker = world.load("Ai/Walker")
+		local humanoid = { MoveTo = function() end }
+		local function tried(goal: any): boolean
+			local walker = Walker.new(humanoid :: any, { Position = here } :: any)
+			for i = 0, 20 do
+				Walker.step(walker, goal, world.now + i / 5)
+			end
+			return walker.stuck
+		end
+		assert(tried(Vector3.new(5, 0, 0)), "beyond the wall")
+		assert(tried(Vector3.new(0, 4, 1)), "on the ledge above")
+		assert(not tried(Vector3.new(1.5, 0, 1)), "as good as there")
+	end,
 	["getting over a wall is heard on the server, by how fast the body rose"] = function()
 		local Climb = harness.shared("Climb")
 		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
