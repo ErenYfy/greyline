@@ -601,6 +601,34 @@ return {
 		end
 		assert(seen.stash and seen.given and not seen.goods)
 	end,
+	["a gun weighs on the trader's page what one gets"] = function()
+		local Layout = harness.shared("Traders/TraderLayout")
+		local mine = account({ new("silver_coin") }, 2)
+		local offers, pick = Traders.offers("quartermaster"), nil
+		for _, offer in offers do
+			pick = pick or (if offer.id == "ar556_sentry" or offer.item == "ar556_sentry" then offer else nil)
+		end
+		local sheet = Layout.solve({
+			width = 1920,
+			height = 941,
+			now = NOW,
+			stash = mine.stash,
+			records = mine.traders,
+			progress = mine.progress,
+			trader = "quartermaster",
+			pick = assert(pick).id,
+			mode = "buy",
+			count = 1,
+			given = {},
+			scroll = { goods = 0, given = 0, stash = 0 },
+		})
+		local kg = string.format("%.2f kg", harness.shared("Guns").get("ar556_sentry").weight)
+		local said = false
+		for _, e in sheet do
+			said = said or e.text == kg
+		end
+		assert(said, `not {kg}`)
+	end,
 	["the trader is seen through a hole that nothing covers, from the front"] = function()
 		local Layout = harness.shared("Traders/TraderLayout")
 		local Set, Stand = harness.shared("Menu/Set"), harness.shared("Menu/Stand")
