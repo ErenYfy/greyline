@@ -695,7 +695,7 @@ function Server.new(together: Shared?): any
 						return (low or 0) + share * ((high or 1) - (low or 0))
 					end,
 					NextUnitVector = function()
-						return roblox.Vector3.new(0, 1, 0)
+						return world.unit or roblox.Vector3.new(0, 1, 0)
 					end,
 				}
 			end,

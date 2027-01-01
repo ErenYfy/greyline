@@ -31,6 +31,7 @@ export type Hit = {
 local Rewind = { FAIR = Past.FAIR }
 
 local FURTHEST = 1e6 -- studs
+local LIMBS = 6 -- studs a part can be from the middle of its body
 local LEARNS = 0.3 -- of each new look at how late somebody sees the others
 
 -- How quickly the others' screens draw a new pose (View/BodyMotion), per second. Here
@@ -238,6 +239,9 @@ function Rewind.start()
 			for i, part in body.parts do
 				local to = root:ToObjectSpace(part.CFrame)
 				local was = body.drawn[i]
+				if not (to.Position.Magnitude <= LIMBS) then
+					to = was or CFrame.identity -- no limb comes off, whatever a client says
+				end
 				local at: CFrame = if was then was:Lerp(to, share) else to
 				body.drawn[i], parts[i] = at, root * at
 			end

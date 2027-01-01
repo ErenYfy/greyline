@@ -1039,7 +1039,9 @@ function crowd.step(self: any)
 				`out: {message.args[1].outcome}{if message.args[1].through then " as a run through" else ""}`
 			)
 			if message.args[1].through then
-				local data = world.saved[`player_{message.to and message.to.UserId or 0}`]
+				-- What this server has of them. They may be on another one by now, with
+				-- what was saved last.
+				local data = world.load("Saves").data(message.to)
 				if data then
 					Inventory.walk(data.person, function(item)
 						assert(not item.found, `{item.id} is found in raid after a run through`)

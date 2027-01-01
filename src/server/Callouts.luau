@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ai = require("./Ai")
 local Health = require("./Health")
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rules = require(ReplicatedStorage.Shared.Callouts)
@@ -13,9 +14,9 @@ local Callouts = {}
 
 local limit = RateLimiter.new(0.5, 3)
 
-local function headOf(player: Player): BasePart?
+local function headOf(player: Player): Vector3?
 	local character = player.Character
-	return character and character:FindFirstChild("Head") :: BasePart?
+	return if character then Near.eye(character) else nil
 end
 
 function Callouts.start()
@@ -27,11 +28,11 @@ function Callouts.start()
 		if not limit:allow(player, os.clock()) then
 			return
 		end
-		local position = head.Position
+		local position = head :: Vector3
 		Ai.hear(position, Rules.noise(line), character)
 		for _, other in Players:GetPlayers() do
 			local ear = headOf(other)
-			if ear and (ear.Position - position).Magnitude < Rules.reach(line) then
+			if ear and (ear - position).Magnitude < Rules.reach(line) then
 				Net.event("Callout"):FireClient(other, player.UserId, line.id, position)
 			end
 		end

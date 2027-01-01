@@ -441,10 +441,11 @@ The server decides everything. What can't be is refused or undone on the spot, a
 
 - **Put back:** too fast, in the air, through walls (`Characters`). After a pause in the connection people may catch up on 3 seconds of walking, and the way is looked at with pathfinding.
 - **Refused:** things further than 9 studs away or behind a wall; shots faster than the gun, without rounds, or with the muzzle behind a wall. A muzzle far beside the line of fire shoots from the head.
+- **Not believed:** a head or limb more than 6 studs from the middle of its body. `Near.eye` says where somebody looks from (shots, throws, blows, calls, ears), so never read `Head.Position` of a player for a decision; `Rewind` leaves the limb where it was, so he is still hit there.
 - **Only written down:** hits on someone they weren't looking at, bursts without recoil, nearly only heads from afar, values our client never sends.
 - **Kicked:** a message only the server sends, or thousands of messages at once. Nothing else, because a bad connection can look like anything above. Nobody is banned.
 
-A new message goes in `NAMES` in `Net`, and in `FROM_CLIENT` if clients send it; without that the sender gets kicked. Don't use `FireAllClients` for something that happens in one place: a cheat shows everything a client is told. `Near` says who is close.
+A new message goes in `NAMES` in `Net`, and in `FROM_CLIENT` if clients send it; without that the sender gets kicked. Don't use `FireAllClients` for something that happens in one place: a cheat shows everything a client is told. `Near` says who is close, and `Near.rough` roughly where something loud and far away was.
 
 What stays possible: Roblox sends every body within streaming distance, so a cheat can show people through walls, and careful help with aiming looks like a good player.
 

@@ -297,12 +297,12 @@ GunServer.showReload = showReload
 -- They died with this gun in their hands.
 function GunServer.fall(player: Player)
 	local holder, character = holders[player], player.Character
-	local eye = character and character:FindFirstChild("Head") :: BasePart?
+	local eye = character and Near.eye(character)
 	if holder and character and eye and not lowered[player] then
 		fallen[player] = {
 			holder = holder,
 			character = character,
-			eye = eye.Position,
+			eye = eye,
 			till = os.clock() + math.min(LAST, player:GetNetworkPing() + 0.03),
 		}
 	end
@@ -321,13 +321,14 @@ function GunServer.take(player: Player)
 	end
 end
 
-local function head(player: Player): BasePart?
+-- Where they look from, nil for the dead.
+local function head(player: Player): Vector3?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character == nil or humanoid == nil or humanoid.Health <= 0 then
 		return nil
 	end
-	return character:FindFirstChild("Head") :: BasePart?
+	return Near.eye(character)
 end
 
 -- A little random error inside the gun's own accuracy.
@@ -464,7 +465,7 @@ local function onFire(player: Player, origin: unknown, direction: unknown, seen:
 		return
 	end
 	local holder, from = holders[player], head(player)
-	local character, seat: Vector3? = player.Character :: Model, if from then from.Position else nil
+	local character, seat = player.Character :: Model, from
 	local last = fallen[player]
 	-- The dead finish no reload, or what they let fall would be lost.
 	if last and holder == nil and now <= last.till and last.holder.state.reload == nil then

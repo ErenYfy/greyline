@@ -909,11 +909,6 @@ end
 local function abandon(player: Player, runner: Runner, gaveUp: boolean?)
 	local root = Near.standing(player)
 	local position = if root then root.Position else Vector3.zero
-	RaidLog.note(
-		player,
-		if gaveUp then "gives up" else "is still inside at the end",
-		InventoryServer.person(player)
-	)
 	local fell = { loss = lossOf(player, runner), at = position }
 	RaidLog.note(
 		player,

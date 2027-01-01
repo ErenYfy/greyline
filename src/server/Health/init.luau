@@ -20,6 +20,7 @@ local Home = require("./Home")
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Shown = require(ReplicatedStorage.Shared.Health.Shown)
@@ -424,9 +425,9 @@ local function heard(
 		elseif blade then "stab"
 		else "flesh"
 	for _, player in Players:GetPlayers() do
-		local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
+		local ear = if player.Character then Near.eye(player.Character) else nil
 		local own = by ~= nil and player.Character == by
-		if own or head and (head.Position - position).Magnitude < HEARD then
+		if own or ear and (ear - position).Magnitude < HEARD then
 			Net.event("HitHeard"):FireClient(player, what, position, way, own)
 		end
 	end

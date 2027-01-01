@@ -10,9 +10,11 @@ local GunServer = require("./GunServer")
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Health = require("./Health")
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Plan = require(ReplicatedStorage.Shared.Map.Plan)
 local Progress = require("./Progress")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Projectile = require(ReplicatedStorage.Shared.Guns.Projectile)
 
 local Border = {}
@@ -30,6 +32,8 @@ local MINE: Kinds.Frag = {
 	pressure = 130,
 	pressureReach = 11,
 }
+
+local CLICK = Senses.carries(Senses.LOUDNESS.key) -- studs, see client/DoorSounds
 
 local PATIENCE = 2.5 -- seconds until the first shot, which only warns
 local BETWEEN = { 1.8, 3.2 }
@@ -60,7 +64,9 @@ local function step(root: BasePart)
 		return
 	end
 	spent[id] = true
-	Net.event("MineClick"):FireAllClients(at)
+	for _, player in Near.players(at, CLICK) do
+		Net.event("MineClick"):FireClient(player, at)
+	end
 	local place = Vector3.new(x, ground.Position.Y + 0.1, z)
 	task.delay(FUSE, function()
 		Grenades.burst(place, MINE, "Mine")
@@ -73,7 +79,7 @@ local function shoot(character: Model, warn: boolean)
 	if head == nil then
 		return
 	end
-	local at = head.Position
+	local at = Near.eye(character) :: Vector3
 	-- From outside the map, on the side they went over.
 	local out = Vector3.new(at.X, 0, at.Z).Unit
 	local from = at + out * FAR + Vector3.new(0, HIGH, 0)

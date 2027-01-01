@@ -27,6 +27,7 @@ type Live = {
 	bangAt: number,
 	by: Model?,
 	lit: Lit.Lit?,
+	seen: { Player }, -- who was told that it flies
 }
 type Held = { kind: Kinds.Grenade, character: Model, readyAt: number, lit: Lit.Lit? }
 type Smoke = { smoke: Kinds.Smoke, position: Vector3, at: number }
@@ -36,6 +37,8 @@ local Grenades = {}
 local EARLY = 0.12 -- seconds a throw may come early because of the network
 local OUT = 1.2 -- studs in front of the eyes where it leaves the hand
 local SEEN = 500 -- studs from where on nobody notices a grenade in the air
+local LIGHT = 800 -- and a light on the ground
+local BOOM = 4500 -- and how far a bang carries, see client/Grenades/Bangs
 
 local numbers = 0
 local flying: { [number]: Live } = {}
@@ -89,6 +92,7 @@ end
 function Grenades.throw(by: Model, id: string, origin: Vector3, velocity: Vector3, lit: Lit.Lit?)
 	local kind = assert(Kinds.get(id), `no grenade {id}`)
 	numbers += 1
+	local seen = Near.players(origin, SEEN)
 	flying[numbers] = {
 		number = numbers,
 		kind = kind,
@@ -96,9 +100,23 @@ function Grenades.throw(by: Model, id: string, origin: Vector3, velocity: Vector
 		bangAt = os.clock() + kind.fuse,
 		by = by,
 		lit = if kind.light then lit or Lit.new(kind, nil) else nil,
+		seen = seen,
 	}
-	for _, player in Near.players(origin, SEEN) do
+	for _, player in seen do
 		Net.event("GrenadeFly"):FireClient(player, numbers, id, origin, velocity)
+	end
+end
+
+-- Smoke stands there for everybody who comes by later. A bang far away is only heard,
+-- and nobody hears exactly where; a light that far off isn't noticed at all.
+local function tellBang(number: number, kind: Kinds.Grenade, position: Vector3, seen: { Player })
+	for _, player in Players:GetPlayers() do
+		local ear = Near.position(player)
+		local away = if ear then (ear - position).Magnitude else math.huge
+		if kind.smoke or table.find(seen, player) or away <= (if kind.light then LIGHT else BOOM) then
+			local at = if ear and not kind.smoke then Near.rough(position, ear) else position
+			Net.event("GrenadeBang"):FireClient(player, number, kind.id, at)
+		end
 	end
 end
 
@@ -108,7 +126,7 @@ local function bang(live: Live)
 		Lit.lie(live.lit, live.flight.position)
 	end
 	local position = live.flight.position
-	Net.event("GrenadeBang"):FireAllClients(live.number, live.kind.id, position)
+	tellBang(live.number, live.kind, position, live.seen)
 	if live.kind.frag then
 		Health.blast(position, live.kind.frag, live.by, live.kind.name)
 	elseif live.kind.smoke then
@@ -130,6 +148,7 @@ function Grenades.flare(id: string, position: Vector3)
 		bangAt = 0,
 		by = nil,
 		lit = if kind.light then Lit.new(kind, nil) else nil,
+		seen = {},
 	})
 end
 
@@ -220,8 +239,8 @@ end
 
 local function onThrow(player: Player, direction: unknown, toss: unknown)
 	local hold = held[player]
-	local head = hold and hold.character:FindFirstChild("Head") :: BasePart?
-	if hold == nil or head == nil or not Validate.direction(direction) then
+	local from = hold and Near.eye(hold.character)
+	if hold == nil or from == nil or not Validate.direction(direction) then
 		return
 	end
 	if os.clock() < hold.readyAt - EARLY then
@@ -231,7 +250,6 @@ local function onThrow(player: Player, direction: unknown, toss: unknown)
 	Hands.act(hold.character, if toss == true then "toss" else "throw")
 	local aim = (direction :: Vector3).Unit
 	-- Right in front of a wall it leaves from the eyes, never from behind the wall.
-	local from = head.Position
 	local origin = if cast(from, aim * (OUT + 0.3)) then from else from + aim * OUT
 	Grenades.throw(hold.character, hold.kind.id, origin, Kinds.velocity(aim, toss == true), hold.lit)
 	task.delay(Kinds.AFTER, function()
@@ -242,7 +260,7 @@ end
 -- Something else that goes off like a fragmentation grenade: a mine, or one on a
 -- wire that somebody put there.
 function Grenades.burst(position: Vector3, frag: Kinds.Frag, name: string, by: Model?)
-	Net.event("GrenadeBang"):FireAllClients(0, "grenade_frag", position)
+	tellBang(0, Kinds.get("grenade_frag") :: Kinds.Grenade, position, {})
 	Health.blast(position, frag, by, name)
 	for _, listener in listeners do
 		task.spawn(listener, "frag", position, by)
