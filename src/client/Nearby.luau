@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Speed)
 local Speed = require("./Speed")
 local Wear = require("./Wear")
@@ -49,7 +50,7 @@ local function shine(eye: Vector3, on: { [BasePart]: boolean })
 	end
 	glow = 0
 	if best and light then
-		sight.FilterDescendantsInstances = { best, Players.LocalPlayer.Character :: any }
+		sight.FilterDescendantsInstances = Own.ignored(best)
 		local way = best.Position - eye
 		local hit = workspace:Raycast(eye, way, sight)
 		-- The glass and the post around the bulb don't count.
