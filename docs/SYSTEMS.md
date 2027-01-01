@@ -153,7 +153,7 @@ The new town brings none of them: they are data in `shared/Map/Marks`, with its 
 - `EnemyPatrol`: a place worth walking to, with the same `Zone`. Order doesn't matter.
 - `PlayerSpawn`: the first enemies stay away from here.
 
-Every `Zone` for drifters needs its numbers in `Ai/Waves` (how many at the start, at most at once, and over a full raid), a test compares them with the map. One player alone meets about half.
+Every `Zone` for drifters needs its numbers in `Ai/Waves` (how many at the start, at most at once, and over a full raid), a test compares them with the map. One player alone meets about half. How hard that is was measured with pretend players who listen, hide, lean out of corners and go home with a full bag (1 Jan): in the new town about three in ten get out, alone or with a friend. That took all of it together: half the drifters for one alone, shots that call them from 90 studs only (`Waves.SMALL.pull`), one boss at most (`Bosses.SMALL`) and wider shots (`steady`, `wild` in `Ai/Kinds`). Fewer enemies alone changed next to nothing. Measure again before turning one of them.
 
 Cover needs no marks. Neither do doors, windows and stairs: `Sketch.wall` and `Shell` write them into `sketch.openings` by themselves; one cut in another way is added with `Sketch.opening`. Enemies see through parts with a transparency above 0.2.
 
