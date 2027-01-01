@@ -3,6 +3,7 @@
 -- (Raid/GoLayout) over your soldier (client/MenuPlace), opens every other page
 -- and sends what is clicked.
 local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SocialService = game:GetService("SocialService")
@@ -50,11 +51,13 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
+local FIRST = 8 -- the same for what is said while the loading screen is still up
 local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they want to be treated
 
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
+local early = false -- nobody can have read it yet
 local news = false -- it is nothing that went wrong
 local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
@@ -216,6 +219,10 @@ end
 
 -- What the main menu and the pages before a raid have to know.
 local function asked(width: number, height: number): Going.Screen
+	if early then
+		early = ReplicatedFirst:GetAttribute("Ready") ~= true
+		noticeUntil = os.clock() + FIRST
+	end
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	local last = progress and progress.record.last[1]
 	return {
@@ -288,6 +295,7 @@ function LobbyScreen.start()
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
 		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
+		early = ReplicatedFirst:GetAttribute("Ready") ~= true
 	end)
 	Pointer.onMoved(function(by)
 		if Input.inMenu() then

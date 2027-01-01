@@ -793,6 +793,23 @@ return {
 		assert(next(Settings.get().keys) == nil and Settings.get().fov == 80)
 	end,
 
+	["why a raid sent them back is still there once the loading screen is gone"] = function()
+		local c = clicker.new(3, 1920, 1080, "some")
+		press(c, "back")
+		local first = c.m.game:GetService("ReplicatedFirst")
+		local function told(): boolean
+			return string.find(c:state(), "That raid is over", 1, true) ~= nil
+		end
+		first:SetAttribute("Ready", nil)
+		c.m.hear("LobbyNo", "That raid is over")
+		c:wait(10)
+		first:SetAttribute("Ready", true)
+		c:wait(5)
+		assert(told(), "gone before anybody could read it")
+		c:wait(4)
+		assert(not told())
+	end,
+
 	["no menu opens under the end of a raid"] = function()
 		local m = clicker.raid(1920, 1080)
 		wait(m, 1)

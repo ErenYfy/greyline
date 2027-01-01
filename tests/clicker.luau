@@ -156,6 +156,7 @@ function clicker.new(seed: number, width: number, height: number, save: Save, mo
 		end
 	end
 	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "hideout")
+	m.game:GetService("ReplicatedFirst"):SetAttribute("Ready", true)
 	for name in string.gmatch(fs.readFile("src/hideout/client/init.client.luau"), "Client%.(%w+)%)%.start") do
 		m.client(name).start()
 	end
