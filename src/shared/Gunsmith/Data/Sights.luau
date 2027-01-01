@@ -148,7 +148,7 @@ local list: { Types.Part } = {
 		codes = { "RAIL" },
 		foot = { 0.2642, -0.2249 },
 		reach = { 0.2856, -0.2249 },
-		points = { EyeRear = Vector3.new(0, 0.1499, 0.1142), EyeFront = Vector3.new(0, 0.1499, -0.2213) },
+		points = { EyeRear = Vector3.new(0, 0.168, 0.1142), EyeFront = Vector3.new(0, 0.168, -0.2213) },
 		made = true,
 	},
 	{
@@ -529,8 +529,8 @@ local list: { Types.Part } = {
 		foot = { 0.1778, -0.1899 },
 		reach = { 0.3231, -0.1899 },
 		points = {
-			EyeRear = Vector3.new(0.0857, 0.3197, 0.174),
-			EyeFront = Vector3.new(0.0857, 0.3197, -0.1794),
+			EyeRear = Vector3.new(0.0857, 0.346, 0.174),
+			EyeFront = Vector3.new(0.0857, 0.346, -0.1794),
 		},
 		made = true,
 	},
@@ -1118,7 +1118,7 @@ local list: { Types.Part } = {
 		},
 		keeps = { "SightFront" },
 		foot = { 0.0464, -0.0464 },
-		points = { RearAperture = Vector3.new(0, 0.1071, 0.0714) },
+		points = { RearAperture = Vector3.new(0, 0.1275, 0.0714) },
 		made = true,
 	},
 	{

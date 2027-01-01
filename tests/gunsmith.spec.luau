@@ -130,6 +130,46 @@ return {
 		assert(not standing(), "flat under a scope")
 	end,
 
+	["a dot on a pistol's slide or plate is what one aims through"] = function()
+		local count = 0
+		for _, base in Guns.list do
+			local bare = new(base.id)
+			for _, spot in Fit.spots(bare) do
+				for _, holder in Parts.list do
+					local dot = nil
+					for _, slot in holder.slots or {} do
+						dot = dot or (if slot.name == "dot" and holder.kind ~= "optic" then slot else nil)
+					end
+					if dot == nil or spot.closed or not Fit.fits(base.id, spot.slot, holder.id) then
+						continue
+					end
+					local gun = new(base.id)
+					gun.parts = gun.parts or {}
+					local plate: any = { uid = "plate", id = holder.id, parts = {} }
+					for _, part in Parts.list do
+						if part.kind == "optic" and Fit.fits(base.id, dot, part.id) then
+							plate.parts.dot = { uid = "glass", id = part.id }
+							break
+						end
+					end
+					if
+						spot.holder.uid == bare.uid
+						and plate.parts.dot
+						and not string.find(spot.slot.name, "offset")
+					then
+						(gun.parts :: any)[spot.slot.name] = plate
+						local built = Build.gun(gun)
+						if built then
+							assert(built.optic, `{base.id}: {plate.parts.dot.id} on {holder.id} isn't used`)
+							count += 1
+						end
+					end
+				end
+			end
+		end
+		assert(count > 10, count)
+	end,
+
 	["every gun leaves the factory whole"] = function()
 		for id, data in Data do
 			local gun = new(id)

@@ -54,6 +54,7 @@ local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local ScopeView = require("./ScopeView")
 local SightGlass = require("./SightGlass")
+local SightLine = require("./SightLine")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Sleeves = require("./Sleeves")
@@ -93,6 +94,7 @@ type Held = {
 	arms: Sleeves.Sleeves,
 	times: number, -- how much closer the sight shows things, turned all the way up
 	glass: SightGlass.SightGlass?,
+	line: SightLine.SightLine?,
 	scope: ScopeView.ScopeView?,
 	bare: number, -- the view while aiming without a scope (aimZoom)
 	ports: CFrame,
@@ -278,6 +280,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		arms = Sleeves.new(view),
 		times = bare.aimZoom / gun.aimZoom,
 		glass = SightGlass.new(gun, model),
+		line = SightLine.new(gun, model),
 		scope = ScopeView.new(gun, view),
 		bare = bare.aimZoom,
 		ports = CFrame.new(gun.rig.points.Port),
@@ -858,6 +861,9 @@ function GunController.step(dt: number)
 		}),
 		if pose.magazine then world * pose.magazine else nil
 	)
+	if h.line then
+		h.line:step(shown)
+	end
 	if h.glass then
 		h.glass:step(shown, pose.gun, camera.FieldOfView)
 	end
