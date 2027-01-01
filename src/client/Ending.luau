@@ -13,6 +13,7 @@ local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Fallen = require(ReplicatedStorage.Shared.View.Fallen)
 local Figure = require("./Figure")
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
+local Lamps = require("./Lamps")
 local Leave = require(ReplicatedStorage.Shared.View.Leave)
 local WayOut = require("./WayOut")
 local MenuPlace = require("./MenuPlace")
@@ -240,6 +241,9 @@ local function stepPages(now: Pages, dt: number, camera: Camera)
 		MenuPlace.ready()
 		if now.ride then
 			WayOut.film(passed, camera)
+			if now.ride == "walk" then
+				Lamps.film(camera.CFrame)
+			end
 		end
 		return
 	end

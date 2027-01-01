@@ -64,7 +64,7 @@ local function look(
 	for _ = 1, if busy then 60 else 2 do
 		pc.step(1 / 60)
 	end
-	local seen: any = { lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
+	local seen: any = { pc = pc, lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
 	for _, thing in pc.workspace.Lamps:GetDescendants() do
 		if thing:IsA("SpotLight") and thing.Enabled then
 			table.insert(seen.lights, thing)
@@ -116,6 +116,33 @@ return {
 		assert(slung.near > 2, "the hands are black")
 		assert(#look(all, "laser", nil, nil, nil, nil, true).dots == 0)
 		assert(#look(all, nil, nil, nil, nil, nil, true).lights == 0)
+	end,
+	["whoever walks out of the raid keeps the light on that was on, and no other"] = function()
+		local function film(mode: string?, dark: number): number
+			local pc = look(part("tac_scout", "light"), mode).pc
+			pc.player.Character:SetAttribute("Lamps", nil) -- home already
+			for _ = 1, dark * 60 do
+				pc.step(1 / 60)
+			end
+			local most = 0
+			for i = 1, 180 do
+				pc.step(1 / 60)
+				pc.camera.CFrame = CFrame.new(0, 5, -i / 60)
+				pc.client("Lamps").film(pc.camera.CFrame)
+				local lights = 0
+				for _, thing in pc.workspace.Lamps:GetDescendants() do
+					if thing:IsA("SpotLight") and thing.Enabled then
+						lights += 1
+						assert(thing.Parent.CFrame.Position.Z <= -i / 60, "it stays behind")
+					end
+				end
+				assert(i == 1 or lights == most, "it goes out on the way")
+				most = lights
+			end
+			return most
+		end
+		assert(film("light", 0.1) == 2)
+		assert(film(nil, 0.1) == 0 and film("light", 3) == 0)
 	end,
 	["a visible laser is a dot of its own colour and lights nothing"] = function()
 		local red = look(part("tac_laser", "laser", "infrared"), "laser")

@@ -79,6 +79,7 @@ local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulde
 local SLUNG = CFrame.new(0.35, -1.3, -0.9) * CFrame.Angles(math.rad(-42), 0, 0)
 local SLUNG_POWER, SLUNG_RATE = 0.5, 9 -- and how quickly it gets there and back
 local STRUCK = 5 -- studs from a hit at which it was theirs
+local KEPT = 1.5 -- seconds between the last frame of a raid and the first of its film
 local BLINK, DYING = 0.16, 1.1 -- seconds
 
 type Lit = {
@@ -339,6 +340,9 @@ local function drawLaser(beam: Lit, d: Drawn)
 	end
 end
 
+-- The last light of one's own: whoever walks out of the raid keeps it on.
+local lastLight: { at: CFrame, head: HeadLight.Light?, id: string?, seen: number }? = nil
+
 local function draw(d: Drawn)
 	local beam = nextBeam()
 	local at, own, head = d.at, d.own, d.head
@@ -366,6 +370,12 @@ local function draw(d: Drawn)
 	local share = if own then strength else strength * OTHERS / math.sqrt(math.max(1, crowd))
 	beam.source.CFrame = at * CFrame.new(0, 0, if own and not head then -BEZEL else 0)
 	if own then
+		lastLight = {
+			at = (workspace.CurrentCamera :: Camera).CFrame:ToObjectSpace(at),
+			head = head,
+			id = d.id,
+			seen = os.clock(),
+		}
 		throwBack(d.of, at, strength * (bright.wide + bright.narrow) / USUAL, colour)
 		-- The barrel in front of the lens throws its shadow into the light.
 		if not shadowed then
@@ -648,6 +658,23 @@ local function step(dt: number)
 		if beam.line then
 			beam.line.Enabled = false
 		end
+	end
+end
+
+-- The way out on foot is a film: the body and its gun are home already, but the
+-- light that was on shines until the end. To be called in every frame of it.
+function Lamps.film(camera: CFrame)
+	local light = lastLight
+	if light and os.clock() - light.seen < KEPT then
+		draw({
+			kind = "light",
+			at = camera * light.at,
+			of = nil,
+			own = true,
+			eye = camera.Position,
+			head = light.head,
+			id = light.id,
+		})
 	end
 end
 
