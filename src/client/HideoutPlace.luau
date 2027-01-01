@@ -266,12 +266,21 @@ local function refresh(state: Hideout.State)
 		levels[room.id] = Hideout.level(state, room.id)
 	end
 	local stage = Place.stage(levels)
+	local renewed = drawn(Cellar.things())
+	if renewed == nil then
+		coming.things = { look = "", names = Cellar.things() }
+		return
+	end
+	coming.things = nil
+	local function furnish(part: Place.Part): Place.Part
+		return if renewed then Cellar.renew(part) else part
+	end
 	local hall = drawn(Cellar.shell(stage))
 	if hall == nil then
 		coming.shell = { look = "", names = Cellar.shell(stage) }
 	else
 		build("shell", `{stage} {hall}`, function()
-			return { Place.shell(stage, hall) }
+			return { furnish(Place.shell(stage, hall)) }
 		end, hall)
 	end
 	if built.shell then
@@ -298,9 +307,9 @@ local function refresh(state: Hideout.State)
 		look ..= if whole then " drawn" else ""
 		local old = built[room.id]
 		build(room.id, look, function()
-			local parts = { Place.room(room.id, level, worn, whole) }
+			local parts = { furnish(Place.room(room.id, level, worn, whole)) }
 			if work then
-				table.insert(parts, Place.site(room.id))
+				table.insert(parts, furnish(Place.site(room.id)))
 			end
 			return parts
 		end, whole)
@@ -350,7 +359,7 @@ local function hum(on: boolean)
 	for _, each in built do
 		for _, layer in each.layers do
 			for _, model in layer:GetChildren() do
-				local sound = HUMS[model.Name]
+				local sound = HUMS[(string.gsub(model.Name, "^cellar_thing_", ""))]
 				if sound then
 					model:SetAttribute("Sound", sound)
 					model:SetAttribute("On", on or POWERLESS[sound] == true)
