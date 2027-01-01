@@ -140,6 +140,25 @@ function GunLoad.lacks(person: Item, gunItem: Item): string?
 		else "No loaded magazine left"
 end
 
+-- Whether all there is to load it with lies in the backpack, where no reload gets it from.
+function GunLoad.packed(person: Item, gunItem: Item): boolean
+	local pack = person.parts and person.parts.backpack
+	local def = Items.get(gunItem.id)
+	local holds = def and def.holds
+	if pack == nil or #GunLoad.spares(person, gunItem) > 0 or #loose(person, gunItem) > 0 then
+		return false
+	end
+	return Inventory.walk(pack, function(item)
+		local other = Items.get(item.id)
+		if other == nil then
+			return false
+		elseif other.magazine then
+			return #(item.rounds or {}) > 0 and table.find(other.magazine.fits, gunItem.id) ~= nil
+		end
+		return holds ~= nil and other.ammo ~= nil and other.ammo.caliber == holds.caliber
+	end)
+end
+
 -- Loads a gun the way it's found: `share` of what goes in it.
 function GunLoad.fill(gunItem: Item, ammoId: string, share: number)
 	local def = Items.get(gunItem.id)

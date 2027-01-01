@@ -4,6 +4,8 @@
 local clicker = require("./clicker")
 local roblox = require("@lune/roblox")
 local harness = require("./harness")
+local Inventory = harness.shared("Inventory")
+local Items = harness.shared("Items")
 
 local function lobby(width: number, height: number): any
 	local c = clicker.new(5, width, height, "some")
@@ -890,6 +892,47 @@ return {
 		wait(m, 6)
 		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
 		assert(not says("Getting the street"))
+	end,
+
+	["an empty gun says that the ammo is in the backpack, until it's within reach"] = function()
+		local m = clicker.raid(1920, 1080, true)
+		wait(m, 9)
+		local function says(words: string): boolean
+			for _, thing in m.player.PlayerGui.Raid:GetDescendants() do
+				if thing:IsA("TextLabel") and thing.Visible and string.find(thing.Text, words, 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+		local server = m.world.load("InventoryServer")
+		local person = server.person(m.me)
+		local guns = m.client("GunController")
+		assert(guns.current(), "no gun in the hands")
+		local gun = Inventory.find(person, guns.uid()).item
+		gun.parts.magazine.rounds, gun.chamber = {}, nil
+		local full
+		for _, holder in { person, person.parts.rig } do
+			for _, grid in holder.grids or {} do
+				for i = #grid, 1, -1 do
+					local def = Items.get(grid[i].item.id)
+					if def.magazine or def.ammo then
+						full = if def.magazine then grid[i].item else full
+						table.remove(grid, i)
+					end
+				end
+			end
+		end
+		person.parts.backpack = Inventory.new("daypack", "pack1")
+		assert(full and Inventory.add(person.parts.backpack, full) == nil)
+		server.touched(m.me)
+		wait(m, 1)
+		assert(says("out of the backpack"), "pressing R does nothing, and nobody says why")
+		assert(Inventory.remove(person, full.uid))
+		assert(Inventory.add(person.parts.rig or person, full) == nil)
+		server.touched(m.me)
+		wait(m, 1)
+		assert(not says("out of the backpack") and says("Reload"))
 	end,
 
 	["a raid is given up with two clicks in the settings, not with one"] = function()
