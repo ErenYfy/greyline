@@ -480,9 +480,9 @@ return {
 	end,
 	["looking in often or never, things are ready at the same time"] = function()
 		local random = arena.random(3)
-		local needs = {} -- a whole stash each time would take minutes
+		local takes: { [string]: number } = {}
 		for _, need in Hideout.recipe("fmj").needs do
-			needs[need.id] = need.count
+			takes[need.id] = need.count
 		end
 		for _ = 1, 200 do
 			local often, never = Hideout.new(), Hideout.new()
@@ -494,7 +494,7 @@ return {
 			local left = random() * 3000
 			for _, state in { often, never } do
 				state.power = { on = true, left = left, at = now }
-				assert(Hideout.make(state, stashWith(needs), "fmj", now) == nil)
+				assert(Hideout.make(state, stashWith(takes), "fmj", now) == nil)
 			end
 			for _ = 1, 5 do
 				local till = now + math.floor(random() * 900)

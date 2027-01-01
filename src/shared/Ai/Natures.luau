@@ -42,6 +42,18 @@ local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertak
 local VIGIL = 80 -- seconds
 local TOO_MANY = 12 -- tries to find a place to watch from
 local BODY_AGAIN = 5
+-- Miners: seconds into a fight before the first time, and between two; seconds from
+-- the knocks until they come, and how long they come for; studs.
+local RUSH_AFTER, RUSH_FROM, RUSH_TO = 7, 18, 28
+local RUSH_SIGNAL, RUSH_LASTS, RUSH_KNOWS = 2.6, 9, 14
+local RUSH_UNSEEN, RUSH_SHOOT = 1, 85
+local RUSH_FAR, RUSH_NEAR, RUSH_STOP = 100, 24, 14
+-- Drifters: studs at which they give way, studs per second that count as coming,
+-- how often, and seconds until the next time.
+local GIVES, COMES, ENOUGH, GIVES_AGAIN = 80, 4, 2, 3
+-- and when they come closer: seconds out of sight, between two, studs at a time, and
+-- how near.
+local UNSEEN, CREEPS, HOP, NEAREST = 3, { 3, 6 }, 26, 42
 local SEARCH_BODY = 4.5 -- studs
 
 ---------------------------------------------------------------------------
@@ -437,6 +449,170 @@ local function blade(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	return order
 end
 
+local function slink(c: Memory.Contact, b: Body, gives: { spot: Vector3, till: number, back: boolean }): Order
+	local order = plain(if gives.back then "withdraw" else "creep")
+	order.move, order.pace = gives.spot, "run"
+	if c.visible and flat(c.position, b.position) < GIVES then
+		order.look, order.target, order.pace = c.position + REACH, c, "jog"
+	end
+	return order
+end
+
+-- Closer, from one piece of cover to the next, while nobody sees it. `turn`: how far
+-- round them instead of straight.
+local function creep(m: Mind, w: World, b: Body, c: Memory.Contact, turn: number): Order?
+	local distance = flat(c.position, b.position)
+	if w.now < m.nextCreep or w.now - c.seenAt < UNSEEN or b.health < m.kind.nerve then
+		return nil
+	end
+	m.nextCreep = w.now + between(w, CREEPS[1], CREEPS[2])
+	local toward = (c.position - b.position) * Vector3.new(1, 0, 1)
+	local side = if m.lane:Dot(toward:Cross(Vector3.yAxis)) >= 0 then 1 else -1
+	local way = CFrame.Angles(0, -side * turn, 0):VectorToWorldSpace(toward.Unit)
+	local from = w.ground(b.position + way * HOP)
+	local taken = Squad.taken(m.squad, m)
+	local spot = from and Cover.find(w, from, c.position + Cover.EYE, 18, false, w.random(), taken)
+	if spot and flat(spot.position, c.position) < distance - 6 and not leashed(m, spot.position) then
+		local new = { spot = spot.position, till = w.now + 6, back = false }
+		m.gives = new
+		return slink(c, b, new)
+	end
+	return nil
+end
+
+-- Miners do everything together. They stay down and shoot from where they are until
+-- one of them knocks faster and faster on his gun. Then all of them come at once,
+-- for a few seconds, and whoever is left needs a long breath. Who hears the knocks
+-- has time to get out of the way, or to wait for them.
+local function crew(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
+	local squad, distance = m.squad, flat(c.position, b.position)
+	local rush = squad.rush
+	if rush and w.now >= rush.stop then
+		squad.rush, rush = nil, nil
+		squad.nextRush = w.now + between(w, RUSH_FROM, RUSH_TO)
+	end
+	local able = b.armed and b.rounds > 0 and not b.healing and b.health > m.kind.nerve
+	if since == w.now then
+		m.gives, m.nextCreep = nil, w.now + between(w, CREEPS[1], CREEPS[2])
+	end
+	if rush == nil then
+		local gives = m.gives
+		if gives then
+			if
+				flat(gives.spot, b.position) > ARRIVE
+				and not b.stuck
+				and w.now < gives.till
+				and not c.visible
+			then
+				return slink(c, b, gives)
+			end
+			m.gives = nil
+		end
+		if able and not c.visible and distance > RUSH_FAR and not b.reloading then
+			return creep(m, w, b, c, 0)
+		end
+		if
+			not able
+			or w.now < squad.nextRush
+			or w.now - since < RUSH_AFTER
+			or c.visible
+			or w.now - c.seenAt < RUSH_UNSEEN -- once they hide
+			or w.now - c.knownAt > RUSH_KNOWS
+			or distance > RUSH_FAR
+			or distance < RUSH_NEAR
+			or leashed(m, c.position)
+		then
+			return nil
+		end
+		local many = 0
+		for _, member in squad.members do
+			many += if member.mind.character.habit == "crew" and member.mind.fight then 1 else 0
+		end
+		if many < 2 then
+			return nil -- alone he stays where he is
+		end
+		local go = w.now + RUSH_SIGNAL
+		squad.rush = { by = m, go = go, stop = go + RUSH_LASTS }
+		local order = plain("wait")
+		order.crouch, order.look, order.say = true, c.position + REACH, "ready"
+		return order
+	end
+	if w.now < rush.go then
+		if c.visible and m ~= rush.by then
+			return nil
+		end
+		local order = plain("wait")
+		order.crouch, order.look = true, c.position + REACH
+		order.reload = b.rounds < b.magSize * 0.7 and b.spares
+		return order
+	elseif not able or b.reloading then
+		return nil
+	end
+	local order = goAt(m, w, b, c, RUSH_STOP)
+	if order and c.visible and distance < RUSH_SHOOT then
+		order.pace = "jog" -- shooting
+	end
+	return order
+end
+
+-- Drifters want what somebody has, not to die for it. Who walks up to one sees him
+-- run back to the next corner, and the third time he has had enough. Who hides and
+-- stays where he is gets them round him, corner by corner.
+local function wary(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
+	if since == w.now then
+		m.gives, m.pressed, m.nextCreep = nil, 0, w.now + between(w, CREEPS[1], CREEPS[2])
+	end
+	local gives = m.gives
+	if gives then
+		local there = flat(gives.spot, b.position) <= ARRIVE or b.stuck or w.now >= gives.till
+		if not there and (gives.back or not c.visible) then
+			return slink(c, b, gives)
+		end
+		m.gives = nil
+		if gives.back then
+			m.nextGive = w.now + GIVES_AGAIN
+		end
+		return nil
+	end
+	local distance = flat(c.position, b.position)
+	if b.healing or b.reloading or b.rounds <= 0 then
+		return nil
+	end
+	local eye, toward = c.position + Cover.EYE, (c.position - b.position) * Vector3.new(1, 0, 1)
+	if not c.visible then
+		if distance < NEAREST then
+			return nil
+		end
+		for _, member in m.squad.members do
+			local other = member.mind.gives
+			if other and not other.back then
+				return nil -- one at a time, the others watch
+			end
+		end
+		return creep(m, w, b, c, math.rad(40))
+	elseif distance > GIVES or distance < 1 or w.now < m.nextGive then
+		return nil
+	end
+	if c.velocity:Dot(-toward.Unit) < COMES and distance > GIVES / 4 then
+		return nil
+	end
+	m.pressed += 1
+	if m.pressed >= ENOUGH and m.kind.breaks > 0 then
+		m.broken = { up = false, till = w.now, hurtAt = m.hurtAt, to = nil, tries = 0 }
+		local order = plain("withdraw")
+		order.say = "flee"
+		return order
+	end
+	local spot = Cover.find(w, b.position, eye, 38, true, w.random(), Squad.taken(m.squad, m))
+	if spot == nil or leashed(m, spot.position) or flat(spot.position, c.position) < distance + 6 then
+		m.nextGive = w.now + 1
+		return nil -- nowhere to go: stands and fights
+	end
+	local new = { spot = spot.position, till = w.now + 5, back = true }
+	m.gives = new
+	return slink(c, b, new)
+end
+
 -- `since` is when this fight began.
 function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
 	local nature = m.kind.nature
@@ -458,6 +634,10 @@ function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: num
 		return Stalk.fight(m, w, b, c)
 	elseif nature == "blade" then
 		return blade(m, w, b, c)
+	elseif nature == nil and m.character.habit == "crew" then
+		return crew(m, w, b, c, since)
+	elseif nature == nil and m.character.habit == "wary" then
+		return wary(m, w, b, c, since)
 	end
 	return nil
 end

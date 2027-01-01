@@ -869,6 +869,11 @@ local function abandon(player: Player, runner: Runner, gaveUp: boolean?)
 		InventoryServer.person(player)
 	)
 	local fell = { loss = lossOf(player, runner), at = position }
+	RaidLog.note(
+		player,
+		if gaveUp then "gives up" else "is still inside at the end",
+		InventoryServer.person(player)
+	)
 	InventoryServer.die(player, function()
 		return position
 	end)

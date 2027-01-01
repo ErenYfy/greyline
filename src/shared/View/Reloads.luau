@@ -4,6 +4,7 @@
 -- places that View/GunPose finds on the gun itself. Weight comes from stops: a
 -- magazine catches on the edge of the well (`mouth`) on its way out and in, and
 -- the gun gives way to every push and pull (`weighed`).
+local OnTime = require("./OnTime")
 local Types = require("../Guns/Types")
 
 export type Key = { at: number, place: string }
@@ -654,7 +655,7 @@ local dudBolt: Timeline = {
 	cycle = { 0.1, 0.95 },
 	eject = 0.48,
 	sounds = sounds(0.3, "boltUp", 0.42, "chamberBack", 0.66, "chamberForward", 0.76, "boltDown"),
-	bumps = { { at = 0.42, turn = v(25, 0, 0) }, { at = 0.66, turn = v(-25, 0, 0) } },
+	bumps = { { at = 0.49, turn = v(25, 0, 0) }, { at = 0.695, turn = v(-25, 0, 0) } },
 	lean = {
 		{ at = 0, turn = v(0, 0, 0) },
 		{ at = 0.2, turn = v(0, 0, 45) },
@@ -2101,6 +2102,9 @@ for name, kinds in reloads do
 	end
 	if kinds.dud then
 		kinds.look = lookPort
+	end
+	for kind, line in table.clone(kinds) do
+		kinds[kind] = with(line, { sounds = OnTime.sounds(line, name == "clip", name == "pumpTube") })
 	end
 end
 

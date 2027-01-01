@@ -686,7 +686,7 @@ function Saves.rest(
 	local body = Saves.die(player)
 	away.keep = {
 		data = deepCopy(rest.data),
-		person = Inventory.copy(rest.person),
+		person = Inventory.copy(rest.person), -- dying took their secure box out of `person`
 		at = place.at,
 		body = deepCopy(place.body),
 		runner = deepCopy(place.runner),

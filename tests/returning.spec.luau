@@ -434,6 +434,12 @@ return {
 		t.health.damage(t.a.Character, "leftLeg", { damage = 30, penetration = 60, armorDamage = 1 })
 		local before = t.health.condition(t.a.Character).health
 		local left = t.raid.load("RaidFlow").left()
+		local kept: { [string]: string } = {}
+		for _, slot in Inventory.KEPT do
+			local item = t.inventory.person(t.a).parts[slot]
+			kept[slot] = item and item.uid
+		end
+		assert(next(kept), "a secure box, say")
 		t.raid.quit(t.a)
 		down(t)
 		assert(times(t, "found_chain") == 0, "dead until they are back")
@@ -441,6 +447,11 @@ return {
 		local back = again(t)
 		assert(back.Character and has(t.inventory.person(back), "found_chain"))
 		assert(has(t.inventory.person(back), t.gun) and t.game.saved.player_1.away == nil)
+		local worn = t.inventory.person(back).parts
+		for slot, uid in kept do
+			assert(worn[slot] and worn[slot].uid == uid, `{slot} is gone`)
+		end
+		assert(worn.tag == nil, "they wear their own tag, as if dead")
 		local place = back.Character:FindFirstChild("HumanoidRootPart").Position
 		assert((place - at.Position).Magnitude < 2, tostring(place))
 		assert(math.abs(t.health.condition(back.Character).health - before) < 0.05)

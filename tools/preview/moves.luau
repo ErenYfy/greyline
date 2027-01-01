@@ -87,9 +87,15 @@ end
 -- `at` is where the recording starts, so that its click falls on this moment.
 local function sound(name: string)
 	local handling = GunSounds.get(gun.sounds).handling
-	local lead = if name == "shot" then 0 else (SoundLeads[handling] or {})[name] or 0
-	local file = if name == "shot" then `{gun.sounds}/shot` else `handling/{handling}/{name}`
-	table.insert(heard, { at = math.max(0, now - 100 - lead), file = file })
+	local shot = name == "shot"
+	local lead = if shot then 0 else (SoundLeads[handling] or {})[name] or 0
+	local sounds, volume = GunSounds.fired(gun.sounds, gun.loud or 1)
+	table.insert(heard, {
+		at = math.max(0, now - 100 - lead),
+		file = if shot then `{gun.sounds}/shot` else `handling/{handling}/{name}`,
+		volume = if shot then volume else 0.45, -- as client/GunSounds
+		pitch = if shot then GunSounds.pitch(gun.id, sounds) else GunSounds.weight(gun.id),
+	})
 end
 
 local function reloading(): any

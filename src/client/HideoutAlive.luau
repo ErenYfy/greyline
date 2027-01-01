@@ -15,7 +15,7 @@ local EMBER = Color3.fromRGB(255, 96, 24)
 local COAL = Color3.fromRGB(190, 44, 8) -- and when it is low
 local UNLIT = Color3.new(0.1, 0.1, 0.1)
 
-type Lamp = { light: Light, at: Vector3, full: number, seed: number, delay: number }
+type Lamp = { light: Light, full: number, seed: number, delay: number, off: boolean? }
 type Glow = {
 	part: BasePart,
 	material: Enum.Material,
@@ -23,6 +23,7 @@ type Glow = {
 	seed: number,
 	delay: number,
 	lit: boolean?,
+	off: boolean?,
 }
 type Flame = { part: BasePart, seed: number }
 type Fan = { part: BasePart, hub: CFrame, from: CFrame }
@@ -41,7 +42,6 @@ local power: boolean? = nil
 local since = 0 -- seconds since the power came or went
 local still = false -- every lamp is as it stays
 local speed, angle = 0, 0
-local shut: ((at: Vector3) -> boolean)? = nil -- where a switch has the lamps off
 
 local function seedOf(at: Vector3): number
 	return Flicker.seed(at.X, at.Y, at.Z)
@@ -61,12 +61,10 @@ end
 -- `room` is where the room's lamps are, which light up together; `far` how far
 -- from the generator that is.
 function HideoutAlive.lamp(light: Light, full: number, fire: boolean, room: Vector3, far: number)
-	local on = light.Parent
-	local own = if on and on:IsA("BasePart") then on.Position else room
-	local at = if fire then own else room
+	local at = if fire then (light.Parent :: BasePart).Position else room
 	table.insert(
 		if fire then fires else lamps,
-		{ light = light, at = own, full = full, seed = seedOf(at), delay = Alive.delay(far) }
+		{ light = light, full = full, seed = seedOf(at), delay = Alive.delay(far) }
 	)
 	light.Brightness = full
 	if not fire then
@@ -105,16 +103,13 @@ function HideoutAlive.part(part: BasePart, room: Vector3, far: number)
 end
 
 local function light(on: boolean)
-	local switched = shut
 	for _, lamp in lamps do
-		local off = switched and switched(lamp.at)
-		local share = if off then 0 else Alive.lamp(since, lamp.delay, lamp.seed, on)
+		local share = if lamp.off then 0 else Alive.lamp(since, lamp.delay, lamp.seed, on)
 		lamp.light.Enabled = share > 0
 		lamp.light.Brightness = lamp.full * share
 	end
 	for _, glow in glows do
-		local off = switched and switched(glow.part.Position)
-		local lit = not off and Alive.lamp(since, glow.delay, glow.seed, on) > 0.3
+		local lit = not glow.off and Alive.lamp(since, glow.delay, glow.seed, on) > 0.3
 		if glow.lit ~= lit then
 			glow.lit = lit
 			glow.part.Material = if lit then glow.material else Enum.Material.SmoothPlastic
@@ -124,9 +119,17 @@ local function light(on: boolean)
 	still = Alive.settled(since, on)
 end
 
--- Lamps at these places are off, whatever the generator does. Fires burn on.
-function HideoutAlive.shut(where: ((at: Vector3) -> boolean)?)
-	shut = where
+-- The lamps of one part of it have their own switch.
+function HideoutAlive.dim(off: boolean, there: (part: BasePart) -> boolean)
+	for _, lamp in lamps do
+		lamp.off = off and there(lamp.light.Parent :: BasePart)
+	end
+	for _, glow in glows do
+		glow.off = off and there(glow.part)
+	end
+	for _, fire in fires do
+		fire.light.Enabled = not (off and there(fire.light.Parent :: BasePart))
+	end
 	if power ~= nil then
 		light(power)
 	end

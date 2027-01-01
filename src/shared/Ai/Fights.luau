@@ -386,7 +386,10 @@ local function lost(m: Mind, w: World, b: Body, f: Fight, c: Memory.Contact): Or
 		f.post = nil
 		Squad.stopFlanking(m.squad, m)
 		f.goal = nil
-		local holds = m.kind.nature == "hold" or m.kind.nature == "shift" or m.kind.nature == "post"
+		local holds = m.kind.nature == "hold"
+			or m.kind.nature == "shift"
+			or m.kind.nature == "post"
+			or m.character.habit == "crew" -- until all of them come
 		if holds then
 			if before == "hold" then
 				return nil -- nothing for a while: have a careful look

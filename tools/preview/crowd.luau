@@ -11,6 +11,7 @@ local serde = require("@lune/serde")
 local arena = require("../../tests/arena")
 local harness = require("../../tests/harness")
 local ActPose = harness.shared("View/ActPose")
+local Cues = harness.shared("Cues")
 local Collapse = harness.shared("Health/Collapse")
 local Kinds = harness.shared("Ai/Kinds")
 local Squads = harness.shared("Ai/Squad")
@@ -57,7 +58,15 @@ local MINER = "uniform_miner+helmet_miner+rig_miner+head_miner_1"
 local ORANGE = "uniform_miner_or+helmet_miner_or+rig_strap+head_miner_2"
 local OLIVE = "uniform_field_olive+hat_ushanka+rig_grimwald_t56+head_drifter_1"
 local HOODIE = "uniform_drifter_hoodie_b+hat_watchcap+rig_bandolier+head_drifter_2"
-local W = Vector3.new(-1, 0, 0)
+local W, AHEAD = Vector3.new(-1, 0, 0), Vector3.zAxis
+local YARD = {
+	{ x0 = -12, x1 = 12, z0 = -1, z1 = 1, height = 9 },
+	{ x0 = -40, x1 = -30, z0 = -30, z1 = -28, height = 9 },
+	{ x0 = 28, x1 = 38, z0 = -34, z1 = -32, height = 9 },
+	{ x0 = -20, x1 = -10, z0 = -62, z1 = -60, height = 9 },
+	{ x0 = 8, x1 = 18, z0 = -66, z1 = -64, height = 9 },
+	{ x0 = -6, x1 = 4, z0 = -92, z1 = -90, height = 9 },
+}
 local BOSS = "uniform_foreman+helmet_mine4+armor_minecart+pack_rescue4+head_foreman"
 local SHIFT = "uniform_nightshift+helmet_nightshift+rig_haul4_bk+head_miner_"
 
@@ -225,6 +234,24 @@ local scenes: { [string]: any } = {
 		patrol = { Vector3.new(-20, 0, 1), Vector3.new(6, 0, 1) },
 		foe = { at = 3, from = Vector3.new(-54, 0, 6), till = 5.2 },
 	},
+	-- Miners knock and come all at once to where somebody hides.
+	crew = {
+		habits = true,
+		people = {
+			person(-12, -64, AHEAD, "vk47_bastion", "worker", MINER),
+			person(0, -67, AHEAD, "vk47_bastion", "worker", ORANGE),
+			person(14, -68, AHEAD, "vk47_bastion", "worker", MINER),
+		},
+		boxes = YARD,
+		foe = { at = 1, from = Vector3.new(16, 0, -2), till = 3, hides = Vector3.new(0, 0, 5) },
+	},
+	-- A drifter falls back from whoever walks up to him.
+	wary = {
+		habits = true,
+		people = { person(4, -58, AHEAD, "vk47_bastion", "loose", OLIVE) },
+		boxes = YARD,
+		foe = { at = 1, from = Vector3.new(16, 0, 10), walks = 12 },
+	},
 	search = {
 		people = {
 			person(9, -9, W, "vk47_bastion", "worker", MINER),
@@ -282,6 +309,7 @@ for i, p in scene.people do
 		side = side,
 		skill = if p.team == "c" then Kinds.drafted() else nil,
 		kind = p.kind,
+		uniform = if scene.habits then p.worn[1] else nil,
 		torch = scene.torch,
 		at = p.at,
 		look = p.look,
@@ -318,7 +346,8 @@ local opened: number? = nil
 local rang: { number }, knocks: { number }, shots: { any } = {}, {}, {}
 local falls: { any } = {}
 local said: { any } = {} -- when, what, who
-local SIGNS: { [string]: string } = { there = "point", lost = "wave", go = "wave" } -- as client/Acts
+local SIGNS: { [string]: string } =
+	{ there = "point", lost = "knock", clear = "knock", go = "wave", ready = "knock" } -- as client/Acts
 
 local function triple(v: any): { number }
 	return { v.X, v.Y, v.Z }
@@ -421,6 +450,7 @@ local function step(body: any)
 		body.told = order
 		table.insert(said, { a.now, order.say, body.seed - 1 })
 		body.signal, body.signals = SIGNS[order.say] or body.signal, a.now
+		body.beats = Cues.knocks(order.say)
 	end
 	if order.eats then
 		body.meal = body.meal or a.now
@@ -428,11 +458,12 @@ local function step(body: any)
 	else
 		body.meal = nil
 	end
+	local stow = pose ~= nil
 	if pose == nil and body.waves then
 		pose = ActPose.signal("wave", a.now - body.waves)
 	end
 	if pose == nil and body.signal then
-		pose = ActPose.signal(body.signal, a.now - body.signals)
+		pose = ActPose.signal(body.signal, a.now - body.signals, body.beats)
 		body.signal = if pose then body.signal else nil
 	end
 	if p.shots > (body.shots or 0) then
@@ -451,7 +482,7 @@ local function step(body: any)
 		pitch = math.asin(math.clamp(p.look.Y, -1, 1)),
 		gun = gun,
 		low = calm,
-		stow = free or pose ~= nil,
+		stow = free or stow,
 		act = pose,
 		limp = if p.health < 0.7 then 0.75 else 0,
 		mood = Mood.of(order),
@@ -492,7 +523,14 @@ for frame = 1, math.floor(SECONDS * FPS) do
 		end
 		if foe and a.now >= scene.foe.at then
 			local gone = scene.foe.till and a.now > scene.foe.till
-			foe.position = if gone then Vector3.new(0, 0, -900) else scene.foe.from
+			foe.position = if gone then scene.foe.hides or Vector3.new(0, 0, -900) else scene.foe.from
+			if scene.foe.walks then
+				foe.health = 1
+				local way = (bodies[1].at - (foe.way or scene.foe.from)) * Vector3.new(1, 0, 1)
+				foe.velocity = if way.Magnitude > 16 then way.Unit * scene.foe.walks else Vector3.zero
+				foe.way = (foe.way or scene.foe.from) + foe.velocity * (a.now - (foe.walked or a.now))
+				foe.position, foe.walked = foe.way, a.now
+			end
 			foe.lamp = not scene.foe.fires
 			if scene.foe.fires and a.now >= (foe.fires or 0) and #foeShots < 14 then
 				foe.fires = a.now + (if #foeShots % 4 == 3 then 0.9 else 0.12)

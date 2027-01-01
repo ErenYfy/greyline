@@ -422,10 +422,6 @@ local function burn(dt: number, on: boolean)
 	HideoutAlive.frame(dt, os.clock(), on)
 end
 
-local function inRange(at: Vector3): boolean
-	return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
-end
-
 -- The lamps of the range alone, by the switch on its wall.
 local function dusk(off: boolean)
 	if dimmed == off then
@@ -433,7 +429,20 @@ local function dusk(off: boolean)
 	end
 	dimmed = off
 	RangeTargets.light(not off)
-	HideoutAlive.shut(if off then inRange else nil)
+	local range = built.range
+	HideoutAlive.dim(off, function(part: BasePart)
+		if range == nil then
+			return false
+		end
+		for _, layer in range.layers do
+			if part:IsDescendantOf(layer) then
+				return true
+			end
+		end
+		-- Of the hall's own piece what stands in there.
+		local at = part.Position
+		return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
+	end)
 end
 
 local function enter()

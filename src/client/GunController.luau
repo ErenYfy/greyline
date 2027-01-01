@@ -382,7 +382,7 @@ local function shoot(h: Held, camera: Camera, now: number)
 	if h.gun.action == "self" and h.gun.reload ~= "cylinder" and h.gun.reload ~= "breakOpen" then
 		throwCase(h)
 	end
-	GunSounds.shot(h.gun.sounds, Ballistics.loud(h.gun, share))
+	GunSounds.shot(h.gun, Ballistics.loud(h.gun, share))
 
 	local character = player.Character
 	local skill = character and character:GetAttribute("SkillRecoil") :: number?
@@ -400,7 +400,7 @@ local function tryFire(h: Held, camera: Camera, now: number)
 	if why == "empty" or why == "safe" or why == "jam" then
 		if now - pressedAt < PRESS_BUFFER then
 			pressedAt = -10
-			GunSounds.handling(h.gun.sounds, "dry")
+			GunSounds.handling(h.gun, "dry")
 		end
 		return
 	end
@@ -452,8 +452,8 @@ end
 
 -- Plays what is due of a move's sounds, each early enough to be heard on time.
 local function moveSounds(h: Held, sounds: { GunSoundList.Timed }, length: number, progress: number)
-	for _, name in GunSoundList.due(h.gun.sounds, sounds, length, heardTo, progress * length) do
-		GunSounds.handling(h.gun.sounds, name)
+	for _, due in GunSoundList.due(h.gun.sounds, sounds, length, heardTo, progress * length) do
+		GunSounds.handling(h.gun, due.name, due.into)
 	end
 	heardTo = progress * length
 end
@@ -584,8 +584,8 @@ local function stepCycle(h: Held, now: number): number?
 		return nil
 	end
 	local length = Cycles.length(h.gun.rpm)
-	for _, name in GunSoundList.due(h.gun.sounds, cycle.sounds, length, cycledTo, progress * length) do
-		GunSounds.handling(h.gun.sounds, name)
+	for _, due in GunSoundList.due(h.gun.sounds, cycle.sounds, length, cycledTo, progress * length) do
+		GunSounds.handling(h.gun, due.name, due.into)
 	end
 	cycledTo = progress * length
 	while cycle.bumps[stops + 1] and progress >= cycle.bumps[stops + 1].at do
@@ -874,7 +874,7 @@ local function turnSight(way: number): boolean
 	if new ~= h.sight.now then
 		h.sight.now = new
 		if range.lever then
-			GunSounds.handling(h.gun.sounds, "selector")
+			GunSounds.handling(h.gun, "selector")
 		end
 	end
 	return true
@@ -903,7 +903,7 @@ function GunController.keys()
 	Input.onPressed("mode", function()
 		if held and held.state.reload == nil then
 			GunState.nextMode(held.gun, held.state)
-			GunSounds.handling(held.gun.sounds, "selector")
+			GunSounds.handling(held.gun, "selector")
 			tell("GunMode")
 		end
 	end)
@@ -979,7 +979,7 @@ function GunController.start()
 			ignore = ignore,
 		})
 		Effects.shotBy(gun, by, origin, direction)
-		GunSounds.shotAt(gun.sounds, origin, loud)
+		GunSounds.shotAt(gun, origin, loud)
 	end)
 	Stick.start()
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
