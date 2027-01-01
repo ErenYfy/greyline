@@ -332,6 +332,47 @@ return {
 			assert((fired > 0) == (far == 60), `{fired} times at {far} studs`)
 		end
 	end,
+	["shot at by somebody they can't see, they hide and come closer from cover to cover"] = function()
+		local boxes = {}
+		for i = 0, 6 do
+			local x, z = (i % 2) * 24 - 12, 12 + i * 20
+			table.insert(boxes, { x0 = x - 5, x1 = x + 5, z0 = z - 1.5, z1 = z + 1.5, height = 8 })
+		end
+		local from = Vector3.new(0, 0, 170)
+		local open, hid, nearer = 0, 0, 0
+		for seed = 1, 6 do
+			local a = arena.new(boxes, seed, 400)
+			local who = a:add({ side = "b", at = from, brain = false })
+			local p = a:add({ side = "a", at = Vector3.zero, kind = Kinds.get("drifter") })
+			p.mind.character = table.clone(p.mind.character)
+			p.mind.character.freezes = 0
+			local eyes = table.clone(p.kind.eyes)
+			eyes.range = 5
+			p.kind = table.clone(p.kind)
+			p.kind.eyes, p.mind.kind = eyes, p.kind
+			local since = 0
+			a:run(1)
+			for _ = 1, 20 do
+				if a:clear(from + EYE, p.position + EYE) then
+					Mind.nearMiss(p.mind, arena.world(a, p), who, from, p.position)
+				end
+				a:run(0.5)
+				since += 0.5
+				if
+					since > 4 and a:clear(from + EYE, p.position + (if p.crouched then Cover.LOW else EYE))
+				then
+					open += 1
+				end
+			end
+			hid += if p.mind.pinned then 1 else 0
+			local before = (p.position - from).Magnitude
+			a:run(25)
+			nearer += before - (p.position - from).Magnitude
+		end
+		assert(hid >= 4, `{hid} of 6 knew they were under fire`)
+		assert(open <= 15, `{open} of 72 looks found them in the open`)
+		assert(nearer / 6 > 25, `{nearer / 6} studs nearer`)
+	end,
 	["whoever is cornered keeps moving and shooting"] = function()
 		local function box(x0: number, x1: number, z0: number, z1: number)
 			return { x0 = x0, x1 = x1, z0 = z0, z1 = z1, height = 12 }

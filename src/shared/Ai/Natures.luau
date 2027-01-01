@@ -83,6 +83,22 @@ local function goAt(m: Mind, w: World, b: Body, c: Memory.Contact, stop: number)
 	return order
 end
 
+-- Nothing to hide behind: across their line, where the next wall may be.
+local function sideways(m: Mind, w: World, b: Body, c: Memory.Contact): Vector3?
+	local away = (b.position - c.position) * Vector3.new(1, 0, 1)
+	away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
+	local side = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
+	for _, far in { 32, 16 } do
+		for _, way in { side, -side, away } do
+			local to = w.ground(b.position + way * far)
+			if to and not leashed(m, to) then
+				return to
+			end
+		end
+	end
+	return nil
+end
+
 -- Too far for his gun: out of their sight, and leaves it to the others.
 function Natures.away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	local reach = m.kind.reach or b.reach or math.huge
@@ -95,11 +111,12 @@ function Natures.away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	local eye = c.position + Cover.EYE
 	if slip == nil or (c.visible and slip.there) or w.now >= slip.till then
 		local spot = Cover.find(w, b.position, eye, 38, true, w.random(), Squad.taken(m.squad, m))
-		if spot == nil or leashed(m, spot.position) then
+		local to = if spot and not leashed(m, spot.position) then spot.position else sideways(m, w, b, c)
+		if to == nil then
 			m.slip = nil
 			return nil
 		end
-		slip = { spot = spot.position, till = w.now + 6, there = false }
+		slip = { spot = to, till = w.now + 6, there = false }
 		m.slip = slip
 		m.nextCreep = math.max(m.nextCreep, w.now + SETTLES) -- not straight out again
 	end

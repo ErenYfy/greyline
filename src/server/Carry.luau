@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bipods = require(ReplicatedStorage.Shared.Guns.Bipods)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -109,6 +110,9 @@ local function take(s: Soldier)
 	for _, piece in Pieces.of(Models.find, gun.id, item, true) do
 		local part = piece.part:Clone()
 		part.Name = piece.name -- their screens move the magazine and the bolt
+		if Bipods.is(piece.part.Name, part.Size) then
+			part:SetAttribute("Leg", piece.part.Name) -- and fold the bipod
+		end
 		part.Size *= Size.SCALE
 		part.Anchored = false
 		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
