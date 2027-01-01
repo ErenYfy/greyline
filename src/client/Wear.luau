@@ -35,7 +35,7 @@ local NEXT = "NextGear"
 local CLEAR = 0.98
 local SOON, LATE = 0.25, 4 -- seconds new gear needs at least, and at most
 
-local SWINGS = { "NightVisionDown", "VisorDown" }
+local SWINGS = { "NightVisionDown", "VisorDown", "Prone" }
 
 local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
@@ -113,10 +113,11 @@ local function pose(character: Model): Fit.Pose
 	return {
 		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
 		visorDown = character:GetAttribute("VisorDown") == true,
+		lying = character:GetAttribute("Prone") == true,
 	}
 end
 
--- Only a visor or night vision moved: swing it instead of dressing again.
+-- Only a visor, night vision or the bag of someone who lies down moved: swing it instead of dressing again.
 local function swing(character: Model, now: Dressed)
 	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
 		local key = `{piece.item}/{piece.name}`

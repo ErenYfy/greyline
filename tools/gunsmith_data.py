@@ -138,11 +138,13 @@ CLOSES = {
 }
 # Where the sight of a shorter or longer barrel is, for models whose rig doesn't say.
 MARKS = {
-    "barrel_b20_sawn": {"FrontPost": (0.0461, 1.09)}, "barrel_marl_14": {"FrontPost": (0.1142, 1.085)},
+    "barrel_b20_sawn": {"FrontPost": (0.0620, 1.09), "RearAperture": (0.0900, 0.02)}, "barrel_marl_14": {"FrontPost": (0.1142, 1.085)},
     "barrel_vp54_short": {"FrontPost": (0.2213, 1.085)}, "stock_vm91_cut": {"FrontPost": (0.1435, 0.737)},
     "barrel_r357_25": {"FrontPost": (0.0696, 0.15)}, "barrel_r357_6": {"FrontPost": (0.064, 0.464)},
     "barrel_monarch_10": {"Muzzle": (0, 0.965)},
 }
+# The gun's own front sight goes along to the end of the cut barrel, studs back.
+MOVES = {"stock_vm91_cut": ("SightFront", 1.8477)}
 # More than the models' own "hide" says.
 HIDES = {"barrel_vp54_short": "SightFront", "hg_vd54_rail": "SightRear", "optic_granit_dual": "Rail SightFront SightRear", "optic_4x_tube": "SightRear", "mount_vk_leaf": "SightRear", "hg_vk_longquad": "GasTube_Poly", "dc_vk_hinge": "SightRear", "gas_vk_combo": "SightFront", "hg_meridian_ext": "SightFront"}
 # Scopes with a round tube fit in rings, without the base they come with.
@@ -429,7 +431,8 @@ for pid, p in raw.items():
     words = set(re.findall(r"[a-z0-9]+(?:_[a-z0-9]+)+", re.sub(r"needs [a-z_0-9]+", "", re.sub(r"except [a-z_0-9]+", "", p["blocks"]))))
     parts[pid]["blocks"] = sorted(({CLEAN[w] for w in words if w in CLEAN} | set(BLOCKS.get(pid, "").split())))
     for w in re.findall(r"hides (\w+)", p["blocks"]):
-        parts[pid]["hide"].append(w)
+        if w != MOVES.get(pid, ("",))[0]:
+            parts[pid]["hide"].append(w)
 
 # A part named in another part's fits gives it a place there.
 for pid, p in parts.items():
@@ -741,6 +744,8 @@ for file, kinds in FILES.items():
         for name in ("Light", "Laser", "LightEmit"):
             if r and name in r["points"]:
                 eye[name.removesuffix("Emit")] = r["points"][name]
+        if pid in MOVES:
+            f.append(f"moves = {{ {MOVES[pid][0]} = Vector3.new(0, 0, {MOVES[pid][1]}) }}")
         if eye:
             f.append("points = { " + ", ".join(f"{k} = {vec([c * 1000 for c in v])}" for k, v in eye.items()) + " }")
         if p["made"]:

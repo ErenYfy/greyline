@@ -274,6 +274,8 @@ How a gun behaves in the hands is one line for its kind and one for how its acti
 
 ## How traders pick their stock
 
+How worn gear gives way to other gear: a scarf under a helmet is tilted and pulled in, a hat sits up on goggles, and night vision goes forward on its mount in front of goggles and gas masks (`Wear/Pressed`, generated: after a new helmet, hat, mask, goggles or night vision run `gear-check/pressed.sh` from the project's tools). `Wear/Surface` moves rigs and bags out far enough to hide what is under them. A bag slides down the back of someone who lies down.
+
 Worn gear needs a reason to be picked: `tests/gear.spec` fails when a helmet, armor, rig, bag, headset or pair of goggles is beaten in everything (weight, size, protection, space, what fits on it) by one that costs no more. Colours of one model count as one. What the shop says about an item is in `Items/Facts`.
 
 There is no stock list. `Traders/People` says which kinds of item each trader sells and buys, and up to which price at each level. A new item with a price and a sort is on the right shelf at once; a new kind needs one line there. Swaps are listed by hand in the same file. `tests/traders.spec` fails if a new price lets anyone earn by buying at one trader and selling at another, and `tests/hideout.spec` when a swap and a recipe one after the other do.

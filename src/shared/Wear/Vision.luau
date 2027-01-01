@@ -93,10 +93,10 @@ function Vision.look(device: Device, daylight: number, mist: boolean?): Look
 	end
 	-- By day a tube drowns in light.
 	return {
-		exposure = 2.5 - 0.7 * daylight,
+		exposure = 2.5 - 1.5 * daylight,
 		lift = if mist then MISTY else 110,
-		brightness = 0.1 + 0.06 * daylight,
-		contrast = 0.2 - 0.3 * daylight,
+		brightness = 0.1 - 0.04 * daylight,
+		contrast = 0.2 - 0.1 * daylight,
 		mist = GLIMMER,
 	}
 end

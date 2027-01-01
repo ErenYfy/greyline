@@ -728,7 +728,11 @@ local list: { Types.Part } = {
 		codes = { "b20" },
 		hide = { "Barrel", "Muzzle" },
 		place = Vector3.new(0, 0, -0.1799),
-		points = { Muzzle = Vector3.new(0, 0, -1.1124), FrontPost = Vector3.new(0, 0.0461, -1.09) },
+		points = {
+			Muzzle = Vector3.new(0, 0, -1.1124),
+			FrontPost = Vector3.new(0, 0.0620, -1.09),
+			RearAperture = Vector3.new(0, 0.0900, -0.02),
+		},
 		made = true,
 	},
 	{

@@ -98,6 +98,43 @@ return {
 			end
 		end
 	end,
+	["a scarf gives way to a closed helmet, and a hat to big goggles"] = function()
+		local alone = find(Fit.solve({ "face_hollowmere_shemagh" }), "face_hollowmere_shemagh", "Head_Cloth")
+		local under = find(
+			Fit.solve({ "helmet_picket", "face_hollowmere_shemagh" }),
+			"face_hollowmere_shemagh",
+			"Head_Cloth"
+		)
+		assert(under.size.X < alone.size.X and under.offset.LookVector.Y > 0.1) -- in, and the front stays up
+		local low = find(Fit.solve({ "hat_boonie" }), "hat_boonie", "Head_Hat")
+		local high = find(Fit.solve({ "hat_boonie", "eyes_lumivane_otw" }), "hat_boonie", "Head_Hat")
+		assert(high.offset.Position.Y > low.offset.Position.Y)
+	end,
+	["night vision stands in front of goggles and gas masks, and its arm reaches"] = function()
+		local base = { "helmet_varrow_hc", "hp_strake_g24", "hp_nvg_b7" }
+		local function at(extra: string?, item: string, name: string): any
+			local worn = table.clone(base)
+			if extra then
+				table.insert(worn, extra)
+			end
+			return find(Fit.solve(worn, { nightVisionDown = true }), item, name)
+		end
+		local bare = at(nil, "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		local goggles = at("eyes_lumivane_gk50", "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		local mask = at("face_grimwald_gp5", "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		assert(goggles < bare - 0.03 and mask < goggles - 0.05)
+		local arm, longer =
+			at(nil, "hp_strake_g24", "Head_Arm"), at("face_grimwald_gp5", "hp_strake_g24", "Head_Arm")
+		assert(longer.size.Y > arm.size.Y * 1.1)
+	end,
+	["a bag slides down the back of someone who lies down, its straps stay"] = function()
+		local up, down = Fit.solve({ "pack_ruck" }), Fit.solve({ "pack_ruck" }, { lying = true })
+		local function y(list: any, name: string): number
+			return find(list, "pack_ruck", name).offset.Position.Y
+		end
+		assert(y(down, "UpperTorso_Fabric_Back") < y(up, "UpperTorso_Fabric_Back") - 0.3)
+		near(y(down, "UpperTorso_Fabric_Front"), y(up, "UpperTorso_Fabric_Front"), 1e-6)
+	end,
 	["every rig lies on every armor"] = function()
 		for _, armor in ofKind("armor") do
 			for _, rig in ofKind("rig") do
@@ -236,7 +273,7 @@ return {
 		assert(Vision.daylight(12) == 1 and Vision.daylight(0) == 0 and Vision.daylight(23) == 0)
 		local tube, heat = Vision.devices.hp_nvg_d31, Vision.devices.hp_thermal_mono
 		local night, day = Vision.look(tube, 0), Vision.look(tube, 1)
-		assert(night.exposure > 2 and day.contrast < night.contrast and day.brightness > night.brightness)
+		assert(night.exposure > 2 and day.exposure < night.exposure and day.contrast < night.contrast)
 		assert(Vision.look(heat, 0).exposure > 0 and Vision.look(heat, 1).exposure == 0)
 		assert(Vision.heat(nil) == 1 and Vision.heat(60) < 1 and Vision.heat(1000) == 0)
 	end,

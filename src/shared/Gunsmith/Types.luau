@@ -33,6 +33,8 @@ export type Part = {
 	needs: { string }?, -- one of these has to be on the gun: ids, "@dot" or "@scope"
 	closes: { string }?, -- places on the gun that are covered while it's on
 	hide: { string }?, -- meshes of the gun that come off
+	-- Meshes of the gun that sit elsewhere while it is on: a front sight on a cut barrel.
+	moves: { [string]: Vector3 }?,
 	keeps: { string }?, -- meshes of the gun that stay, though they belong to what it replaces
 	class: string?, -- "rifle": not on pistols. "marksman": only on marksman rifles
 	place: Vector3?, -- where it sits on the gun, when that isn't the slot itself
