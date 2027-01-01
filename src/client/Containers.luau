@@ -11,6 +11,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Layout = require(ReplicatedStorage.Shared.Map.Containers)
 local Lying = require("./Lying")
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Roots = require(ReplicatedStorage.Shared.Inventory.Roots)
 local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
@@ -372,6 +373,15 @@ end
 -- Whether this is the inside of a piece of furniture.
 function Containers.is(part: BasePart): boolean
 	return boxOf(part) ~= nil
+end
+
+-- How one looks into it. Nil when it's no furniture.
+function Containers.into(part: BasePart): ReachPose.Into?
+	local box = boxOf(part)
+	if box == nil then
+		return nil
+	end
+	return if box.kind.front then "front" else "above"
 end
 
 -- What the key does with it while it's shut. Nil when it's open, or no furniture.
