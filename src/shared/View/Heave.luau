@@ -113,6 +113,7 @@ local FELT = 12 -- studs per second a landing starts to be felt at
 local WORST = 48
 local KNEES = 0.55 -- so bad, and they go down on one
 local KNEEL = 1.25 -- studs
+local BUCKLE = 0.8 -- of it when a leg gives way
 local KNEEL_TIME = 0.8 -- seconds
 
 local PULL = 1.3 -- seconds from one pull along the ground to the next
@@ -237,6 +238,13 @@ function Heave.land(self: Heave, fell: number, load: number)
 	if hard > KNEES then
 		self.knees, self.hard = 1, math.min(1, hard)
 	end
+end
+
+-- A leg gives way: down on that knee and up again. `way` is 1 for the right one.
+function Heave.buckle(self: Heave, way: number)
+	self.knees, self.hard = 1, math.max(self.hard, BUCKLE)
+	self.tilt:push(Vector3.new(-26, 0, -34 * way))
+	self.pack:push(Vector3.new(0, -5, 0))
 end
 
 -- How much of the usual speed there is right now while crawling: an arm pulls,

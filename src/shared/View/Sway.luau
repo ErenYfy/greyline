@@ -83,6 +83,7 @@ function Sway.step(
 	-- The gun hangs in the arms, so it follows each step a little late.
 	local swing = steps.pace * (0.05 + 0.06 * sprint)
 	local side, up = Tread.side(steps, 0.14) * swing, -Tread.weight(steps, 0.2) * swing * 0.9
+	up -= Tread.bad(steps, 0.16) * math.min(1, steps.pace * 2) * 0.05 -- a limp goes into the arms too
 	up += math.max(steps.dip.position, -0.6) * 0.22
 
 	local breath = math.sin(self.clock * 1.5)

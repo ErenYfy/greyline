@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Ailing = require(ReplicatedStorage.Shared.View.Ailing)
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local FreeHand = require("./FreeHand")
@@ -28,6 +29,7 @@ local ducks = false -- the crouch key came while off the ground
 local rose = 0 -- got up this far since the last step, 1 from lying to standing
 local lost = 0 -- the share of their speed a landing took
 local softUntil = 0 -- the hands take the weight of coming down behind a wall
+local limp = 0 -- which leg is bad: -1 the left one, 1 the right one
 local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
 local stepping = 0 -- what the keys ask for
 local leaning = 0 -- -1 left, 1 right: what the keys ask for
@@ -340,10 +342,21 @@ local function land(burden: number, dt: number)
 		tread.fell = math.min(tread.fell, SOFT)
 	end
 	Heave.land(heave, tread.fell, burden)
-	local share = Movement.land(tread.fell, burden)
+	local share = Movement.land(tread.fell, burden, limp)
 	if share > lost then
 		lost = share
 		going *= 1 - share
+	end
+end
+
+-- A leg that breaks under them gives way; one that was bad before only drags.
+local function favour(now: number)
+	local worse = math.abs(now) - math.abs(limp)
+	limp = now
+	if worse > Ailing.BREAKS and stance ~= "prone" and climb == nil and Mover.grounded then
+		Heave.buckle(heave, math.sign(now))
+		lost = math.max(lost, Ailing.BUCKLES)
+		going *= 1 - Ailing.BUCKLES
 	end
 end
 
@@ -404,9 +417,11 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 		walking = if climb then 0 else going.Magnitude / Movement.WALK,
 	})
 	jumped, climbed, rose = false, 0, 0
+	favour(number(character, "Limp", 0))
 	body.JumpPower = if Stamina.canJump(stamina)
 			and stance == "stand"
 			and climb == nil
+			and hurt.sprint -- not off a broken leg
 			and Heave.firm(heave)
 			and os.clock() - upAt > 0.4
 		then Movement.jump(burden)
@@ -422,11 +437,19 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 			top *= GROPES
 		elseif stance == "prone" then
 			top *= Heave.surge(heave)
+		else
+			top *= 1 - Ailing.DRAGS * Tread.bad(tread)
 		end
 		walk(body, root, camera, way, top, dt)
 	end
 	treads = true
-	Tread.step(tread, root.CFrame:VectorToObjectSpace(Mover.velocity), Mover.grounded or climb ~= nil, dt)
+	Tread.step(
+		tread,
+		root.CFrame:VectorToObjectSpace(Mover.velocity),
+		Mover.grounded or climb ~= nil,
+		dt,
+		if stance == "prone" then 0 else limp
+	)
 	local side = (if Input.held("leanRight") then 1 else 0) - (if Input.held("leanLeft") then 1 else 0)
 	if sprinting or stance == "prone" or climb then
 		side = 0
@@ -582,6 +605,7 @@ function Mover.start()
 		stance, leaning, lean, climb = "stand", 0, 0, nil
 		depth, stepping, aside, bow, tilted = 1, 0, 0, 0, 0
 		FreeHand.bend(nil)
+		limp = number(character, "Limp", 0) -- hurt before they came
 		pace, ducks, rose, lost, climbed, softUntil = 1, false, 0, 0, 0, 0
 		stamina = Stamina.new()
 		tread, heave, going, leaptAt = Tread.new(), Heave.new(), Vector3.zero, nil

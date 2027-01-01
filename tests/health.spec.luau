@@ -1,10 +1,12 @@
 --!strict
 local harness = require("./harness")
+local Ailing = harness.shared("View/Ailing")
 local Armor = harness.shared("Health/Armor")
 local Body = harness.shared("Health/Body")
 local Care = harness.shared("Health/Care")
 local Fall = harness.shared("Health/Fall")
 local Items = harness.shared("Items")
+local Shown = harness.shared("Health/Shown")
 local SpeedGuard = harness.shared("SpeedGuard")
 local Treat = harness.shared("Health/Treat")
 local Zones = harness.shared("Health/Zones")
@@ -322,5 +324,30 @@ return {
 		body.parts.head.heavy, leg.light = false, false
 		assert(Care.none(body) == "You have no splint for a broken bone")
 		assert(Care.none(body, "head") == "Nothing is wrong with your head")
+	end,
+	["running on a broken leg with a painkiller ruins it, but kills nobody"] = function()
+		local body = Body.new()
+		assert(not Body.limps(body, 1))
+		body.parts.rightLeg.broken, body.relief = true, 600
+		assert(Body.effects(body).sprint and Body.limps(body, 60))
+		harness.near(body.parts.rightLeg.hp, 40, 1e-6)
+		assert(Body.limps(body, 1000) and Body.lost(body, "rightLeg") and not body.dead)
+		assert(not Body.limps(body, 1) and Body.total(body) == 450 - 70)
+	end,
+	["a bad arm shows which one it is, and painkillers dull it"] = function()
+		local body = Body.new()
+		assert(Shown.of(body).arm == 0)
+		body.parts.rightArm.broken = true
+		body.parts.leftArm.hp = 0
+		assert(Shown.of(body).arm == -1)
+		body.relief = 10
+		assert(Shown.of(body).arm == -0.5 and Shown.of(body).limp == 0)
+		for _, aim in { 0, 1 } do
+			for clock = 0, 30, 0.1 do
+				local at = Ailing.gun(-1, aim, clock)
+				local _, angle = at:ToAxisAngle()
+				assert(at.Position.Magnitude < 0.2 and angle < math.rad(if aim == 1 then 1.5 else 9))
+			end
+		end
 	end,
 }
