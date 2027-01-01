@@ -119,9 +119,10 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 		return nil
 	end
 	local level = state.rooms[at]
-	local of = { stash, progress, records, at, level }
+	local person = InventoryClient.person()
+	local of = { stash, progress, records, at, level, person or false }
 	local same = true
-	for i = 1, 5 do
+	for i = 1, 6 do
 		same = same and errandsOf[i] == of[i]
 	end
 	if same then
@@ -129,7 +130,7 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 	end
 	errandsOf, plans = of, {}
 	local now = math.floor(workspace:GetServerTimeNow())
-	local account: Deals.Account = { stash = stash, traders = records, progress = progress }
+	local account: Deals.Account = { stash = stash, person = person, traders = records, progress = progress }
 	local shop = PartShop.list(stash, records, progress, now, true)
 	local step = Hideout.next(state, at)
 	if step then
@@ -284,10 +285,10 @@ function HideoutScreen.start()
 	end)
 	Input.onPressed("holster", HideoutRange.putDown)
 	Input.onPressed("leave", function()
-		if open and tried then
+		if HideoutScreen.free() and tried then
 			done = true
-		elseif open then
-			room, walking = nil, false
+		elseif HideoutScreen.free() then
+			walking = false
 		end
 	end)
 	-- B on a controller. With a cursor the lobby asks for `back` itself.

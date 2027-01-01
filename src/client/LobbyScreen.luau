@@ -542,6 +542,13 @@ function LobbyScreen.start()
 			forward(Going.back(view, asked(0, 0)))
 		end
 	end)
+	Pointer.onConfirmed(function()
+		local action = if fresh or Input.inMenu() then nil else Sheet.main(sheet)
+		if action then
+			MenuSounds.play("menu/click")
+			press(action)
+		end
+	end)
 	-- The pages along the foot, and the main menu before the first.
 	Pointer.onFlipped(function(by)
 		local gear = InventoryScreen.isOpen()

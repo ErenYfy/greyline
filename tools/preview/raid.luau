@@ -1233,6 +1233,20 @@ for room, level in { workbench = 1, kitchen = 0, light = 1 } do
 	early.rooms[room], early.jobs = if level > 0 then level else nil, {}
 	hideout(`hideout-buy-{room}`, "workbench", { room = room, state = early })
 end
+do
+	-- What the kitchen still lacks is in the backpack.
+	local home, early = harness.shared("Hideout"), table.clone(rooms)
+	early.rooms = table.clone(rooms.rooms)
+	early.rooms.kitchen, early.jobs = nil, {}
+	local carries = harness.shared("Inventory").copy(person)
+	carries.grids = { {} }
+	for i, need in home.next(early, "kitchen").goods do
+		local item = harness.shared("Inventory").new(need.id, `need{i}`)
+		item.count = need.count
+		table.insert(carries.grids[1], { item = item, x = i, y = 0 })
+	end
+	hideout("hideout-carried", "workbench", { room = "kitchen", state = early, person = carries })
+end
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end

@@ -39,6 +39,7 @@ local pick: string? = nil
 local count = 1
 local given: { string } = {}
 local mode: TraderLayout.Mode = "buy"
+local carried = false -- what they carry is shown instead of the stash
 local LISTS: { TraderLayout.Name } = { "goods", "given", "stash" }
 local scroll: TraderLayout.Scroll = { goods = 0, given = 0, stash = 0 }
 local areas: TraderLayout.Areas? = nil
@@ -52,18 +53,21 @@ local function clear()
 	scroll.given = 0
 end
 
--- What lies in the stash itself, by uid.
-local function stashed(): { [string]: Items.Item }
-	local root = InventoryClient.stash()
+-- What can be laid on the table, by uid: what lies in the stash itself, and what they carry.
+local function offered(): { [string]: Items.Item }
+	local root, person = InventoryClient.stash(), InventoryClient.person()
 	local grids: { { Types.Placed } } = root and root.grids or {}
 	local items: { [string]: Items.Item } = {}
 	for _, placed in grids[1] or {} do
 		items[placed.item.uid] = placed.item
 	end
+	for _, item in if person then Deals.carried(person) else {} do
+		items[item.uid] = item
+	end
 	return items
 end
 
--- Lays something from the stash on the table, or takes it back.
+-- Lays something of yours on the table, or takes it back.
 local function give(uid: string)
 	mode, pick, notice = "sell", nil, nil
 	local at = table.find(given, uid)
@@ -71,7 +75,7 @@ local function give(uid: string)
 		table.remove(given, at)
 		return
 	end
-	local items, who = stashed(), Traders.get(trader)
+	local items, who = offered(), Traders.get(trader)
 	local item = items[uid]
 	if item == nil or who == nil or #given >= Deals.MOST_SOLD then
 		return
@@ -123,12 +127,16 @@ function TraderScreen.open(at: string?): string?
 	open, all, came = true, at == nil, false
 	clear()
 	mode, filter = "buy", nil
-	scroll.goods, scroll.stash = 0, 0
+	scroll.goods, scroll.stash, carried = 0, 0, false
 	local buyer, thing = string.match(at or "", "^sell/(.-)/(.+)$")
 	if buyer and thing and Traders.get(buyer) then
 		trader = buyer
 		for uid in string.gmatch(thing, "[^,]+") do
 			give(uid)
+		end
+		local person = InventoryClient.person()
+		for _, item in if person then Deals.carried(person) else {} do
+			carried = carried or table.find(given, item.uid) ~= nil
 		end
 		at = nil
 	end
@@ -184,6 +192,9 @@ local actions: { [string]: (arg: any) -> () } = {
 		end
 	end,
 	give = give,
+	carried = function(on: boolean)
+		carried, scroll.stash = on, 0
+	end,
 	count = function(new: number)
 		count = new
 	end,
@@ -198,13 +209,9 @@ local actions: { [string]: (arg: any) -> () } = {
 	end,
 }
 
--- Forgets things that are no longer in the stash.
-local function tidy(root: Items.Item)
-	local there: { [string]: boolean } = {}
-	local grids: { { { item: Items.Item } } } = (root.grids or {}) :: any
-	for _, placed in grids[1] or {} do
-		there[placed.item.uid] = true
-	end
+-- Forgets things that are gone.
+local function tidy()
+	local there = offered()
 	for i = #given, 1, -1 do
 		if not there[given[i]] then
 			table.remove(given, i)
@@ -243,6 +250,8 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		notes = notes,
 		now = os.time() + clock,
 		stash = root,
+		person = InventoryClient.person(),
+		carried = carried,
 		records = records,
 		progress = ProgressClient.get(),
 		repairs = { guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") },
@@ -296,9 +305,8 @@ function TraderScreen.start()
 		notice, noticeUntil = TraderLayout.why(why), os.clock() + NOTICE
 	end)
 	InventoryClient.onChanged(function()
-		local root = InventoryClient.stash()
-		if root then
-			tidy(root)
+		if InventoryClient.stash() then
+			tidy()
 		end
 	end)
 	Pointer.onScrolled(function(pixels)

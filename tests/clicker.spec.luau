@@ -85,6 +85,31 @@ return {
 		assert(c.m.connections == connections, "something still listens")
 	end),
 
+	["Backspace goes back one step and Enter presses the light button"] = harness.story(function()
+		local c = lobby(1920, 1080)
+		local function push(name: string, where: string)
+			c.m.push(name)
+			c:wait(0.5)
+			assert(c:where() == where, `{name}: {c:where()}, not {where}`)
+		end
+		push("Return", "menu")
+		press(c, "go", "traders")
+		press(c, "trader")
+		push("Backspace", "traders") -- all of them again
+		push("Backspace", "menu")
+		press(c, "go", "stash")
+		push("Backspace", "menu")
+		press(c, "go", "hideout")
+		push("Backspace", "menu")
+		-- Once there is nothing left to go back from, it stays.
+		push("Backspace", "menu")
+		local before = button(c, "start") or button(c, "step")
+		assert(before, "no way to a raid")
+		c.m.push("Return")
+		c:wait(0.5)
+		assert(button(c, "place") or button(c, "way"), "the steps before a raid")
+	end),
+
 	["the room behind a page is never put away and back in one frame"] = harness.story(function()
 		for _, save in { "new", "some" } do
 			local c = clicker.new(3, 1920, 1080, save :: any)
@@ -644,6 +669,40 @@ return {
 		press(c, "sell")
 		c:wait(1)
 		assert(lies("trail_camera") == nil, "it is still here")
+	end,
+
+	["what came home in the backpack sells straight from there"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		local mine, moves = c.m.client("InventoryClient"), harness.shared("Menu/InventoryMoves")
+		local data = c.world.saved.player_1
+		local bag = data.person.parts.backpack
+		if bag == nil then
+			bag = Inventory.new("daypack", "bag")
+			data.person.parts.backpack = bag
+		end
+		bag.grids = { {} }
+		local watch = Inventory.new("old_watch", "watch")
+		assert(Inventory.add(bag, watch) == nil)
+		c.world.load("InventoryServer").touched(c.player)
+		c:wait(0.5)
+		-- The right-click menu leads there as well, but the market only takes from the stash.
+		local ways: { string } = {}
+		for _, choice in moves.choices(mine.roots(), mine.person().uid, mine.person().uid, watch) do
+			if string.sub(choice.label, 1, 5) == "Sell " then
+				table.insert(ways, choice.ask.args[1])
+			end
+		end
+		assert(table.concat(ways, " ") == "traders", table.concat(ways, " "))
+		press(c, "go", "traders")
+		press(c, "trader", "broker")
+		press(c, "mode", "sell")
+		press(c, "carried", true)
+		press(c, "give", "watch")
+		press(c, "carried", false)
+		press(c, "sell")
+		c:wait(1)
+		assert(Inventory.find(data.person, "watch") == nil, "it is still in the bag")
 	end,
 
 	["from the last page before a raid one gets to the gear and back there"] = function()

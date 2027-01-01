@@ -21,6 +21,7 @@ export type Record = {
 
 export type Account = {
 	stash: Item,
+	person: Item?, -- what they carry can be sold and repaired too
 	traders: { [string]: Record },
 	progress: Quests.Progress,
 	repairs: Traders.Share?, -- cheaper with a good hideout
@@ -295,6 +296,64 @@ function Deals.quote(trader: Traders.Trader, items: { Item }): (Quote?, Problem?
 	return { total = Traders.pays(currency, marks), currency = currency }, nil
 end
 
+-- What somebody carries in their pockets, rig and bags, the backpack first: there is
+-- what they just brought home. What they wear itself isn't for sale.
+function Deals.carried(person: Item): { Item }
+	local worn: { [string]: Item } = person.parts or {}
+	local list: { Item } = {}
+	for _, holder in { worn.backpack or false, worn.rig or false, person, worn.secure or false } :: { any } do
+		for _, grid in if holder then (holder :: Item).grids or {} else {} do
+			for _, placed in grid do
+				table.insert(list, placed.item)
+			end
+		end
+	end
+	return list
+end
+
+-- How many of these somebody carries, free to be given away.
+function Deals.carries(person: Item?, id: string): number
+	local total = 0
+	for _, item in if person then Deals.carried(person) else {} do
+		total += if item.id == id and swappable(item) then Inventory.count(item) else 0
+	end
+	return total
+end
+
+-- The same as `pay`, from what they carry.
+function Deals.hand(person: Item, id: string, amount: number): boolean
+	if amount % 1 ~= 0 or amount < 0 or Deals.carries(person, id) < amount then
+		return false
+	end
+	local left = amount
+	for _, item in Deals.carried(person) do
+		if left > 0 and item.id == id and swappable(item) then
+			local all = Inventory.count(item)
+			if all <= left then
+				Inventory.remove(person, item.uid)
+			else
+				item.count = all - left
+			end
+			left -= math.min(all, left)
+		end
+	end
+	return left <= 0
+end
+
+-- Something for the table: from the stash, or from what they carry.
+local function offered(account: Account, uid: string): (Item?, boolean)
+	local place = Inventory.find(account.stash, uid)
+	if place then
+		return place.item, false
+	end
+	for _, item in if account.person then Deals.carried(account.person) else {} do
+		if item.uid == uid then
+			return item, true
+		end
+	end
+	return nil, false
+end
+
 function Deals.sell(
 	account: Account,
 	trader: string,
@@ -310,8 +369,18 @@ function Deals.sell(
 	end
 	local after = Inventory.copy(account.stash)
 	local items: { Item } = {}
+	local mine: { string }, seen: { [string]: boolean } = {}, {}
 	for _, uid in uids do
-		local item = Inventory.remove(after, uid)
+		local item, carried = offered(account, uid)
+		if seen[uid] then
+			return "gone"
+		end
+		seen[uid] = true
+		if carried then
+			table.insert(mine, uid)
+		else
+			item = Inventory.remove(after, uid)
+		end
 		if item == nil then
 			return "gone"
 		end
@@ -324,6 +393,9 @@ function Deals.sell(
 		return "space"
 	end
 	account.stash.grids = after.grids
+	for _, uid in mine do
+		Inventory.remove(account.person :: Item, uid)
+	end
 	if items[1].id ~= "crowns" then
 		local marks = 0
 		for _, item in items do
@@ -368,12 +440,12 @@ function Deals.repair(account: Account, trader: string, uids: { string }): Probl
 	end
 	local items: { Item }, seen: { [string]: boolean } = {}, {}
 	for _, uid in uids do
-		local place = Inventory.find(account.stash, uid)
-		if place == nil or seen[uid] then
+		local item = offered(account, uid)
+		if item == nil or seen[uid] then
 			return "gone"
 		end
 		seen[uid] = true
-		table.insert(items, place.item)
+		table.insert(items, item)
 	end
 	local cost, problem = Deals.repairs(person, items, account.repairs)
 	if cost == nil then

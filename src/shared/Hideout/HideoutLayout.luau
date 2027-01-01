@@ -132,11 +132,11 @@ local function can(view: View, state: Hideout.State, id: string): boolean
 		return false
 	end
 	for _, need in step.goods do
-		if Deals.has(stash, need.id) < need.count then
+		if Deals.has(stash, need.id) + Deals.carries(view.person, need.id) < need.count then
 			return false
 		end
 	end
-	return Deals.has(stash, "marks") >= step.marks
+	return Deals.has(stash, "marks") + Deals.carries(view.person, "marks") >= step.marks
 end
 
 -- "ready" waits for a click, "work" goes on by itself, "can" could be built now.
@@ -552,7 +552,7 @@ local function upgrade(
 		Rows.foot(sheet, area, x, y + h, w, progress(state, id, view.now) or 1)
 		return y + h
 	end
-	local short = step.marks - Deals.has(stash, "marks")
+	local short = step.marks - Deals.has(stash, "marks") - Deals.carries(view.person, "marks")
 	local money = short <= 0
 	local enough, lacks = money, if money then 0 else 1
 	local why = if money then "" else `{Sheet.number(short)} Marks short`
@@ -560,7 +560,10 @@ local function upgrade(
 	local wanted = if view.errands then view.errands[`room/{id}`] else nil
 	local at, below = x + pad, y + h - pad - slot - px(28)
 	for _, need in step.goods do
-		local have = Deals.has(stash, need.id)
+		local stored = Deals.has(stash, need.id)
+		-- What you just brought home counts from your bags too.
+		local carried = if stored < need.count then Deals.carries(view.person, need.id) else 0
+		local have = stored + carried
 		local def = Items.get(need.id)
 		if have < need.count then
 			enough, lacks = false, lacks + 1
@@ -574,6 +577,7 @@ local function upgrade(
 				fade = if have >= need.count then nil else 0.35,
 			})
 			local where = if wanted and have < need.count then wanted.where[need.id] else nil
+			where = if carried > 0 then `{math.min(carried, need.count - stored)} on you` else where
 			if where then
 				-- Where it is from, over its faded picture.
 				local lines = Look.lines(where, slot - px(10), Look.small, s)
@@ -582,7 +586,11 @@ local function upgrade(
 				Sheet.box(sheet, at + 1, below + slot - strip, slot - 2, strip - 1, Look.back, 0.35)
 				for i, line in lines do
 					local ly = below + slot - px(5) - (#lines - i + 1) * row
-					Look.words(sheet, at + px(6), ly, slot - px(8), s, line, { size = Look.small })
+					Look.words(sheet, at + px(6), ly, slot - px(8), s, line, {
+						size = Look.small,
+						bold = carried > 0,
+						colour = if carried > 0 then Look.amber else nil,
+					})
 				end
 			end
 			Look.lookup(sheet, at, below, slot, slot, need.id)
@@ -667,7 +675,8 @@ local function card(
 	local nx = bx - step * #recipe.needs
 	local textW = nx - px(8) - tx
 	for _, need in recipe.needs do
-		local have = Deals.has(stash, need.id)
+		local stored = Deals.has(stash, need.id)
+		local have = stored + Deals.carries(view.person, need.id)
 		has = has and have >= need.count
 		Rows.thing(sheet, area, nx, middle - small // 2, small, need.id)
 		Look.lookup(sheet, nx, middle - small // 2, small, small, need.id)
@@ -681,7 +690,12 @@ local function card(
 			{
 				size = Look.small,
 				bold = true,
-				colour = if not open then Look.dim elseif have >= need.count then Look.good else Look.bad,
+				-- Amber: some of it comes out of what you carry.
+				colour = if not open
+					then Look.dim
+					elseif have < need.count then Look.bad
+					elseif stored < need.count then Look.amber
+					else Look.good,
 			}
 		)
 		nx += step
@@ -837,10 +851,13 @@ local function panel(
 			button = if power.on then "Switch off" else "Switch on",
 			action = if power.left > 0 then { name = "switch", arg = id } else nil,
 		})
-		local cans = Deals.has(stash, Hideout.FUEL)
+		local stored = Deals.has(stash, Hideout.FUEL)
+		local cans = stored + Deals.carries(view.person, Hideout.FUEL)
 		Rows.line(sheet, area, x, y, w, {
 			picture = Hideout.FUEL,
-			text = `{Items.name(Hideout.FUEL)}, {cans} in your stash`,
+			text = `{Items.name(Hideout.FUEL)}, {cans} {if cans > stored
+				then "with what you carry"
+				else "in your stash"}`,
 			button = "Fill up",
 			action = if cans > 0 and Hideout.fits(state) then { name = "fuel", arg = id } else nil,
 		})
