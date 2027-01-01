@@ -868,6 +868,7 @@ return {
 			m.step(1 / 30)
 			assert(dark(), "an empty map")
 			assert(says("LOWER TOWN"), "the black is empty")
+			assert(not says("14:5") and not says("15:00"), "the clock stands on the black")
 		end
 		assert(not says("Getting the street"))
 		wait(m, 8)
