@@ -21,6 +21,9 @@ local roots: Roots = truth -- with everything it hasn't answered yet
 local asked: { Asked } = {}
 local number = 0
 local mine: string? = nil
+-- Looked into or not: what was asked for last. An answer may come after they have
+-- left again, and would then be shown for good.
+local looks: { [string]: boolean } = {}
 local listeners: { () -> () } = {}
 local refused: { (name: string, why: string) -> () } = {}
 
@@ -65,6 +68,9 @@ end
 
 function InventoryClient.ask(name: string, ...: any)
 	local args = { ... }
+	if name == "look" then
+		looks[args[1]] = true
+	end
 	if Foresee.touches(roots, mine or "", name, args) == nil then
 		Net.event("InventoryAsk"):FireServer(name, ...)
 		return
@@ -97,7 +103,8 @@ end
 
 -- Stops watching something that was searched.
 function InventoryClient.leave(uid: string)
-	if uid ~= mine and roots[uid] then
+	if uid ~= mine and (roots[uid] or looks[uid]) then
+		looks[uid] = false
 		truth[uid] = nil
 		if roots ~= truth then
 			roots[uid] = nil
@@ -109,7 +116,11 @@ end
 function InventoryClient.start()
 	Net.event("InventoryRoot").OnClientEvent
 		:Connect(function(uid: string, item: Items.Item?, own: boolean?, more: boolean?)
-			truth[uid] = item :: any
+			-- Sent before the server knew that they had left.
+			truth[uid] = if looks[uid] == false then nil else item :: any
+			if item == nil then
+				looks[uid] = nil
+			end
 			if item and own then
 				mine = uid
 			elseif item == nil and mine == uid then
