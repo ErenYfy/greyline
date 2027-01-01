@@ -125,13 +125,13 @@ Awards.list = {
 	count("streak_15", "Can't be caught", "Survive 15 raids in a row", 15, function(record)
 		return record.bestStreak
 	end),
-	count("found_250", "Good haul", "Bring 250,000 Marks worth out of one raid", 250000, function(record)
+	count("found_250", "Good haul", "Bring 250,000 Marks out of one raid", 250000, function(record)
 		return record.bestFound
 	end),
 	count(
 		"found_1000",
 		"Two hands weren't enough",
-		"Bring 1,000,000 Marks worth out of one raid",
+		"Bring 1,000,000 Marks out of one raid",
 		1e6,
 		function(record)
 			return record.bestFound

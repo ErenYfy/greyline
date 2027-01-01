@@ -453,14 +453,19 @@ function InventoryServer.checkHands(player: Player)
 	local held = GunServer.held(player)
 	for _, slot in HANDS do
 		if held and worn[slot] == held then
+			local before = held.chamber
 			GunServer.refresh(player)
+			stale[root] = stale[root] or held.chamber ~= before or nil
 			return
 		end
 	end
 	for _, slot in HANDS do
 		local def = worn[slot] and Items.get(worn[slot].id)
 		if def and def.gun then
+			local before = worn[slot].chamber
 			GunServer.hold(player, root.item, worn[slot])
+			-- The hands brought up a round after the rest was sent.
+			stale[root] = stale[root] or worn[slot].chamber ~= before or nil
 			return
 		end
 	end
