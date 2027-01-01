@@ -278,7 +278,10 @@ return {
 			t.raid.pass(5)
 			local _, mine = home(t, 1, 700)
 			assert(money(mine.person, "marks") == 200, `{money(mine.person, "marks")} Marks`)
-			assert(money(mine.person, round) == had - 10, `{money(mine.person, round)} of {had}, dead: {dead}`)
+			assert(
+				money(mine.person, round) == had - 10,
+				`{money(mine.person, round)} of {had}, dead: {dead}`
+			)
 		end
 	end,
 	["a server that crashes takes nothing with it"] = function()

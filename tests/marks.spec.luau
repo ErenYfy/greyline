@@ -7,6 +7,7 @@ local Bosses = harness.shared("Ai/Bosses")
 local Extracts = harness.shared("Raid/Extracts")
 local Here = harness.shared("Map/Here")
 local Marks = harness.shared("Map/Marks")
+local Supply = harness.shared("Raid/Supply")
 local Waves = harness.shared("Ai/Waves")
 local Zones = harness.shared("Progress/Zones")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -119,6 +120,42 @@ return {
 		assert(#tagged(world, "PlayerSpawn") == 8 and #tagged(world, "EnemySpawn") > 40)
 		assert(Marks.where(Vector3.new(16, 1, -32)) == "Railway station")
 		assert(Marks.where(Vector3.new(0, 900, 0)) == nil)
+		on(nil)
+	end,
+	["the supply crate has its places, and lands on each before one comes again"] = function()
+		local world = town()
+		local spots = tagged(world, "SupplySpot")
+		assert(#spots == 11, #spots)
+		for _, spot in spots do
+			for _, mark in Marks.now() do
+				local free = if mark.tag == "Extract" then 40 elseif mark.tag == "PlayerSpawn" then 28 else 0
+				assert((mark.at - spot.Position).Magnitude >= free, `{spot:GetAttribute("Name")}, {mark.tag}`)
+			end
+		end
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local seen: { [string]: boolean } = {}
+		for _ = 1, #spots do
+			local land = world.load("Supply").drop()
+			local words = world.last(player, "ProgressNews")[1]
+			assert(land and not seen[words], words)
+			seen[words] = true
+			local named = false
+			for _, spot in spots do
+				named = named
+					or spot.Position == land
+						and words == `A supply crate is coming down {spot:GetAttribute("Name")}`
+			end
+			assert(named, words)
+		end
+		assert(world.load("Supply").drop(), "and then from the start")
+		-- A flare burns beside it, for those who come at night.
+		world.pass(Supply.FALL + 1)
+		local lit = 0
+		for _, part in tagged(world, "Lit") do
+			lit += if part:GetAttribute("Kind") == "light_flare" then 1 else 0
+		end
+		assert(lit == #spots + 1, lit)
 		on(nil)
 	end,
 	["the old town gets none of it"] = function()

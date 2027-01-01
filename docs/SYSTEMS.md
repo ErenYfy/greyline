@@ -102,7 +102,7 @@ The model comes with the map, tagged `ArmyTrain`, standing where it will stop: i
 
 ## The supply crate
 
-`shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke next to it and enemies who heard it. `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
+`shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. The new town is built too close together for that, so it has its own landing places with the words for them (`SupplySpot` in `Map/Marks`), and each is used once before any comes again. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke and a burning flare next to it and enemies who heard it (less far in the town, `supplyTown`, or all of them would leave their posts). `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
 
 ## From the lobby into a raid and back
 

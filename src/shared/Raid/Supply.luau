@@ -5,6 +5,7 @@
 local Supply = {}
 
 export type Side = { x: number, z: number, name: string }
+export type Place = { at: Vector3, name: string } -- "on the station square"
 
 Supply.SIZE = Vector3.new(7, 5, 5) -- the crate
 Supply.FALL = 48 -- seconds in the air
@@ -53,6 +54,15 @@ function Supply.spot(roll: () -> number, top: (x: number, z: number) -> (number,
 		end
 	end
 	return nil
+end
+
+-- One of the places the map has for it, each only once in a raid while there are
+-- others. `places` gets shorter.
+function Supply.take(roll: () -> number, places: { Place }): Place?
+	if #places == 0 then
+		return nil
+	end
+	return table.remove(places, math.min(#places, 1 + math.floor(roll() * #places)))
 end
 
 -- Where the bottom of the crate is, some seconds after it left the plane.

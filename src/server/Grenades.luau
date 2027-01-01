@@ -119,15 +119,17 @@ local function bang(live: Live)
 	end
 end
 
--- One that nobody threw goes off right here: the smoke beside a supply crate.
+-- One that nobody threw goes off right here: smoke and light beside a supply crate.
 function Grenades.flare(id: string, position: Vector3)
 	numbers += 1
+	local kind = assert(Kinds.get(id), `no grenade {id}`)
 	bang({
 		number = numbers,
-		kind = assert(Kinds.get(id), `no grenade {id}`),
+		kind = kind,
 		flight = Flight.new(position, Vector3.zero),
 		bangAt = 0,
 		by = nil,
+		lit = if kind.light then Lit.new(kind, nil) else nil,
 	})
 end
 

@@ -14,7 +14,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Supply = {}
 
 local PLANE = 3000 -- studs, so the whole map hears it
-local LANDING = Senses.carries(Senses.LOUDNESS.supply)
+local LANDING = Senses.carries(Senses.LOUDNESS.supply) -- in the small town too: everybody may want it
 local FOLDS = 6 -- seconds the chute stays after landing
 local ON_TOP = CFrame.new(0, Rules.SIZE.Y, 0)
 
