@@ -449,6 +449,46 @@ return {
 		assert(figures() == before and names() == "")
 	end,
 
+	["a friend asks on another page, and from there on one always sees what the squad does"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		local world = c.world
+		local mate = world.join(2)
+		c:wait(1)
+		local function reads(what: string): boolean
+			for _, front in c:front() do
+				for _, element in front.sheet do
+					if element.text and string.find(element.text, what, 1, true) then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		press(c, "go", "traders")
+		c:wait(0.5)
+		world.ask(mate, "LobbyAsk", "invite", 1)
+		c:wait(0.5)
+		assert(reads("Player2") and reads("invites you"))
+		press(c, "accept", 2)
+		c:wait(0.5)
+		assert(not reads("Quartermaster") and reads("Your squad waits for you"), "not led to the squad")
+		press(c, "ready", true)
+		c:wait(0.3)
+		assert(reads("Your leader can start"))
+		press(c, "go", "stash")
+		c:wait(0.3)
+		-- Whatever one looks at, news of the squad is there.
+		world.ask(mate, "LobbyAsk", "late", true)
+		c:wait(0.3)
+		assert(reads("Your leader picked another time"), "no news over the gear")
+		world.quit(mate)
+		c:wait(0.3)
+		assert(reads("Player2 left the game"))
+		c:wait(5)
+		assert(not reads("Player2 left the game"))
+	end,
+
 	["on a phone the main menu opens at its buttons and can be moved"] = function()
 		local c = lobby(844, 390)
 		press(c, "back")

@@ -54,6 +54,7 @@ local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
 local FIRST = 8 -- the same for what is said while the loading screen is still up
+local JOINS = 3 -- seconds in which the answer to a yes comes
 local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they want to be treated
 
 local view: LobbyLayout.View? = nil
@@ -66,6 +67,7 @@ local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
 local queued = false -- the squad waited for a raid already
+local joining: { to: number, at: number }? = nil -- whose squad you said yes to
 
 type Page = {
 	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
@@ -125,7 +127,10 @@ local function notes(): { [string]: string }
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
 		stash = if hurt then "Injured" else nil,
-		raid = if step then "Back to the raid" else nil,
+		raid = if view and view.queue
+			then `Leaves in {Sheet.clock(view.queue.leavesAt - workspace:GetServerTimeNow())}`
+			elseif step then "Back to the raid"
+			else nil,
 	} :: any
 end
 
@@ -166,6 +171,13 @@ local function go(to: string, uid: string?)
 	elseif to == "stash" then
 		InventoryScreen.open(nil, uid)
 	end
+end
+
+local function lobbyAsk(action: Sheet.Action)
+	if action.name == "accept" then
+		joining = { to = action.arg, at = os.clock() }
+	end
+	Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 end
 
 local function press(action: Sheet.Action)
@@ -217,7 +229,7 @@ local function press(action: Sheet.Action)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
-		Net.event("LobbyAsk"):FireServer(action.name, action.arg)
+		lobbyAsk(action)
 	end
 end
 
@@ -278,7 +290,7 @@ function LobbyScreen.start()
 	Pointer.onCovered(function(at)
 		local action = Sheet.at(asks, at.X, at.Y)
 		if action then
-			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
+			lobbyAsk(action)
 		end
 		return action ~= nil
 	end)
@@ -290,6 +302,21 @@ function LobbyScreen.start()
 			forward("ready")
 		end
 		queued = new.queue ~= nil
+		-- In a new squad one sees at once who is in it, and what they wait for.
+		local yes, with = joining, false
+		if yes and os.clock() - yes.at < JOINS then
+			for _, member in new.squad do
+				with = with or member.id == yes.to
+			end
+		end
+		if with then
+			joining = nil
+			if page ~= "create" and page ~= "intro" then
+				leave()
+				InventoryScreen.close()
+				forward("ready")
+			end
+		end
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
@@ -483,7 +510,14 @@ function LobbyScreen.start()
 		asks = if view
 				and elsewhere
 				and not leaving
-			then LobbyLayout.invite(view, whole.X, whole.Y, step ~= nil and page == nil and not gear)
+			then LobbyLayout.invite(
+				view,
+				whole.X,
+				whole.Y,
+				step ~= nil and page == nil and not gear,
+				know.notice,
+				news
+			)
 			else {}
 		local on = Pointer.at()
 		local _, lit = Sheet.at(asks, on.X, on.Y)

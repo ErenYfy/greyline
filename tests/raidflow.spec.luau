@@ -346,7 +346,8 @@ return {
 			ask(player, "accept", 1)
 			ask(player, "ready", true)
 		end
-		assert(said(a) == "Player3 is in your squad now" and said(b) == said(a) and said(c) == nil)
+		assert(said(a) == "Player3 is ready. You can start" and said(c) == nil)
+		assert(said(b) == "Player3 is in your squad now")
 		-- What the squad sees of each other.
 		local folder = lobby.lastBody.Parent
 		local gun = folder:FindFirstChild("2"):GetAttribute("Gun")

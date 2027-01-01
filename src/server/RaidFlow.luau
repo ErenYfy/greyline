@@ -26,6 +26,7 @@ local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Loot = require("./Loot")
 local Map = require(ReplicatedStorage.Shared.Map)
 local Marks = require("./Marks")
+local Meets = require("./Meets")
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
@@ -54,6 +55,7 @@ export type State = {
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number }, -- user ids, yours included
+	called: { string }?, -- what they are called, in the same order
 }
 
 export type Exit = {
@@ -112,6 +114,7 @@ local RaidFlow = {}
 
 local TICK = 0.2
 local SHELTER_MOVES = 5 -- studs; whoever walks can see
+local ABSENT = 10 -- seconds into the raid until a squad is told who never came
 local LAST_LOOK = 20 -- seconds a watcher has at least to read how it ended, once nobody is left
 
 local phase: "waiting" | "running" | "over" = "waiting"
@@ -262,6 +265,7 @@ local function tell(player: Player, runner: Runner)
 		endsAt = if phase == "running" then endsAt else nil,
 		exits = list,
 		squad = squadIds(runner),
+		called = if roster then roster.squads[runner.squad].names else nil,
 	}
 	Net.event("RaidState"):FireClient(player, state)
 end
@@ -583,6 +587,27 @@ local function countDown(time: number)
 	tellAll()
 end
 
+-- Tells every squad who of them isn't there, once it's clear that they won't just be
+-- a moment late.
+local function missing()
+	local list = roster
+	if list == nil or phase ~= "running" then
+		return
+	end
+	for index, squad in list.squads do
+		for i, id in if #squad.ids > 1 then squad.ids else {} do
+			local player = Players:GetPlayerByUserId(id)
+			local known = false
+			for _, fate in fates[index] or {} do
+				known = known or fate.id == id
+			end
+			if not known and (player == nil or runners[player] == nil) then
+				note(index, id, if squad.names then squad.names[i] else "One of you", "absent")
+			end
+		end
+	end
+end
+
 local function begin()
 	phase, startsAt = "running", nil
 	startedAt = now()
@@ -595,6 +620,7 @@ local function begin()
 	end
 	if roster then
 		task.spawn(Rosters.running, roster.id, os.time() + Rules.LENGTH)
+		task.delay(ABSENT, missing)
 	end
 	tellAll()
 	for player, runner in table.clone(runners) do
@@ -1062,6 +1088,10 @@ function RaidFlow.start()
 			if runner.state == "in" then
 				note(runner.squad, player.UserId, Story.player(player), "lost")
 			end
+		end
+		if runner and runner.state == "out" then
+			-- They closed the game instead of going home, so their squad needn't wait.
+			task.spawn(Meets.forget, player.UserId)
 		end
 		runners[player], refused[player] = nil, nil
 		limit:forget(player)

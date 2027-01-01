@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local Meets = require(ServerScriptService.Common.Meets)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
@@ -28,13 +29,19 @@ type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean, 
 local Lobby = {}
 
 local LOOK = 2 -- seconds between looks at how full the raid is
+local MEET = 10 -- seconds between looks at where the away ones of a squad are
+local BACK = 10 * 60 -- seconds in which whoever closed the game is asked back into their squad
 
 local book: Squads.Book = Squads.new()
 local names: { [number]: string } = {} -- also of those away in a raid
 local soldiers: { [number]: string } = {} -- the same, what their soldiers are called
 local levels: { [number]: number } = {}
 local trips: { [Squads.Squad]: Trip } = {}
-local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
+local leaving: { [number]: boolean } = {} -- user ids on the way to a raid, or to another lobby
+local elsewhere: { [number]: string } = {} -- away ones who are in another lobby
+local written: { [number]: string } = {} -- what the memory knows of them, in short
+local writing: { [number]: boolean } = {}
+local quit: { [number]: { mates: { number }, at: number } } = {} -- who closed the game, and was with whom
 local limit = RateLimiter.new(4, 8)
 
 -- `news` is nothing that went wrong.
@@ -50,6 +57,19 @@ local function levelOf(id: number): number?
 		levels[id] = Quests.level(data.progress)
 	end
 	return levels[id]
+end
+
+-- The first of the squad who is in another lobby, for whoever comes after them. Only
+-- one of two can go, or they'd change places.
+local function toFollow(squad: Squads.Squad, me: number): number?
+	for _, member in squad.members do
+		if member.id == me then
+			return nil
+		elseif member.awaySince and elsewhere[member.id] then
+			return member.id
+		end
+	end
+	return nil
 end
 
 local function view(player: Player): View?
@@ -71,6 +91,7 @@ local function view(player: Player): View?
 			soldier = soldiers[member.id],
 			ready = member.ready,
 			away = member.awaySince ~= nil,
+			elsewhere = member.awaySince ~= nil and elsewhere[member.id] ~= nil,
 			level = levelOf(member.id),
 		})
 	end
@@ -89,11 +110,15 @@ local function view(player: Player): View?
 	local others = {}
 	for _, other in Players:GetPlayers() do
 		local id = other.UserId
-		if id ~= me and Squads.of(book, id) ~= squad and names[id] and not leaving[id] then
-			table.insert(
-				others,
-				{ id = id, name = names[id], asked = asked[id] == true, level = levelOf(id) }
-			)
+		local theirs = Squads.of(book, id) -- none while they are just leaving
+		if theirs and id ~= me and theirs ~= squad and names[id] and not leaving[id] then
+			table.insert(others, {
+				id = id,
+				name = names[id],
+				asked = asked[id] == true,
+				busy = theirs.raid ~= nil,
+				level = levelOf(id),
+			})
 		end
 	end
 	local trip = trips[squad]
@@ -104,12 +129,49 @@ local function view(player: Player): View?
 		squad = members,
 		invites = invites,
 		others = others,
-		queue = if trip
+		queue = if trip and (leaving[me] or not trip.going)
 			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
 			else nil,
 		drifter = data and data.drifter,
 		late = squad.late == true,
+		follow = toFollow(squad, me),
 	}
+end
+
+-- Keeps the memory up to date about everybody here who isn't alone, so that their
+-- squad finds together again wherever they come home to. What fails is tried again
+-- the next time. Yields.
+local remember: (player: Player) -> ()
+function remember(player)
+	local id = player.UserId
+	local squad, mine = Squads.of(book, id)
+	if squad == nil or mine == nil or mine.awaySince or writing[id] then
+		return
+	end
+	local ids: { number } = {}
+	for _, member in squad.members do
+		table.insert(ids, member.id)
+	end
+	local server = if leaving[id] then "" else game.JobId
+	local now = if #ids > 1 then `{table.concat(ids, " ")} {server}` else ""
+	if now == (written[id] or "") then
+		return
+	end
+	writing[id] = true
+	local done = if now == ""
+		then Meets.forget(id)
+		else Meets.put(id, {
+			ids = ids,
+			name = names[id] or "?",
+			soldier = soldiers[id],
+			level = levelOf(id),
+			server = server,
+		})
+	writing[id] = nil
+	if done and player.Parent then
+		written[id] = now
+		remember(player) -- it may have changed meanwhile
+	end
 end
 
 local function tellAll()
@@ -118,6 +180,7 @@ local function tellAll()
 		if now then
 			Net.event("LobbyState"):FireClient(player, now)
 		end
+		task.spawn(remember, player)
 	end
 end
 
@@ -132,23 +195,56 @@ local function inSquad(squad: Squads.Squad): { Player }
 	return list
 end
 
-local function tellSquad(squad: Squads.Squad?, but: number, text: string)
-	for _, player in if squad then inSquad(squad) else {} do
+-- `led` is who led the squad until now: whoever does so from here on is told.
+local function tellSquad(squad: Squads.Squad?, but: number, text: string, led: number?)
+	if squad == nil then
+		return
+	end
+	local leads = if led and #squad.members > 1 then Squads.leader(squad) else nil
+	for _, player in inSquad(squad) do
 		if player.UserId ~= but then
-			say(player, text, true)
+			local new = leads == player.UserId and led ~= leads
+			say(player, if new then `{text}. You lead it now` else text, true)
 		end
 	end
 end
 
 -- What the others have to know about what somebody just did.
-local function news(player: Player, name: string, arg: unknown, before: Squads.Squad?)
+local function news(
+	player: Player,
+	name: string,
+	arg: unknown,
+	before: Squads.Squad?,
+	led: number?,
+	ready: boolean
+)
 	local me = player.UserId
 	local now, who = Squads.of(book, me), names[me] or "?"
 	if name == "accept" or name == "leave" then
-		tellSquad(before, me, `{who} left your squad`)
+		tellSquad(before, me, `{who} left your squad`, led)
 	end
 	if name == "accept" then
 		tellSquad(now, me, `{who} is in your squad now`)
+	elseif name == "leave" then
+		say(player, "You left the squad", true)
+	elseif name == "stop" then
+		tellSquad(now, me, `{who} called it off. Say again when you're ready`)
+	elseif name == "ready" and now then
+		local leader = Players:GetPlayerByUserId(Squads.leader(now) or 0)
+		if leader and leader ~= player and arg ~= ready then
+			local all = arg == true
+			for _, member in now.members do
+				all = all and (member.ready or member.id == leader.UserId) and member.awaySince == nil
+			end
+			say(
+				leader,
+				if all
+					then `{who} is ready. You can start`
+					elseif arg then `{who} is ready`
+					else `{who} isn't ready any more`,
+				true
+			)
+		end
 	elseif name == "decline" then
 		local other = Players:GetPlayerByUserId(arg :: number)
 		if other then
@@ -171,6 +267,17 @@ local function release(squad: Squads.Squad)
 	for _, member in squad.members do
 		member.ready = false
 	end
+end
+
+-- After a trip that didn't work for everybody: once nobody waits to be moved any more
+-- the rest can start again.
+local function settle(squad: Squads.Squad)
+	for _, player in inSquad(squad) do
+		if leaving[player.UserId] then
+			return
+		end
+	end
+	release(squad)
 end
 
 -- `drifter` goes alone, into a raid that is already running if there is one.
@@ -198,7 +305,12 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		return "Raids open when the game is published"
 	end
 	squad.raid = "" -- nobody gets in or out while the list is being changed
-	local mine: Queue.Squad = { ids = ids, home = game.JobId, drifter = if drifter then true else nil }
+	local called: { string } = {}
+	for _, id in ids do
+		table.insert(called, soldiers[id] or names[id] or "?")
+	end
+	local mine: Queue.Squad =
+		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
 	local raid = if drifter then Rosters.drift(mine) else nil
 	raid = raid or Rosters.join(mine, late)
 	if raid == nil then
@@ -240,6 +352,22 @@ local function shunned(player: Player): string?
 	return data and Blame.why(data.blame, os.time())
 end
 
+-- To the lobby where the first of the squad came home to.
+local function follow(player: Player): string?
+	local squad = Squads.of(book, player.UserId)
+	local id = squad and toFollow(squad, player.UserId)
+	local server = id and elsewhere[id]
+	if server == nil then
+		return "They aren't in another lobby any more"
+	elseif not Travel.possible() then
+		return "Raids open when the game is published"
+	end
+	leaving[player.UserId] = true
+	say(player, `On the way to {names[id :: number] or "them"}`, true)
+	task.spawn(Travel.toServer, player, server)
+	return nil
+end
+
 -- One argument each: a user id, or true and false. Checked before it gets here.
 local withPlayer: { [string]: (player: Player, id: number) -> string? } = {
 	invite = function(player, id)
@@ -260,6 +388,7 @@ local alone: { [string]: (player: Player) -> string? } = {
 		return Squads.leave(book, player.UserId)
 	end,
 	stop = stop,
+	follow = follow,
 }
 
 local function onAsk(player: Player, name: unknown, arg: unknown)
@@ -269,6 +398,9 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	local why: string?
 	local before = Squads.of(book, player.UserId)
 	local late = before ~= nil and before.late == true
+	local led = if before then Squads.leader(before) else nil
+	local _, mine = Squads.of(book, player.UserId)
+	local ready = mine ~= nil and mine.ready
 	if withPlayer[name] and Validate.integer(arg, -2 ^ 53, 2 ^ 53) then
 		why = withPlayer[name](player, arg :: number)
 	elseif alone[name] then
@@ -287,13 +419,13 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	if why then
 		say(player, why)
 	elseif name ~= "late" or arg ~= late then
-		news(player, name, arg, before)
+		news(player, name, arg, before, led, ready)
 	end
 	tellAll()
 end
 
 -- Looks at the raid's list, and leaves when it's time.
-local function follow(squad: Squads.Squad, trip: Trip)
+local function watch(squad: Squads.Squad, trip: Trip)
 	if trip.going or trip.busy then
 		return
 	end
@@ -319,10 +451,93 @@ local function follow(squad: Squads.Squad, trip: Trip)
 	end
 end
 
+-- Where the away ones of this squad are. Who isn't in it any more is taken out.
+local function lookFor(squad: Squads.Squad)
+	for _, member in table.clone(squad.members) do
+		local id, since = member.id, member.awaySince
+		if since == nil then
+			continue
+		end
+		local theirs, ok = Meets.get(id)
+		if not ok or member.awaySince ~= since then
+			continue
+		end
+		local still = false
+		for _, player in inSquad(squad) do
+			still = still or theirs ~= nil and table.find(theirs.ids, player.UserId) ~= nil
+		end
+		if theirs and still then
+			names[id], soldiers[id] = theirs.name, theirs.soldier
+			levels[id] = theirs.level or levels[id]
+			elsewhere[id] = if theirs.server ~= "" and theirs.server ~= game.JobId then theirs.server else nil
+		elseif #inSquad(squad) > 0 then
+			Squads.lose(book, id)
+			elsewhere[id] = nil
+			tellSquad(squad, id, `{names[id] or "Somebody"} isn't in your squad any more`)
+		end
+	end
+end
+
+-- Asks somebody into the squad of whoever they came for, or were with a moment ago.
+local function askIn(player: Player, by: number, text: string)
+	local host = Players:GetPlayerByUserId(by)
+	local squad = Squads.of(book, by)
+	if host and squad and squad ~= Squads.of(book, player.UserId) and not leaving[by] then
+		if Squads.invite(book, by, player.UserId, os.clock()) == nil then
+			say(host, `{player.DisplayName} {text}. They are asked into your squad`, true)
+		end
+	end
+end
+
+-- After a raid, or a lobby that closed: back to those they were with. Yields.
+local function reunite(player: Player)
+	local id = player.UserId
+	local mates, mine, ok = Meets.mates(id)
+	local squad = Squads.of(book, id)
+	if not ok or squad == nil or player.Parent == nil or leaving[id] then
+		return
+	end
+	local ids: { number } = {}
+	for mate, theirs in mates do
+		table.insert(ids, mate)
+		names[mate], soldiers[mate] = names[mate] or theirs.name, soldiers[mate] or theirs.soldier
+		levels[mate] = levels[mate] or theirs.level
+	end
+	if mine and Squads.gather(book, id, ids, mine.ids, os.clock()) then
+		squad = Squads.of(book, id) :: Squads.Squad
+		tellSquad(squad, id, `{names[id]} is back`)
+		lookFor(squad)
+	elseif mine and #squad.members < 2 then
+		task.spawn(Meets.forget, id) -- the others have gone on without them
+	end
+	tellAll()
+end
+
 local function join(player: Player)
-	names[player.UserId] = player.DisplayName
-	leaving[player.UserId] = nil
-	Squads.arrive(book, player.UserId)
+	local id = player.UserId
+	names[id] = player.DisplayName
+	leaving[id], elsewhere[id], written[id] = nil, nil, nil
+	Squads.arrive(book, id)
+	local squad = Squads.of(book, id) :: Squads.Squad
+	if #squad.members > 1 then
+		tellSquad(squad, id, `{names[id]} is back`)
+	else
+		task.spawn(reunite, player)
+	end
+	local was = quit[id]
+	quit[id] = nil
+	local data: any = player:GetJoinData()
+	local came = data.ReferredByPlayerId -- by "Ask a friend"
+	if was and os.clock() - was.at < BACK then
+		for _, mate in was.mates do
+			if Players:GetPlayerByUserId(mate) then
+				askIn(player, mate, "is back")
+				break
+			end
+		end
+	elseif type(came) == "number" and came ~= 0 then
+		askIn(player, came, "is here")
+	end
 	tellAll()
 end
 
@@ -331,6 +546,8 @@ local function leave(player: Player)
 	local squad = Squads.of(book, id)
 	local trip = squad and trips[squad]
 	local toRaid = leaving[id] == true
+	local led = if squad then Squads.leader(squad) else nil
+	local off = squad ~= nil and trip ~= nil and not trip.going
 	leaving[id] = nil
 	limit:forget(player)
 	if squad and trip and not trip.going then
@@ -341,10 +558,27 @@ local function leave(player: Player)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
 	if squad and not toRaid then
-		tellSquad(squad, id, `{names[id] or "?"} left the game`)
+		local who = names[id] or "?"
+		tellSquad(
+			squad,
+			id,
+			if off then `{who} left the game, so the raid is off` else `{who} left the game`,
+			led
+		)
+		local mates: { number } = {}
+		for _, member in squad.members do
+			table.insert(mates, member.id)
+		end
+		if #mates > 0 then
+			quit[id] = { mates = mates, at = os.clock() }
+		end
+		if written[id] and written[id] ~= "" then
+			task.spawn(Meets.forget, id)
+		end
 	end
-	if squad and trip and trip.going and #inSquad(squad) == 0 then
-		release(squad)
+	written[id] = nil
+	if squad and trip and trip.going then
+		settle(squad)
 	end
 	tellAll()
 end
@@ -356,6 +590,7 @@ function Lobby.start()
 		local away = Returning.going(player)
 		if away then
 			leaving[player.UserId] = true
+			tellAll()
 			Travel.toRaid({ player }, away.raid)
 		end
 	end)
@@ -366,8 +601,12 @@ function Lobby.start()
 		end
 		leaving[player.UserId] = nil
 		local squad = Squads.of(book, player.UserId)
-		if squad then
-			release(squad)
+		if squad and squad.raid == nil then
+			say(player, "Couldn't get to the other lobby. Try again")
+			tellAll()
+			return
+		elseif squad then
+			settle(squad)
 		end
 		say(player, "Couldn't get to the raid. Your gear is safe")
 		tellAll()
@@ -381,11 +620,25 @@ function Lobby.start()
 		join(player)
 	end
 	task.spawn(function()
+		local looked = os.clock()
 		while true do
 			task.wait(LOOK)
-			Squads.sweep(book, os.clock())
+			for _, invite in Squads.sweep(book, os.clock()) do
+				local from = Players:GetPlayerByUserId(invite.from)
+				if from then
+					say(from, `{names[invite.to] or "They"} didn't answer`, true)
+				end
+			end
+			if os.clock() - looked >= MEET then
+				looked = os.clock()
+				for _, squad in book.squads do
+					if #squad.members > 1 then
+						task.spawn(lookFor, squad)
+					end
+				end
+			end
 			for squad, trip in table.clone(trips) do
-				task.spawn(follow, squad, trip)
+				task.spawn(watch, squad, trip)
 			end
 			tellAll()
 		end
