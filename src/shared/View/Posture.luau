@@ -29,8 +29,19 @@ for name, joint in BodyPose.JOINTS do
 end
 
 -- What a pose is made of. A change of Pitch alone is small.
-Posture.READS =
-	{ "Crouched", "CrouchDepth", "Prone", "Aside", "Lean", "Low", "Reloading", "HandsBusy", "Idle", "Pitch" }
+Posture.READS = {
+	"Crouched",
+	"CrouchDepth",
+	"Prone",
+	"Aside",
+	"Lean",
+	"Low",
+	"Reloading",
+	"HandsBusy",
+	"Idle",
+	"Laid",
+	"Pitch",
+}
 
 -- Measures a body by the attachments where its parts meet: the joints
 -- themselves may be bent already. Nil while parts are still missing.
@@ -69,8 +80,32 @@ local function number(character: Instance, name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+-- How far somebody is on the way into a bed, 0 to 1, and where it is from them.
+function Posture.bed(character: Instance, at: CFrame): (number, CFrame?)
+	local laid, bed = number(character, "Laid"), character:GetAttribute("Bed")
+	if laid > 0 and typeof(bed) == "CFrame" then
+		return laid, (at:ToObjectSpace(bed :: CFrame))
+	end
+	return 0, nil
+end
+
 local function legs(character: Instance, body: Body, joints: { [string]: CFrame })
 	local rest = body.rest
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local laid, bed =
+		Posture.bed(character, if root and root:IsA("BasePart") then root.CFrame else CFrame.identity)
+	if bed then
+		local hips, left, right, foot = BodyPose.bed(bed, laid, CFrame.new(0, -0.8, 0))
+		joints.Root = rest.Root * CFrame.new(0, 1, 0) * hips * CFrame.new(0, -0.2, 0)
+		for side, ankle in { Left = left, Right = right } :: { [string]: Vector3 } do
+			local own = hips * Vector3.new(if side == "Left" then -0.5 else 0.5, -0.2, 0)
+			local thigh, shin = BodyPose.leg(own, ankle, hips.RightVector)
+			joints[`{side}Hip`] = rest[`{side}Hip`] * hips.Rotation:Inverse() * thigh
+			joints[`{side}Knee`] = rest[`{side}Knee`] * thigh:Inverse() * shin
+			joints[`{side}Ankle`] = rest[`{side}Ankle`] * shin:Inverse() * foot
+		end
+		return
+	end
 	if character:GetAttribute("Prone") then
 		joints.Root = CarryPose.hips(body.height) * rest.Root.Rotation
 		for _, side in { "Left", "Right" } do
@@ -136,6 +171,9 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 		joints.Waist = rest.Waist * CFrame.Angles(-BodyPose.SEAT.asleep, 0, 0)
 	end
 	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone)
+	if joints.Root ~= rest.Root and number(character, "Laid") > 0 then
+		joints.Waist, joints.Neck = rest.Waist, rest.Neck
+	end
 	local how: "aimed" | "low" | "reload" = "aimed"
 	if character:GetAttribute("Reloading") then
 		how = "reload"

@@ -16,6 +16,11 @@ Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
 Waves.SMALL = { most = 18, clear = 70, start = 140, boss = 200, pull = 150, calm = { 15, 200 } } -- the same in the new town; from players only
 
+-- At night in the new town so many areas begin with a full group instead of one or
+-- two alone. They camp: at a fire or in a house with beds (Outings). Who came early
+-- is missing later, so a raid has no more of them.
+Waves.CAMPS = { most = 2, chance = 0.5, size = 3 }
+
 local AGAIN = { 4 * 60, 7 * 60 } -- seconds until an area may get more
 local LAST = 28 * 60 -- nobody new so close to the end
 local ALONE = 0.5 -- share of the numbers below for a single player

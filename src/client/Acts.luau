@@ -395,6 +395,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: 
 	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
 	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
 	local idle = character:GetAttribute("Idle")
+	local laid, bed = Posture.bed(character, a.root.CFrame)
 	Reflex.step(a.reflex, {
 		speed = a.motion.velocity.Magnitude,
 		phase = a.motion.phase,
@@ -408,6 +409,8 @@ local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: 
 		idle = if type(idle) == "string" then idle else nil,
 		near = a.near,
 		rig = held and held.gun.rig,
+		laid = laid,
+		bed = bed,
 	}, solved, dt)
 end
 
