@@ -783,7 +783,9 @@ return {
 				end
 				local plan = Throws.plan(kind, from, target, open)
 				if plan then
-					harness.near((plan.bang - target).Magnitude, best, 0.7, `{id}, {distance} studs`)
+					-- It looks more closely than this does, so it may do better.
+					local off = (plan.bang - target).Magnitude
+					assert(off < best + 0.7, `{id}, {distance} studs: {off} off, {best} would do`)
 				else
 					assert(best > 8, `{id} could get within {best} studs of {distance}`)
 				end
