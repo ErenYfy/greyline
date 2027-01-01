@@ -58,6 +58,7 @@ Layout.TIPS = {
 	"Talk to your squad, but remember that enemies hear it too.",
 	"Look at how full your magazine is before you open a door.",
 	"Know your way out before you go looking for things.",
+	"A green lamp marks a way out.",
 }
 
 function Layout.solve(view: View): { Element }

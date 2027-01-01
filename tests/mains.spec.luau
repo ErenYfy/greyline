@@ -46,6 +46,13 @@ local function start(hour: number?): any
 		door = nil :: any,
 		player = nil :: any,
 	}
+	-- The glass of the near one is a piece of its own, that of the shot one too.
+	local street = instances.new("Folder", "Street", world.workspace)
+	for name, light in { glass_near = s.near, glass_shot = s.shot } do
+		local glass = instances.new("Part", name, street)
+		glass.Material, glass.Color = "Neon", "warm"
+		light:SetAttribute("Bulb", name)
+	end
 	world.boot({ Range = { build = function() end, hit = function() end } })
 	s.player = world.join(1, AT)
 	world.pass(0.5)
@@ -91,13 +98,18 @@ return {
 
 		world.ask(s.player, "MainsThrow")
 		assert(type(s.switch:GetAttribute("On")) == "number")
+		local street = world.workspace:FindFirstChild("Street")
+		local glass, broken = street:FindFirstChild("glass_near"), street:FindFirstChild("glass_shot")
+		assert(glass.Color ~= "warm" and broken.Color ~= "warm", "a dead lamp glows")
 		assert(#heard == 1 and heard[1].loud == Rules.LOUD and heard[1].by == nil)
 		assert(not s.near:HasTag("MapLamp") and s.door:GetAttribute("Locked"), "at once")
 		world.pass(Rules.after(12, 1) + 0.1)
 		assert(s.near:HasTag("MapLamp") and s.near:GetAttribute("Fed"))
+		assert(glass.Color == "warm")
 		world.pass(Rules.after(130, 1))
 		assert(s.far:HasTag("MapLamp") and not s.door:GetAttribute("Locked"))
 		assert(not s.shot:HasTag("MapLamp"), "a lamp that was shot out burns again")
+		assert(broken.Color ~= "warm")
 		assert(#heard == 2 and heard[2].loud == Rules.BELL, "no bell over the door")
 
 		-- It stays on, and nobody throws it twice.
