@@ -267,6 +267,9 @@ local SETS: { [string]: { any } } = {
 	hush = { "vk", 0.45, QUIET },
 	quiet_rifle = { "ar", 0.45, QUIET }, -- a rifle with a silencer
 	quiet_pistol = { "striker", 0.4, QUIET }, -- a pistol or submachine gun with a silencer
+	quiet_big = { "ar", 0.45, QUIET }, -- .308 and its like
+	quiet_huge = { "heavybolt", 0.45, QUIET }, -- .338 and .50
+	quiet_45 = { "striker", 0.4, QUIET },
 }
 
 -- Reloads of the kinds that aren't rifles, and what comes back after their shots.
@@ -318,6 +321,30 @@ local function usual(sounds: Set): number
 	return if sounds.carries <= SMALL then SETS.pistol9[2] else SETS.ar556[2]
 end
 
+-- Guns that don't sound like the ordinary silenced rifle or pistol.
+local SILENCERS: { [string]: string } = {
+	battle762 = "quiet_big",
+	dmr762 = "quiet_big",
+	bolt308 = "quiet_big",
+	boreal = "quiet_big",
+	steppe = "quiet_big",
+	thresher = "quiet_big",
+	ploughman = "quiet_big",
+	magnum = "quiet_big",
+	ridge = "quiet_huge",
+	fifty = "quiet_huge",
+	pistol45 = "quiet_45",
+	bramble = "quiet_45",
+}
+
+local function silenced(set: string): Set
+	local own = SILENCERS[set]
+	if own and #GunSounds.get(own).shot > 0 then
+		return GunSounds.get(own)
+	end -- until they are uploaded, the ordinary one
+	return GunSounds.get(if GunSounds.get(set).carries <= SMALL then "quiet_pistol" else "quiet_rifle")
+end
+
 -- What a shot sounds like, its volume and how far it carries. With a silencer
 -- (`loud` well under 1) the recording of a silenced gun takes over.
 function GunSounds.fired(set: string, loud: number): (Set, number, number)
@@ -325,9 +352,7 @@ function GunSounds.fired(set: string, loud: number): (Set, number, number)
 	if loud >= SILENCED then
 		return sounds, sounds.volume * loud, sounds.carries * loud
 	end
-	local quiet = if sounds.carries == QUIET
-		then sounds
-		else GunSounds.get(if sounds.carries <= SMALL then "quiet_pistol" else "quiet_rifle")
+	local quiet = if sounds.carries == QUIET then sounds else silenced(set)
 	-- The recordings are of an ordinary silencer.
 	local share = math.clamp(loud / USUAL, 0.4, 1.6)
 	local big = if quiet == sounds then 1 else sounds.volume / usual(sounds)
@@ -376,9 +401,10 @@ end
 -- For a shot of this gun that plays `sounds` (from `fired`).
 function GunSounds.pitch(id: string, sounds: Set): number
 	local own = shots[id] or 1
-	local set = if Figures[id] then GunSounds.list[Figures[id].sounds] else nil
-	if set == nil or set == sounds then
-		return own
+	local name = if Figures[id] then Figures[id].sounds else ""
+	local set = GunSounds.list[name]
+	if set == nil or set == sounds or sounds == GunSounds.list[SILENCERS[name] or ""] then
+		return own -- its own recording is as deep as it should be
 	end
 	return math.clamp(own * (usual(set) / set.volume) ^ 0.6, DEEPEST, HIGHEST)
 end
