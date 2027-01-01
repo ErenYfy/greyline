@@ -90,6 +90,12 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 `shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke next to it and enemies who heard it. `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
 
+## The town's quiet minutes
+
+Only in the new town (`Mist`). What is far away comes out of the clock all clients share (`shared/Afar`), so everybody hears and sees the same and the server does nothing: the time is cut into slots of 100 seconds, and a fixed throw of the dice says what each brings: shelling behind the hills in the west and north-west (a soft glow in the mist, the blow 4 to 9 seconds later), a flare over the army's fence in the north when it is dark, a helicopter, lorries, a siren. By day that is one of them in about three minutes. `client/Afar` draws and plays them through a sound group without its bright half, which steps back for some seconds after every shot (`Ears.calm`). None of it is a gun, none of it flickers. Three sheds have loose sheet metal that moves in the wind.
+
+Crows (`shared/Crows`) sit in 14 places (`Map/Alive`). They fly up when a player or an enemy comes too close, walking sooner than creeping, or when somebody shoots nearby, always away from whoever it was; they never do it for nothing, so the rule is the same as for the dogs at night. `server/Crows` looks twice a second and writes two attributes per flock; the birds are the clients'. Enemies hear it when a player is the reason (`Senses.LOUDNESS.crows`). They come back after 3 to 5 minutes when nobody is within 45 studs, and are gone at night and in heavy rain. Without the model `Crow` in ReplicatedStorage there are none.
+
 ## From the lobby into a raid and back
 
 1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.

@@ -235,6 +235,17 @@ local function wind()
 	end
 end
 
+-- To look at one of them right now, from the command bar in Studio.
+function Afar.try(kind: Data.Kind)
+	for slot = 1, 1000 do
+		local what = Data.happening(slot, true)
+		if what and what.kind == kind then
+			begin(what, clock())
+			return
+		end
+	end
+end
+
 function Afar.start()
 	if workspace:GetAttribute("Mist") ~= true then
 		return
