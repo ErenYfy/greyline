@@ -35,6 +35,7 @@ local Spring = harness.shared("Core/Spring")
 local Strain = harness.shared("Effects/Strain")
 local Struck = harness.shared("View/Struck")
 local Wear = harness.shared("Guns/Wear")
+local Size = harness.shared("Guns/Size")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
@@ -60,6 +61,7 @@ for _, pair in string.split(process.args[6] or "", "+") do
 	local slot, part = string.match(pair, "^([%w/]+)=(.*)$")
 	if slot then
 		made += 1
+		item.parts = item.parts or {}
 		local on, last = item, slot -- `slide/dot` is the place on the part in `slide`
 		for name in string.gmatch(slot, "(%w+)/") do
 			on, last = assert(on.parts[name], name), string.match(slot, "%w+$") :: string
@@ -69,7 +71,8 @@ for _, pair in string.split(process.args[6] or "", "+") do
 	end
 end
 local layout = Build.layout(item)
-local gun = assert(Build.gun(item), `no gun {id}`)
+-- As big as it is in one's own hands: pistols are bigger there.
+local gun, scale = Size.own(assert(Build.gun(item), `no gun {id}`))
 local STEP = 1 / 120 -- the springs run finer than the video
 
 local function numbers(cf: any): { number }
@@ -90,6 +93,7 @@ state.loose = 0
 local now, lastShot, burst = 100, 0, 0
 local aim, wantsAim, away, wantsAway = 0, false, 0, false
 local checkedAt = -10
+local running, run = false, 0
 local chamber = false
 local kickback = Kickback.new()
 Kickback.hold(kickback, gun.recoil)
@@ -184,6 +188,7 @@ local function step()
 		if wantsAway then 1 else 0,
 		STEP / (if wantsAway then 0.28 else gun.aimTime * 1.7)
 	)
+	run = Ease.approach(run, if running then 1 else 0, STEP / 0.3)
 	local kick = Kickback.step(kickback, STEP)
 	climb += kick.look.X
 	turnedBy += kick.look.Y
@@ -195,7 +200,7 @@ local function step()
 	local checked = checking >= 0 and checking < Check.TIME
 	local pose = GunPose.solve(gun, {
 		aim = aim,
-		sprint = 0,
+		sprint = run,
 		wall = 0,
 		check = if checked then 1 else 0,
 		checked = checking / Check.TIME,
@@ -256,7 +261,12 @@ local function step()
 	end
 	table.insert(frames, {
 		name = label,
-		fov = 70 * (1 + (gun.aimZoom - 1) * shown) * zoom,
+		size = scale,
+		shift = if pose.magazine
+			then ((pose.gun * CFrame.new(gun.rig.pivots.Magazine)).Position - pose.magazine.Position).Magnitude
+			else 0,
+		done = if reload then reload.progress else 1,
+		fov = 70 * (1 + (gun.aimZoom * GunPose.irons(gun) - 1) * shown) * zoom,
 		gun = numbers(pose.gun),
 		magazine = if pose.magazine then numbers(pose.magazine) else nil,
 		round = if pose.round then numbers(pose.round) else nil,
@@ -401,6 +411,11 @@ local ACTS: { [string]: () -> () } = {
 		wantsAim = false
 		wait(0.4)
 	end,
+	run = function()
+		running = true
+		wait(0.6)
+		running = false
+	end,
 	check = function()
 		checkedAt = now
 		wait(Check.TIME + 0.2)
@@ -411,6 +426,37 @@ for _, zone in { "head", "thorax", "stomach", "leftArm", "rightArm", "leftLeg", 
 		struckBy(zone, 34, false, Vector3.new(0.3, 0, 1))
 	end
 end
+-- One picture each, for sheets of many guns: at the hip, running, and with the magazine
+-- in the hand and as far from the gun as it is still seen (or half way through loading).
+function ACTS.sheet()
+	local kept = {}
+	ACTS.idle()
+	table.insert(kept, frames[#frames])
+	ACTS.run()
+	table.insert(kept, frames[#frames])
+	wait(0.5)
+	local from = #frames
+	ACTS.loaded()
+	local best, most = frames[from + 1], -math.huge
+	for i = from + 1, #frames do
+		local frame = frames[i]
+		-- Round by round: where one goes in.
+		local worth = if frame.round then 0.1 - math.abs(frame.done - 0.4) else -math.abs(frame.done - 0.5)
+		if frame.magazine and frame.shift > 0.1 then
+			local x, y, z = frame.magazine[1], frame.magazine[2], -frame.magazine[3]
+			local high = math.tan(math.rad(35)) * z
+			local seen = z > 0.3 and math.abs(y) < 0.72 * high and math.abs(x) < 1.5 * high
+			worth = if seen then math.min(frame.shift, 1.2) else worth
+		end
+		if worth > most then
+			best, most = frame, worth
+		end
+	end
+	table.insert(kept, best)
+	table.clear(frames)
+	table.move(kept, 1, #kept, 1, frames)
+end
+
 function ACTS.chamber()
 	chamber = true
 	ACTS.check()
