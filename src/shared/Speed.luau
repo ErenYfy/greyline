@@ -8,6 +8,7 @@ export type Level = {
 	shadows: number, -- how many of the nearest lamps throw shadows
 	gearShadows: number, -- studs up to which worn gear and guns throw shadows
 	casts: number, -- studs a thing of the town has to be long to throw a shadow
+	full: number, -- soldiers smaller than this on a 1080 screen wear light models (Wear/Light)
 	pictures: number, -- soldiers smaller than this on a 1080 screen wear plain colours
 	pixels: number, -- pieces of a soldier smaller than this on a 1080 screen are left out
 	small: number, -- and slight things of the town, see Speed.slight
@@ -37,6 +38,7 @@ Speed.LEVELS = {
 		shadows = 0,
 		gearShadows = 0,
 		casts = 2,
+		full = 160,
 		pictures = 28,
 		pixels = 4,
 		small = 10,
@@ -53,6 +55,7 @@ Speed.LEVELS = {
 		shadows = 3,
 		gearShadows = 40,
 		casts = 1,
+		full = 100,
 		pictures = 20,
 		pixels = 3,
 		small = 6,
@@ -69,6 +72,7 @@ Speed.LEVELS = {
 		shadows = 8,
 		gearShadows = 90,
 		casts = 0,
+		full = 80,
 		pictures = 16,
 		pixels = 2,
 		small = 4,
@@ -85,7 +89,7 @@ local PARTS: { [string]: { string } } = {
 	grass = { "grass" },
 	shadows = { "shadows", "gearShadows", "casts" },
 	effects = { "puffs", "marks", "cases", "rain" },
-	distance = { "trees", "lamps", "pictures", "pixels", "small", "hits" },
+	distance = { "trees", "lamps", "full", "pictures", "pixels", "small", "hits" },
 }
 
 -- What is drawn at `level`, with the parts a player wants at another one. In
