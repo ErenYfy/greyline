@@ -4,7 +4,6 @@
 -- LoadNoSprint, LoadShare, SkillLegs, SkillRecoil, SkillTreat, SkillHands, SkillSearch.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Characters = require("./Characters")
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
@@ -17,6 +16,7 @@ local Progress = require("./Progress")
 local Rooms = require(ReplicatedStorage.Shared.Hideout.Rooms)
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 local Stamina = require(ReplicatedStorage.Shared.Stamina)
+local Turns = require("./Turns")
 
 local Fitness = {}
 
@@ -151,16 +151,12 @@ function Fitness.start()
 	Players.PlayerRemoving:Connect(function(player)
 		runners[player] = nil
 	end)
-	local waited = 0
-	RunService.Heartbeat:Connect(function(dt)
-		waited += dt
-		if waited >= TICK then
-			for player, runner in runners do
-				if player.Character == runner.character then
-					step(player, runner, waited)
-				end
-			end
-			waited = 0
+	Turns.every(TICK, function()
+		return Players:GetPlayers()
+	end, function(player, passed)
+		local runner = runners[player]
+		if runner and player.Character == runner.character then
+			step(player, runner, passed)
 		end
 	end)
 end

@@ -5,7 +5,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
@@ -19,6 +18,7 @@ local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
+local Turns = require("./Turns")
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Loot = {}
@@ -142,6 +142,7 @@ end
 -- Fills every LootPoint on the map and all furniture for this raid. A point with a `Space` is a
 -- spot on a table, a bed or a shelf: only what fits there turns up, and it lies just as the point does.
 function Loot.fill()
+	table.clear(filled) -- of a raid before this one
 	LootRoll.keys(if Marks.small() then keys() else nil)
 	local random = Random.new()
 	local function roll(): number
@@ -242,16 +243,9 @@ function Loot.start()
 	Players.PlayerRemoving:Connect(function(player)
 		known[player] = nil
 	end)
-	local waited = 0
-	RunService.Heartbeat:Connect(function(dt)
-		waited += dt
-		if waited >= EVERY then
-			waited = 0
-			for _, player in Players:GetPlayers() do
-				tell(player)
-			end
-		end
-	end)
+	Turns.every(EVERY, function()
+		return Players:GetPlayers()
+	end, tell)
 	Loot.fill()
 end
 
