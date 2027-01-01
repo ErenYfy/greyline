@@ -33,7 +33,7 @@ local TROUBLES: { [string]: string } = {
 	pain = "pain",
 }
 local KEEPS: { [string]: string } = {
-	ammo = "ammunition",
+	ammo = "ammo",
 	magazine = "magazines",
 	grenade = "grenades",
 	medical = "medicine",

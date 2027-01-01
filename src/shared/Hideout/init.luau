@@ -10,6 +10,7 @@ local Inventory = require("./Inventory")
 local Items = require("./Items")
 local Skills = require("./Progress/Skills")
 local Rooms = require("@self/Rooms")
+local There = require("./Items/There")
 local Traders = require("./Traders")
 
 type Item = Items.Item
@@ -64,6 +65,18 @@ local recipes: { [string]: Recipe } = {}
 for _, recipe in Rooms.recipes do
 	assert(recipes[recipe.id] == nil, `recipe {recipe.id} is listed twice`)
 	recipes[recipe.id] = recipe
+end
+
+-- What can be made in this room, without what nobody needs now.
+function Hideout.makes(room: string): { Recipe }
+	local list: { Recipe } = {}
+	for _, recipe in Rooms.recipes do
+		local def = Items.get(recipe.gives.id)
+		if recipe.room == room and def and There.is(def) then
+			table.insert(list, recipe)
+		end
+	end
+	return list
 end
 
 function Hideout.new(): State

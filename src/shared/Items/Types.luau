@@ -36,7 +36,8 @@ export type Def = {
 	bangs: number?, -- headsets: share of a bang that still deafens
 	shade: number?, -- eyewear and gas masks: share of a flash kept out of the eyes
 	food: { energy: number, water: number, time: number }?,
-	key: { uses: number }?,
+	key: { uses: number, part: string? }?, -- `part` of the map its door is in (Map/Here)
+	quest: boolean?, -- good for nothing but quests (Items/There)
 	money: boolean?,
 	special: boolean?, -- goes in the special slots, which are kept after dying
 	trophy: boolean?, -- only bosses have one: never loot, in no shop

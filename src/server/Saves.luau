@@ -357,7 +357,7 @@ local function join(player: Player)
 		task.wait(try)
 	end
 	if profile == nil then
-		player:Kick("Your gear couldn't be loaded. Please join again.")
+		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
 	profile:AddUserId(player.UserId)
@@ -376,7 +376,7 @@ local function join(player: Player)
 			profile:EndSession() -- the way back stays open
 			return
 		elseif not profile:IsActive() then
-			player:Kick("You joined from somewhere else.")
+			player:Kick("You joined from somewhere else")
 			return
 		end
 		data.away = nil
@@ -402,7 +402,7 @@ local function join(player: Player)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		raids[player], borrowed[player] = nil, nil
-		player:Kick("You joined from somewhere else.")
+		player:Kick("You joined from somewhere else")
 	end)
 	if player.Parent ~= Players then
 		profile:EndSession()

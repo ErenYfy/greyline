@@ -6,6 +6,7 @@ local Handbook = harness.shared("Menu/Handbook")
 local HandbookLayout = harness.shared("Menu/HandbookLayout")
 local Hideout = harness.shared("Hideout")
 local Items = harness.shared("Items")
+local There = harness.shared("Items/There")
 local Quests = harness.shared("Progress/Quests")
 local Traders = harness.shared("Traders")
 
@@ -47,7 +48,11 @@ return {
 			assert(own == shelf.count)
 			count += own
 		end
-		assert(count == #Items.list, `{count} of {#Items.list}`)
+		local there = 0
+		for _, def in Items.list do
+			there += if There.is(def) then 1 else 0
+		end
+		assert(count == there, `{count} of {there}`)
 	end,
 
 	["what goes together says so on both sides"] = function()

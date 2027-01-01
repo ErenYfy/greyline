@@ -47,10 +47,10 @@ local helmets: { Helmet } = {
 	{ "varrow_sf", "Tan Varrow SF Helmet", "SF TN", 1.4, 82000, 4, 44, 0.35, HIGH },
 	{ "varrow_sf_rg", "Ranger Green Varrow SF Helmet", "SF RG", 1.4, 82000, 4, 44, 0.35, HIGH },
 	{ "varrow_sf_wg", "Wolf Grey Varrow SF Helmet", "SF WG", 1.4, 82000, 4, 44, 0.35, HIGH },
-	{ "wrenfold_caiman", "Tan Wrenfold Caiman", "Caiman TN", 1.1, 58000, 3, 38, 0.3, HIGH },
-	{ "wrenfold_caiman_mc", "Veldt Wrenfold Caiman", "Caiman VD", 1.1, 58000, 3, 38, 0.3, HIGH },
-	{ "wrenfold_caiman_wg", "Wolf Grey Wrenfold Caiman", "Caiman WG", 1.1, 58000, 3, 38, 0.3, HIGH },
-	{ "wrenfold_caiman_bump", "Tan Wrenfold Caiman Bump", "Caiman B TN", 0.6, 11000, 1, 16, 0.1, HIGH },
+	{ "wrenfold_caiman", "Tan Wrenfold Badger", "Badger TN", 1.1, 58000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_mc", "Veldt Wrenfold Badger", "Badger VD", 1.1, 58000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_wg", "Wolf Grey Wrenfold Badger", "Badger WG", 1.1, 58000, 3, 38, 0.3, HIGH },
+	{ "wrenfold_caiman_bump", "Tan Wrenfold Badger Bump", "Badger B TN", 0.6, 11000, 1, 16, 0.1, HIGH },
 	{ "bump_tn", "Tan Bump Helmet", "Bump TN", 0.6, 9000, 1, 15, 0.1, HIGH },
 	{ "eldmark_lb", "Desert Digital Eldmark LB Shell", "LB DD", 1.4, 47000, 3, 38, 0.3, HIGH },
 	{ "eldmark_ridgeback", "Tan Eldmark Ridgeback", "Ridgeback TN", 1.5, 56000, 3, 46, 0.3, HIGH },
@@ -63,7 +63,7 @@ local helmets: { Helmet } = {
 	{ "ashby_cs", "Tan Ashby Combat Shell", "Combat TN", 1.5, 46000, 3, 42, 0.25, LOW },
 	{ "ashby_cs_bk", "Black Ashby Combat Shell", "Combat BK", 1.5, 46000, 3, 42, 0.25, LOW },
 	{ "ashby_cs_od", "Olive Ashby Combat Shell", "Combat OD", 1.5, 46000, 3, 42, 0.25, LOW },
-	{ "pasgt", "Woodland K-85 Kevlar Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
+	{ "pasgt", "Woodland K-85 Combat Helmet", "K-85 WL", 1.7, 34000, 3, 38, 0.25, LOW },
 	{ "foreman", "Foreman's Hard Hat", "Hard hat", 2.2, 88000, 4, 50, 0.4, LOW },
 	{ "miner", "Miner's Hard Hat", "Miner", 0.9, 7000, 1, 18, 0.1, HIGH },
 	{ "miner_or", "Orange Miner's Hard Hat", "Miner OR", 0.9, 7000, 1, 18, 0.1, HIGH },
@@ -121,9 +121,9 @@ local function headset(
 	local def = add(`headset_{id}`, name, short, "headset", BIG, weight, price)
 	def.hearing, def.bangs = hearing, bangs
 end
-headset("quillmere_c3", "Quillmere Comline III", "Coml III", 0.4, 28000, 1.2, 0.5)
-headset("quillmere_c4", "Quillmere Comline IV", "Coml IV", 0.42, 34000, 1.25, 0.4)
-headset("quillmere_c5", "Quillmere Comline V", "Coml V", 0.44, 48000, 1.35, 0.4)
+headset("quillmere_c3", "Quillmere Comline III", "Comline III", 0.4, 28000, 1.2, 0.5)
+headset("quillmere_c4", "Quillmere Comline IV", "Comline IV", 0.42, 34000, 1.25, 0.4)
+headset("quillmere_c5", "Quillmere Comline V", "Comline V", 0.44, 48000, 1.35, 0.4)
 headset("strake_freeman", "Strake Freeman V", "Freeman", 0.43, 42000, 1.35, 0.7)
 headset("strake_g1_mic", "Strake G-1 Comms", "G-1", 0.4, 30000, 1.25, 0.6)
 headset("tolvane_bastion", "Tolvane Bastion", "Bastion", 0.42, 36000, 1.2, 0.15)
@@ -144,7 +144,16 @@ local function shaded(
 end
 shaded("eyes_ostrin_roamer", "Ostrin Roamer", "Roamer", "eyes", SMALL, 0.04, 3200, 0.15)
 shaded("eyes_ostrin_navigator", "Ostrin Navigator", "Navigator", "eyes", SMALL, 0.03, 3800, 0.18)
-shaded("eyes_lumivane_dustround", "Lumivane Round Dust Goggles", "Dustround", "eyes", SMALL, 0.12, 4200, 0.22)
+shaded(
+	"eyes_lumivane_dustround",
+	"Lumivane Round Dust Goggles",
+	"Dust goggles",
+	"eyes",
+	SMALL,
+	0.12,
+	4200,
+	0.22
+)
 shaded("eyes_mine_goggles", "Old Mine Goggles", "Mine goggles", "eyes", SMALL, 0.15, 3600, 0.3)
 shaded("eyes_ostrin_diffract", "Ostrin Diffract", "Diffract", "eyes", SMALL, 0.05, 5000, 0.22)
 shaded("eyes_ostrin_canister", "Ostrin Canister Sunglasses", "Canister", "eyes", SMALL, 0.04, 5600, 0.25)
@@ -185,8 +194,8 @@ add("hp_thermal_mono", "Lumivane T-1 Thermal Monocular", "T-1", "nightVision", S
 add("hp_light_k1", "Lumivane K1 Helmet Light", "K1", "light", SMALL, 0.08, 7000)
 add("hp_light_surge", "Lumivane Surge Helmet Light", "Surge", "light", SMALL, 0.1, 9500)
 add("hp_light_duo", "Lumivane Duo Helmet Light", "Duo", "light", SMALL, 0.06, 6000)
-add("hp_cover_caiman", "Veldt Caiman Helmet Cover", "Caiman VD", "cover", SMALL, 0.1, 5500)
-add("hp_cover_mesh", "Mesh Helmet Net", "HelmNet", "cover", SMALL, 0.1, 2400)
+add("hp_cover_caiman", "Veldt Badger Helmet Cover", "Cover VD", "cover", SMALL, 0.1, 5500)
+add("hp_cover_mesh", "Mesh Helmet Net", "Helmet net", "cover", SMALL, 0.1, 2400)
 add("hp_cover_scrim", "Scrim Helmet Net", "Scrim", "cover", SMALL, 0.2, 3800)
 
 local function guard(
@@ -206,9 +215,9 @@ local function guard(
 end
 local FACE: { Types.Area } = { "face", "jaw" }
 guard("hp_mandible", "Strake Jaw Guard", "Jaw", "jaw", WIDE, 0.5, 26000, 3, 24, { "jaw" })
-guard("hp_ear_covers", "Strake Ear Plates", "EarPlate", "ears", WIDE, 0.4, 22000, 3, 24, { "ears" })
-guard("hp_upplate", "Varrow Helmet Armor Plate", "HelmPlt", "plate", BIG, 0.9, 48000, 4, 30, { "top" })
-guard("hp_faceshield_clear", "Strake Face Shield", "FaceShld", "visor", BIG, 0.9, 32000, 2, 26, FACE)
+guard("hp_ear_covers", "Strake Ear Plates", "Ear plates", "ears", WIDE, 0.4, 22000, 3, 24, { "ears" })
+guard("hp_upplate", "Varrow Helmet Armor Plate", "Helmet plate", "plate", BIG, 0.9, 48000, 4, 30, { "top" })
+guard("hp_faceshield_clear", "Strake Face Shield", "Face shield", "visor", BIG, 0.9, 32000, 2, 26, FACE)
 guard("hp_hc4_visor", "HC-4 Visor", "HC-4 Vis", "visor", BIG, 1, 36000, 3, 30, FACE)
 guard("hp_k63_visor", "K-63 Armored Visor", "K-63 Vis", "visor", BIG, 1.3, 40000, 4, 34, FACE)
 guard("hp_lynx_visor", "Black Lynx Armored Visor", "LynxV BK", "visor", BIG, 1.4, 38000, 4, 34, FACE)

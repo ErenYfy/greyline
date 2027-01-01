@@ -245,8 +245,8 @@ local list: { Types.Part } = {
 		id = "mount_offset_rail",
 		kind = "offset",
 		brand = "Strake",
-		name = "One-o-clock offset rail",
-		short = "One-o-clock",
+		name = "One o'clock offset rail",
+		short = "One o'clock",
 		codes = { "RAIL" },
 		slots = {
 			{

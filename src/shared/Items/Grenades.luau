@@ -28,7 +28,7 @@ local list: { Types.Def } = {
 	{
 		id = "grenade_smoke",
 		name = "Green smoke grenade",
-		short = "Smoke green",
+		short = "Green smoke",
 		size = { w = 1, h = 1 },
 		weight = 0.54,
 		price = 6500,
@@ -39,7 +39,7 @@ local list: { Types.Def } = {
 	{
 		id = "grenade_smoke_red",
 		name = "Red smoke grenade",
-		short = "Smoke red",
+		short = "Red smoke",
 		size = { w = 1, h = 1 },
 		weight = 0.54,
 		price = 6500,

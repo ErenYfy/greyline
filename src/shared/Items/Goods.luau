@@ -28,8 +28,8 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "gas_analyser",
-		name = "Portable gas analyser",
-		short = "Analyser",
+		name = "Portable gas analyzer",
+		short = "Analyzer",
 		size = { w = 1, h = 2 },
 		weight = 0.45,
 		price = 38000,
@@ -73,7 +73,7 @@ local list: { Types.Def } = {
 	{
 		id = "soldering_iron",
 		name = "Soldering iron",
-		short = "Solder",
+		short = "Solder iron",
 		size = { w = 1, h = 2 },
 		weight = 0.4,
 		price = 16000,
@@ -281,7 +281,7 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "brass_lighter",
-		name = "Brass petrol lighter",
+		name = "Brass pocket lighter",
 		short = "Lighter",
 		size = { w = 1, h = 1 },
 		weight = 0.06,

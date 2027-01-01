@@ -881,7 +881,7 @@ local list: { Types.Quest } = {
 		trader = "tinker",
 		name = "Every Door Opens",
 		text = { "A lock is a suggestion.", "Two folding tools, and I will show you what I mean." },
-		thanks = "Look. Click. And now it's open. Don't tell the neighbours.",
+		thanks = "Look. Click. And now it's open. Don't tell the neighbors.",
 		level = 10,
 		after = "tinker_coffee",
 		tasks = { { kind = "give", item = "multitool", count = 2, found = true } },
@@ -1102,12 +1102,12 @@ local list: { Types.Quest } = {
 	{
 		id = "tinker_order3",
 		trader = "tinker",
-		name = "For the Neighbours",
+		name = "For the Neighbors",
 		text = {
 			"This one lives in a house with thin walls.",
-			"Small, and so quiet that the neighbours go on sleeping.",
+			"Small, and so quiet that the neighbors go on sleeping.",
 		},
-		thanks = "The neighbours asked if he had moved out. Perfect.",
+		thanks = "The neighbors asked if he had moved out. Perfect.",
 		level = 19,
 		after = "tinker_order2",
 		tasks = {
@@ -1415,7 +1415,7 @@ local list: { Types.Quest } = {
 		name = "Lost in Transit",
 		text = {
 			"Three shipments, three excuses. Now I'll ask the cargo itself.",
-			"One beacon in the shed, one on the lorry. And look under the stairs.",
+			"One beacon in the shed, one on the truck. And look under the stairs.",
 		},
 		thanks = "The key is gone, and there is money in its place. A good stranger.",
 		level = 20,

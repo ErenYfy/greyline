@@ -14,6 +14,7 @@ local list: { Types.Def } = {
 		stack = 1,
 		slots = {},
 		special = true,
+		quest = true,
 		goods = "tool",
 	},
 	{

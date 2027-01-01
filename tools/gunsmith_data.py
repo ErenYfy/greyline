@@ -194,10 +194,21 @@ raw = {CLEAN[p["id"]]: p for p in data["parts"]}
 parts, guns = {}, {}
 
 
+# Two guns were called Sable, and some names only make sense in the list.
+RENAMED = {
+    "supp_300_sable": "Marten can",
+    "mag_sable_5": "Marten 5-round magazine",
+    "stock_sable_std": "Marten chassis stock",
+    "mag_t9_poly": "Hornet 30-round polymer magazine",
+}
+
+
 def clean_name(p, pid):
+    if pid in RENAMED:
+        return RENAMED[pid]
     name = NAMES.get(p["id"], p["name"])
     first = p["guns"][0].split("_") if p["guns"] else ["", ""]
-    nick = "K-9R Harrier" if first[0] == "k9r" else first[1].capitalize()
+    nick = first[1].capitalize()
     if p["slot"] == "barrel":
         name = name if nick.lower() in name.lower() or re.match(r"[A-Z]", name) else f"{nick} {name}"
         name = name if "barrel" in name or "thread" not in name and "in" not in name else name + " barrel"

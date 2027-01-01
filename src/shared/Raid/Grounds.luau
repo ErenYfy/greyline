@@ -108,7 +108,7 @@ Grounds.list = {
 	},
 	{
 		id = "petrol",
-		name = "Petrol Station",
+		name = "Gas Station",
 		x = -625,
 		z = 55,
 		side = "down",
