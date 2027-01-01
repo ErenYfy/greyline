@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Calls = require(ReplicatedStorage.Shared.Raid.Calls)
 local Health = require("./Health")
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local RaidFlow = require("./RaidFlow")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -16,19 +17,18 @@ local limiter = RateLimiter.new(1, 4)
 
 local function call(player: Player, kind: unknown, position: unknown)
 	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
+	local eye = character and Near.eye(character)
 	if
 		not limiter:allow(player, os.clock())
 		or not Calls.known(kind)
 		or character == nil
-		or head == nil
-		or not head:IsA("BasePart")
+		or eye == nil
 		or not Health.alive(character)
 	then
 		return
 	end
 	local known = kind :: Calls.Kind
-	local at = head.Position
+	local at = eye :: Vector3
 	if not Calls.onSelf(known) then
 		if not Validate.position(position, at, Calls.REACH) then
 			return

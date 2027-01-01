@@ -8,6 +8,7 @@ local Hands = require("./Hands")
 local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rewind = require("./Rewind")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -44,8 +45,8 @@ function Melee.strike(
 	direction: Vector3,
 	back: number
 ): boolean
-	local head = by:FindFirstChild("Head")
-	if head == nil or not head:IsA("BasePart") then
+	local eye = Near.eye(by)
+	if eye == nil then
 		return false
 	end
 	local params = RaycastParams.new()
@@ -56,7 +57,7 @@ function Melee.strike(
 	local look = CFrame.lookAt(Vector3.zero, direction)
 	for _, turn in Weapons.FAN do
 		local way = (look * CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), 0)).LookVector
-		local eye, reach = head.Position, way * weapon.reach
+		local reach = way * weapon.reach
 		local result = Rewind.cast(by, eye, eye, reach, back, params)
 		if
 			result
@@ -74,9 +75,9 @@ function Melee.strike(
 		end
 	end
 	local reach = direction.Unit * weapon.reach
-	local wall = workspace:Raycast(head.Position, reach, params)
+	local wall = workspace:Raycast(eye, reach, params)
 	for _, listener in listeners do
-		listener(head.Position, if wall then wall.Position else head.Position + reach, wall)
+		listener(eye, if wall then wall.Position else eye + reach, wall)
 	end
 	return false
 end

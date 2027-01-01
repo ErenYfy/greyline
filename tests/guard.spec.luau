@@ -366,6 +366,47 @@ return {
 		world.ask(player, "GunFire", head + Vector3.new(5, 0, -1), Vector3.new(0, 0, -1))
 		assert((from - head).Magnitude < 0.01)
 	end,
+	["a head that is far from its body sees, hears and shoots nothing there"] = function()
+		local world, player = start()
+		local other = world.join(2, Vector3.new(600, 3, 0))
+		world.pass(1)
+		rifle(world, player)
+		local from
+		world.load("GunServer").onShot(function(_, _, origin)
+			from = origin
+		end)
+		local head = player.Character:FindFirstChild("Head")
+		head.CFrame, head.Position = CFrame.new(595, 4.5, 0), Vector3.new(595, 4.5, 0)
+		world.ask(player, "GunFire", Vector3.new(595, 4.5, 0), Vector3.new(1, 0, 0))
+		assert(from == nil, "a shot from where only the head is")
+		world.ask(player, "GunFire", at(player) + Vector3.new(0, 1.5, -2), Vector3.new(0, 0, -1))
+		assert(from and (from - at(player)).Magnitude < 6)
+		world.ask(other, "Callout", "medic")
+		world.ask(other, "Callout", "contact")
+		assert(#world.told(player, "Callout") == 0, "the ears are where the head is")
+	end,
+	["nobody far away is told where a light lies, a mine clicks or a bang really was"] = function()
+		local world, player = start()
+		local near, far = world.join(2, Vector3.new(0, 3, 60)), world.join(3, Vector3.new(2000, 3, 0))
+		world.pass(1)
+		world.unit = Vector3.xAxis
+		local grenades = world.load("Grenades")
+		grenades.throw(player.Character, "light_stick", HERE, Vector3.zero)
+		grenades.throw(player.Character, "grenade_frag", HERE, Vector3.zero)
+		grenades.throw(player.Character, "grenade_smoke", HERE, Vector3.zero)
+		world.pass(8)
+		local function heard(who: any): { [string]: number }
+			local list = {}
+			for _, told in world.told(who, "GrenadeBang") do
+				list[told[2]] = (told[3] - HERE).Magnitude
+			end
+			return list
+		end
+		local close, off = heard(near), heard(far)
+		assert(close.light_stick and close.grenade_frag and close.grenade_smoke)
+		assert(close.grenade_frag < 5)
+		assert(off.light_stick == nil and off.grenade_frag > 50 and off.grenade_smoke < 5)
+	end,
 	["hitting people without looking at them, or without any recoil, is written down"] = function()
 		local world, player = start()
 		local victim = world.join(2, Vector3.new(0, 3, -60))

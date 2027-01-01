@@ -178,6 +178,20 @@ return {
 		t.world.pass(0.6)
 		assert(met(head.Position), "never got there")
 	end,
+	["a cheater who sends his head away is still hit where it belongs"] = function()
+		local t = start()
+		local rewind = t.world.load("Rewind")
+		local head = t.b.Character:FindFirstChild("Head")
+		t.world.pass(0.5)
+		local before = head.Position
+		head.CFrame = CFrame.new(0, 500, 0) * head.CFrame
+		head.Position = head.CFrame.Position
+		t.world.pass(1)
+		local move = Vector3.new(0, 0, -60)
+		local from = before - move / 2
+		local found = rewind.cast(t.a.Character, from, from, move, 0, {})
+		assert(found and found.Instance == head)
+	end,
 	["both fall when both had fired before they knew"] = function()
 		local t = start(0.06, 0.15)
 		local from = Vector3.new(0, 4.6, -38.5)
