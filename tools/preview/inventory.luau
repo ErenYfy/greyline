@@ -15,6 +15,10 @@ local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
+-- "#" is for the game: a key that can't be put elsewhere.
+Look.named = function(text: string): string
+	return (string.gsub(text, "%[#", "["))
+end
 local Choices = harness.shared("Menu/ChoiceLayout")
 local Compare = harness.shared("Menu/Compare")
 local Inspect = harness.shared("Menu/InspectLayout")

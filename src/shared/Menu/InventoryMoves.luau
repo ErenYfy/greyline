@@ -509,7 +509,11 @@ function InventoryMoves.choices(
 		if lies and trader then
 			local pays = Sheet.number(math.max(1, Traders.pays(trader.currency, worth)))
 			local money = if trader.currency == "crowns" then "Crowns" else "Marks"
-			add(`Sell to {trader.name} ({pays} {money})`, "go", { "traders", `sell/{trader.id}/{item.uid}` })
+			add(
+				`Sell to {string.gsub(trader.name, "^The ", "the ")} ({pays} {money})`,
+				"go",
+				{ "traders", `sell/{trader.id}/{item.uid}` }
+			)
 		end
 		if lies and Market.refuses(item) == nil then
 			add("Sell on the market", "go", { "market", `sell/{item.uid}` })
