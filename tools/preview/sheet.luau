@@ -14,6 +14,14 @@ local Style = harness.shared("Menu/Style")
 
 local ALIGN = { left = "flex-start", right = "flex-end", middle = "center" }
 local DOWN = { top = "flex-start", middle = "center", bottom = "flex-end" }
+local CORNERS: { [string]: string } = {
+	upleft = "100% 100%",
+	upright = "0% 100%",
+	downleft = "100% 0%",
+	downright = "0% 0%",
+}
+-- How thin the picture of a glow is from its middle to its edge.
+local GLOW = { { 0, 0 }, { 0.1, 0.1 }, { 0.35, 0.67 }, { 0.5, 0.86 }, { 0.7, 0.96 }, { 1, 1 } }
 local THINNER = { left = "to left", right = "to right", up = "to top", down = "to bottom" }
 local CSS = [[
 @font-face{font-family:L;font-weight:400;src:url(fonts-look/files/roboto-condensed-latin-400-normal.woff2)}
@@ -28,6 +36,14 @@ p.flat{text-shadow:none}
 
 local function css(c: any, fade: number?): string
 	return `rgba({c[1]},{c[2]},{c[3]},{1 - (fade or 0)})`
+end
+
+local function ramp(e: any): string
+	local stops = {}
+	for _, at in GLOW do
+		table.insert(stops, `{css(e.fill, 1 - (1 - (e.fade or 0)) * (1 - at[2]))} {at[1] * 100}%`)
+	end
+	return table.concat(stops, ",")
 end
 
 local function escape(text: string): string
@@ -64,11 +80,10 @@ return function(sheet: { any }, width: number, height: number, back: string, ico
 		end
 		local box = ""
 		if e.fill then
-			box ..= if e.soft
-				then `background:radial-gradient(closest-side,{css(e.fill, e.fade)},{css(
-					e.fill,
-					1 - (1 - e.fade) * 0.7
-				)} 40%,{css(e.fill, 1 - (1 - e.fade) * 0.25)} 60%,{css(e.fill, 1)});`
+			box ..= if e.soft and CORNERS[e.fades]
+				then `background:radial-gradient({e.w}px {e.h}px at {CORNERS[e.fades]},{ramp(e)});`
+				elseif e.soft and e.fades then `background:linear-gradient({THINNER[e.fades]},{ramp(e)});`
+				elseif e.soft then `background:radial-gradient(closest-side,{ramp(e)});`
 				elseif e.fades then `background:linear-gradient({THINNER[e.fades]},{css(e.fill, e.fade)},{css(
 					e.fill,
 					1

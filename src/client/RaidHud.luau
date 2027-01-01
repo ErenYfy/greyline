@@ -104,12 +104,11 @@ local function known(): { HudLayout.Way }
 	local list: { HudLayout.Way } = {}
 	for _, exit in state.exits do
 		local def = Extracts.get(exit.id)
-		local asks = def and (def.key or def.pay or def.call)
 		table.insert(list, {
 			id = exit.id,
 			position = exit.position,
 			open = exit.open,
-			has = asks ~= nil and person ~= nil and Extracts.has(def :: Extracts.Def, person),
+			has = if def then Extracts.ready(def, person) else nil,
 		})
 	end
 	return list

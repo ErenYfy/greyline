@@ -321,5 +321,6 @@ return {
 		assert(Care.none(body) == "You have nothing that stops heavy bleeding")
 		body.parts.head.heavy, leg.light = false, false
 		assert(Care.none(body) == "You have no splint for a broken bone")
+		assert(Care.none(body, "head") == "Nothing is wrong with your head")
 	end,
 }

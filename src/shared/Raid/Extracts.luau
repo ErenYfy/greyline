@@ -138,6 +138,14 @@ function Extracts.has(def: Def, person: Item): boolean
 	return false
 end
 
+-- Whether what it asks for is with them. Nil when it asks for nothing one can carry.
+function Extracts.ready(def: Def, person: Item?): boolean?
+	if not (def.key or def.pay or def.call) then
+		return nil
+	end
+	return person ~= nil and Extracts.has(def, person)
+end
+
 local function pay(person: Item, amount: number)
 	local stacks: { Item } = {}
 	Inventory.walk(person, function(item)

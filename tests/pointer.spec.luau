@@ -64,6 +64,10 @@ local function client(width: number, height: number): any
 		ContentProvider = {},
 		UserInputService = input,
 		RunService = { RenderStepped = frame },
+		Lighting = { ClockTime = 12 },
+		ReplicatedFirst = {
+			GetAttribute = function() end,
+		},
 		ContextActionService = {
 			BindActionAtPriority = function(_, _, act)
 				world.bound = act
@@ -181,6 +185,7 @@ local function client(width: number, height: number): any
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		os = setmetatable({
 			clock = function()
 				return world.now

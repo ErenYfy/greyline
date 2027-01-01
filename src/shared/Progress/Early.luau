@@ -6,6 +6,7 @@ local Hideout = require("../Hideout")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
 local Money = require("../Economy/Money")
+local Sheet = require("../Menu/Sheet")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
 local Wanted = require("./Wanted")
@@ -91,15 +92,6 @@ function Early.room(state: Hideout.State, stash: Item, who: Hideout.Who?): { id:
 	return nil
 end
 
-local function traded(records: { [string]: Deals.Record }): boolean
-	for _, record in records do
-		if (record.traded or 0) > 0 then
-			return true
-		end
-	end
-	return false
-end
-
 -- Rooms besides the stash, and whether one is on its way.
 local function built(state: Hideout.State): (number, boolean)
 	local count, busy = 0, false
@@ -108,6 +100,53 @@ local function built(state: Hideout.State): (number, boolean)
 		busy = busy or state.work[room.id] ~= nil
 	end
 	return count, busy
+end
+
+export type Goal = { id: string, name: string, first: boolean, lacks: { string } }
+
+-- What takes least to build next, and what is still missing for it. Nil while
+-- something is being built, and once they know how it goes.
+function Early.goal(state: Hideout.State, stash: Item, who: Hideout.Who?): Goal?
+	local count, busy = built(state)
+	if busy or count >= Early.ROOMS then
+		return nil
+	end
+	local money = Money.has(stash)
+	local best: Goal?, least = nil, math.huge
+	for i, room in Hideout.list do
+		local step = Hideout.next(state, room.id)
+		if room.id == "stash" or step == nil or Hideout.blocked(state, room.id, who) then
+			continue
+		end
+		local lacks: { string } = {}
+		local short = math.max(0, step.marks - money)
+		for _, need in step.goods do
+			local more = need.count - Deals.has(stash, need.id)
+			local def = Items.get(need.id)
+			if more > 0 and def then
+				table.insert(lacks, `{more} × {def.short}`)
+			end
+		end
+		if short > 0 then
+			table.insert(lacks, `{Sheet.number(short)} Marks`)
+		end
+		-- Things have to be found, money comes by itself.
+		local score = #lacks * 1e7 + short + i
+		if score < least then
+			best = { id = room.id :: string, name = room.name, first = count == 0, lacks = lacks }
+			least = score
+		end
+	end
+	return best
+end
+
+local function traded(records: { [string]: Deals.Record }): boolean
+	for _, record in records do
+		if (record.traded or 0) > 0 then
+			return true
+		end
+	end
+	return false
 end
 
 -- A room first: what it takes could be sold by mistake later.

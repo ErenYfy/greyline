@@ -13,7 +13,7 @@ local Style = require("./Style")
 
 type Colour = Style.Colour
 
-export type Way = { name: string, x: number, z: number, open: boolean, note: string }
+export type Way = { name: string, x: number, z: number, open: boolean, note: string, lacks: boolean? }
 export type Quest = { text: string, count: string, x: number?, z: number? }
 
 export type Input = {
@@ -25,10 +25,12 @@ export type Input = {
 	chart: Charts.Chart,
 	ways: { Way },
 	quests: { Quest },
+	night: number?, -- how dark it is outside, 0 to 1: white paper would blind
 }
 
 local MapSheet = {}
 
+local DARK = 0.6 -- how much darker the paper is at night
 local LIST = 420 -- how wide the notes beside it are, at 1920 x 1080
 local MARGIN = 34 -- of the paper around what is drawn
 local SIDE = 206 -- of the paper too, for its title and what the signs mean
@@ -193,8 +195,14 @@ end
 -- Everything that is printed. It stays the same while the page is open.
 local last: { plot: Paper.Plot, key: string, chart: Charts.Chart }? = nil
 
+-- In a few steps, so it isn't drawn anew all through the evening.
+local function shade(input: Input): number
+	return 1 - DARK * math.floor((input.night or 0) * 4 + 0.5) / 4
+end
+
 local function paper(input: Input): Paper.Plot
-	local size = `{input.x} {input.y} {input.w} {input.h} {input.s}`
+	local dim = shade(input)
+	local size = `{input.x} {input.y} {input.w} {input.h} {input.s} {dim}`
 	local chart = input.chart
 	if last and last.key == size and last.chart == chart then
 		return last.plot
@@ -318,6 +326,7 @@ local function paper(input: Input): Paper.Plot
 		x = math.clamp(x, plot.left + px(6) + text / 2, plot.right - px(6) - text / 2)
 		plot.word(x, y - px(18), shut.text, { size = 23, bold = true })
 	end
+	Sheet.dim(plot.sheet, dim)
 	last = { plot = plot, key = size, chart = chart }
 	return plot
 end
@@ -329,6 +338,7 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	local pen = table.clone(plot) -- the same paper, but on this sheet
 	pen.sheet = sheet
 	pen.add = function(element: any)
+		Sheet.dim({ element :: Sheet.Element }, math.sqrt(shade(input))) -- what one looks for is a little brighter
 		table.insert(sheet, element :: Sheet.Element)
 	end
 
@@ -390,22 +400,27 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	end
 
 	-- The notes beside it.
+	local notes: Sheet.Sheet = {}
+	local function done(): Sheet.Sheet
+		Sheet.dim(notes, 1 - 0.3 * (input.night or 0))
+		return table.move(notes, 1, #notes, #sheet + 1, sheet)
+	end
 	local notesW = px(LIST)
 	local nx, ny = input.x + input.w - notesW, input.y
-	ny = Look.heading(sheet, nx, ny, notesW, s, "Ways out")
+	ny = Look.heading(notes, nx, ny, notesW, s, "Ways out")
 	for _, way in input.ways do
-		Look.words(sheet, nx, ny, notesW, s, way.name, { colour = if way.open then Look.text else Look.dim })
-		ny = Look.words(sheet, nx, ny, notesW, s, way.note, {
-			colour = if way.open then Look.good else Look.dim,
+		Look.words(notes, nx, ny, notesW, s, way.name, { colour = if way.open then Look.text else Look.dim })
+		ny = Look.words(notes, nx, ny, notesW, s, way.note, {
+			colour = if not way.open then Look.dim elseif way.lacks then Look.amber else Look.good,
 			align = "right",
 		}) + px(4)
 	end
 	if not Features.quests then
-		return sheet
+		return done()
 	end
-	ny = Look.heading(sheet, nx, ny + px(26), notesW, s, "Quests here")
+	ny = Look.heading(notes, nx, ny + px(26), notesW, s, "Quests here")
 	if #input.quests == 0 then
-		Look.words(sheet, nx, ny, notesW, s, "Nothing to do here now", { colour = Look.dim })
+		Look.words(notes, nx, ny, notesW, s, "Nothing to do here now", { colour = Look.dim })
 	end
 	for i, quest in input.quests do
 		if ny > input.y + input.h - px(60) then
@@ -416,13 +431,13 @@ function MapSheet.build(input: Input): Sheet.Sheet
 		end
 		local from = px(42)
 		local lines, size = Look.name(quest.text, notesW - from - px(60), Look.small * s)
-		Look.words(sheet, nx, ny + px(3), notesW, s, quest.count, { size = Look.small, align = "right" })
+		Look.words(notes, nx, ny + px(3), notesW, s, quest.count, { size = Look.small, align = "right" })
 		for _, text in lines do
-			ny = Look.words(sheet, nx + from, ny + px(3), notesW - from, s, text, { size = size / s })
+			ny = Look.words(notes, nx + from, ny + px(3), notesW - from, s, text, { size = size / s })
 		end
 		ny += px(12)
 	end
-	return sheet
+	return done()
 end
 
 -- For a piece of the same map elsewhere (Menu/MapPiece).

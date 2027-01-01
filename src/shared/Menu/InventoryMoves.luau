@@ -296,6 +296,7 @@ function InventoryMoves.quick(
 		name = if from ~= mine then "pick" else "send",
 		args = { from, item.uid, if from == mine then other else nil },
 		problem = if problem == "space" and from ~= mine then "packed" else problem,
+		item = item,
 	}
 end
 

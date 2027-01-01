@@ -19,6 +19,9 @@ local gui: ScreenGui? = nil
 local guns: { [string]: GunPicture.Shot } = {}
 local kept: { [string]: ImageLabel } = {}
 local standing: ViewportFrame? = nil -- your soldier, while another place is shown
+local SWATCHES, SWATCH = 64, 128 -- surfaces of a place at most; pixels all of them get
+local ROW = 8 -- of them side by side
+local swatches: ViewportFrame? = nil
 
 function Warm.keep(ids: { string })
 	local to = gui or Own.screen("Warm", -20)
@@ -58,6 +61,27 @@ function Warm.guns(texts: { string })
 	end
 end
 
+-- Their own guns change all the time: these are kept and those before let go.
+local own: { string } = {}
+function Warm.mine(texts: { string })
+	local wanted: { [string]: boolean }, new: { string } = {}, {}
+	for _, text in texts do
+		if guns[text] == nil and not wanted[text] then
+			table.insert(new, text)
+		end
+		wanted[text] = true
+	end
+	for i = #own, 1, -1 do
+		if not wanted[own[i]] then
+			GunPicture.give(guns[own[i]])
+			guns[own[i]] = nil
+			table.remove(own, i)
+		end
+	end
+	Warm.guns(new)
+	table.move(new, 1, #new, #own + 1, own)
+end
+
 -- The clothes of somebody who will be seen again in a moment: a copy of them is drawn
 -- until then. Nil ends it.
 function Warm.soldier(model: Model?)
@@ -88,6 +112,70 @@ function Warm.soldier(model: Model?)
 	copy.Parent = frame
 	frame.Parent = to
 	standing = frame
+end
+
+-- What tells the look of a part from that of others, or nil when it has no picture.
+local function surface(part: BasePart): string?
+	if part:IsA("MeshPart") then
+		local look = part:FindFirstChildOfClass("SurfaceAppearance")
+		local picture = if look then look.ColorMap else part.TextureID
+		return if picture ~= "" then picture else nil
+	end
+	return if part.MaterialVariant ~= "" then part.MaterialVariant else nil
+end
+
+-- The surfaces of a place nobody has come to yet: one small piece of each is drawn,
+-- the biggest first. Walls were plain grey for three seconds without.
+function Warm.surfaces(root: Instance)
+	local largest: { [string]: BasePart }, names = {}, {} :: { string }
+	local function area(part: BasePart): number
+		local size = part.Size
+		return size.X * size.Y * size.Z / math.max(0.01, math.min(size.X, size.Y, size.Z))
+	end
+	for _, part in root:GetDescendants() do
+		local name = if part:IsA("BasePart") then surface(part) else nil
+		if name then
+			if largest[name] == nil then
+				table.insert(names, name)
+			end
+			if largest[name] == nil or area(part :: BasePart) > area(largest[name]) then
+				largest[name] = part :: BasePart
+			end
+		end
+	end
+	table.sort(names, function(a, b)
+		return area(largest[a]) > area(largest[b])
+	end)
+	local to = gui or Own.screen("Warm", -20)
+	gui = to
+	if swatches then
+		swatches:Destroy()
+	end
+	local frame = Instance.new("ViewportFrame")
+	frame.BackgroundTransparency = 1
+	frame.ImageTransparency = Warm.CLEAR
+	frame.Size = UDim2.fromOffset(SWATCH, SWATCH)
+	for i = 1, math.min(#names, SWATCHES) do
+		local part = largest[names[i]]:Clone()
+		for _, thing in part:GetChildren() do
+			if not thing:IsA("SurfaceAppearance") then
+				thing:Destroy()
+			end
+		end
+		part.Anchored = true
+		part.LocalTransparencyModifier = 0
+		part.Size *= 1 / math.max(part.Size.X, part.Size.Y, part.Size.Z)
+		part.CFrame = CFrame.new((i - 1) % ROW - (ROW - 1) / 2, (ROW - 1) / 2 - (i - 1) // ROW, 0)
+			* CFrame.Angles(0.6, 0.6, 0)
+		part.Parent = frame
+	end
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.new(0, 0, ROW / 2 / math.tan(math.rad(15)) + 1)
+	camera.Parent = frame
+	frame.CurrentCamera = camera
+	frame.Parent = to
+	swatches = frame
 end
 
 -- Whether all of these can be shown at once. What nobody keeps counts as there.

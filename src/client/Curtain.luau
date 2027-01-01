@@ -26,6 +26,7 @@ local BODY = 20 -- and without a body: then something went wrong, and the page s
 local player = Players.LocalPlayer
 local shutting: (() -> ())? = nil
 local black = 0
+local asked = math.huge -- when it was all asked for, while others were waited for
 local since = 0 -- when it closed
 
 -- One of each look and shape, the nearest first.
@@ -86,6 +87,7 @@ end
 
 -- Gets what stands around the start while others are still waited for.
 function Curtain.prepare(at: Vector3)
+	asked = os.clock() + 1.5
 	task.delay(1.5, function() -- it is only sent from now on
 		local close, later = around(at)
 		ContentProvider:PreloadAsync(close)
@@ -139,10 +141,13 @@ function Curtain.start()
 					ContentProvider:PreloadAsync(later)
 					all = true
 				end)
-				while not all and os.clock() - from < PATIENT do
+				-- What had the whole countdown to come and isn't there won't come now.
+				local patient = PATIENT - math.max(0, from - asked)
+				while not all and os.clock() - from < patient do
 					task.wait(0.1)
 				end
 			end
+			asked = math.huge
 			if turn == mine then
 				here = os.clock() - from
 			end

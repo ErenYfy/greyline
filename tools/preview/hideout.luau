@@ -87,7 +87,7 @@ end
 
 local function show(name: string, view: any)
 	view.width, view.height, view.now = width, height, NOW
-	view.stash, view.person = stash, new("@person")
+	view.stash, view.person = view.stash or stash, new("@person")
 	view.news, view.notes = view.news or {}, { quests = "1 done", hideout = "2 ready" }
 	view.who = {
 		skills = {},
@@ -102,6 +102,14 @@ local function show(name: string, view: any)
 end
 show("above", { spots = spots, pointed = "intel" })
 show("start", { spots = spots, state = Hideout.new() })
+do
+	local poor = new("@stash")
+	Inventory.add(poor, new("marks", 21400))
+	Inventory.add(poor, new("bolts_box"))
+	show("poor", { spots = spots, state = Hideout.new(), stash = poor })
+	show("poor-door", { room = "door", state = Hideout.new(), stash = poor })
+	show("poor-water", { room = "water", state = Hideout.new(), stash = poor })
+end
 show("walk", { walking = true, near = "workbench" })
 for _, room in { "workbench", "generator", "stash", "medical", "kitchen", "water" } do
 	show(room, { room = room })

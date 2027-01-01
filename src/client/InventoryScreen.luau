@@ -7,6 +7,7 @@
 -- also everything the mouse is pulled over · Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
 -- right click for more · 4 to 9 put what is under the mouse on that key ·
 -- a click on pockets, a rig or a bag nobody went through yet searches them first.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,6 +16,7 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
+local Dusk = require("./Dusk")
 local Foresee = require(ReplicatedStorage.Shared.Inventory.Foresee)
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
@@ -35,6 +37,7 @@ local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Uses = require(ReplicatedStorage.Shared.Items.Uses)
@@ -42,6 +45,7 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Care = require(ReplicatedStorage.Shared.Health.Care)
 local Said = require("./Said")
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
@@ -281,7 +285,7 @@ end
 
 local function drawTip(lines: { Words })
 	local size, at = gui.AbsoluteSize, Pointer.at()
-	tipView:draw(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines))
+	tipView:draw(Dusk.dim(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines)))
 end
 
 local function drawMenu()
@@ -301,6 +305,7 @@ local function drawMenu()
 			why = now.why,
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(menuSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(menuSheet, at.X, at.Y)
@@ -323,6 +328,7 @@ local function drawSplitter()
 			all = Inventory.count(now.item),
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(splitSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(splitSheet, at.X, at.Y)
@@ -360,6 +366,7 @@ local function drawCloser()
 		solid = table3d:ready(),
 		device = Pointer.kind(),
 	})
+	Dusk.dim(out.sheet)
 	closerOut = out
 	local at = Pointer.at()
 	local _, on = Sheet.at(out.sheet, at.X, at.Y)
@@ -528,6 +535,7 @@ local function draw()
 		health = health,
 		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
 		chart = chart ~= nil,
+		night = if cash then 0 else Night.depth(Lighting.ClockTime),
 		width = wide,
 		height = size.Y,
 		money = cash,
@@ -949,7 +957,8 @@ local function press(more: boolean, how: Pointer.Press)
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()
 			else
-				say("remedy")
+				local body = Health.body()
+				tell(if body then Care.none(body, action.arg) else Reasons("remedy"))
 			end
 		elseif action.name == "useItem" then
 			Health.use(action.arg)
@@ -1243,6 +1252,10 @@ function InventoryScreen.soldier(): Set.Shot?
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
+	if size.X < 1 or size.Y < 1 then
+		-- Shown for the very first time it has no size yet, and the camera got lost.
+		size = workspace.CurrentCamera.ViewportSize
+	end
 	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,

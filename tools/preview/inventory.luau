@@ -355,6 +355,7 @@ if wounds then
 		meters[3].value, meters[3].share = "71", 0.71
 	end
 end
+local night = tonumber(process.args[7]) or 0
 local map: any = nil
 if scene == "map" then
 	map = {
@@ -363,11 +364,12 @@ if scene == "map" then
 		w = width - 72 * scale,
 		h = height - 158 * scale,
 		s = scale,
+		night = night,
 		chart = harness.shared("Map/Charts").get("station_street"),
 		ways = {
 			{ name = "Cut Fence", x = -78, z = -93, open = true, note = "Open" },
-			{ name = "Freight Gate", x = -79, z = -43, open = true, note = "Needs a key" },
-			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
+			{ name = "Freight Gate", x = -79, z = -43, open = true, lacks = true, note = "Needs a key" },
+			{ name = "Roadblock", x = 16, z = 421, open = true, note = "You have 3,000 Marks" },
 			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
 			{ name = "Smuggler's Tunnel", x = -61, z = 337, open = true, note = "Open" },
 			{ name = "Army Train", x = -24, z = -80, open = true, note = "Some raids, any time" },
@@ -393,6 +395,7 @@ if scene == "map" then
 end
 local sheets = InventorySheet.build(layout, {
 	map = map,
+	night = night,
 	chart = true,
 	health = health,
 	width = width,

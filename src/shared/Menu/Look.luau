@@ -704,9 +704,51 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 end
 
 local DARK = 0.5
+local BESIDE = 0.44 -- the same from an edge of the screen, where all of it is as dark
 local WIDER, HIGHER = 1.5, 2.1 -- a soft spot is thin at its edge, so it is bigger than the letters
 
--- A soft dark spot behind letters that stand on the game itself, so they can be
+-- From an edge of the screen inwards, even behind all letters, and thinner only past
+-- them. One round spot was dark in the middle of a list and left its two ends on the sky.
+local function dusk(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	left: boolean,
+	fade: number
+)
+	local solid, soft = math.floor(w * 0.7), math.floor(math.max(w * 0.7, h * 1.2))
+	local edge = math.floor(math.max(h * 0.9, math.min(soft * 0.5, h * 2)))
+	x, y, h = math.floor(x), math.floor(y), math.floor(h)
+	local from = if left then x - solid else x
+	local past = if left then from - soft else from + solid
+	local function put(at: number, top: number, wide: number, high: number, fades: any)
+		add(sheet, {
+			x = at,
+			y = top,
+			w = wide,
+			h = high,
+			fill = Look.back,
+			fade = fade,
+			fades = fades,
+			soft = fades ~= nil,
+		})
+	end
+	local away = if left then "left" else "right"
+	put(from, y, solid, h, nil)
+	put(past, y, soft, h, away)
+	for _, side in { "up", "down" } do
+		local top = if side == "up" then y - edge else y + h
+		if top + edge <= 0 then
+			continue -- it starts at the edge of the screen
+		end
+		put(from, top, solid, edge, side)
+		put(past, top, soft, edge, side .. away)
+	end
+end
+
+-- Soft darkness behind letters that stand on the game itself, so they can be
 -- read on fog and snow too. The letters start at x and go to the "right" of it,
 -- to the "left", or stand around it in the "middle". It has no edge anywhere.
 function Look.shade(
@@ -718,16 +760,20 @@ function Look.shade(
 	side: "left" | "right" | "middle",
 	fade: number?
 )
-	local middle = if side == "right" then x + w * 0.4 elseif side == "left" then x - w * 0.4 else x
+	local thin = 1 - (if side == "middle" then DARK else BESIDE) * (1 - (fade or 0))
+	if side ~= "middle" then
+		dusk(sheet, x, y, w, h, side == "left", thin)
+		return
+	end
 	local wide, high = math.floor(w * WIDER), math.floor(h * HIGHER)
 	add(sheet, {
-		x = math.floor(middle - wide / 2),
+		x = math.floor(x - wide / 2),
 		y = math.floor(y + h / 2 - high / 2),
 		w = wide,
 		h = high,
 		soft = true,
 		fill = Look.back,
-		fade = 1 - DARK * (1 - (fade or 0)),
+		fade = thin,
 	})
 end
 

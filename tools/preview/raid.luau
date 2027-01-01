@@ -118,6 +118,15 @@ do
 	local plan = Treat.plan(body, Items.get("bandage").medical, 1)
 	pressed("hud-care", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52)
 	pressed("hud-care-night", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52, true)
+	hud("hud-sky", {
+		status = { bodyFade = 1, stance = "stand", legs = 100, arms = 100 },
+		showing = true,
+		endsAt = 2095,
+		arrived = 4,
+		name = "ErenYfy",
+		exits = ways,
+		news = { "The last train leaves in 5 minutes" },
+	}, "linear-gradient(#c3c6bd,#aeb0a4)")
 	pressed("hud-nothing", { grenade = { text = Care.none(body), fade = 0 } }, 640)
 end
 do

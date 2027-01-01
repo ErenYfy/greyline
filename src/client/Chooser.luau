@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
+local Dusk = require("./Dusk")
 local Input = require("./Input")
 local MenuSounds = require("./MenuSounds")
 local Own = require("./Own")
@@ -66,7 +67,11 @@ function Chooser.start()
 			close()
 		end
 		local camera = workspace.CurrentCamera
-		view:draw(if take and camera then CalloutLayout.choose(lines, chosen, camera.ViewportSize.Y) else {})
+		if take and camera then
+			view:draw(Dusk.dim(CalloutLayout.choose(lines, chosen, camera.ViewportSize.Y)))
+		else
+			view:draw({})
+		end
 	end)
 end
 
