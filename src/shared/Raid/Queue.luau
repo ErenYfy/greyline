@@ -115,6 +115,21 @@ function Queue.add(raid: Raid, squad: Squad, now: number): Raid?
 	return with(raid, squad)
 end
 
+-- Back to the others for a squad or a part of it whose trip failed, while the raid runs
+-- without them: they have a place in it, whoever else may come.
+function Queue.back(raid: Raid, squad: Squad, now: number): Raid?
+	local mine = Queue.squadOf(raid, squad.ids[1])
+	if mine == nil or raid.endsAt == nil or raid.over or raid.waits or now >= raid.leavesAt + Rules.JOIN then
+		return nil
+	end
+	for _, id in squad.ids do
+		if Queue.squadOf(raid, id) ~= mine or table.find(raid.out or {}, id) then
+			return nil
+		end
+	end
+	return raid
+end
+
 -- Into a raid that has left, as long as it is young and only one squad is in it: with
 -- few people online they would hardly ever meet otherwise. Whoever fights already
 -- gets nobody new behind them.
@@ -123,15 +138,8 @@ function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
 	if raid.practice or raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
 		return nil
 	end
-	-- Their trip failed, and the raid runs without them: they have a place in it.
-	local mine = Queue.squadOf(raid, squad.ids[1])
-	if mine and raid.endsAt then
-		for _, id in squad.ids do
-			if Queue.squadOf(raid, id) ~= mine or table.find(raid.out or {}, id) then
-				return nil
-			end
-		end
-		return raid
+	if Queue.squadOf(raid, squad.ids[1]) and raid.endsAt then
+		return Queue.back(raid, squad, now)
 	elseif
 		raid.practice
 		or (raid.standing or squads) ~= 1

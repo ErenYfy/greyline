@@ -86,10 +86,7 @@ local function send(player: Player, data: Saves.Data)
 		table.remove(data.sending, 1)
 		local other = Players:GetPlayerByUserId(next.to)
 		if other then
-			Progress.say(
-				other,
-				`{Names.of(player)} sent your gear back. It waits under Insurance and parcels`
-			)
+			Progress.say(other, `{Names.of(player)} sent your gear back. It waits under Insurance`)
 		end
 	end
 	sending[player] = nil

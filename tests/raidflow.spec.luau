@@ -1135,6 +1135,9 @@ return {
 		raid.pass(Rules.ARRIVE + 10)
 		assert(a2.Character and raid.last(a2, "RaidState")[1].phase == "running", "waits for ever")
 		lobby.pass(raid.now - lobby.now)
+		-- Also while the next raid is filling up already.
+		lobby.ask(lobby.join(3), "LobbyAsk", "start")
+		lobby.pass(0.5)
 		lobby.ask(b, "LobbyAsk", "leave")
 		lobby.ask(b, "LobbyAsk", "start")
 		lobby.pass(3)
@@ -1143,6 +1146,23 @@ return {
 		local b2 = raid.join(2, nil, ticket)
 		raid.pass(3)
 		assert(b2.Character and raid.load("RaidFlow").sameSquad(a2, b2))
+	end,
+	["newcomers and others never share a raid, not one that has left either"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local Rosters = lobby.load("Rosters")
+		local function into(id: number, new: boolean): any
+			return Rosters.join({ ids = { id }, home = "" }, false, new)
+		end
+		local first, other = into(1, true), into(2, false)
+		assert(first.new and not other.new and first.id ~= other.id)
+		lobby.pass(Rules.GATHER + 5)
+		local late, after = into(3, true), into(4, false)
+		assert(late.id == first.id and late.new, "no newcomer after the newcomer")
+		assert(after.id == other.id and not after.new)
+		-- Nobody is pointed from one kind at the other when there is no more room.
+		local five, six = into(5, true), into(6, false)
+		assert(five.new and not six.new and five.id ~= six.id)
+		assert(five.id ~= first.id and six.id ~= other.id, "behind two who fight")
 	end,
 	["a full raid sends the next squad to a new one"] = function()
 		local lobby = lobbyServer(Server.shared())
