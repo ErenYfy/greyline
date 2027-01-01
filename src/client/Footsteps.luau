@@ -30,6 +30,7 @@ local THUD = 0.45 -- seconds a body takes to reach the ground
 local APART = 0.4 -- studs each foot lands beside the middle
 local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
 local HAUL = 0.5 -- volume of getting over a wall as loud as a walk
+local LAME = { 0.45, 1.3 } -- how heavy the two steps of somebody with a bad leg are
 local DRAG = 1.3 -- seconds at least from one pull along the ground to the next
 local GEAR = Senses.carries(Senses.LOUDNESS.gear) -- studs that cloth and buckles carry
 local LADDER = Senses.carries(Senses.LOUDNESS.ladder)
@@ -127,6 +128,11 @@ local function footfall(w: Walker, under: RaycastResult, speed: number, fell: nu
 	local takes, paced, name = Steps.take(names, speed)
 	local side = w.root.CFrame.RightVector * (if w.steps % 2 == 0 then APART else -APART)
 	local weight = 0.85 + math.random() * 0.3 -- no two steps are as heavy
+	local limp = if w.own then 0 else w.character:GetAttribute("Limp") or 0
+	if limp ~= 0 then
+		-- One foot hardly carries any weight, the other one comes down hard.
+		weight *= if (w.steps % 2 == 0) == (limp :: number > 0) then LAME[1] else LAME[2]
+	end
 	Sfx.at(takes, under.Position + side, volume * weight * (if w.own then OWN else 1), reach, name == "above")
 	-- Recorded runs already have the kit moving in them.
 	if not paced and WorldSounds.gait(speed) == "run" and w.steps % 2 == 0 then

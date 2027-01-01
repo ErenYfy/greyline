@@ -208,6 +208,23 @@ local scenes: { [string]: any } = {
 		noise = { at = 15, from = Vector3.new(4, 0, -104) },
 		foe = { at = 15.1, from = Vector3.new(4, 0, -104) },
 	},
+	-- Somebody steps out from behind a wall and is gone again: what they tell each
+	-- other (Ai/Tells, Cues).
+	signs = {
+		people = {
+			person(0, 0, W, "vk47_bastion", "worker", MINER),
+			person(7, 4, W, "ar556_sentry", "loose", OLIVE),
+			person(12, -3, W, "vk47_bastion", "worker", ORANGE),
+		},
+		boxes = {
+			{ x0 = -60, x1 = 60, z0 = 12, z1 = 70, height = 14 },
+			{ x0 = -52, x1 = -48, z0 = -9, z1 = 3, height = 9 },
+			{ x0 = -14, x1 = -9, z0 = 5, z1 = 8, height = 3.6 },
+			{ x0 = -22, x1 = -18, z0 = -10, z1 = -7, height = 3.6 },
+		},
+		patrol = { Vector3.new(-20, 0, 1), Vector3.new(6, 0, 1) },
+		foe = { at = 3, from = Vector3.new(-54, 0, 6), till = 5.2 },
+	},
 	search = {
 		people = {
 			person(9, -9, W, "vk47_bastion", "worker", MINER),
@@ -300,6 +317,8 @@ end
 local opened: number? = nil
 local rang: { number }, knocks: { number }, shots: { any } = {}, {}, {}
 local falls: { any } = {}
+local said: { any } = {} -- when, what, who
+local SIGNS: { [string]: string } = { there = "point", lost = "wave", go = "wave" } -- as client/Acts
 
 local function triple(v: any): { number }
 	return { v.X, v.Y, v.Z }
@@ -398,6 +417,11 @@ local function step(body: any)
 		body.words, body.waves = words, a.now
 		table.insert(knocks, a.now)
 	end
+	if order.say and order ~= body.told then
+		body.told = order
+		table.insert(said, { a.now, order.say, body.seed - 1 })
+		body.signal, body.signals = SIGNS[order.say] or body.signal, a.now
+	end
 	if order.eats then
 		body.meal = body.meal or a.now
 		pose = ActPose.use("taste", a.now - body.meal)
@@ -406,6 +430,10 @@ local function step(body: any)
 	end
 	if pose == nil and body.waves then
 		pose = ActPose.signal("wave", a.now - body.waves)
+	end
+	if pose == nil and body.signal then
+		pose = ActPose.signal(body.signal, a.now - body.signals)
+		body.signal = if pose then body.signal else nil
 	end
 	if p.shots > (body.shots or 0) then
 		body.shots, body.flash = p.shots, a.now
@@ -463,7 +491,9 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			scene.noise = nil
 		end
 		if foe and a.now >= scene.foe.at then
-			foe.position, foe.lamp = scene.foe.from, not scene.foe.fires
+			local gone = scene.foe.till and a.now > scene.foe.till
+			foe.position = if gone then Vector3.new(0, 0, -900) else scene.foe.from
+			foe.lamp = not scene.foe.fires
 			if scene.foe.fires and a.now >= (foe.fires or 0) and #foeShots < 14 then
 				foe.fires = a.now + (if #foeShots % 4 == 3 then 0.9 else 0.12)
 				table.insert(foeShots, a.now)
@@ -589,6 +619,7 @@ fs.writeFile(
 		swings = swings,
 		rang = rang,
 		knocks = knocks,
+		said = said,
 		shots = shots,
 		iron = pieces,
 		boxes = scene.boxes,
