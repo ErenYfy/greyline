@@ -47,7 +47,7 @@ local EARLY = 0.1 -- seconds between two rooms that are built before anybody com
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
-	-- The same with and without power: gloomy, but one finds the way. Lamps only add to it.
+	-- Lamps only add to it, and without power some of it goes (View.gloom).
 	Ambient = Color3.fromRGB(122, 120, 128),
 	OutdoorAmbient = Color3.fromRGB(122, 120, 128),
 	Brightness = 0,
@@ -60,6 +60,9 @@ local AIR: { [string]: any } = {
 	FogEnd = 4000,
 }
 local SHADE_COLOUR = Color3.fromRGB(6, 8, 12)
+local GLOOM = Color3.fromRGB(View.GLOOM[1], View.GLOOM[2], View.GLOOM[3])
+local EMBER = Color3.fromRGB(255, 96, 24) -- a fire drawn in Blender; its own paler orange shows as yellow in Studio
+local DIM = 5 -- how fast it gets dark when the generator stops
 local HIGH_UP = -- from above (Hideout/View)
 	Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
 
@@ -108,6 +111,7 @@ local prepared, preparedAt = false, 0 -- all of them once, before anybody came
 local solids: { Walk.Solid } = {}
 local levels: { [string]: number } = {} -- of every station
 local lit: boolean? = nil
+local gloom: number? = nil -- how dark it is now, nil before the first look
 local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
 local lamps: { { light: Light, at: Vector3 } } = {}
 local shadedAt = -SHADE
@@ -358,6 +362,9 @@ local function refresh(state: Hideout.State)
 				if not part:IsA("BasePart") or part.Material ~= Enum.Material.Neon then
 					continue
 				end
+				if part.Name == "flame" and part:IsA("MeshPart") then
+					part.Color = EMBER
+				end
 				if string.sub(part.Name, 1, 5) ~= "flame" then
 					table.insert(glows, { part = part, material = part.Material, colour = part.Color })
 				end
@@ -413,7 +420,7 @@ local function enter()
 	air:put()
 	if not inside then
 		inside = true
-		lit = nil
+		lit, gloom = nil, nil
 		target = ""
 	end
 	if root and root.Parent == nil then
@@ -612,10 +619,14 @@ function HideoutPlace.frame(
 	-- Ceiling and south wall are in the way from above, and there is another light.
 	local high = camera.CFrame.Position.Y
 	local open, aloft = high > View.LOW, View.aloft(high)
-	local ambient = AIR.Ambient:Lerp(HIGH_UP, aloft)
+	local dark = View.gloom(Place.stage(levels), lit == true)
+	local now = gloom or dark
+	now += (dark - now) * (1 - math.exp(-dt * DIM))
+	gloom = now
+	local ambient = AIR.Ambient:Lerp(GLOOM, now):Lerp(HIGH_UP, aloft)
 	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
 	air.wants.ExposureCompensation =
-		Ease.lerp(AIR.ExposureCompensation, View.exposure(Place.stage(levels)), aloft)
+		Ease.lerp(AIR.ExposureCompensation, View.exposure(Place.stage(levels)) - View.OUTAGE * now, aloft)
 	air.wants.Brightness = View.SUN * aloft
 	air.wants.ClockTime = if aloft > 0 then View.HOUR else AIR.ClockTime
 	air:put()
