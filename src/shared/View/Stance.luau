@@ -36,8 +36,8 @@ local Stance = {}
 local HANG: Carry = {
 	way = Vector3.new(-0.5, -0.72, -0.48),
 	up = Vector3.new(-0.3, 0.6, -0.75),
-	grip = Vector3.new(1.05, -1.32, -0.78),
-	hand = Vector3.new(-0.05, 0.02, 0.32),
+	grip = Vector3.new(1.07, -0.96, -0.76),
+	hand = Vector3.new(0.03, -0.2, 0.04),
 	left = Vector3.new(-1.22, -1.42, -0.55),
 	pistol = true,
 }
@@ -61,8 +61,8 @@ local PORT: Carry = {
 local HIP: Carry = {
 	way = Vector3.new(0.52, 0.72, -0.46), -- away from the face
 	up = Vector3.new(-0.3, 0.6, 0.74),
-	grip = Vector3.new(1.42, -1.02, -1),
-	hand = Vector3.new(0, 0.15, 0.3),
+	grip = Vector3.new(1.22, -0.89, -0.73),
+	hand = Vector3.new(0.05, -0.18, 0.16),
 	left = Vector3.new(-0.72, -1.38, -0.72),
 }
 -- Kept close to the body, the other hand ahead of them, feeling the way as they
@@ -70,8 +70,8 @@ local HIP: Carry = {
 local FEEL: Carry = {
 	way = Vector3.new(-0.52, 0.08, -0.85),
 	up = Vector3.new(-0.1, 0.98, -0.1),
-	grip = Vector3.new(0.85, -1.25, -0.8),
-	hand = Vector3.new(0, -0.1, 0.3),
+	grip = Vector3.new(0.94, -1.17, -0.54),
+	hand = Vector3.new(0.05, -0.2, 0.04),
 	left = Vector3.new(-1.05, -0.45, -1.7),
 }
 
