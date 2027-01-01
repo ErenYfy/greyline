@@ -79,7 +79,7 @@ function Ears.start()
 		group.Volume = base * (1 - 0.85 * now)
 		muffler.HighGain, muffler.MidGain = -60 * now, -22 * now
 		if ringing then
-			ringing.Volume = 0.5 * now
+			ringing.Volume = 0.5 * now * base
 		end
 		if left <= 0 then
 			muffler.Enabled = false

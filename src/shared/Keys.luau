@@ -7,6 +7,9 @@ export type Custom = { [string]: string } -- only what a player changed
 
 -- `group` is the list the settings show it in.
 type Action = { id: string, name: string, keys: { string }, group: "gun" | "body" | "squad" }
+-- "#W" is how this keyboard calls that key. `pad` is what does it on a controller,
+-- with "{ButtonX}" for a button.
+type Fixed = { name: string, key: string, pad: string, group: string }
 
 -- In the order the settings show them. The first key is the one that can be changed.
 Keys.ACTIONS = {
@@ -32,7 +35,7 @@ Keys.ACTIONS = {
 	{ id = "map", name = "Map", keys = { "M" }, group = "body" },
 	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "Comma" }, group = "body" },
 	{ id = "heal", name = "Treat wounds", keys = { "H" }, group = "body" },
-	{ id = "lamps", name = "Gun lights", keys = { "L" }, group = "squad" },
+	{ id = "lamps", name = "Gun lights and lasers", keys = { "L" }, group = "squad" },
 	{ id = "headLight", name = "Helmet light", keys = { "I" }, group = "squad" },
 	{ id = "nightVision", name = "Night vision", keys = { "N" }, group = "squad" },
 	{ id = "visor", name = "Visor", keys = { "J" }, group = "squad" },
@@ -44,23 +47,37 @@ Keys.ACTIONS = {
 	{ id = "settings", name = "Settings", keys = { "P" }, group = "squad" },
 } :: { Action }
 
+-- One `under` stands below the one before it.
 Keys.GROUPS = {
 	{ id = "gun", name = "Guns" },
 	{ id = "body", name = "Moving and gear" },
 	{ id = "squad", name = "Lights and squad" },
-}
+	{ id = "gear", name = "In your gear", under = true },
+} :: { { id: string, name: string, under: boolean? } }
 
 -- Keys that stay as they are, for whoever looks for them on the settings page.
 Keys.FIXED = {
-	{ name = "Use a quick item", key = "4 to 9", group = "gun" },
-	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
-	{ name = "Walk", key = "W A S D", group = "body" },
-	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
-	{ name = "Jump, climb", key = "Space", group = "body" },
-}
+	{ name = "Use a quick item", key = "4 to 9", pad = "Hold {DPadUp}", group = "gun" },
+	{
+		name = "Zoom of a scope",
+		key = "Mouse wheel",
+		pad = "{ButtonL2} + {DPadUp}, down",
+		group = "gun",
+	},
+	{ name = "Walk", key = "#W #A #S #D", pad = "Left stick", group = "body" },
+	{ name = "Slower or faster", key = "Mouse wheel", pad = "Left stick", group = "body" },
+	{ name = "Jump, climb", key = "Space", pad = "{ButtonA}", group = "body" },
+	{ name = "Turn what you carry", key = "#R", pad = "{ButtonY}", group = "gear" },
+	{ name = "Quick move", key = "Ctrl + click", pad = "{ButtonY}", group = "gear" },
+	{ name = "Equip", key = "Alt + click", pad = "{ButtonX}, Equip", group = "gear" },
+	{ name = "Split", key = "Shift + click", pad = "{ButtonL1} + {ButtonA}", group = "gear" },
+	{ name = "Open or look closer", key = "Wheel click", pad = "{ButtonA} twice", group = "gear" },
+	{ name = "Drop", key = "Delete", pad = "{ButtonX}, Drop", group = "gear" },
+} :: { Fixed }
 
--- Every key an action can be on. Walking, jumping, the chat and the keys 4 to 9
--- are missing on purpose.
+-- Every key an action can be on. Missing on purpose: walking, jumping and the keys
+-- 4 to 9, Delete (drops things), and what Roblox does something with itself: the
+-- chat's slash, the backslash, the arrows (they walk and turn the camera), F9 to F12.
 local NAMES: { [string]: string } = {
 	MouseButton1 = "Left mouse",
 	MouseButton2 = "Right mouse",
@@ -83,11 +100,23 @@ local NAMES: { [string]: string } = {
 	Minus = "-",
 	Equals = "=",
 	Return = "Enter",
-	Up = "Up",
-	Down = "Down",
-	Left = "Left",
-	Right = "Right",
+	LeftBracket = "[",
+	RightBracket = "]",
+	Backquote = "`",
+	Insert = "Insert",
+	Home = "Home",
+	End = "End",
+	PageUp = "Page Up",
+	PageDown = "Page Down",
+	KeypadPlus = "Num +",
+	KeypadMinus = "Num -",
+	KeypadMultiply = "Num *",
+	KeypadEnter = "Num Enter",
+	KeypadPeriod = "Num .",
 }
+for i, name in { "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" } do
+	NAMES[`Keypad{name}`] = `Num {i - 1}`
+end
 for letter in string.gmatch("BCEFGHIJKLMNOPQRTUVXYZ", ".") do
 	NAMES[letter] = letter
 end
@@ -112,8 +141,38 @@ function Keys.known(label: string): boolean
 	return byLabel[label] ~= nil
 end
 
+-- Roblox names a key by where it is on an American keyboard. What is printed on it
+-- here can be something else: German keyboards have Z and Y the other way round.
+local printed: { [string]: string } = {}
+local LARGE =
+	{ ["ä"] = "Ä", ["ö"] = "Ö", ["ü"] = "Ü", ["ş"] = "Ş", ["ç"] = "Ç", ["ğ"] = "Ğ", ["ı"] = "I" }
+
+-- `ask` says what this keyboard has on a key, or "" when it doesn't know.
+function Keys.read(ask: (key: string) -> string)
+	table.clear(printed)
+	local list = { "W", "A", "S", "D" }
+	for key, name in NAMES do
+		-- Only letters and signs. The others have names, and a 1 stays a 1.
+		if #name == 1 and not string.find(name, "%d") then
+			table.insert(list, key)
+		end
+	end
+	for _, key in list do
+		local text = ask(key)
+		if (utf8.len(text) or 0) == 1 and string.find(text, "^[%s%c]") == nil then
+			-- Turkish keyboards have an i with and one without a dot.
+			printed[key] = if text == "i" and key ~= "I" then "İ" else LARGE[text] or string.upper(text)
+		end
+	end
+end
+
 function Keys.name(key: string): string
-	return NAMES[key] or key
+	return printed[key] or NAMES[key] or key
+end
+
+-- "#W #A" with what is printed on those keys.
+function Keys.plain(text: string): string
+	return (string.gsub(text, "#(%a)", Keys.name))
 end
 
 function Keys.of(custom: Custom, id: string): string
@@ -134,20 +193,35 @@ function Keys.all(custom: Custom): { [string]: string } -- key: action
 	return all
 end
 
--- Puts an action on a key. Whatever was there gets the old key, so nothing is
--- ever without one. Returns the new keys, or nil when the key can't be used.
-function Keys.set(custom: Custom, id: string, key: string): Custom?
-	if byId[id] == nil or not Keys.can(key, id) then
-		return nil
+-- What the settings say it is on, the second key with it while that isn't taken.
+function Keys.names(custom: Custom, id: string): string
+	local text = Keys.name(Keys.of(custom, id))
+	local all = Keys.all(custom)
+	for i = 2, #byId[id].keys do
+		local key = byId[id].keys[i]
+		if all[key] == id and key ~= Keys.of(custom, id) then
+			text ..= `, {Keys.name(key)}`
+		end
 	end
+	return text
+end
+
+-- Puts an action on a key. Whatever was there gets the old key, so nothing is
+-- ever without one. Returns the new keys, or nil when the key can't be used, and
+-- what had to move.
+function Keys.set(custom: Custom, id: string, key: string): (Custom?, string?)
+	if byId[id] == nil or not Keys.can(key, id) then
+		return nil, nil
+	end
+	local moved: string? = nil
 	local new = table.clone(custom)
 	local old = Keys.of(custom, id)
 	for _, action in Keys.ACTIONS do
 		if action.id ~= id and Keys.of(custom, action.id) == key then
 			if not Keys.can(old, action.id) then
-				return nil
+				return nil, nil
 			end
-			new[action.id] = old
+			new[action.id], moved = old, action.name
 		end
 	end
 	new[id] = key
@@ -156,7 +230,7 @@ function Keys.set(custom: Custom, id: string, key: string): Custom?
 			new[action.id] = nil
 		end
 	end
-	return new
+	return new, moved
 end
 
 -- Only what makes sense, whatever someone sends. Two actions on one key are
@@ -190,16 +264,20 @@ function Keys.clean(raw: unknown): Custom
 end
 
 -- Lines are written with the usual keys, "[F]  Open". This puts in the player's own,
--- or the button of a controller that the action is on.
+-- or the button of a controller that the action is on. "[#R]" is that very key,
+-- whatever the player has on it.
 function Keys.show(custom: Custom, text: string, buttons: { [string]: string }?): string
-	if (next(custom) == nil and buttons == nil) or string.find(text, "[", 1, true) == nil then
+	if string.find(text, "[", 1, true) == nil then
 		return text
 	end
 	return (
 		string.gsub(text, "%[([^%]]+)%]", function(label: string): string
 			local id = byLabel[label]
 			local button = if id and buttons then buttons[id] else nil
-			return if button then `[{button}]` elseif id then `[{NAMES[Keys.of(custom, id)]}]` else `[{label}]`
+			return if button
+				then `[{button}]`
+				elseif id then `[{Keys.name(Keys.of(custom, id))}]`
+				else `[{Keys.plain(label)}]`
 		end)
 	)
 end

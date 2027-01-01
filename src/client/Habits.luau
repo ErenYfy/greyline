@@ -2,6 +2,7 @@
 -- What this player has examined, their keys 4 to 9 and what they look for.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Chooser = require("./Chooser")
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
 local Health = require("./Health")
@@ -75,8 +76,10 @@ function Habits.onChanged(listener: () -> ())
 	table.insert(listeners, listener)
 end
 
-local function use(key: string)
-	local id, person = keys[key], InventoryClient.person()
+local MOST = 10 -- in the list of a controller
+
+local function use(id: string?)
+	local person = InventoryClient.person()
 	local def = id and Items.get(id)
 	if def == nil or person == nil then
 		return
@@ -111,9 +114,24 @@ function Habits.start()
 	end)
 	for _, key in Quick.KEYS do
 		Input.onPressed(`quick{key}` :: any, function()
-			use(key)
+			use(keys[key])
 		end)
 	end
+	Input.onPressed("quickList", function()
+		local person = InventoryClient.person()
+		local ids = if person then Quick.list(person, keys) else {}
+		if #ids == 0 then
+			ProgressClient.say("Nothing to use in your rig or pockets")
+			return
+		end
+		local names = {}
+		for i = 1, math.min(#ids, MOST) do
+			names[i] = (Items.get(ids[i]) :: any).name
+		end
+		Chooser.open(names, function(i)
+			use(ids[i])
+		end)
+	end)
 end
 
 return Habits

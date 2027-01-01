@@ -156,6 +156,7 @@ function clicker.new(seed: number, width: number, height: number, save: Save, mo
 		end
 	end
 	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "hideout")
+	m.game:GetService("ReplicatedFirst"):SetAttribute("Ready", true)
 	for name in string.gmatch(fs.readFile("src/hideout/client/init.client.luau"), "Client%.(%w+)%)%.start") do
 		m.client(name).start()
 	end
@@ -538,7 +539,17 @@ local ODD = {
 				if self.random() < 0.5 then self.random() * 300 - 150 else nil
 			)
 		else
-			local names = { "ButtonB", "ButtonA", "ButtonX", "ButtonY", "ButtonSelect" }
+			local names = {
+				"ButtonB",
+				"ButtonA",
+				"ButtonX",
+				"ButtonY",
+				"ButtonSelect",
+				"ButtonL2",
+				"ButtonR2",
+				"DPadUp",
+				"ButtonL1",
+			}
 			local name = names[1 + math.floor(self.random() * #names)]
 			table.insert(self.log, name)
 			m.push(name)

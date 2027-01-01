@@ -7,6 +7,7 @@ local GunPicture = require("./GunPicture")
 local Input = require("./Input")
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Pointer = require("./Pointer")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local Style = require(ReplicatedStorage.Shared.Menu.Style)
 
@@ -279,6 +280,9 @@ end
 
 -- `hover` is the element the mouse is on.
 function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
+	if hover then
+		Pointer.over()
+	end
 	-- First all that is over, so that a list that moved finds its guns again.
 	for i, row: Row in self.rows do
 		if row.gun and (sheet[i] == nil or sheet[i].gun ~= row.gun.text) then

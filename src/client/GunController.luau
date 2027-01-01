@@ -56,6 +56,7 @@ local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Sleeves = require("./Sleeves")
 local Strain = require(ReplicatedStorage.Shared.Effects.Strain)
+local Stick = require("./Stick")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Heave = require(ReplicatedStorage.Shared.View.Heave)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
@@ -87,6 +88,7 @@ type Held = {
 	state: GunState.State,
 	model: GunModel.GunModel,
 	arms: Sleeves.Sleeves,
+	times: number, -- how much closer the sight shows things, turned all the way up
 	glass: SightGlass.SightGlass?,
 	scope: ScopeView.ScopeView?,
 	bare: number, -- the view while aiming without a scope (aimZoom)
@@ -259,6 +261,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		model = model,
 		lamps = lamps,
 		arms = Sleeves.new(view),
+		times = bare.aimZoom / gun.aimZoom,
 		glass = SightGlass.new(gun, model),
 		scope = ScopeView.new(gun, view),
 		bare = bare.aimZoom,
@@ -747,7 +750,7 @@ function GunController.step(dt: number)
 	local wide = if h.gun.magnifies then h.gun.magnifies.most / h.sight.shown else 1
 	local seen = 1 + (h.gun.aimZoom * GunPose.irons(h.gun) * wide - 1) * shown
 	camera.FieldOfView = field * seen * kick.zoom
-	Settings.look(seen, shown)
+	Settings.look(seen, shown, h.times / wide)
 
 	local pose = GunPose.solve(h.gun, {
 		aim = aim,
@@ -956,10 +959,14 @@ function GunController.start()
 		Effects.shotBy(gun, by, origin, direction)
 		GunSounds.shotAt(gun.sounds, origin, loud)
 	end)
+	Stick.start()
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		GunController.stow("climb", false)
 		Mover.handsFull = next(stowing) ~= nil
-		local h = held
+		local h, camera = held, workspace.CurrentCamera
+		if camera then
+			Stick.step(camera, dt)
+		end
 		Mover.step(dt, aim, GunController.busy(), {
 			burden = if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1,
 			breath = if breath.holding then Steady.COST else 0,

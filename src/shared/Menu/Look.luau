@@ -7,6 +7,7 @@
 local Features = require("../Features")
 local Letters = require("./Letters")
 local LootRoll = require("../Inventory/LootRoll")
+local Pad = require("../Pad")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
 
@@ -660,9 +661,16 @@ end
 
 export type Key = { key: string, text: string }
 
--- What the keys do, from right to left, in a strip as high as `h`.
+-- Puts the player's own keys into "[F]  Open". client/Input sets it.
+Look.named = function(text: string): string
+	return text
+end :: (text: string) -> string
+
+-- What the keys do, from right to left, in a strip as high as `h`. A key in
+-- brackets is looked up, like those of Look.prompt, and "{ButtonX}" is that button.
 function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: number, keys: { Key })
 	for i = #keys, 1, -1 do
+		local key = string.match(Look.named(keys[i].key), "^%[(.+)%]$") or Pad.plain(keys[i].key)
 		local textW = Look.width(keys[i].text, Look.small, s) + px(26, s)
 		right -= textW
 		add(sheet, {
@@ -676,7 +684,7 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 			colour = Look.text,
 			fade = 0.2,
 		})
-		local keyW, keyH = Look.width(keys[i].key, Look.small, s) + px(18, s), px(28, s)
+		local keyW, keyH = Look.width(key, Look.small, s) + px(18, s), px(28, s)
 		right -= keyW + px(8, s)
 		add(sheet, {
 			x = right,
@@ -685,7 +693,7 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 			h = keyH,
 			fill = Look.cell,
 			line = Look.line,
-			text = keys[i].key,
+			text = key,
 			look = true,
 			size = Look.small * s,
 			colour = Look.text,
@@ -727,7 +735,7 @@ Look.PROMPT = 38 -- how high a prompt is
 
 -- How wide one is, for what stands next to it.
 function Look.promptWidth(text: string, s: number): number
-	local key, words = string.match(text, "^%[(.-)%]%s*(.*)$")
+	local key, words = string.match(Look.named(text), "^%[(.-)%]%s+(.*)$")
 	if key == nil then
 		return Look.width(text, Look.body, s)
 	end
@@ -763,7 +771,7 @@ local function padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
 	Sheet.box(sheet, x + (h - hole) // 2, top + body // 3, hole, math.floor(body * 0.45), Look.ink)
 end
 
--- What a key does here, "[F]  Open", around `middle`. Without a key it is a quiet line.
+-- What a key does here, "[F]  Open" with the usual key, around `middle`. Without a key it is a quiet line.
 function Look.prompt(
 	sheet: Sheet.Sheet,
 	middle: number,
@@ -774,7 +782,8 @@ function Look.prompt(
 	plain: boolean?, -- it is dark there already
 	action: Sheet.Action? -- what a click on it does
 )
-	local key, rest = string.match(text, "^%[(.-)%]%s*(.*)$")
+	text = Look.named(text)
+	local key, rest = string.match(text, "^%[(.-)%]%s+(.*)$")
 	local h = px(Look.PROMPT, s)
 	local words = rest or text
 	local wordsW = Look.width(words, Look.body, s)

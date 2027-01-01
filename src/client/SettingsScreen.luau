@@ -64,8 +64,13 @@ local function ask(id: string)
 				return false
 			end
 		end
-		local new = Keys.set(Settings.get().keys, id, key)
+		local new, moved = Keys.set(Settings.get().keys, id, key)
 		if new then
+			if moved then
+				say(
+					`{(string.gsub(moved, " %(.*$", ""))} is on {Keys.name(Keys.of(Settings.get().keys, id))} now`
+				)
+			end
 			Settings.change("keys", new)
 			-- Let go a moment later, or the same click also counts for the page.
 			task.defer(stopWaiting)
@@ -100,6 +105,7 @@ local function solve(
 		tab = tab,
 		level = Speed.level(),
 		frames = Speed.frames(),
+		pad = Input.device() == "pad",
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,
@@ -129,7 +135,7 @@ function SettingsScreen.click(action: Sheet.Action)
 	elseif action.name == "key" then
 		ask(action.arg)
 	elseif action.name == "reset" then
-		Settings.reset()
+		Settings.reset(SettingsLayout.on(tab))
 	end
 end
 
@@ -178,6 +184,15 @@ function SettingsScreen.start()
 	Pointer.onBack(function()
 		if waiting == nil then
 			show(false)
+		end
+	end)
+	Pointer.onFlipped(function(by)
+		if gui.Enabled then
+			local list, at = SettingsLayout.TABS, 1
+			for i, each in list do
+				at = if each.id == tab then i else at
+			end
+			tab = list[(at - 1 + by) % #list + 1].id
 		end
 	end)
 	Pointer.onMoved(function(by)

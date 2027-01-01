@@ -777,6 +777,142 @@ return {
 		assert(not says("longer than usual"))
 	end,
 
+	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local Settings, Speed = m.client("Settings"), m.client("Speed")
+		assert(Speed.level() == 2, "a weak one would stutter first")
+		local saved = m.shared("Settings")
+			.clean({ found = 1, mouse = 0.5, fov = 80, keys = { interact = "X", check = "F" } })
+		m.hear("Settings", saved)
+		assert(Speed.level() == 1 and Settings.get().mouse == 0.5)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("game"))
+		local now = Settings.get()
+		assert(now.mouse == 1 and now.fov == 80 and now.keys.interact == "X" and now.found == 1)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("keys"))
+		assert(next(Settings.get().keys) == nil and Settings.get().fov == 80)
+	end,
+
+	["why a raid sent them back is still there once the loading screen is gone"] = function()
+		local c = clicker.new(3, 1920, 1080, "some")
+		press(c, "back")
+		local first = c.m.game:GetService("ReplicatedFirst")
+		local function told(): boolean
+			return string.find(c:state(), "That raid is over", 1, true) ~= nil
+		end
+		first:SetAttribute("Ready", nil)
+		c.m.hear("LobbyNo", "That raid is over")
+		c:wait(10)
+		first:SetAttribute("Ready", true)
+		c:wait(5)
+		assert(told(), "gone before anybody could read it")
+		c:wait(4)
+		assert(not told())
+	end,
+
+	["with a controller everything in a raid has its button"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 8)
+		local Input, seen = m.client("Input"), {} :: { string }
+		for _, action in
+			{
+				"crouch",
+				"prone",
+				"reload",
+				"check",
+				"lamps",
+				"heal",
+				"point",
+				"mode",
+				"inventory",
+				"zoomIn",
+				"interact",
+			}
+		do
+			Input.onPressed(action, function()
+				table.insert(seen, action)
+			end)
+		end
+		local function only(...: string)
+			local wanted = table.concat({ ... }, " ")
+			assert(table.concat(seen, " ") == wanted, `{table.concat(seen, " ")}, not {wanted}`)
+			table.clear(seen)
+		end
+		m.push("ButtonB")
+		only("crouch")
+		m.hold("ButtonB")
+		wait(m, 0.6)
+		m.letGo("ButtonB")
+		only("prone")
+		m.push("DPadUp")
+		only("heal")
+		m.hold("ButtonL1")
+		m.push("DPadUp")
+		m.push("ButtonA")
+		m.letGo("ButtonL1")
+		only("lamps")
+		-- Aiming: the pad leans and turns the sight, and lets go of it with the gun.
+		m.hold("ButtonL2")
+		assert(Input.held("aim"))
+		m.push("DPadRight")
+		assert(Input.held("leanRight") and not Input.held("leanLeft"))
+		m.push("DPadUp")
+		only("zoomIn")
+		m.hold("ButtonL3")
+		assert(Input.held("sprint") and Input.held("leanRight"), "holding the breath")
+		m.letGo("ButtonL3")
+		assert(not Input.held("sprint"))
+		m.letGo("ButtonL2")
+		assert(not Input.held("aim") and not Input.held("leanRight"), "nothing would stop it")
+		-- Running goes on until the stick is let go.
+		local Enum = roblox.Enum
+		m.sticks = { { KeyCode = Enum.KeyCode.Thumbstick1, Position = roblox.Vector3.new(0, 1, 0) } }
+		m.push("ButtonL3")
+		wait(m, 1)
+		assert(Input.held("sprint"))
+		m.sticks = nil
+		wait(m, 0.1)
+		assert(not Input.held("sprint"))
+		-- The right stick looks, slower through a strong scope.
+		local camera = m.workspace.CurrentCamera
+		local function turned(times: number): number
+			local before = camera.CFrame.LookVector
+			m.client("Settings").look(1 / times, 1, times)
+			m.client("Stick").step(camera, 0.1)
+			return math.acos(math.clamp(before:Dot(camera.CFrame.LookVector), -1, 1))
+		end
+		m.sticks = { { KeyCode = Enum.KeyCode.Thumbstick2, Position = roblox.Vector3.new(1, 0, 0) } }
+		local bare = turned(1)
+		assert(bare > 0.1 and bare / turned(8) > 6)
+		m.sticks = nil
+		-- The gear: the triggers turn its tabs, B closes it.
+		m.push("ButtonSelect")
+		wait(m, 0.5)
+		only("inventory")
+		assert(m.player.PlayerGui.Inventory.Enabled and m.pad)
+		m.push("ButtonR2")
+		wait(m, 0.2)
+		m.push("ButtonB")
+		wait(m, 0.2)
+		assert(not m.player.PlayerGui.Inventory.Enabled and m.pad == nil)
+		only()
+	end,
+
+	["with a controller the triggers turn the pages of the main menu"] = function()
+		local c = clicker.new(3, 1920, 1080, "some")
+		press(c, "back")
+		local seen = {}
+		for _ = 1, 8 do
+			c.m.push("ButtonR2")
+			c:wait(0.6)
+			seen[c:where()] = true
+		end
+		for _, page in { "menu", "gear", "traders", "guns", "hideout", "market" } do
+			assert(seen[page], `never at {page}`)
+		end
+		c:check()
+	end,
+
 	["no menu opens under the end of a raid"] = function()
 		local m = clicker.raid(1920, 1080)
 		wait(m, 1)
