@@ -38,6 +38,11 @@ local manners: { [string]: Manner } = {
 	vs9_hush = { climb = 0.95, side = 1.05, kick = 1.2, tilt = 0.75, pace = 0.8, aim = 1.02 },
 	ov762_verdict = { climb = 0.97, side = 1.05, kick = 0.8, tilt = 0.75, pace = 0.85, aim = 1.02 },
 
+	-- The heaviest round and the heaviest gun: a long shove straight back, then a wait.
+	b338_ridge = { climb = 0.97, side = 1.04, kick = 1.4, tilt = 0.72, pace = 0.75, home = 0.85, load = 1.04 },
+	-- Lighter, with less round: it jumps at the front and shoves less.
+	hn300_sable = { climb = 1.03, side = 0.96, kick = 0.85, tilt = 1.3, pace = 1.2, aim = 1.01 },
+
 	-- Pistols. Little slide above the barrel: light, quick, a little loose.
 	cs9_linnet = { climb = 0.97, side = 1.15, kick = 0.75, tilt = 0.9, pace = 1.2 },
 	-- Lies deep in the hand. Its magazine has to be pulled out.

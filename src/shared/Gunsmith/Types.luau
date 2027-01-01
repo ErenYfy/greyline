@@ -33,12 +33,15 @@ export type Part = {
 	needs: { string }?, -- one of these has to be on the gun: ids, "@dot" or "@scope"
 	closes: { string }?, -- places on the gun that are covered while it's on
 	hide: { string }?, -- meshes of the gun that come off
+	keeps: { string }?, -- meshes of the gun that stay, though they belong to what it replaces
 	class: string?, -- "rifle": not on pistols. "marksman": only on marksman rifles
 	place: Vector3?, -- where it sits on the gun, when that isn't the slot itself
 	placeOn: { string }?, -- only on these guns, on others the slot is right
 	foot: { number }?, -- how much of a rail it takes up: back and front end, Z
+	reach: { number }?, -- how far its body goes, past the foot: back and front end, Z
 	apart: number?, -- two folding sights: how far apart the model has them
 	points: { [string]: Vector3 }?,
+	folds: boolean?, -- lies flat under another sight, like the gun's own
 	hangs: boolean?, -- its model is under the rail, not on top
 	made: boolean?, -- it has a model of its own
 	caliber: string?, -- magazines, and barrels that change it
@@ -53,6 +56,8 @@ export type GunSlots = {
 	slots: { Slot },
 	factory: { [string]: string }, -- what it comes with, by path ("barrel/muzzle")
 	tube: boolean?, -- it has none of its own for a stock to slide on
+	post: number?, -- how high its own front sight is, Y
+	shift: { [string]: Vector3 }?, -- by path: its own version of the part this is on ends elsewhere
 	art: { [string]: { string } }, -- the gun's own meshes, by part id or slot name
 }
 
