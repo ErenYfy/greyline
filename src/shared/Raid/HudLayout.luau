@@ -30,7 +30,7 @@ export type View = {
 	startsAt: number?, -- all are here, and it is being counted down
 	black: number?, -- how much of client/Curtain there is, 0 to 1, and for how many seconds already
 	shut: number?,
-	got: number?, -- files of the street that are here,
+	got: number?, -- things of the street that are here,
 	all: number?, -- and how many it takes
 	mates: { { name: string, here: boolean } }, -- your squad, you first
 	arrived: number?, -- seconds since you stand there

@@ -21,6 +21,7 @@ local SETTLE = 0.8 -- seconds between here and drawn
 local MOST = 10 -- who waits longer gets it as it is
 local BUSY = 25 -- the same while Workspace says `Loading`
 local FADE = 1.1
+local AT_ONCE = 24 -- things asked for together
 local BODY = 20 -- and without a body: then something went wrong, and the page says so
 
 local player = Players.LocalPlayer
@@ -28,15 +29,20 @@ local shutting: (() -> ())? = nil
 local black = 0
 local asked = math.huge -- when it was all asked for, while others were waited for
 local since = 0 -- when it closed
-local got, all = 0, 0 -- files of what has to be there; 0 of 0 until they are asked for
+local got, all = 0, 0 -- of the things that have to be there; 0 of 0 until they are asked for
+local counting: any = nil -- the latest asking
 
 -- One of each look and shape, the nearest first.
 local function around(at: Vector3): ({ Instance }, { Instance })
 	local far: { [string]: number } = {}
 	local first: { [string]: Instance } = {}
 	local function add(part: MeshPart, gap: number)
-		local look = part:FindFirstChildOfClass("SurfaceAppearance")
-		local key = `{part.MeshId} {part.TextureID} {if look then look.ColorMap else ""}`
+		-- A running game may not read which pictures a SurfaceAppearance has.
+		local named = part:GetAttribute("Look") or part:GetAttribute("Leaf")
+		if named == nil and part:FindFirstChildOfClass("SurfaceAppearance") then
+			named = part:GetFullName() .. tostring(part.Position)
+		end
+		local key = `{part.MeshId} {part.TextureID} {named or ""}`
 		if far[key] == nil or gap < far[key] then
 			far[key], first[key] = gap, part
 		end
@@ -64,35 +70,28 @@ local function around(at: Vector3): ({ Instance }, { Instance })
 	return close, later
 end
 
--- Waits for what stands close, and counts it.
+-- Waits for what stands close, and counts it: several are fetched at a time.
 local function fetch(close: { Instance })
-	local files: { [string]: boolean }, came: { [string]: boolean } = {}, {}
-	local sum = 0
-	local function add(file: string)
-		if file ~= "" and not files[file] then
-			files[file] = true
-			sum += 1
-		end
-	end
-	for _, part in close do
-		local mesh = part :: MeshPart
-		add(mesh.MeshId)
-		add(mesh.TextureID)
-		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
-		if look then
-			for _, file in { look.ColorMap, look.NormalMap, look.MetalnessMap, look.RoughnessMap } do
-				add(file)
+	got, all = 0, #close
+	local mine = { got = 0, next = 1 }
+	counting = mine
+	local function work()
+		while mine.next <= #close do
+			local thing = close[mine.next]
+			mine.next += 1
+			ContentProvider:PreloadAsync({ thing })
+			mine.got += 1
+			if counting == mine then
+				got = mine.got
 			end
 		end
 	end
-	got, all = 0, sum
-	ContentProvider:PreloadAsync(close, function(file: string)
-		if not came[file] then
-			came[file] = true
-			got = math.min(all, got + 1)
-		end
-	end)
-	got = all
+	for _ = 1, AT_ONCE do
+		task.spawn(work)
+	end
+	while mine.got < #close do
+		task.wait(0.05)
+	end
 end
 
 -- How much of the view is black.
@@ -102,7 +101,7 @@ function Curtain.share(since: number, hereSince: number?, longest: number): numb
 end
 
 -- How much of it there is now, 1 for all black, and for how many seconds
--- already. Then how many files of the street are here, and of how many.
+-- already. Then how many things of the street are here, and of how many.
 function Curtain.now(): (number, number, number, number)
 	return black, if black > 0 then os.clock() - since else 0, got, all
 end
@@ -142,7 +141,7 @@ function Curtain.start()
 			since = os.clock()
 		end
 		from, here, black = os.clock(), nil, 1
-		got, all = 0, 0
+		got, all, counting = 0, 0, nil
 		frame.BackgroundTransparency = 0
 		gui.Enabled = true
 		Input.setShut(true)

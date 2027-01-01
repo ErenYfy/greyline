@@ -65,6 +65,24 @@ return {
 		end
 		assert(#wrong == 0, table.concat(wrong, "\n"))
 	end,
+	["nobody reads the pictures of a surface, a running game may not"] = function()
+		local paths, wrong = {}, {}
+		files("src", paths)
+		for _, path in paths do
+			for _, line in string.split(fs.readFile(path), "\n") do
+				local code = string.gsub(line, "%-%-.*", "")
+				if
+					string.find(code, "%.ColorMap%f[%W]")
+					or string.find(code, "%.NormalMap%f[%W]")
+					or string.find(code, "%.MetalnessMap%f[%W]")
+					or string.find(code, "%.RoughnessMap%f[%W]")
+				then
+					table.insert(wrong, `{path}: {line}`)
+				end
+			end
+		end
+		assert(#wrong == 0, table.concat(wrong, "\n"))
+	end,
 	["screens and rays of the player come from client/Own"] = function()
 		local paths, wrong = {}, {}
 		files("src/client", paths)
