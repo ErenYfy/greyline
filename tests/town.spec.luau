@@ -39,6 +39,7 @@ local function start(): any
 		street = lamp("SpotLight", Vector3.new(0, 14, 0), 34, {}),
 		glow = lamp("PointLight", Vector3.new(0, 13.7, 0), 9, { "Plain" }),
 		room = lamp("PointLight", Vector3.new(40, 9, 0), 14, {}),
+		way = lamp("PointLight", Vector3.new(90, 9, 0), 13, { "WayOut" }),
 		dead = lamp("SpotLight", Vector3.new(28.1, 8, 331), 34, {}),
 		window = lamp("SpotLight", Vector3.new(60, 9, 0), 26, { "Window" }),
 	}
@@ -135,6 +136,21 @@ return {
 		-- On a clear day long sights are worth carrying.
 		local clear = Town.look(12, Sky.kind("clear"))
 		assert(clear.fogEnd > dry.fogEnd * 1.5 and clear.reach > dry.reach * 1.5)
+	end,
+	["the green lamp at a way out is weak by day"] = function()
+		local s = start()
+		local spawn = instances.new("Part", "PlayerSpawn", s.world.workspace)
+		spawn.CFrame, spawn.Position = harness.CFrame.new(0, 0, -700), Vector3.new(0, 0, -700)
+		spawn:AddTag("PlayerSpawn")
+		s.world.workspace:SetAttribute("SkyHour", 1)
+		s.world.workspace:SetAttribute("SkyKind", "cloudy")
+		s.world.boot({ Range = { build = function() end, hit = function() end } })
+		local light = s.way:FindFirstChildWhichIsA("PointLight")
+		local night = light.Brightness
+		s.world.workspace:SetAttribute("Power", true)
+		assert(light.Brightness > 0 and light.Brightness < night * 0.5, light.Brightness)
+		s.world.workspace:SetAttribute("Power", false)
+		assert(light.Brightness == night)
 	end,
 	["the server lights the town, and its lamps count and break"] = function()
 		local s = start()
