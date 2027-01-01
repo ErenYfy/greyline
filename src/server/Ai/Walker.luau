@@ -22,6 +22,8 @@ export type Walker = {
 	storms: boolean, -- comes in with the boot first
 	failed: number, -- paths in a row that didn't exist
 	restTill: number, -- no new path before this
+	short: boolean, -- the way ends before the goal: the rest is asked for on its last leg
+	rest: { PathWaypoint }?, -- what was left of the way to the last goal
 }
 
 local Walker = {}
@@ -41,10 +43,14 @@ local HIP = 3 -- studs from the ground to the middle of the body
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
 local DOORS = 0.15 -- seconds between looks for a door in the way
 local FALL = 7 -- studs down from one point of a path to the next; stairs go down 5
+-- A new way that begins with a step back is only taken when it saves something.
+local BACK, WORTH = -0.3, 15 -- how far back that is, and studs
 local AT_ONCE = 4 -- paths worked out at the same time
 -- Finding out that there is no way takes the longest, and somebody on top of a
 -- truck moves all the time. So they ask less often each time it failed.
 local REST, MOST_REST = 0.5, 2 -- seconds
+
+local LEVEL = Vector3.new(1, 0, 1)
 
 local busy = 0
 
@@ -66,6 +72,7 @@ function Walker.new(humanoid: Humanoid, root: BasePart): Walker
 		storms = false,
 		failed = 0,
 		restTill = 0,
+		short = false,
 	}
 end
 
@@ -107,6 +114,38 @@ local function path(from: Vector3, goal: Vector3, jump: boolean): { PathWaypoint
 	return if ok and found.Status == Enum.PathStatus.Success then found:GetWaypoints() else nil
 end
 
+local function length(points: { PathWaypoint }, from: Vector3, first: number): number
+	local sum, at = 0, from
+	for i = first, #points do
+		sum += flat(points[i].Position, at)
+		at = points[i].Position
+	end
+	return sum
+end
+
+-- Where they go moves on all the time when they follow somebody, and the best way
+-- there may then lead round the other side of a hedge. Whoever is under way already
+-- finishes the old one first, if its end is much nearer to the new goal than they are.
+function Walker.onward(w: Walker, points: { PathWaypoint }, goal: Vector3): { PathWaypoint }?
+	local rest = w.rest
+	local first = points[2]
+	if rest == nil or #rest < 2 or first == nil then
+		return nil
+	end
+	local going = w.root.AssemblyLinearVelocity * LEVEL
+	local at = w.root.Position
+	local way = (first.Position - at) * LEVEL
+	if going.Magnitude < 1 or way.Magnitude < 1 or going.Unit:Dot(way.Unit) > BACK then
+		return nil
+	end
+	local last = rest[#rest].Position
+	local open = math.abs(last.Y - goal.Y) < OFF and flat(last, goal) < flat(at, goal) / 2
+	if open and length(rest, at, 2) + flat(last, goal) < length(points, at, 2) + WORTH then
+		return rest
+	end
+	return nil
+end
+
 local function ask(w: Walker, goal: Vector3)
 	w.asked += 1
 	local number = w.asked
@@ -126,7 +165,9 @@ local function ask(w: Walker, goal: Vector3)
 		end
 		w.waiting = false
 		if points then
-			w.points, w.index = points, 2 -- the first one is where it stands
+			local onward = Walker.onward(w, points, goal)
+			w.short, w.rest = onward ~= nil, nil
+			w.points, w.index = onward or points, 2 -- the first one is where it stands
 			w.checkAt, w.checkFrom = os.clock() + CHECK, w.root.Position
 			w.failed = 0
 			send(w, os.clock())
@@ -142,7 +183,7 @@ function Walker.stop(w: Walker)
 	if w.goal then
 		w.goal = nil
 		w.asked += 1
-		w.waiting, w.stuck, w.points, w.index = false, false, {}, 0
+		w.waiting, w.stuck, w.points, w.index, w.rest = false, false, {}, 0, nil
 		local going = w.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 		w.humanoid:MoveTo(w.root.Position + going * BRAKE)
 	end
@@ -183,6 +224,10 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 		else math.clamp(flat(w.root.Position, old) * ROUGHLY, SAME, MOST)
 	if old == nil or (old - goal).Magnitude > slack then
 		w.goal, w.stuck, w.tries = goal, false, 0
+		-- The first one is taken for where it stands.
+		w.rest = if #w.points >= w.index and w.index > 1
+			then table.move(w.points, w.index - 1, #w.points, 1, {})
+			else nil
 		w.points, w.index = {}, 0
 		w.asked += 1
 		w.waiting = false
@@ -194,6 +239,11 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 		if busy < AT_ONCE and now >= w.restTill then
 			ask(w, w.goal :: Vector3)
 		end
+		return
+	end
+	if w.short and w.index >= #w.points and busy < AT_ONCE then
+		w.short = false
+		ask(w, w.goal :: Vector3)
 		return
 	end
 	local point = w.points[w.index]

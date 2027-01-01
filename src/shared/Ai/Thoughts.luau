@@ -255,6 +255,7 @@ export type Mind = {
 	nextPause: number,
 	idleAt: number, -- when it last had nothing to do
 	beside: Vector3?, -- where it walks to beside a friend
+	lets: boolean?, -- a leader who comes their way go past
 	aim: Aim?,
 	stalk: any?, -- how its hunt goes (Stalk)
 	pressed: number, -- how often it gave way in this fight

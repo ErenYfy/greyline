@@ -402,4 +402,26 @@ return {
 		ask(lobby, a, "invite", 7)
 		expect(said(lobby, a), "They aren't here")
 	end,
+	["they let a leader who comes back their way pass before they go along"] = function()
+		local met, back = 0, 0
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 400)
+			local squad = arena.squad(a)
+			local first = a:add({ side = "b", at = Vector3.new(0, 0, 60), squad = squad })
+			local second = a:add({ side = "b", at = Vector3.new(4, 0, 72), squad = squad })
+			first.route = harness.shared("Ai/Routes").new({ Vector3.zero, Vector3.new(0, 0, 90) })
+			local turned = false
+			a:run(60, function()
+				turned = turned or first.position.Z < 8
+				if turned and first.velocity.Z > 1 and first.position.Z < second.position.Z - 2 then
+					met += 1
+					back += if second.velocity.Z < -1 then 1 else 0
+				end
+				return turned and first.position.Z > 60
+			end)
+			assert(second.position.Z > 25, `stayed behind at {second.position}`)
+		end
+		assert(met > 20, `they never met: {met}`)
+		assert(back <= met / 12, `walked towards the leader {back} of {met} times`)
+	end,
 }
