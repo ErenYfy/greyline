@@ -852,6 +852,7 @@ end
 
 -- Lobbies may send one more squad while the raid is young, so they have to know who
 -- is left. Only what changed is sent.
+local AGAIN = 5 -- seconds
 local reported, reporting = "", false
 local function report(time: number)
 	if roster == nil or practising() or continued or reporting or time - startedAt > Rules.LATE then
@@ -875,7 +876,11 @@ local function report(time: number)
 	end
 	reported, reporting = now, true
 	task.spawn(function()
-		Rosters.standing((roster :: Queue.Raid).id, n, out)
+		if not Rosters.standing((roster :: Queue.Raid).id, n, out) then
+			-- Once more in a moment: or whoever is out could be sent in again.
+			task.wait(AGAIN)
+			reported = ""
+		end
 		reporting = false
 	end)
 end
@@ -884,6 +889,11 @@ end
 local function abandon(player: Player, runner: Runner, gaveUp: boolean?)
 	local root = Near.standing(player)
 	local position = if root then root.Position else Vector3.zero
+	RaidLog.note(
+		player,
+		if gaveUp then "gives up" else "is still inside at the end",
+		InventoryServer.person(player)
+	)
 	local fell = { loss = lossOf(player, runner), at = position }
 	RaidLog.note(
 		player,

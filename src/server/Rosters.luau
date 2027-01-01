@@ -144,33 +144,39 @@ end
 type Began = { id: string, endsAt: number }
 type Running = { Began }
 
--- The raid has begun: from now on drifters can be sent into it.
+-- The raid has begun: from now on drifters can be sent into it, and it can go on in
+-- another server. Yields, and tries again when it doesn't work.
 function Rosters.running(raid: string, endsAt: number)
-	local ok, problem = pcall(function()
-		store():UpdateAsync(raid, function(old: Queue.Raid?)
-			if old then
-				old.endsAt = endsAt
-			end
-			return old
-		end, Rules.LENGTH + Rules.TICKET)
-		store():UpdateAsync("running", function(old: Running?)
-			local list: Running = { { id = raid, endsAt = endsAt } }
-			for _, other in old or {} do
-				if other.endsAt - Standing.LEFT > os.time() and #list < RUNNING then
-					table.insert(list, other)
+	for try = 1, TRIES do
+		local ok, problem = pcall(function()
+			store():UpdateAsync(raid, function(old: Queue.Raid?)
+				if old then
+					old.endsAt = endsAt
 				end
-			end
-			return list
-		end, Rules.LENGTH)
-	end)
-	if not ok then
+				return old
+			end, Rules.LENGTH + Rules.TICKET)
+			store():UpdateAsync("running", function(old: Running?)
+				local list: Running = { { id = raid, endsAt = endsAt } }
+				for _, other in old or {} do
+					local young = other.endsAt - Standing.LEFT > os.time()
+					if young and other.id ~= raid and #list < RUNNING then
+						table.insert(list, other)
+					end
+				end
+				return list
+			end, Rules.LENGTH)
+		end)
+		if ok then
+			return
+		end
 		warn(`[Rosters] running: {problem}`)
+		task.wait(2 * try)
 	end
 end
 
 -- How many squads are still in this raid and who isn't any more, so that lobbies know
--- whether one more may come (Queue.follow).
-function Rosters.standing(raid: string, squads: number, out: { number })
+-- whether one more may come (Queue.follow). False when it didn't work.
+function Rosters.standing(raid: string, squads: number, out: { number }): boolean
 	local ok, problem = pcall(function()
 		store():UpdateAsync(raid, function(old: Queue.Raid?)
 			if old then
@@ -182,6 +188,7 @@ function Rosters.standing(raid: string, squads: number, out: { number })
 	if not ok then
 		warn(`[Rosters] standing: {problem}`)
 	end
+	return ok
 end
 
 -- Sends a drifter into a raid that is already going on, the youngest first.

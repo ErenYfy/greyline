@@ -465,6 +465,25 @@ return {
 		assert(nobody == nil and string.find(why :: string, "ended", 1, true))
 		assert(times(t, "found_chain") == 0 and times(t, t.gun) == 0)
 	end,
+	["in the new server they still have their secure box and the knife, and no tag of their own"] = function()
+		local t = start()
+		local person = t.inventory.person(t.a)
+		person.parts.secure = Inventory.new("secure_box_m", "my_box")
+		person.parts.melee = Inventory.new("melee_k4", "my_knife")
+		local coin = Inventory.new("gold_chain", "safe_chain")
+		assert(Inventory.add(person.parts.secure, coin) == nil)
+		t.raid.quit(t.a)
+		t.raid.quit(t.b)
+		t.raid.pass(1)
+		down(t)
+		local back = assert(again(t))
+		local there = t.inventory.person(back)
+		for slot, uid in { secure = "my_box", melee = "my_knife" } do
+			assert(there.parts[slot] and there.parts[slot].uid == uid, `{slot} is gone`)
+		end
+		assert(has(there, "safe_chain"), "the secure box is empty")
+		assert(there.parts.tag == nil, "they wear their own tag")
+	end,
 	["the new server may be a newer version than the one that went down"] = function()
 		local t = start()
 		t.b.humanoid.Health = 0

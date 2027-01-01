@@ -230,10 +230,6 @@ raw = {CLEAN[p["id"]]: p for p in data["parts"]}
 parts, guns = {}, {}
 
 
-def short_of(p):
-    return p["guns"][0].split("_")[0] if p["guns"] else None
-
-
 # Two guns were called Sable, and some names only make sense in the list.
 RENAMED = {
     "supp_300_sable": "Marten can",
@@ -241,6 +237,10 @@ RENAMED = {
     "stock_sable_std": "Marten chassis stock",
     "mag_t9_poly": "Hornet 30-round polymer magazine",
 }
+
+
+def short_of(p):
+    return p["guns"][0].split("_")[0] if p["guns"] else None
 
 
 def clean_name(p, pid):

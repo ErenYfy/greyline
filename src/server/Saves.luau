@@ -399,7 +399,7 @@ local function wake(player: Player, data: Data): Items.Item?
 		rest = { id = away.id, data = keep.data, person = keep.person }
 	end
 	resting[player.UserId] = nil
-	local all, stamp = data :: any, data.stamp
+	local all, stamp, watch = data :: any, data.stamp, data.watch
 	local settings = data.settings -- they may have changed some meanwhile
 	for key in all do
 		all[key] = nil
@@ -407,7 +407,7 @@ local function wake(player: Player, data: Data): Items.Item?
 	for key, value in rest.data :: any do
 		all[key] = value
 	end
-	data.stamp, data.settings = stamp, settings
+	data.stamp, data.settings, data.watch = stamp, settings, watch
 	for _, callback in woken do
 		callback(player)
 	end
@@ -685,6 +685,7 @@ function Saves.rest(
 		return nil, nil
 	end
 	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
+	-- From here on `person` is the body: with a tag, and without what the dead keep.
 	local body = Saves.die(player)
 	away.keep = {
 		data = deepCopy(rest.data),
