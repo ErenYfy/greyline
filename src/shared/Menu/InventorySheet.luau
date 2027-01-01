@@ -20,6 +20,7 @@ export type Meter = { name: string, value: string, share: number?, colour: Style
 export type Look = {
 	width: number,
 	height: number,
+	night: number?, -- how dark it is outside, 0 to 1
 	money: number?, -- what the stash holds; only the lobby has it
 	notes: { [string]: string }?, -- other pages of the lobby where something waits
 	meters: { Meter }, -- how you are, at your feet
@@ -96,6 +97,8 @@ function InventorySheet.armor(person: Items.Item): Meter
 end
 
 -- A small name, the number below it and a bar for how much that is.
+local NIGHT = 0.3 -- how much darker the page is at night, like all there is to read then
+
 local function stats(
 	sheet: Sheet.Sheet,
 	x: number,
@@ -251,6 +254,7 @@ local function fixed(layout: InventoryLayout.Layout, look: Look): Sheet.Sheet
 		add(sheet, { x = 0, y = y, w = look.width, h = 1, fill = Look.line })
 		Look.keys(sheet, right, y, tall, s, keys)
 	end
+	Sheet.dim(sheet, 1 - NIGHT * (look.night or 0))
 	if look.map then
 		local map = MapSheet.build(look.map)
 		table.move(map, 1, #map, #sheet + 1, sheet)
@@ -413,6 +417,9 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 	end
 	local box, column = layout.stats, layout.columns.worn
 	stats(columns.worn, box.x - column.x, box.y - column.y, box.w, box.h, s, meters)
+	for _, sheet in columns do
+		Sheet.dim(sheet, 1 - NIGHT * (look.night or 0))
+	end
 	return { back = back(layout, look), fixed = fixed(layout, look), columns = columns }
 end
 

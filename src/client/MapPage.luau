@@ -2,12 +2,15 @@
 -- What the Map tab shows (Menu/MapSheet draws it): the chart of this place, the
 -- ways out of this raid, and where your quests lead. Never where you are.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charts = require(ReplicatedStorage.Shared.Map.Charts)
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
+local InventoryClient = require("./InventoryClient")
 local MapSheet = require(ReplicatedStorage.Shared.Menu.MapSheet)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
@@ -30,15 +33,18 @@ end
 
 local function ways(chart: Charts.Chart): { MapSheet.Way }
 	local list: { MapSheet.Way } = {}
+	local person = InventoryClient.person()
 	for _, exit in exits do
 		local def = Extracts.get(exit.id)
 		if def then
-			local asks = HudLayout.asks(def)
+			local has = Extracts.ready(def, person)
+			local asks = HudLayout.asks(def, has)
 			table.insert(list, {
 				name = def.name,
 				x = exit.position.X,
 				z = exit.position.Z,
 				open = exit.open,
+				lacks = has == false,
 				note = if not exit.open then "Closed today" elseif asks ~= "" then asks else "Open",
 			})
 		end
@@ -103,6 +109,7 @@ function MapPage.input(chart: Charts.Chart, width: number, height: number, s: nu
 		chart = chart,
 		ways = ways(chart),
 		quests = quests(chart),
+		night = Night.depth(Lighting.ClockTime),
 	}
 end
 

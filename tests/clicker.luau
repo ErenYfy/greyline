@@ -113,6 +113,18 @@ local function fill(data: any, save: Save, random: () -> number, now: number)
 	end
 end
 
+-- Keeps what is drawn, from now on.
+function clicker.watch(self: any)
+	local m = self.m
+	local view = m.client("SheetView")
+	local draw = view.draw
+	view.draw = function(sheetView: any, sheet: any, hover: any)
+		local parent = sheetView.parent
+		self.sheets[parent] = { sheet = sheet, at = m.now }
+		return draw(sheetView, sheet, hover)
+	end
+end
+
 function clicker.new(seed: number, width: number, height: number, save: Save, models: boolean?): any
 	math.randomseed(seed)
 	local random = arena.random(seed)
@@ -150,13 +162,7 @@ function clicker.new(seed: number, width: number, height: number, save: Save, mo
 		covered = {} :: { [string]: number },
 	}, clicker)
 
-	local view = m.client("SheetView")
-	local draw = view.draw
-	view.draw = function(sheetView: any, sheet: any, hover: any)
-		local parent = sheetView.parent
-		self.sheets[parent] = { sheet = sheet, at = m.now }
-		return draw(sheetView, sheet, hover)
-	end
+	self:watch()
 	for page, name in PAGES do
 		local screen = m.client(name)
 		local solve = screen.solve
@@ -632,7 +638,7 @@ function clicker.body(m: any): any
 end
 
 -- A player in the middle of a raid: the machine, and the raid's server.
-function clicker.raid(width: number, height: number, models: boolean?): any
+function clicker.raid(width: number, height: number, models: boolean?, before: ((m: any) -> ())?): any
 	local world = Server.new()
 	world.boot({ Range = { build = function() end, hit = function() end } })
 	world.frame = FRAME
@@ -640,6 +646,9 @@ function clicker.raid(width: number, height: number, models: boolean?): any
 	world.pass(2)
 	local m = machine.new({ width = width, height = height, world = world, me = me, models = models })
 	m.world, m.me = world, me
+	if before then
+		before(m)
+	end
 	clicker.body(m)
 	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "raid")
 	for name in string.gmatch(fs.readFile("src/raid/client/init.client.luau"), "Client%.(%w+)%)%.start") do
@@ -647,6 +656,29 @@ function clicker.raid(width: number, height: number, models: boolean?): any
 		m.client(name).start(told and m.client("RaidHud")[told])
 	end
 	return m
+end
+
+-- The same, for somebody who does everything at random there.
+function clicker.fighter(seed: number, width: number, height: number): any
+	math.randomseed(seed)
+	local self: any = setmetatable({
+		random = arena.random(seed),
+		missed = {},
+		sheets = {},
+		found = {},
+		doubts = {},
+		log = {},
+		covered = {},
+	}, clicker)
+	clicker.raid(width, height, nil, function(m: any)
+		self.m, self.world, self.player = m, m.world, m.me
+		self:watch()
+	end)
+	self.where = function(): string
+		local gear = self.m.player.PlayerGui.Inventory.Enabled
+		return if gear then "gear" elseif self.m.client("Input").inMenu() then "page" else "raid"
+	end
+	return self
 end
 
 return clicker
