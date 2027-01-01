@@ -89,15 +89,32 @@ function Supply.words(land: Vector3, sides: { Side }): string
 		end
 	end
 	if best == nil then
-		return "A supply crate is coming down"
+		return "Supply crate landing"
 	elseif near < 120 then
-		return `A supply crate is coming down at the {string.lower(best.name)}`
+		return `Supply crate landing at the {string.lower(best.name)}`
 	end
 	local x, z = land.X - best.x, land.Z - best.z
 	local way = if math.abs(x) > math.abs(z)
 		then (if x > 0 then "east" else "west")
 		else (if z > 0 then "south" else "north")
-	return `A supply crate is coming down {way} of the {string.lower(best.name)}`
+	return `Supply crate landing {way} of the {string.lower(best.name)}`
+end
+
+local CLOSE = 90 -- studs
+local WAYS = { "east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east" }
+
+-- The same for one person: names mean nothing yet to somebody who is new in town,
+-- but everybody has a compass.
+function Supply.from(words: string, land: Vector3, here: Vector3?): string
+	if here == nil then
+		return words
+	end
+	local x, z = land.X - here.X, land.Z - here.Z
+	if math.sqrt(x * x + z * z) < CLOSE then
+		return `{words}, close to you`
+	end
+	local way = math.floor(math.atan2(z, x) / (math.pi / 4) + 0.5) % 8 + 1
+	return `{words}, {WAYS[way]} of you`
 end
 
 return Supply

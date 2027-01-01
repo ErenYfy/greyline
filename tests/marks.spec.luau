@@ -5,6 +5,7 @@ local instances = require("./instances")
 local Server = require("./server")
 local Bosses = harness.shared("Ai/Bosses")
 local Extracts = harness.shared("Raid/Extracts")
+local HudLayout = harness.shared("Raid/HudLayout")
 local Here = harness.shared("Map/Here")
 local Marks = harness.shared("Map/Marks")
 local Leave = harness.shared("View/Leave")
@@ -156,7 +157,8 @@ return {
 			for _, spot in spots do
 				named = named
 					or spot.Position == land
-						and words == `A supply crate is coming down {spot:GetAttribute("Name")}`
+						and string.find(words, `Supply crate landing {spot:GetAttribute("Name")}, `, 1, true) == 1
+						and #words <= HudLayout.LINE
 			end
 			assert(named, words)
 		end

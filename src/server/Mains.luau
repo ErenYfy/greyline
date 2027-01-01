@@ -22,6 +22,8 @@ local TownLamps = require("./TownLamps")
 local Mains = {}
 
 local WORDS = "Somebody has switched the town's power on"
+-- Only for who did it: the others have to know what it opens.
+local YOURS = "The town has power. The electric lock in the Post Office opens"
 
 local random = Random.new()
 local limit = RateLimiter.new(2, 3)
@@ -40,7 +42,7 @@ local function off()
 	end
 end
 
-local function throw(at: Vector3)
+local function throw(at: Vector3, by: Player)
 	local mine = round
 	local function later(place: Vector3, run: () -> ())
 		task.delay(Rules.after((place - at).Magnitude, random:NextNumber()), function()
@@ -51,7 +53,7 @@ local function throw(at: Vector3)
 	end
 	Ai.hear(at, Rules.LOUD, nil) -- they come for the noise, not for a face
 	for _, player in Players:GetPlayers() do
-		Progress.say(player, WORDS)
+		Progress.say(player, if player == by then YOURS else WORDS)
 	end
 	TownLamps.feed(later)
 	for _, door in locks do
@@ -78,7 +80,7 @@ local function onThrow(player: Player)
 		return
 	end
 	lever:SetAttribute("On", workspace:GetServerTimeNow())
-	throw(lever.Position)
+	throw(lever.Position, player)
 end
 
 -- After the doors and Marks.lay (RaidFlow.start).
