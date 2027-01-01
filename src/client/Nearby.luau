@@ -156,6 +156,16 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 end
 
 function Nearby.start()
+	-- One that comes on somewhere far away stays off here; `lamps` puts on what is near.
+	local function added(part: Instance)
+		if part:IsA("BasePart") then
+			lit[part] = true
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("MapLamp"):Connect(added)
+	for _, part in CollectionService:GetTagged("MapLamp") do
+		added(part)
+	end
 	Wear.isFar = function(character: Model): boolean
 		local camera = workspace.CurrentCamera
 		if camera == nil or character == Players.LocalPlayer.Character then
