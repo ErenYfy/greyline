@@ -65,6 +65,19 @@ function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 	return result
 end
 
+-- A practice raid of their own. Yields, nil when it didn't work.
+function Rosters.practice(squad: Queue.Squad, late: boolean): Queue.Raid?
+	local raid = Queue.practice(HttpService:GenerateGUID(false), os.time(), late, squad)
+	local ok, problem = pcall(function()
+		store():SetAsync(raid.id, raid, Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] practice: {problem}`)
+		return nil
+	end
+	return raid
+end
+
 type Began = { id: string, endsAt: number }
 type Running = { Began }
 

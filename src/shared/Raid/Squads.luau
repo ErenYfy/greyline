@@ -5,7 +5,7 @@
 local Rules = require("./Rules")
 
 export type Member = { id: number, ready: boolean, awaySince: number? }
-export type Squad = { members: { Member }, raid: string?, late: boolean? } -- raid: waiting for this one to leave; late: the time of day they go
+export type Squad = { members: { Member }, raid: string?, late: boolean?, practice: boolean? } -- raid: waiting for this one to leave; late: the time of day they go
 
 export type Book = {
 	squads: { Squad },
@@ -256,6 +256,23 @@ function Squads.plan(book: Book, id: number, late: boolean): string?
 		return "You're already on your way"
 	elseif (squad.late == true) ~= late then
 		squad.late = late
+		for _, member in squad.members do
+			member.ready = false
+		end
+	end
+	return nil
+end
+
+-- The leader turns a practice raid on or off. Who was ready for the other kind may
+-- carry what they wouldn't want to lose, so everybody is asked again.
+function Squads.practise(book: Book, id: number, on: boolean): string?
+	local squad = Squads.of(book, id)
+	if squad == nil or Squads.leader(squad) ~= id then
+		return "Only the leader can do that"
+	elseif squad.raid then
+		return "You're already on your way"
+	elseif (squad.practice == true) ~= on then
+		squad.practice = on or nil
 		for _, member in squad.members do
 			member.ready = false
 		end

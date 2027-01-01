@@ -56,6 +56,7 @@ export type State = {
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number }, -- user ids, yours included
 	called: { string }?, -- what they are called, in the same order
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 }
 
 export type Exit = {
@@ -85,6 +86,7 @@ export type Result = {
 	mates: number, -- of the squad, still in the raid: they can be watched
 	squad: { Fate.Fate }, -- what became of the others so far; news of it come as RaidSquad
 	standing: number?, -- after a drifter run: what the drifters think of you
+	practice: boolean?, -- nothing of it counts
 }
 
 type Runner = {
@@ -216,6 +218,13 @@ local function isReady(player: Player): boolean
 	return Saves.data(player) ~= nil
 end
 
+-- In Studio, where nobody comes from a lobby, an attribute says so.
+local function practising(): boolean
+	return if roster
+		then roster.practice == true
+		else not Travel.possible() and workspace:GetAttribute("TestPractice") == true
+end
+
 local function counts(): (number, number)
 	local here, all = 0, 0
 	for player in runners do
@@ -266,6 +275,7 @@ local function tell(player: Player, runner: Runner)
 		exits = list,
 		squad = squadIds(runner),
 		called = if roster then roster.squads[runner.squad].names else nil,
+		practice = practising(),
 	}
 	Net.event("RaidState"):FireClient(player, state)
 end
@@ -429,6 +439,7 @@ local function finish(
 		mates = #matesOf(player, runner),
 		squad = fatesFor(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
+		practice = practising(),
 	}
 	Net.event("RaidResult"):FireClient(player, result)
 	for _, listener in outListeners do
@@ -440,7 +451,11 @@ end
 -- Before the body is made: after that nothing of it is theirs.
 local function lossOf(player: Player, runner: Runner): Haul.Loss?
 	local person = InventoryServer.person(player)
-	return if person and not runner.drifter then Haul.loss(person, player.UserId) else nil
+	return if person
+			and not runner.drifter
+			and not practising()
+		then Haul.loss(person, player.UserId)
+		else nil
 end
 
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
@@ -537,6 +552,9 @@ function deploy(player: Player, runner: Runner)
 		Health.setBody(character, back.body)
 	elseif character then
 		Drifters.stop(player)
+		if practising() then
+			Saves.rehearse(player)
+		end
 		person, uniform = Saves.enter(player), Uniforms.of(player)
 		Injuries.begin(player, character)
 	end
@@ -618,8 +636,10 @@ local function begin()
 	for _, listener in startListeners do
 		task.spawn(listener)
 	end
-	if roster then
+	if roster and not practising() then
 		task.spawn(Rosters.running, roster.id, os.time() + Rules.LENGTH)
+	end
+	if roster then
 		task.delay(ABSENT, missing)
 	end
 	tellAll()
@@ -970,7 +990,14 @@ end
 -- save is told that they died, for as long as nobody comes back.
 local function lose(player: Player): boolean
 	local runner, raid = runners[player], roster
-	if not Rules.RETURN or raid == nil or runner == nil or runner.drifter or phase ~= "running" then
+	if
+		not Rules.RETURN
+		or practising()
+		or raid == nil
+		or runner == nil
+		or runner.drifter
+		or phase ~= "running"
+	then
 		return false
 	end
 	local back = runner.back

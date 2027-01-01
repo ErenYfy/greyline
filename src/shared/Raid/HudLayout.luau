@@ -42,6 +42,7 @@ export type View = {
 	name: string?, -- what your soldier is called
 	page: number?, -- of the result, and seconds since it opened
 	turned: number?,
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 	outlook: number?, -- how much of the place is seen while waiting, 0 to 1
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
@@ -128,7 +129,13 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	ArriveLayout.shade(sheet, width, height)
 	local edge = px(ArriveLayout.EDGE, s)
 	local top = px(76, s)
-	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when) + px(52, s)
+	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when)
+	if view.practice then
+		y = Look.words(sheet, edge, y + px(10, s), width // 2, s, "Practice raid, nothing counts", {
+			colour = Look.amber,
+		})
+	end
+	y += px(52, s)
 	if #view.mates > 1 then
 		local w, row = px(440, s), px(46, s)
 		y = Look.heading(sheet, edge, y, w, s, "Squad")
@@ -204,6 +211,9 @@ local function arrived(sheet: Sheet.Sheet, view: View, s: number)
 		local lines = { view.when, ArriveLayout.date(view.now) }
 		if view.name then
 			table.insert(lines, view.name)
+		end
+		if view.practice then
+			table.insert(lines, "Practice raid, nothing counts")
 		end
 		local x = px(StatusLayout.EDGE, s)
 		ArriveLayout.arrived(sheet, x, math.floor(view.height * 0.3), s, view.place, lines, gone)
