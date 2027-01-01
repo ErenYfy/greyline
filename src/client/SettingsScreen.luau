@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Dusk = require("./Dusk")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Keys = require(ReplicatedStorage.Shared.Keys)
@@ -224,7 +225,7 @@ function SettingsScreen.start()
 			paper.Size = UDim2.fromOffset(width, height)
 			paper.Position = UDim2.fromOffset(-moved.X, -moved.Y)
 			local at = Pointer.at() + moved
-			sheet = solve(width, height, at, true)
+			sheet = Dusk.dim(solve(width, height, at, true))
 			local _, hover = Sheet.at(sheet, at.X, at.Y)
 			view:draw(sheet, hover)
 		end
