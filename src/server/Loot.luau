@@ -33,7 +33,6 @@ local LIES = 1.2 -- seconds until a body lies still enough to be searched
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
 local EVERY = 0.5
-local HERE = 30 -- studs from something dropped in which it is told at once
 local FALLS = 1 -- seconds a drop is new: who hears of it then sees it fall
 local BESIDE = 7 -- studs around a drop in which it keeps clear of other things
 local CELL = 64
@@ -45,8 +44,9 @@ local marks = Cells.new(CELL) -- by root: those in `folder`, which never move
 local filled: { Items.Item } = {} -- what was there from the start
 local fresh: { [string]: { from: CFrame, till: number } } = {} -- just dropped, out of which hands
 local looks: { [string]: Items.Item } = {} -- guns and helmets on the ground
-local tell: (player: Player) -> ()
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
+
+local tell: (player: Player) -> ()
 
 local function floor(at: CFrame): Vector3
 	local params = RaycastParams.new()
@@ -168,8 +168,8 @@ function Loot.drop(item: Items.Item, body: CFrame)
 	local root = ground(item)
 	fresh[root.uid] = { from = body * CFrame.new(0, 0.4, -1), till = os.clock() + FALLS }
 	open(root, item.id, beside(item.id, body) + Vector3.new(0, 0.2, 0), nil, true)
-	for _, player in Near.players(body.Position, HERE) do
-		tell(player) -- they look at it now
+	for _, player in Near.players(body.Position, NEAR) do -- they look at it now
+		task.spawn(tell, player)
 	end
 	task.delay(LIFETIME, function()
 		InventoryServer.close(root.uid)
