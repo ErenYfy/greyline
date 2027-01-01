@@ -50,6 +50,15 @@ local function onAsk(player: Player, name: unknown, number: unknown, buy: unknow
 			else Deals.mend(account, person)
 		InventoryServer.touched(player)
 		TraderServer.tell(player)
+	elseif name == "again" then
+		-- What they had on going into the last raid. What is missing is bought.
+		local account = TraderServer.account(player)
+		if account == nil or data.went == nil then
+			return
+		end
+		problem = OutfitShop.wear(person, account, data.went, true, os.time(), Saves.newUid)
+		InventoryServer.touched(player)
+		TraderServer.tell(player)
 	elseif not Validate.integer(number, 1, Rules.MOST) or data.outfits[number :: number] == nil then
 		return
 	elseif name == "over" then
@@ -77,13 +86,13 @@ local function onAsk(player: Player, name: unknown, number: unknown, buy: unknow
 	else
 		return
 	end
-	Net.event("Outfits"):FireClient(player, data.outfits, problem)
+	Net.event("Outfits"):FireClient(player, data.outfits, problem, data.went)
 end
 
 function Outfits.start()
 	Net.event("Outfits").OnServerEvent:Connect(onAsk)
 	Saves.onLoaded(function(player, data)
-		Net.event("Outfits"):FireClient(player, data.outfits)
+		Net.event("Outfits"):FireClient(player, data.outfits, nil, data.went)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)

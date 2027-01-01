@@ -39,6 +39,8 @@ local PlayerScreen = require("./PlayerScreen")
 local Pointer = require("./Pointer")
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local HomeClient = require("./HomeClient")
+local OutfitShop = require(ReplicatedStorage.Shared.Traders.OutfitShop)
+local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -236,8 +238,8 @@ local function press(action: Sheet.Action)
 		Net.event("Injuries"):FireServer()
 	elseif action.name == "fill" then
 		Net.event("Outfits"):FireServer("fill")
-	elseif action.name == "mend" then
-		Net.event("Outfits"):FireServer("mend")
+	elseif action.name == "mend" or action.name == "again" then
+		Net.event("Outfits"):FireServer(action.name)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
@@ -261,6 +263,23 @@ local function refill(): Refill.Plan?
 		refillPlan = Refill.plan(person, account :: any, now)
 	end
 	return refillPlan
+end
+
+-- With no gun on them, after dying: what it takes to go as they went the last time.
+local againOf: { any } = {}
+local againPlan: OutfitShop.Plan? = nil
+local function again(): OutfitShop.Plan?
+	local person, stash, went = InventoryClient.person(), InventoryClient.stash(), SetsScreen.went()
+	local records, now = TraderScreen.records()
+	if person == nil or stash == nil or went == nil or Outfits.armed(person) then
+		return nil
+	end
+	if againOf[1] ~= person or againOf[2] ~= stash or againOf[3] ~= records or againOf[4] ~= went then
+		againOf = { person, stash, records, went }
+		local account = { stash = stash, traders = records, progress = ProgressClient.get() }
+		againPlan = OutfitShop.plan(person, account :: any, went, now)
+	end
+	return againPlan
 end
 
 -- What has suffered on them, and what the repair costs with their hideout.
@@ -302,6 +321,8 @@ local function asked(width: number, height: number): Going.Screen
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
 		refill = if step == "ready" then refill() else nil,
+		again = if step == "ready" then again() else nil,
+		went = SetsScreen.went(),
 		damage = if step == "ready" then damage() else nil,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,

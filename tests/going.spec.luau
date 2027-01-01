@@ -102,6 +102,9 @@ return {
 		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
 		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
 		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))
+		local same = { worn = false, lacking = {}, marks = {}, buys = {}, price = 4000, never = {} }
+		half = GoLayout.solve(told, screen({ step = "ready", again = same }))
+		assert(string.find(said(half), "Same gear as last raid") and acts(half, "again"))
 		local hit = { count = 2, worst = "vest_soft", left = 0.38, price = 4000 }
 		half = GoLayout.solve(told, screen({ step = "ready", refill = fill, damage = hit }))
 		assert(string.find(said(half), "2 things are damaged") and acts(half, "mend") and acts(half, "fill"))

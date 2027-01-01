@@ -374,5 +374,23 @@ return {
 		data.person.parts.rig = nil
 		assert(ask("over", 2)[2].parts.rig == nil)
 		assert(#(ask("forget", 1)) == Outfits.MOST - 1)
+		-- Dead, and the same again with one click.
+		world.load("Saves").enter(player)
+		data.stash.grids[1] = {}
+		data.person.parts, data.person.grids = {}, new("@person").grids
+		assert(Inventory.add(data.stash, new("marks", 1000)) == nil)
+		_, why = ask("again")
+		assert(why == "money" and not Outfits.armed(data.person))
+		for _ = 1, 9 do
+			assert(Inventory.add(data.stash, new("marks", 50000)) == nil)
+		end
+		data.progress.level = 40
+		_, why = ask("again")
+		assert(why == nil and Outfits.armed(data.person), why)
+		-- Going in with bare hands isn't worth remembering.
+		local went = data.went
+		data.person.parts = {}
+		world.load("Saves").enter(player)
+		assert(data.went == went)
 	end,
 }

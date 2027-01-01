@@ -640,6 +640,14 @@ go(
 	two,
 	{ step = "ready", refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 } }
 )
+local dead = Inventory.new("@person", newUid())
+dead.parts = {}
+go("go-ready-again", two, {
+	step = "ready",
+	person = dead,
+	went = harness.shared("Inventory/Outfits").of(pack),
+	again = { worn = false, lacking = {}, marks = {}, buys = { 1, 2 }, price = 96240, never = {} },
+})
 -- After a hard raid: a vest shot through and half the rounds gone.
 local tired = Inventory.copy(pack);
 (tired.parts :: any).armor.durability = 17
@@ -651,7 +659,7 @@ Inventory.walk(tired, function(item: any)
 end)
 go("go-ready-worn", two, {
 	step = "ready",
-	refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 },
+	refill = { open = 4, rounds = 72, lacks = 0, bought = 38, price = 3420 },
 	person = tired,
 	damage = { count = 2, worst = "carrier_strake_op6", left = 0.38, price = 8450 },
 })

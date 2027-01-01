@@ -28,6 +28,7 @@ local WHY: { [string]: string } = {
 }
 
 local sets: { Outfits.Thing } = {}
+local went: Outfits.Thing? = nil -- what they had on going into the last raid
 local plans: { [number]: OutfitShop.Plan } = {} -- one a frame, they take a moment
 local chosen = 1
 local asked: ("over" | "forget")? = nil
@@ -69,6 +70,10 @@ function SetsScreen.open(): string?
 	again()
 	Net.event("TraderAsk"):FireServer("look")
 	return nil
+end
+
+function SetsScreen.went(): Outfits.Thing?
+	return went
 end
 
 function SetsScreen.close()
@@ -145,19 +150,20 @@ function SetsScreen.pages(go: (page: string, tab: string?) -> ())
 end
 
 function SetsScreen.start()
-	Net.event("Outfits").OnClientEvent:Connect(function(new: { Outfits.Thing }, why: string?)
-		sets = new
-		if saving and why == nil then
-			chosen = #sets
-		end
-		saving = false
-		again()
-		if open and why then
-			said, saidUntil = WHY[why] or TraderLayout.why(why :: any), os.clock() + SAID
-		elseif open then
-			MenuSounds.play("loot/bag_open", 0.3)
-		end
-	end)
+	Net.event("Outfits").OnClientEvent
+		:Connect(function(new: { Outfits.Thing }, why: string?, last: Outfits.Thing?)
+			sets, went = new, last
+			if saving and why == nil then
+				chosen = #sets
+			end
+			saving = false
+			again()
+			if open and why then
+				said, saidUntil = WHY[why] or TraderLayout.why(why :: any), os.clock() + SAID
+			elseif open then
+				MenuSounds.play("loot/bag_open", 0.3)
+			end
+		end)
 	InventoryClient.onChanged(again)
 	Net.event("TraderState").OnClientEvent:Connect(function()
 		if open then

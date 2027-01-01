@@ -6,11 +6,14 @@ local Injuries = require("../Health/Injuries")
 local Insurance = require("../Economy/Insurance")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
+local Outfits = require("../Inventory/Outfits")
+local Shown = require("../Inventory/Shown")
 local LootRoll = require("../Inventory/LootRoll")
 local Packed = require("./Packed")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 
+type Item = Items.Item
 type View = Going.View
 type Screen = Going.Screen
 
@@ -51,6 +54,47 @@ local function offer(
 		action = if can then { name = it.action, arg = nil } else nil,
 	})
 	return y + h + px(GAP)
+end
+
+-- What they wore last raid, in pictures. What nobody sells any more is red and faint.
+local ROW = 5
+local SHOWN = { "primary", "secondary", "armor", "helmet", "rig", "backpack", "holster" }
+local function gear(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	went: Outfits.Thing,
+	never: { { id: string, count: number, why: string } },
+	x: number,
+	y: number,
+	w: number
+): number
+	local s, px = area.s, area.px
+	local gone: { [string]: boolean } = {}
+	for _, lack in never do
+		gone[lack.id] = true
+	end
+	local worn: { [string]: Item } = Outfits.make(went).parts or {}
+	local wide, high = (w - (ROW - 1) * px(6)) // ROW, px(68)
+	local i = 0
+	for _, slot in SHOWN do
+		local item = worn[slot]
+		local def = if item then Items.get(item.id) else nil
+		if def and i < ROW then
+			local left = x + i * (wide + px(6))
+			Look.tile(sheet, left, y, wide, high, s, {
+				picture = item.id,
+				gun = Shown.of(item),
+				sort = LootRoll.sort(def),
+				name = "",
+				fade = if gone[item.id] then 0.6 else nil,
+			})
+			if gone[item.id] then
+				table.insert(sheet, { x = left, y = y, w = wide, h = high, line = Look.bad } :: Sheet.Element)
+			end
+			i += 1
+		end
+	end
+	return y + high + px(GAP)
 end
 
 -- What you have on, in short, and what is missing.
@@ -133,6 +177,21 @@ function CarryLayout.draw(
 			button = "Treat",
 			price = Injuries.price(state),
 			action = "treat",
+		})
+	end
+	local again = screen.again
+	if again and not again.worn and (again.full or again.problem) == nil then
+		local never = #again.never
+		table.insert(offers, {
+			text = "Same gear as last raid",
+			note = if never > 0
+				then `{never} {if never == 1 then "thing" else "things"} nobody sells now`
+				elseif #again.buys > 0 then "Buys what isn't in your stash"
+				else "All of it is in your stash",
+			colour = Look.text,
+			button = "Put on",
+			price = again.price,
+			action = "again",
 		})
 	end
 	local fill = screen.refill
@@ -225,6 +284,10 @@ function CarryLayout.draw(
 	for _, one in offers do
 		if y + each <= bottom + px(2 * GAP) then
 			y = offer(sheet, area, screen, x, y, w, one, slim)
+			local went, again = screen.went, screen.again
+			if one.action == "again" and went and again and not slim then
+				y = gear(sheet, area, went, again.never, x, y, w)
+			end
 		end
 	end
 end
