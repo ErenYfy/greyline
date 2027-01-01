@@ -39,7 +39,8 @@ local function wants(
 	local list: { Need } = {}
 	local plan: Plan = { missing = 0, sold = 0, price = 0, where = {} }
 	for _, need in needs do
-		local short = need.count - Deals.has(account.stash, need.id)
+		-- With `account.person` what they carry counts too.
+		local short = need.count - Deals.has(account.stash, need.id) - Deals.carries(account.person, need.id)
 		if short <= 0 then
 			continue
 		end

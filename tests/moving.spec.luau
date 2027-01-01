@@ -147,4 +147,54 @@ return {
 			assert(time(1, action) > time(0, action) * 1.35, action)
 		end
 	end,
+	["a bad leg makes every second step short, slow and low"] = function()
+		for _, side in { -1, 1 } do
+			local legs = Legs.new({ FLOOR }, { Limp = side, HurtSpeed = 0.82, HurtNoSprint = true })
+			legs.controls.way, legs.held.sprint = AHEAD, true
+			legs.go(2)
+			local from, low = legs.root.Position.Z, { [true] = 9, [false] = 9 }
+			local time, slowest, tipped = { [true] = 0, [false] = 0 }, 99, 0
+			legs.go(6, 1 / 120, function()
+				local tread = legs.mover.tread()
+				local right = math.floor(tread.phase) % 2 == 0
+				low[right] = math.min(low[right], legs.camera.CFrame.Position.Y)
+				time[right] += 1 / 120
+				slowest = math.min(slowest, legs.speed)
+				tipped = math.max(tipped, math.abs(legs.camera.CFrame.RightVector.Y))
+			end)
+			local bad = side > 0
+			assert(time[bad] < time[not bad] * 0.75, `{time[bad]} {time[not bad]} seconds on each`)
+			assert(low[bad] < low[not bad] - 0.1, `{low[bad]} {low[not bad]}`)
+			local speed = (from - legs.root.Position.Z) / 6
+			assert(speed > 7 and speed < Movement.WALK * 0.82, `{speed} studs a second`)
+			assert(slowest > 4 and tipped < math.sin(math.rad(5)), `{slowest} {tipped}`)
+			legs.jump()
+			assert(legs.body.JumpPower == 0, "jumped off it")
+		end
+	end,
+	["a leg that breaks gives way once, a painkiller that wears off doesn't"] = function()
+		local legs = Legs.new({ FLOOR })
+		legs.controls.way = AHEAD
+		legs.go(1)
+		local eyes = legs.camera.CFrame.Position.Y
+		local function worst(limp: number): (number, number)
+			local low, slow = 99, 99
+			legs.attributes.Limp = limp
+			legs.go(2, nil, function()
+				low = math.min(low, legs.camera.CFrame.Position.Y)
+				slow = math.min(slow, legs.speed)
+			end)
+			return eyes - low, slow
+		end
+		local low, slow = worst(-0.75)
+		assert(low > 0.7 and low < 1.8 and slow < 6, `{low} {slow}`)
+		worst(-0.5)
+		low, slow = worst(-1)
+		assert(low < 0.7 and slow > 6, `{low} {slow}`)
+		-- Who comes into the raid with it doesn't fall over at the start.
+		local late = Legs.new({ FLOOR }, { Limp = 1 })
+		late.go(1, nil, function()
+			assert(late.camera.CFrame.Position.Y > 4.2)
+		end)
+	end,
 }

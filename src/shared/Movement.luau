@@ -3,6 +3,8 @@
 -- server's check on them.
 export type Stance = "stand" | "crouch" | "prone"
 
+local Ailing = require("./View/Ailing")
+
 local Movement = {}
 
 Movement.WALK = 11
@@ -83,10 +85,12 @@ function Movement.jump(load: number): number
 	return Movement.JUMP * (1 - Movement.SINKS * math.clamp(load, 0, 1))
 end
 
--- The share of the speed that is gone after coming down this fast.
-function Movement.land(fell: number, load: number): number
+-- The share of the speed that is gone after coming down this fast. It is worse on
+-- a bad leg.
+function Movement.land(fell: number, load: number, limp: number?): number
 	local hard = math.clamp((fell - Movement.FELT) / (HARDEST - Movement.FELT), 0, 1)
-	return math.min(0.85, STUMBLE * hard * (1 + 0.3 * math.clamp(load, 0, 1)))
+	local jars = if fell > Movement.FELT then Ailing.JARS * math.abs(limp or 0) else 0
+	return math.min(0.85, STUMBLE * hard * (1 + 0.3 * math.clamp(load, 0, 1)) + jars)
 end
 
 -- What is still missing of it a moment later.

@@ -70,7 +70,12 @@ return {
 		local home = Hideout.new()
 		local goal = Early.goal(home, stash({}), who)
 		assert(goal and #goal.lacks > 0)
-		local said = table.concat(goal.lacks, ", ")
+		assert(string.find(goal.lacks[1], "Marks", 1, true), goal.lacks[1])
+		-- The lights cost nothing but Marks, what comes after them takes things too.
+		home.rooms.light = 1
+		local after = Early.goal(home, stash({}), who)
+		assert(after)
+		local said = table.concat(after.lacks, ", ")
 		assert(string.find(said, "Marks", 1, true) and string.find(said, " × ", 1, true), said)
 		for _, room in Hideout.list do
 			home.rooms[room.id] = 1

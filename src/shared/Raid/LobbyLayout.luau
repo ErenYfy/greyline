@@ -45,6 +45,9 @@ local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 		local said, waits = Going.squad(view)
 		note = said
 		text = if waits then "GET READY" else text
+	elseif view and screen.friends and #screen.friends > 0 then
+		local friends = screen.friends
+		note = if #friends == 1 then `{friends[1].name} is playing` else `{#friends} friends are playing`
 	end
 	Look.button(sheet, x, y, at.w - 60 * s, tall, s, {
 		text = text,

@@ -66,6 +66,20 @@ return {
 		local day, night = draw(near)[2].colour[1], draw(near, { dark = 0.7 })[2].colour[1]
 		assert(night < day * 0.75, "as bright at night as by day")
 	end,
+	["a hit shows on a friend's mark, and an empty one stays where they fell"] = function()
+		local function draw(mate: any): { any }
+			mate.name, mate.at = "Mara", mate.at or Vector3.new(4, 1, -200)
+			local view = { width = 1920, height = 1080, fov = 70, now = 1, calls = {}, mates = { mate } }
+			return MateLayout.solve(view :: any)
+		end
+		local well, hit = draw({})[1], draw({ hit = 1 })[1]
+		assert(hit.w > well.w and hit.fill ~= well.fill, "the same as before the hit")
+		assert(string.find(draw({})[2].text, ", 56 m", 1, true), draw({})[2].text)
+		assert(draw({ at = Vector3.new(-9, 1, -20) })[2].text == "Mara", "how far somebody beside you is")
+		local fell = draw({ gone = "died" })
+		assert(fell[1].line == Look.text and string.find(fell[2].text, "Mara fell here", 1, true))
+		assert(string.find(draw({ gone = "lost" })[2].text, "no connection", 1, true))
+	end,
 	["what is called never covers what it means, and never leaves the screen"] = function()
 		for i = 0, 200 do
 			local a = i * 0.7

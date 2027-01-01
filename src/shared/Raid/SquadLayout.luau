@@ -1,6 +1,7 @@
 --!strict
 -- The squad before a raid: who is in it, who wants you in theirs, and who is here
 -- to be asked.
+local Friends = require("./Friends")
 local Going = require("./Going")
 local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
@@ -229,6 +230,49 @@ function SquadLayout.invites(
 		y += h + 10 * s
 	end
 	return y
+end
+
+-- Friends who play right now, but not in this lobby. Returns where the next thing starts.
+local MOST = 3
+function SquadLayout.friends(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	view: View,
+	friends: { Friends.Friend },
+	x: number,
+	y: number,
+	w: number,
+	bottom: number
+): number
+	local s, px = area.s, area.px
+	local h = px(52)
+	local rows = math.min(#friends, MOST, math.floor((bottom - y - px(50)) / (h + px(6))))
+	if rows < 1 then
+		return y
+	end
+	y = Look.heading(sheet, x, y, w, s, "Friends playing", tostring(#friends)) + px(4)
+	-- Whoever has a squad here would leave it behind.
+	local free = Going.alone(view) and view.queue == nil
+	for i = 1, rows do
+		local friend = friends[i]
+		Look.surface(sheet, x, y, w, h)
+		local go = free and not friend.raid
+		local note = if friend.raid then "In a raid" else "In another lobby"
+		local taken = if go then px(124) else Look.width(note, Look.body, s) + px(34)
+		Page.fit(sheet, x + px(18), y, w - px(18) - taken, h, s, friend.name)
+		if go then
+			Look.button(sheet, x + w - px(112), y + px(7), px(104), h - px(14), s, {
+				text = "Go there",
+				size = 22,
+				middle = true,
+				action = { name = "visit", arg = friend.id },
+			})
+		else
+			Page.word(sheet, x, y, w - px(16), h, s, note, { colour = Look.dim, align = "right" })
+		end
+		y += h + px(6)
+	end
+	return y + px(16)
 end
 
 function SquadLayout.people(

@@ -49,6 +49,7 @@ local PARCHED = 0.25
 local SPILL = 0.7 -- share of the damage to a lost limb that reaches the rest
 local FRESH = 180 -- seconds a heavy wound needs to close for good
 local OPENS = 0.012 -- chance for each second of running that it opens before that
+local RUINS = 0.5 -- health points a second a bone that broke takes from a leg that runs on it
 local PAIN_AFTER_HIT = 10 -- seconds
 local SURGERY_LOSS = 0.65 -- share of the limb's health that's left for good
 
@@ -163,6 +164,20 @@ end
 function Body.close(body: Body, zone: Zone)
 	local part = body.parts[zone]
 	part.heavy, part.fresh = false, FRESH
+end
+
+-- Running on a broken leg, which only a painkiller lets them do. True when that
+-- made it worse.
+function Body.limps(body: Body, seconds: number): boolean
+	local worse = false
+	for _, zone in { "leftLeg", "rightLeg" } :: { Zone } do
+		local part = body.parts[zone]
+		if part.broken and part.hp > 0 then
+			reduce(body, zone, RUINS * seconds)
+			worse = true
+		end
+	end
+	return worse
 end
 
 -- Running with a fresh wound. Returns where it opened, if it did.

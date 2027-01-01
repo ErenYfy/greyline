@@ -2,6 +2,7 @@
 -- What is known before a raid (from the server, and what was picked on this
 -- screen), and what follows from it. Raid/GoLayout draws it.
 local Early = require("../Progress/Early")
+local Friends = require("./Friends")
 local Items = require("../Items")
 local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
@@ -45,6 +46,7 @@ export type View = {
 	practice: boolean?, -- nobody else in there, and nothing of it counts
 	late: boolean?, -- the leader picked the other time of day
 	follow: number?, -- whose lobby you can go to
+	raids: number?, -- the place the raids are in, to see which friends are in one
 }
 
 export type Step = "who" | "where" | "ready"
@@ -75,6 +77,8 @@ export type Screen = {
 	again: OutfitShop.Plan?, -- what it takes to wear the same as in the last raid
 	went: Outfits.Thing?, -- and that gear
 	card: Card.Card?, -- somebody they look at closer
+	stranger: number?, -- the same, if they aren't a friend on Roblox yet
+	friends: { Friends.Friend }?, -- who play right now, but not in this lobby
 	damage: Deals.Damage?, -- guns and armor on them that have suffered
 	fixes: Refill.Fixes?, -- what is missing and can be had
 	refill: Refill.Plan?, -- what it takes to fill their magazines
