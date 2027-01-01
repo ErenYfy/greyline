@@ -10,7 +10,7 @@ const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) =
 const yard = data.scene === "foreman";
 const camp = data.scene === "night", clash = data.scene === "clash";
 // A real room of the town: room/ beside the frames, made by room.py.
-const habits = data.scene === "crew" || data.scene === "wary";
+const habits = data.scene === "crew" || data.scene === "wary" || data.scene === "bomb" || data.scene === "toss";
 const beds = data.scene === "beds";
 const night = data.scene === "fire" || camp || yard || beds, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -327,7 +327,7 @@ async function soldier(person) {
   const bigger = new THREE.Matrix4().makeScale(...Array(3).fill(data.scale));
   const pivot = new THREE.Matrix4().makeTranslation(...person.pivot).invert();
   const lamp = yard && hatLamp(data.people.indexOf(person));
-  const held = (camp || (yard && data.people.indexOf(person) === 0)) && (await build(scene, models.items.held));
+  const held = (camp || data.scene === "toss" || (yard && data.people.indexOf(person) === 0)) && (await build(scene, models.items.held));
   const fire = (yard || camp || clash) && flashLight();
   const torch = (camp || beds) && gunLamp();
   return (i) => {
@@ -349,6 +349,56 @@ async function soldier(person) {
   };
 }
 
+// Grenades in the air and on the ground, and what is left of them.
+const thrown = data.bombs?.some?.((b) => b.length) && (await (async () => {
+  const ob = new THREE.Group();
+  for (const part of Object.values(await build(scene, models.items.held))) ob.add(part);
+  scene.add(ob);
+  const puffs = [];
+  for (let k = 0; k < 70; k++) {
+    const grey = 0.16 + 0.2 * roll(), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: new THREE.Color(grey * 1.1, grey, grey * 0.88), depthWrite: false, transparent: true }));
+    scene.add(s);
+    const a = roll() * 6.28, up = roll() ** 1.6;
+    puffs.push({ s, way: new THREE.Vector3(Math.cos(a) * (1 - up * 0.6), up * 1.5, Math.sin(a) * (1 - up * 0.6)), far: 1.5 + 6.5 * roll(), big: 2.5 + 3.5 * roll() });
+  }
+  const bits = [];
+  for (let k = 0; k < 60; k++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.13), paint(0x3a352c));
+    const a = roll() * 6.28, v = 14 + 26 * roll();
+    bits.push({ b, way: new THREE.Vector3(Math.cos(a) * v, 12 + 24 * roll(), Math.sin(a) * v), turn: roll() * 20 }), scene.add(b);
+  }
+  const light = new THREE.PointLight(0xffb870, 0, 90, 1.3), flash = halo(0xffc070);
+  scene.add(light);
+  return (i, now) => {
+    const at = (data.bombs[i] || [])[0], before = (data.bombs[i - 1] || [])[0];
+    ob.visible = !!at;
+    if (at) {
+      ob.position.set(at[0], Math.max(0.2, at[1]), at[2]);
+      const gone = before ? Math.hypot(at[0] - before[0], at[2] - before[2]) : 0;
+      let way = 0;
+      for (let k = 1; k <= i; k++) { const a = (data.bombs[k] || [])[0], b = (data.bombs[k - 1] || [])[0]; if (a && b) way += Math.hypot(a[0] - b[0], a[2] - b[2]); }
+      ob.rotation.set(way * 1.1, 0.6, gone > 0.01 ? 0.5 : Math.PI / 2);
+    }
+    const bang = data.bangs.find((b) => now >= b[0]), t = bang ? now - bang[0] : -1;
+    light.intensity = t >= 0 && t < 0.1 ? 2600 * (1 - t * 9) : 0, flash.visible = t >= 0 && t < 0.07;
+    if (bang) light.position.set(bang[1][0], 2, bang[1][2]), flash.position.copy(light.position), flash.scale.setScalar(13);
+    for (const p of puffs) {
+      p.s.visible = t >= 0;
+      if (t < 0) continue;
+      const go = 1 - Math.exp(-t * 7);
+      p.s.position.set(bang[1][0], 0.5, bang[1][2]).addScaledVector(p.way, p.far * go + t * 0.8);
+      p.s.position.x += t * 0.9;
+      p.s.scale.setScalar(p.big * (0.35 + 0.65 * go) + t * 0.9);
+      p.s.material.opacity = 0.95 * Math.exp(-t * 0.8) * Math.min(1, t * 30 + 0.3);
+    }
+    for (const { b, way, turn } of bits) {
+      const y = 0.2 + way.y * t - 30 * t * t;
+      b.visible = t >= 0 && y > 0;
+      b.position.set(bang ? bang[1][0] + way.x * t : 0, y, bang ? bang[1][2] + way.z * t : 0), b.rotation.set(turn * t, turn * t * 0.7, 0);
+    }
+  };
+})());
+
 const people = [];
 for (const person of data.people) people.push(await soldier(person));
 window.count = data.people[0].frames.length;
@@ -356,6 +406,7 @@ window.draw = (i, small) => {
   const now = i / data.fps;
   for (const draw of people) draw(i);
   if (stranger) stranger(now);
+  if (thrown) thrown(i, now);
   for (const f of flames) {
     const t = (now / f.life + f.off) % 1;
     f.s.position.set(f.x * (1 - 0.6 * t) + (f.spark ? Math.sin(now * 3 + f.off * 9) * 0.4 * t : 0), 2.7 + t * (f.spark ? 5 : 2.1), f.z * (1 - 0.6 * t));

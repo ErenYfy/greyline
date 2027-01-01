@@ -55,6 +55,8 @@ Cues.words = {
 	call = { { after = 0, name = "raid/radio", volume = 0.5, pitch = 1.25, reach = FAR } },
 	-- Gives up: the gun goes down.
 	surrender = { thing(0.1, "loot/gun", 1), thing(0.35, "gear/rustle", 0.8) },
+	-- A grenade: a slap on the gun for the others, and away.
+	bomb = { SLAP, thing(0.15, "gear/run", 1) },
 	flee = { thing(0, "gear/run", 0.9) },
 	-- Answers the Foreman (Ai/Rollcall).
 	here = { { after = 0, name = "combat/clang", volume = 0.45, pitch = 1.25, reach = 190 } },

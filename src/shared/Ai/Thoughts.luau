@@ -89,6 +89,7 @@ export type Words =
 	| "lost"
 	| "clear"
 	| "ready"
+	| "bomb"
 	| "lostAlone"
 	| "clearAlone"
 
@@ -173,7 +174,7 @@ export type Pause = { what: Idle, at: Vector3, look: Vector3, till: number }
 -- Where someone would come into view, asked for again now and then.
 export type Aim = { of: Vector3, from: Vector3, at: Vector3 }
 
-export type Bomb = { position: Vector3, since: number, to: Vector3? }
+export type Bomb = { position: Vector3, since: number, to: Vector3?, told: boolean? }
 
 -- Lost its courage: hands up, or as far away as it can get.
 export type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
