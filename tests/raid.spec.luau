@@ -230,6 +230,8 @@ return {
 		assert(Queue.add(raid, squad(9), raid.leavesAt - 1) == nil, "in at the last moment")
 		assert(Queue.remove(raid, 1, raid.leavesAt - 1) == nil, "out at the last moment")
 		assert(#Queue.remove(raid, 3, 1002).squads == 0 and #raid.squads == 1)
+		local new = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
+		assert(Queue.remove(new, 1, 1002).new, "a raid for newcomers that forgot it")
 		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
 		for i = 1, 3 do
 			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)

@@ -865,6 +865,7 @@ return {
 		for _ = 1, 30 do
 			m.step(1 / 30)
 			assert(dark(), "an empty map")
+			assert(says("LOWER TOWN"), "the black is empty")
 		end
 		assert(not says("Getting the street"))
 		wait(m, 8)
@@ -872,6 +873,20 @@ return {
 		clicker.body(m)
 		m.step(1 / 30)
 		assert(dark())
+		-- Nothing was left to come: only until the gun is in the hands.
+		local black = 0
+		while m.client("Input").shut() and black < 10 do
+			m.step(1 / 30)
+			black += 1 / 30
+			local titles = 0
+			for _, thing in gui.Raid:GetDescendants() do
+				if thing:IsA("TextLabel") and thing.Visible and thing.Text == "LOWER TOWN" then
+					titles += 1
+				end
+			end
+			assert(titles == 1, "where one is stands there twice")
+		end
+		assert(black > 0.5 and black < 2.2, `black for {black} s though all was here`)
 		wait(m, 6)
 		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
 		assert(not says("Getting the street"))

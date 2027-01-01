@@ -95,7 +95,7 @@ Each system owns its files. Only its owner edits them. Systems meet at the types
 
 ## From the lobby into a raid and back
 
-1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
+1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full. A squad in which nobody has three raids yet only gets into a raid with other such squads (`Newcomer.among`), which fills up on its own.
 2. `Travel` sends them to the raid place with the raid's id. The raid server lets in only who is on that raid's list, once.
 3. `RaidFlow` waits for everyone (45 seconds at most), counts down (`Rules.COUNT`, 6 seconds), puts squads on the map and starts the 35 minutes.
 4. Out, dead or out of time: the gear is saved, the result shows, and they go back to the lobby server they came from. Their squad is still there.

@@ -317,7 +317,12 @@ function RaidHud.waiting(): boolean
 	return state.phase == "waiting"
 end
 
--- And whether the page about it is on the screen.
+-- Where this player's body will stand, from the countdown on.
+function RaidHud.place(): Vector3?
+	return state.at
+end
+
+-- Whether the page about the waiting is on the screen.
 function RaidHud.outlook(): boolean
 	return told and state.phase == "waiting" and screen ~= nil and screen.Enabled
 end
@@ -426,11 +431,11 @@ function RaidHud.start()
 		end
 		before = left
 		local root = middle()
-		arrive(root ~= nil)
+		local black, shut, got, all = Curtain.now()
+		arrive(root ~= nil and black == 0) -- the same words stand on the black until then
 		-- Who reads for too long is sent home without a click.
 		leaving = leaving or (result ~= nil and Watching.name() == nil and now() >= result.backAt)
 		Leaving.set(leaving)
-		local black, shut, got, all = Curtain.now()
 		Input.setOver((result ~= nil or Health.death() ~= nil) and Watching.name() == nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
