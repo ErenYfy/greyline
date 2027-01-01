@@ -27,7 +27,8 @@ local SPARE = 24 -- pictures nobody shows now, kept for when they come back
 local BUILDS = 2 -- new ones in one frame
 local HAIR = 0.002 -- studs, away from the camera
 local AGAIN = 2 -- seconds
-local SETTLE = 0.3 -- seconds a new one is only drawn as good as clear: its surfaces come later
+local SETTLE = 1 -- seconds a new one is only drawn as good as clear: its surfaces come later, in Studio after
+-- up to 0.7, and a cell was empty when its still picture went after 0.3
 local GONE = 1 -- seconds after which one that was put away counts as new
 local FRAME = 0.008 -- seconds, less than one frame takes
 

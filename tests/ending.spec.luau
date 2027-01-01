@@ -458,4 +458,49 @@ return {
 		assert(ids(Haul.loss(person, 8).insured) == "", "somebody else's insurance")
 		assert(person.parts.secure == box, "only looked at")
 	end,
+	["the experience page: whatever there is to say, nothing lies on the button or your soldier"] = function()
+		local kills, gains = {}, {}
+		for i = 1, 4 do
+			kills[i] =
+				{ name = "A drifter", who = "drifter", player = false, at = i, zone = "head", xp = 430 }
+			gains[i] = { name = `Thing {i}`, value = "Level 2", from = 0.1, to = 0.4, up = true }
+		end
+		local result: any = { outcome = "extracted", time = 900, players = 0, enemies = 4, found = 9000 }
+		result.haul, result.kills, result.backAt, result.mates = {}, kills, 70, 0
+		result.new = { "bandage" }
+		for _, xp in { 900, 9000, 52000, 300000, 9000000 } do
+			for _, size in SIZES do
+				local s, sheet = scale(size), {} :: any
+				ResultLayout.draw(
+					sheet,
+					{
+						width = size[1],
+						height = size[2],
+						now = 60,
+						gained = 30000,
+						xp = xp,
+						page = 3,
+						grown = { skills = gains, guns = gains, quests = gains },
+					} :: any,
+					s,
+					result,
+					1,
+					1
+				)
+				fits(sheet, size[1], size[2], `experience {xp}`)
+				local middle = size[1] / 2
+				for _, e in sheet do
+					local words = e.text and e.y > 300 * s and e.y < size[2] - 120 * s
+					assert(
+						not words or e.y + e.h <= size[2] - 112 * s,
+						`{e.text} is on the button at {size[2]}`
+					)
+					-- In a tiny window the columns come closer, as on the first page.
+					if words and e.align ~= "right" and size[1] >= 1024 then
+						assert(e.x < middle - 150 * s or e.x > middle + 150 * s, `{e.text} is on the soldier`)
+					end
+				end
+			end
+		end
+	end,
 }

@@ -254,7 +254,7 @@ return {
 		assert(seen(world, 1) == nil, "its surfaces can't be there yet, the cell is empty")
 		local frame = world.page.children[1]:FindFirstChildOfClass("ViewportFrame")
 		assert(frame.Visible and frame.ImageTransparency < 1, "nobody draws it, so they never come")
-		world.frames(20)
+		world.frames(70)
 		local names = seen(world, 1)
 		assert(names and names.Receiver and names.Barrel, "the real gun didn't come")
 		assert(not names.Magazine, "a bare gun has a magazine")
@@ -268,11 +268,11 @@ return {
 		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.4, 1) })
 		world.here = true
 		world.view:draw(sheet({ `{ID};muzzle=part1` }))
-		world.frames(30)
+		world.frames(70)
 		local box = world.page.children[1]
 		local image = box:FindFirstChildOfClass("ImageLabel")
 		world.view:draw(sheet({ `{ID};muzzle=part2` }))
-		for i = 1, 40 do
+		for i = 1, 90 do
 			local full = 0
 			for _, each in box:GetChildren() do
 				if each.ClassName == "ViewportFrame" and each.Visible and each.ImageTransparency < 0.9 then
@@ -301,7 +301,7 @@ return {
 			first += if frame.Visible then 1 else 0
 		end
 		assert(first > 0 and first < 12, `{first} guns were built in one frame`)
-		world.frames(40)
+		world.frames(80)
 		for i = 1, 12 do
 			assert(seen(world, i), `gun {i} never came`)
 		end
@@ -356,9 +356,9 @@ return {
 			end
 			return least, all
 		end
-		moves(40)
-		local _, open = moves(60)
-		assert(open == 0, `{open} drawn in a second for nothing`)
+		moves(68)
+		local _, open = moves(45)
+		assert(open == 0, `{open} drawn for nothing`)
 		screen.Enabled = false
 		local _, shut = moves(200)
 		assert(shut == 0, "somebody draws what nobody sees")
