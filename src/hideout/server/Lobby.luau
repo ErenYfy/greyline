@@ -40,6 +40,7 @@ local soldiers: { [number]: string } = {} -- the same, what their soldiers are c
 local levels: { [number]: number } = {}
 local trips: { [Squads.Squad]: Trip } = {}
 local leaving: { [number]: boolean } = {} -- user ids on the way to a raid
+local missed: { [number]: string } = {} -- the raid somebody's trip failed to, by user id
 local limit = RateLimiter.new(4, 8)
 
 local function say(player: Player, why: string)
@@ -189,6 +190,9 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	end
 	local mine: Queue.Squad = { ids = ids, home = game.JobId, drifter = if drifter then true else nil }
 	local raid = if drifter then Rosters.drift(mine) else nil
+	local others = missed[player.UserId]
+	missed[player.UserId] = nil
+	raid = raid or (if others and not drifter then Rosters.back(others, mine) else nil)
 	raid = raid or Rosters.join(mine, late)
 	if raid == nil then
 		release(squad)
@@ -329,6 +333,7 @@ local function leave(player: Player)
 		task.spawn(Rosters.leave, raid, id)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
+	missed[id] = nil
 	if squad and trip and trip.going and #inSquad(squad) == 0 then
 		release(squad)
 	end
@@ -353,6 +358,9 @@ function Lobby.start()
 		leaving[player.UserId] = nil
 		local squad = Squads.of(book, player.UserId)
 		if squad then
+			for _, member in inSquad(squad) do
+				missed[member.UserId] = squad.raid or missed[member.UserId]
+			end
 			release(squad)
 		end
 		say(player, "Couldn't get to the raid. Your gear is safe")
