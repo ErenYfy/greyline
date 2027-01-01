@@ -4,6 +4,7 @@
 -- doesn't say where you are: read the names of the houses. Pure, in pixels of the
 -- whole screen.
 local Charts = require("../Map/Charts")
+local DrawnMap = require("./DrawnMap")
 local Features = require("../Features")
 local Look = require("./Look")
 local Paper = require("./Paper")
@@ -28,6 +29,7 @@ export type Input = {
 	quests: { Quest },
 	pencil: Pencil.Kind?, -- what a click draws. Nil where nobody can draw
 	drawn: { Pencil.Sheet }?, -- what you and the others did
+	view: DrawnMap.View?, -- with the map drawn by hand: what of it is seen
 	night: number?, -- how dark it is outside, 0 to 1: white paper would blind
 }
 
@@ -203,6 +205,17 @@ local function shade(input: Input): number
 	return 1 - DARK * math.floor((input.night or 0) * 4 + 0.5) / 4
 end
 
+-- What the map itself has of the page.
+function MapSheet.room(input: { x: number, y: number, w: number, h: number, s: number }): any
+	return {
+		x = input.x,
+		y = input.y,
+		w = input.w - math.floor((LIST + 40) * input.s),
+		h = input.h,
+		s = input.s,
+	}
+end
+
 local function paper(input: Input): Paper.Plot
 	local dim = shade(input)
 	local size = `{input.x} {input.y} {input.w} {input.h} {input.s} {dim}`
@@ -210,14 +223,7 @@ local function paper(input: Input): Paper.Plot
 	if last and last.key == size and last.chart == chart then
 		return last.plot
 	end
-	local room = {
-		x = input.x,
-		y = input.y,
-		w = input.w - math.floor((LIST + 40) * input.s),
-		h = input.h,
-		s = input.s,
-	}
-	local plot = Paper.new(room, chart.from, chart.to, MARGIN, SIDE)
+	local plot = Paper.new(MapSheet.room(input), chart.from, chart.to, MARGIN, SIDE)
 	local px, at, k = plot.px, plot.at, plot.k
 	-- In whole pixels, and no further than what is drawn.
 	local function corners(r: Charts.Rect): (number, number, number, number)
@@ -334,9 +340,23 @@ local function paper(input: Input): Paper.Plot
 	return plot
 end
 
+-- The one drawn by hand, when that was the last one.
+local drawnLast: { chart: Charts.Chart, view: DrawnMap.View, room: any }? = nil
+
 -- Where a point of the screen is on the map that was drawn last, and how many studs
 -- around it still mean the same mark. Nil beside it.
 function MapSheet.place(x: number, y: number): (number?, number, number)
+	local seen = drawnLast
+	if seen then
+		local chart = seen.chart
+		local px, pz, reach = DrawnMap.place(chart.drawing :: any, seen.view, seen.room, x, y)
+		local on = px ~= nil
+			and px >= chart.from.x
+			and px <= chart.to.x
+			and pz >= chart.from.z
+			and pz <= chart.to.z
+		return if on then px else nil, pz, reach
+	end
 	local plot = if last then last.plot else nil
 	if plot == nil or x < plot.left or x > plot.right or y < plot.top or y > plot.bottom then
 		return nil, 0, 0
@@ -345,12 +365,13 @@ function MapSheet.place(x: number, y: number): (number?, number, number)
 	return from.x + (x - plot.left) / plot.k, from.z + (y - plot.top) / plot.k, plot.px(20) / plot.k
 end
 
--- A cross by hand, and what it means.
-local function scrawl(pen: Paper.Plot, mark: Pencil.Mark, name: string?)
-	local px = pen.px
-	local x, y = pen.at(mark.x, mark.z)
-	local colour = if name then Paper.blue else Paper.pencil
-	local arm, thick = px(15), math.max(3, px(5))
+local function inside(plot: Paper.Plot, x: number, y: number): boolean
+	local edge = plot.px(16)
+	return x > plot.left + edge and x < plot.right - edge and y > plot.top + edge and y < plot.bottom - edge
+end
+
+local function cross(pen: Paper.Plot, x: number, y: number, arm: number, colour: Colour)
+	local thick = math.max(3, pen.px(5))
 	for _, turn in { 47, -43 } do -- nobody draws it quite straight
 		pen.add({
 			x = math.floor(x - arm + 0.5),
@@ -362,6 +383,15 @@ local function scrawl(pen: Paper.Plot, mark: Pencil.Mark, name: string?)
 			round = thick / 2,
 		})
 	end
+end
+
+-- A cross by hand, and what it means.
+local function scrawl(pen: Paper.Plot, mark: Pencil.Mark, name: string?)
+	local px = pen.px
+	local x, y = pen.at(mark.x, mark.z)
+	local colour = if name then Paper.blue else Paper.pencil
+	local arm = px(15)
+	cross(pen, x, y, arm, colour)
 	local kind = Pencil.word(mark.kind)
 	local text = if name and kind then `{kind} ({name})` else kind or name
 	if text == nil then
@@ -420,7 +450,14 @@ local function pencils(
 end
 
 function MapSheet.build(input: Input): Sheet.Sheet
-	local plot = paper(input)
+	local drawing, view = input.chart.drawing, input.view
+	local byHand = drawing ~= nil and view ~= nil
+	drawnLast = if byHand
+		then { chart = input.chart, view = view :: DrawnMap.View, room = MapSheet.room(input) }
+		else nil
+	local plot = if drawing and view
+		then DrawnMap.plot(drawing, view, MapSheet.room(input), shade(input))
+		else paper(input)
 	local sheet: Sheet.Sheet = table.clone(plot.sheet)
 	local s, px, at = input.s, plot.px, plot.at
 	local pen = table.clone(plot) -- the same paper, but on this sheet
@@ -433,6 +470,13 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	-- By hand: a ring with the name for a way out, a number for a quest.
 	for _, way in input.ways do
 		local wx, wy = at(way.x, way.z)
+		if byHand then
+			-- They are drawn on it already; only what is shut today is struck out.
+			if not way.open and inside(plot, wx, wy) then
+				cross(pen, wx, wy, px(20), Paper.pencil)
+			end
+			continue
+		end
 		local size, colour = px(58) * small(plot), if way.open then Paper.pen else Paper.ink
 		ring(pen, wx, wy, size, colour)
 		local text = Look.width(way.name, 32 * small(plot), s) + px(18)
@@ -466,7 +510,7 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	end
 	local put: { { x: number, y: number } } = {}
 	for i, quest in input.quests do
-		if quest.x and quest.z then
+		if quest.x and quest.z and (not byHand or inside(plot, at(quest.x, quest.z))) then
 			local size = px(38) * small(plot)
 			local qx, qy = at(quest.x, quest.z)
 			for _, other in put do -- two in one place stand next to each other
@@ -494,7 +538,9 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	end
 	for _, one in input.drawn or {} do
 		for _, mark in one.marks do
-			scrawl(pen, mark, one.name)
+			if not byHand or inside(plot, at(mark.x, mark.z)) then
+				scrawl(pen, mark, one.name)
+			end
 		end
 	end
 
@@ -516,6 +562,12 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	end
 	if input.pencil then
 		ny = pencils(notes, input.pencil, nx, ny + px(26), notesW, s)
+		if byHand then
+			local how = "Turn the mouse wheel over it to look closer."
+			for _, text in Look.lines(how, notesW, Look.small, s) do
+				ny = Look.words(notes, nx, ny, notesW, s, text, { size = Look.small, colour = Look.dim })
+			end
+		end
 	end
 	if not Features.quests then
 		return done()

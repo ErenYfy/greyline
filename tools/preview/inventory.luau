@@ -380,6 +380,12 @@ if wounds then
 	end
 end
 local night = tonumber(process.args[7]) or 0
+-- DRAWN=zoom,x,z: the map drawn by hand, and what of it is seen.
+local drawnView: any = nil
+if process.env.DRAWN then
+	local part = string.split(process.env.DRAWN, ",")
+	drawnView = { zoom = tonumber(part[1]), x = tonumber(part[2]) or 141, z = tonumber(part[3]) or 156 }
+end
 local map: any = nil
 if scene == "map" then
 	map = {
@@ -399,11 +405,13 @@ if scene == "map" then
 			},
 		},
 		chart = harness.shared("Map/Charts").get("station_street"),
+		view = drawnView,
 		ways = {
-			{ name = "Railway Line", x = -78, z = -93, open = true, note = "Open" },
+			{ name = "Cut Fence", x = -78, z = -93, open = true, note = "Open" },
 			{ name = "Freight Gate", x = -79, z = -43, open = true, lacks = true, note = "Needs a key" },
 			{ name = "Roadblock", x = 16, z = 421, open = true, note = "You have 3,000 Marks" },
 			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
+			{ name = "Smuggler's Tunnel", x = -61, z = 337, open = true, note = "Open" },
 		},
 		quests = if not harness.shared("Features").quests
 			then {}

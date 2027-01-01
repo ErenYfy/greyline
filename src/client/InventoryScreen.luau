@@ -1493,6 +1493,8 @@ function InventoryScreen.start()
 		local out = closerOut
 		if open and out and inside(out.stage, Pointer.at()) then
 			table3d:turn(-by) -- a swipe or the right stick, over the item
+		elseif open and tab == "Map" and MapPage.push(by) then
+			draw()
 		elseif open and layout then
 			pan += by.X
 			draw()
@@ -1544,8 +1546,11 @@ function InventoryScreen.start()
 			end
 			return false -- a finger or a stick turns it
 		end
-		local x = mouse()
-		if roll(x, pixels) then
+		local x, y = mouse()
+		if tab == "Map" and MapPage.closer(pixels, x, y) then
+			draw()
+			return true
+		elseif roll(x, pixels) then
 			closeMenu()
 			draw()
 			return true
