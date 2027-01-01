@@ -24,6 +24,8 @@ local function piece(name: string, size: any): any
 end
 
 local found: { string } = {} -- the models that were looked for
+local players: { any } = {}
+local pulled: { any } = {} -- what was seen to go, and where to
 
 local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 	local frame, clock = instances.signal(), 1000
@@ -43,8 +45,21 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 				return false
 			end,
 		},
-		Players = { LocalPlayer = { UserId = 1 } },
-		TweenService = {},
+		Players = {
+			LocalPlayer = { UserId = 1 },
+			GetPlayers = function()
+				return players
+			end,
+		},
+		TweenService = {
+			Create = function(_, weld, _, goals)
+				return {
+					Play = function()
+						table.insert(pulled, { mesh = weld.Part1, to = goals.C0 })
+					end,
+				}
+			end,
+		},
 		CollectionService = {
 			GetInstanceAddedSignal = instances.signal,
 			GetInstanceRemovedSignal = instances.signal,
@@ -82,7 +97,11 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 			Vector3 = Vector3,
 			Color3 = roblox.Color3,
 			Enum = roblox.Enum,
-			TweenInfo = { new = function() end },
+			TweenInfo = {
+				new = function(time)
+					return { Time = time }
+				end,
+			},
 			Instance = { new = instances.new },
 			os = {
 				clock = function()
@@ -92,6 +111,9 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 			task = {
 				defer = function(act)
 					act()
+				end,
+				delay = function(_, act, ...)
+					act(...)
 				end,
 			},
 			workspace = { CurrentCamera = camera, GetAttribute = function() end },
@@ -178,6 +200,66 @@ return {
 		far:PivotTo(CFrame.new(0, 3, -50))
 		pass(0.4)
 		assert(pictures(far) == left)
+	end,
+	["what is taken off a body goes at once towards the hands, and the rest closes up"] = function()
+		for _, dead in { true, false } do
+			local body = soldier(30)
+			body:FindFirstChildOfClass("Humanoid").Health = if dead then 0 else 100
+			body:SetAttribute("Worn", table.concat(WORN, ",") .. ",rig_split6")
+			local hands = soldier(27)
+			table.clear(pulled)
+			table.clear(players)
+			table.insert(players, { Character = hands })
+			local _, pass = screen({ body })
+			pass(1)
+			local gear = body:FindFirstChild("Gear")
+			local function off(what: string, left: { string })
+				local before = #pulled
+				local last = body:GetAttribute("Worn")
+				body:SetAttribute("Worn", table.concat(left, ","))
+				assert(body:FindFirstChild("Gear") == gear, `{what}: dressed anew`)
+				local shown: { [string]: any } = {}
+				for _, mesh in gear:GetChildren() do
+					shown[mesh.Name] = mesh
+				end
+				local want = 1 -- the head
+				for _, piece in Fit.solve(left) do
+					want += 1
+					local mesh = shown[piece.name]
+					assert(
+						mesh and (mesh.Size - piece.size).Magnitude < 1e-3,
+						`{what}: {piece.name} doesn't fit`
+					)
+				end
+				assert(#gear:GetChildren() == want, `{what}: {#gear:GetChildren()} pieces, not {want}`)
+				assert((#pulled > before) == dead, `{what}: {#pulled - before} pulled off, from {last}`)
+			end
+			off("armor", { WORN[1], WORN[3], "rig_split6" })
+			off("helmet", { WORN[1], "rig_split6" })
+			off("rig", { WORN[1] })
+			-- Looks let go of far away must not come back to what is gone.
+			body:PivotTo(CFrame.new(0, 3, -900))
+			pass(25)
+			body:PivotTo(CFrame.new(0, 3, -30))
+			pass(1)
+			assert(pictures(body) == select(2, pictures(body)))
+			body:SetAttribute("Worn", table.concat(WORN, ","))
+			assert(body:FindFirstChild("Gear") ~= gear, "nothing put on")
+		end
+		-- Hair comes out from under a helmet: that is put on, the helmet doesn't wait for it.
+		local body = soldier(30)
+		body:FindFirstChildOfClass("Humanoid").Health = 0
+		body:SetAttribute("Soldier", "old,2,crew,1,none")
+		screen({ body })
+		table.clear(pulled)
+		table.clear(found)
+		body:SetAttribute("Worn", `{WORN[1]},{WORN[2]}`)
+		assert(#pulled > 0, "the helmet was just gone")
+		for _, one in pulled do
+			assert(one.mesh.Name ~= "Head_Under", `{one.mesh.Name} went along`)
+		end
+		assert(body:FindFirstChild("Gear"):FindFirstChild("Head_Hair"), "bald")
+		table.clear(players)
 	end,
 	["everybody has a face, and nobody loses their head far away"] = function()
 		local near, far = soldier(30), soldier(900)

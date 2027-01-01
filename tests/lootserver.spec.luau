@@ -4,6 +4,7 @@ local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
 local Items = harness.shared("Items")
+local Worn = harness.shared("Wear/Worn")
 local Vector3, CFrame = harness.Vector3, harness.CFrame
 
 local HERE = Vector3.new(0, 3, 0)
@@ -126,6 +127,35 @@ return {
 		assert(inventory.person(other).parts.secondary == gun)
 		world.pass(0.4)
 		assert(corpse:FindFirstChild("HeldGun") == nil, "there are two of it")
+	end,
+	["what somebody takes off a dead player is off the body for everyone"] = function()
+		local world, inventory, player = start()
+		local corpse = player.Character
+		local person = inventory.person(player)
+		person.parts.helmet = { uid = "dead-h", id = "helmet_varrow_hc" }
+		person.parts.rig = { uid = "dead-r", id = "rig_split6" }
+		world.pass(0.4)
+		player.humanoid.Health = 0
+		world.pass(0.6)
+		local function worn(id: string): boolean
+			return table.find(Worn.read(corpse:GetAttribute("Worn")), id) ~= nil
+		end
+		assert(worn("helmet_varrow_hc") and worn("rig_split6"), "undressed by dying")
+		local other = world.join(2, HERE)
+		local uid = tagged(world)[1]:GetAttribute("Root")
+		world.pass(0.3)
+		local mine = inventory.person(other)
+		mine.parts.helmet, mine.parts.rig = nil, nil
+		world.ask(other, "InventoryAsk", "look", uid)
+		world.pass(5)
+		world.ask(other, "InventoryAsk", "pick", uid, "dead-h")
+		world.pass(0.4)
+		assert(mine.parts.helmet and mine.parts.helmet.uid == "dead-h", "not taken")
+		assert(not worn("helmet_varrow_hc") and worn("rig_split6"), corpse:GetAttribute("Worn"))
+		assert(table.find(Worn.read(other.Character:GetAttribute("Worn")), "helmet_varrow_hc"))
+		world.ask(other, "InventoryAsk", "pick", uid, "dead-r")
+		world.pass(0.4)
+		assert(not worn("rig_split6"), "the rig is there twice")
 	end,
 	["what is dropped at a wall stays on this side, and not on top of the last thing"] = function()
 		local world, _, player = start()

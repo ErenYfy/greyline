@@ -14,6 +14,7 @@ local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
+local Types = require(ReplicatedStorage.Shared.Wear.Types)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
@@ -30,6 +31,10 @@ local function headOf(character: Model): string
 end
 
 local SWINGS = { "NightVisionDown", "VisorDown" }
+
+local HANDS = 9 -- studs somebody who searches a body is away from it at most
+local LIFT = 0.5 -- of the way to them what they take is seen to go
+local TAKE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
 local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
@@ -124,6 +129,93 @@ local function swing(character: Model, now: Dressed)
 	end
 end
 
+-- Who takes things off this body: the one next to it. Nil for somebody alive.
+local function taker(character: Model): BasePart?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local middle = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or humanoid.Health > 0 or middle == nil or not middle:IsA("BasePart") then
+		return nil
+	end
+	local best, near: BasePart? = HANDS, nil
+	for _, player in Players:GetPlayers() do
+		local other = player.Character
+		local root = other and other ~= character and other:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local away = (root.Position - middle.Position).Magnitude
+			if away < best then
+				best, near = away, root
+			end
+		end
+	end
+	return near
+end
+
+-- When things only came off, just those go, at once: nothing has to load for it, and the rest
+-- closes up over the gap. Off a dead one they go towards whoever takes them.
+-- False when something has to be put on as well: hair from under a helmet, or other gear. Then
+-- that is done the long way, and only for hair do the things go first.
+local function strip(
+	character: Model,
+	text: string,
+	ids: { string },
+	mine: { [string]: Looks.Piece }
+): boolean
+	local now = dressed[character]
+	if now == nil or now.worn == text or character:FindFirstChild("Gear") == nil then
+		return false
+	end
+	local stays: { [string]: Types.Placed } = {}
+	local all = true
+	for _, piece in Fit.solve(ids, pose(character)) do
+		local key = `{piece.item}/{piece.name}`
+		local part = mine[piece.item]
+		if now.welds[key] then
+			stays[key] = piece
+		elseif part == nil then
+			return false
+		elseif part.only == nil or part.only == piece.name then
+			all = false
+		end
+	end
+	local next = character:FindFirstChild("NextGear") -- was still loading, and is out of date
+	if next then
+		next:Destroy()
+	end
+	local hands = taker(character)
+	local looks = {}
+	for _, one in now.looks do
+		for key in stays do
+			if now.welds[key].Part1 == one.mesh then
+				table.insert(looks, one)
+				break
+			end
+		end
+	end
+	now.looks = looks
+	for key, weld in now.welds do
+		local piece, mesh, body = stays[key], weld.Part1, weld.Part0
+		if piece then
+			weld.C0 = piece.offset * now.turns[key]
+			if mesh then
+				mesh.Size = piece.size
+			end
+			continue
+		end
+		now.welds[key], now.turns[key] = nil, nil
+		local hair = string.match(key, "^hair_") or string.match(key, "^beard_")
+		if mesh and body and hands and not hair then
+			local way = (hands.Position - mesh.Position) * LIFT
+			local goal = body.CFrame:ToObjectSpace(mesh.CFrame + way)
+			TweenService:Create(weld, TAKE, { C0 = goal }):Play()
+			task.delay(TAKE.Time, mesh.Destroy, mesh)
+		elseif mesh then
+			mesh:Destroy()
+		end
+	end
+	now.worn = text
+	return all
+end
+
 -- The head, hair and beard of this one, by model.
 local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
 	local look = Looks.read(character:GetAttribute("Soldier"))
@@ -177,6 +269,9 @@ local function dress(character: Model)
 				again()
 			end
 		end)
+		return
+	end
+	if strip(character, text, ids, mine) then
 		return
 	end
 	local gear = Instance.new("Model")
