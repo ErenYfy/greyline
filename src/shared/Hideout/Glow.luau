@@ -12,8 +12,9 @@ export type Lamp = { at: { number }, range: number, bright: number, fire: boolea
 -- about 190 of 255.
 Glow.MOST = 0.5
 -- And of lanterns and fires: where nothing was built, ten of them made every wall
--- a bright orange. At this much a fire is a bright place with dark ones between.
-Glow.FIRES = 0.75
+-- a bright orange: in Studio they were blown out at a sum of 1.2. At this much a fire
+-- is a bright place with dark ones between.
+Glow.FIRES = 0.45
 local LEFT = 0.2 -- beside a fire a lamp is still seen to be on
 local LEAST = 0.05 -- a lamp stays one
 local UNDER = 6 -- and is judged this far below itself

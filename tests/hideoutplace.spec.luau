@@ -8,6 +8,7 @@ local Extras = harness.shared("Hideout/Extras")
 local GunState = harness.shared("Guns/GunState")
 local Gunsmith = harness.shared("Gunsmith")
 local Hideout = harness.shared("Hideout")
+local Homecoming = harness.shared("Hideout/Homecoming")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
@@ -134,6 +135,7 @@ return {
 				levels[room.id] = math.min(level, #room.steps)
 			end
 			local parts = hideout(levels, whole)
+			table.insert(parts, Homecoming.of(nil).part)
 			for _, room in Hideout.list do
 				if level < #room.steps then
 					table.insert(parts, Place.site(room.id))
@@ -192,6 +194,15 @@ return {
 		assert(Walk.near(36, -11) == "generator" and Walk.near(-26, 18) == "stash")
 		assert(Walk.near(10, 10) == nil and Walk.near(60, 0) == nil)
 		assert(Walk.near(24.5, 10) == nil, "the pit from the floor above it")
+		-- Looking into it from the steps it is the one you mean.
+		for back = 0, 14, 2 do
+			assert(
+				Walk.near(26 - back, 18, math.pi / 2) == "water",
+				`the water room from {back} studs before it`
+			)
+		end
+		-- Nothing is used through the wall behind the hall.
+		assert(Walk.near(50, -14, -math.pi / 2) ~= "generator")
 		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }, {}) == "workbench")
 		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }, {}) == "water")
 		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, {}) == nil, "nobody knows of the tunnel yet")

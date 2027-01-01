@@ -115,10 +115,22 @@ local function start(): any
 			end,
 		},
 		["./HideoutShow"] = { refresh = function() end },
+		["./InventoryClient"] = {
+			person = function()
+				return { id = "person", parts = { backpack = { id = "daypack" } } }
+			end,
+		},
+		["./ProgressClient"] = {
+			get = function()
+				return world.progress
+			end,
+		},
 		["./Lying"] = {
 			model = function(id: string, _, use: (any, any) -> ())
 				local model = instances.new("Model", id)
 				model.PivotTo = function() end
+				world.lay = world.lay or {}
+				table.insert(world.lay, id)
 				use(model, V.one)
 			end,
 		},
@@ -260,6 +272,34 @@ return {
 		instances.new = new
 		assert(built == all, `{built - all} parts were built only now`)
 		assert(#world.workspace:GetChildren() == 1 and count(world, "PointLight", on) > 0)
+	end,
+	["what the last raid brought lies by the door, and goes with the next one"] = function()
+		local world = start()
+		local state = Hideout.new()
+		local function raid(outcome: string, id: string?)
+			world.lay = {}
+			world.progress = {
+				record = { last = { { outcome = outcome, things = if id then { { id = id } } else nil } } },
+			}
+			world.place.frame(0.02, state, "walk", nil, true)
+			world.place.frame(0.02, state, "walk", nil, true)
+		end
+		world.place.frame(0.02, state, "walk", nil, true)
+		local before = count(world, "Model", function(model: any)
+			return model.Name == "bh9_cicada"
+		end)
+		assert(before == 0)
+		raid("extracted", "bh9_cicada")
+		assert(table.concat(world.lay, " ") == "bh9_cicada daypack", table.concat(world.lay, " "))
+		world.lay = {}
+		world.place.frame(0.02, state, "walk", nil, true)
+		assert(#world.lay == 0, "it is laid down again every frame")
+		raid("died")
+		assert(#world.lay == 0, table.concat(world.lay, " "))
+		local still = count(world, "Model", function(model: any)
+			return model.Name == "bh9_cicada"
+		end)
+		assert(still == 0, "it is still there after a lost raid")
 	end,
 	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
 		local world = start()

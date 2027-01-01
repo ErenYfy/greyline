@@ -16,13 +16,16 @@ local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutAlive = require("./HideoutAlive")
 local HideoutRange = require("./HideoutRange")
 local HideoutShow = require("./HideoutShow")
+local Homecoming = require(ReplicatedStorage.Shared.Hideout.Homecoming)
 local Input = require("./Input")
+local InventoryClient = require("./InventoryClient")
 local Lying = require("./Lying")
 local Models = require("./Models")
 local Mover = require("./Mover")
 local Papers = require(ReplicatedStorage.Shared.Hideout.Papers)
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
 local Pointer = require("./Pointer")
+local ProgressClient = require("./ProgressClient")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Settings = require("./Settings")
 local RangeTargets = require("./RangeTargets")
@@ -113,6 +116,8 @@ type Built = { look: string, part: Place.Part, layers: Layers, drawn: boolean }
 local root: Folder? = nil
 local built: { [string]: Built } = {} -- "shell" and every room
 local coming: { [string]: { look: string, names: { string } } } = {} -- rooms that wait for models
+local home: Homecoming.Shown? = nil -- by the main door
+local homeOf: { any } = {} -- the raid and the backpack it was made for
 local changed = false -- since the lamps were last counted
 local most = math.huge -- rooms that may still be built in this frame
 local prepared, preparedAt = false, 0 -- all of them once, before anybody came
@@ -186,41 +191,6 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 	changed = true
 end
 
--- Whether this room comes as it was drawn in one piece. Nil while it isn't known
--- yet whether the game has the models.
-local function drawn(names: { string }?): boolean?
-	if names == nil then
-		return false
-	elseif not Models.here(names) then
-		Models.with(names, function() end)
-		return nil
-	end
-	for _, name in names do
-		if Models.missing(name) then
-			return false
-		end
-	end
-	return true
-end
-
--- What lies about in a drawn room.
-local function scatter(id: string, level: number)
-	local folder = Instance.new("Folder")
-	folder.Name = `{id}_items`
-	folder.Parent = root
-	built[id].layers.items = folder
-	for _, item in Cellar.items(id, level) do
-		Lying.model(item.id, nil, function(model: Model)
-			if folder.Parent == nil then
-				model:Destroy() -- the room looks otherwise by now
-				return
-			end
-			model:PivotTo(item.at)
-			model.Parent = folder
-		end)
-	end
-end
-
 -- Hangs the panes before the rooms, when what they tell has changed.
 local function hang(state: Hideout.State, parent: Folder)
 	local rooms: { [string]: View.Room }, look = {}, ""
@@ -267,6 +237,42 @@ local function hang(state: Hideout.State, parent: Folder)
 	under.Size = Vector3.new(2000, 1, 2000)
 	under.CFrame = CFrame.new(View.AT.X, -12, View.AT.Z)
 	under.Parent = folder
+end
+
+-- Whether this room comes as it was drawn in one piece. Nil while it isn't known
+-- yet whether the game has the models.
+local function drawn(names: { string }?): boolean?
+	if names == nil then
+		return false
+	elseif not Models.here(names) then
+		Models.with(names, function() end)
+		return nil
+	end
+	for _, name in names do
+		if Models.missing(name) then
+			return false
+		end
+	end
+	return true
+end
+
+-- What lies about in a drawn room.
+local function scatter(id: string, items: { Homecoming.Lies })
+	local folder = Instance.new("Folder")
+	folder.Name = `{id}_items`
+	folder.Parent = root
+	built[id].layers.items = folder
+	for _, item in items do
+		Lying.model(item.id, item.look, function(model: Model, size: Vector3)
+			if folder.Parent == nil then
+				model:Destroy() -- the room looks otherwise by now
+				return
+			end
+			local across = item.along and size.Z > size.X
+			model:PivotTo(item.at * CFrame.Angles(0, if across then math.pi / 2 else 0, 0))
+			model.Parent = folder
+		end, item.upright)
+	end
 end
 
 -- The hall and what belongs to all rooms is in the middle.
@@ -342,7 +348,22 @@ local function refresh(state: Hideout.State)
 			return parts
 		end, whole)
 		if whole and built[room.id] ~= old then
-			scatter(room.id, level)
+			scatter(room.id, Cellar.items(room.id, level))
+		end
+	end
+	local progress, person = ProgressClient.get(), InventoryClient.person()
+	if progress then
+		local last, bag = progress.record.last[1], person and person.parts and person.parts.backpack
+		local bagId = bag and bag.id
+		if not home or homeOf[1] ~= last or homeOf[2] ~= bagId then
+			home, homeOf = Homecoming.of(last, bagId), { last :: any, bagId }
+		end
+		local shown, old = home :: Homecoming.Shown, built.home
+		build("home", shown.look, function()
+			return { furnish(Homecoming.of(last, bagId).part) } -- furnishing changes it
+		end)
+		if built.home ~= old then
+			scatter("home", shown.items)
 		end
 	end
 	if not changed or next(coming) then
@@ -351,6 +372,9 @@ local function refresh(state: Hideout.State)
 	changed = false
 	dimmed = false -- new lamps burn
 	local parts = { built.shell.part }
+	if built.home then
+		table.insert(parts, built.home.part)
+	end
 	for _, room in Hideout.list do
 		table.insert(parts, built[room.id].part)
 		if state.work[room.id] then

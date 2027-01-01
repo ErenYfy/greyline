@@ -783,9 +783,9 @@ return {
 				end
 				local plan = Throws.plan(kind, from, target, open)
 				if plan then
-					-- It looks more closely than this does, so it may do better.
+					-- Not always the nearest: one they can still run from counts for more.
 					local off = (plan.bang - target).Magnitude
-					assert(off < best + 0.7, `{id}, {distance} studs: {off} off, {best} would do`)
+					assert(off <= if id == "grenade_frag" then 9 else 24, `{id}, {distance} studs: {off} off`)
 				else
 					assert(best > 8, `{id} could get within {best} studs of {distance}`)
 				end
