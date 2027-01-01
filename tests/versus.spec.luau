@@ -68,6 +68,23 @@ return {
 		fire(t, seen, seen)
 		assert(hit(t), "went through the picture")
 	end,
+	["a bullet stays in somebody whose body is gone the moment it hits"] = function()
+		local t = start()
+		local punched = false
+		local Punch = harness.shared("Guns/Punch")
+		local through = Punch.through
+		Punch.through = function()
+			punched = true
+			return nil
+		end
+		t.guns.onHit(function(hit: any)
+			hit.result.Instance.Parent = nil
+		end)
+		fire(t, t.root.Position)
+		t.world.pass(0.2)
+		Punch.through = through
+		assert(#t.hits == 1 and not punched, "looked for the way out of a body as if it was a wall")
+	end,
 	["and one at a place he left long ago doesn't"] = function()
 		local t = start(0.15)
 		run(t)
