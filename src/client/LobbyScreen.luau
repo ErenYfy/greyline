@@ -19,6 +19,7 @@ local HandbookScreen = require("./HandbookScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local InsuranceScreen = require("./InsuranceScreen")
 local IntroScreen = require("./IntroScreen")
@@ -101,6 +102,7 @@ local PAGES: { [string]: Page } = {
 	uniform = UniformScreen,
 } :: any
 local page: string? = nil
+local theirs: { Belongings.Theirs }? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
 local hurting: boolean? = nil -- just back from a raid and hurt; nil before the server said
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
@@ -248,6 +250,8 @@ local function press(action: Sheet.Action)
 		end)
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
+	elseif action.name == "giveBack" then
+		Net.event("InsuranceAsk"):FireServer("giveBack", action.arg)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
@@ -274,6 +278,7 @@ local function asked(width: number, height: number): Going.Screen
 		money = stash and Money.has(stash),
 		xp = progress and progress.xp,
 		person = InventoryClient.person(),
+		stash = stash,
 		notes = notes(),
 		late = late,
 		step = step,
@@ -284,6 +289,7 @@ local function asked(width: number, height: number): Going.Screen
 		injuries = injuries,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
+		theirs = theirs,
 	}
 end
 
@@ -347,6 +353,9 @@ function LobbyScreen.start()
 			hurting = now - state.at < FRESH and Injuries.price(Injuries.now(state, now, speed)) > 0
 		end
 		InventoryScreen.hurt(state, speed)
+	end)
+	Net.event("ParcelState").OnClientEvent:Connect(function(_, new: { Belongings.Theirs }?)
+		theirs = new
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
 		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
