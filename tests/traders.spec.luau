@@ -149,7 +149,7 @@ return {
 		local Kind = harness.shared("Traders/Kinds")
 		for _, trader in All.list do
 			for level = 1, #trader.traded do
-				local list = People.next(trader.id, level)
+				local list = People.from(trader.id, level + 1)
 				local worth, new = {}, 0
 				for _, offer in All.offers(trader.id) do
 					if offer.level == level + 1 and not offer.wants then
