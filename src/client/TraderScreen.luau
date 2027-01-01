@@ -3,6 +3,7 @@
 -- from the same code the server uses; the server still decides.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Early = require(ReplicatedStorage.Shared.Progress.Early)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local HomeClient = require("./HomeClient")
 local Input = require("./Input")
@@ -23,11 +24,14 @@ local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 local TraderScreen = {}
 
 local NOTICE = 3 -- seconds
+local SELDOM = 1 -- seconds until it is worked out again what comes next
 
 local open = false
 local all = false -- nobody is picked yet: all of them are shown
 local came = false -- from the page with all of them
+local told = false -- the server said what they know of you
 local records: { [string]: Deals.Record } = {}
+local looked: Early.Step?, lookedAt = nil, 0
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
 local filter: string? = nil -- of their goods
@@ -86,13 +90,32 @@ local function give(uid: string)
 	end
 end
 
+-- What somebody new does best next, once all it takes is known.
+function TraderScreen.early(): Early.Step?
+	local home, root, progress = HomeClient.state(), InventoryClient.stash(), ProgressClient.get()
+	if not told or home == nil or root == nil or progress == nil then
+		return nil
+	end
+	if looked ~= nil and os.clock() - lookedAt < SELDOM then
+		return looked
+	end
+	looked, lookedAt =
+		Early.step(home, root, records, {
+			skills = progress.skills,
+			trust = function(id: string): number
+				return Deals.level(records[id], progress, id)
+			end,
+		}), os.clock()
+	return looked
+end
+
 -- How well the traders know you, and their time.
 function TraderScreen.records(): ({ [string]: Deals.Record }, number)
 	return records, os.time() + clock
 end
 
--- With "trader/offer" it opens with that picked, with "sell/trader/uid" that thing
--- of yours already lies on the table. Without either all of them are shown.
+-- With "trader/offer" it opens with that picked, with "sell/trader/uid,uid" those things
+-- of yours already lie on the table. Without either all of them are shown.
 function TraderScreen.open(at: string?): string?
 	if InventoryClient.stash() == nil then
 		return "Your stash isn't here yet"
@@ -104,7 +127,9 @@ function TraderScreen.open(at: string?): string?
 	local buyer, thing = string.match(at or "", "^sell/(.-)/(.+)$")
 	if buyer and thing and Traders.get(buyer) then
 		trader = buyer
-		give(thing)
+		for uid in string.gmatch(thing, "[^,]+") do
+			give(uid)
+		end
 		at = nil
 	end
 	local who, id = string.match(at or "", "^(.-)/(.*)$")
@@ -264,7 +289,7 @@ end
 
 function TraderScreen.start()
 	Net.event("TraderState").OnClientEvent:Connect(function(new: { [string]: Deals.Record }, now: number)
-		records = new
+		records, told = new, true
 		clock = now - os.time()
 	end)
 	Net.event("TraderNo").OnClientEvent:Connect(function(why: string)

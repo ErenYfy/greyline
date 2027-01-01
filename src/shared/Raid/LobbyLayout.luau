@@ -3,6 +3,7 @@
 -- who you are and what waits for you on the right. "Enter the raid" leads to the
 -- pages of Raid/GoLayout.
 local Ahead = require("../Progress/Ahead")
+local Early = require("../Progress/Early")
 local GoLayout = require("./GoLayout")
 local Going = require("./Going")
 local SquadLayout = require("./SquadLayout")
@@ -171,6 +172,27 @@ local function advice(view: View, screen: Screen): Card?
 			text = "Go in as a drifter. The gear is theirs, so you have nothing to lose, and what you bring out is yours.",
 			button = "Try it as a drifter",
 			action = { name = "first", arg = nil },
+		}
+	end
+	local next: Early.Step = screen.early or {}
+	local room, sale = next.room, next.sale
+	if room then
+		return {
+			title = if next.first then "Your first room" else "Your next room",
+			text = if next.first
+				then "You have everything it takes. Rooms in your hideout make things and help you in raids."
+				else "You have everything it takes.",
+			button = `Build: {room.name}`,
+			action = { name = "room", arg = room.id },
+		}
+	elseif sale then
+		return {
+			title = "Sell what you found",
+			text = if #sale.uids == 1
+				then `{sale.name} buys one thing you brought home. Your hideout doesn't need it yet.`
+				else `{sale.name} buys {#sale.uids} things you brought home. Your hideout doesn't need them yet.`,
+			button = `See the offer: {Sheet.number(sale.total)} {sale.currency}`,
+			action = { name = "shop", arg = `sell/{sale.trader}/{table.concat(sale.uids, ",")}` },
 		}
 	end
 	return nil
