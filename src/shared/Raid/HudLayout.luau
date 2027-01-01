@@ -308,7 +308,8 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	end
 end
 
--- The line under the name of the extract, and whether it's good news.
+-- The line under the name of the extract. A padlock says no: coloured letters are
+-- lost against a pale sky.
 local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	local exit = view.exit :: any
 	local status: Extracts.Status = exit.status
@@ -317,27 +318,27 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	elseif status == "coming" then
 		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.text
 	elseif status == "closed" then
-		return "Not running today. Find another way out", Look.amber
+		return "[lock]  Not running today. Find another way out", Look.text
 	elseif status == "key" then
 		local name = Items.name(def.key :: string)
 		if view.has then
 			return `[F]  Open with the {name}`, Look.text
 		end
-		return `Locked. Needs the {name}`, Look.amber
+		return `[lock]  Needs the {name}`, Look.text
 	elseif status == "pay" then
 		local amount = Sheet.number(def.pay :: number)
 		if view.has then
 			return `[F]  Pay the guard {amount} Marks`, Look.text
 		end
-		return `The guard wants {amount} Marks. You don't have that on you`, Look.amber
+		return `[lock]  The guard wants {amount} Marks. You don't have that on you`, Look.text
 	elseif status == "squad" then
-		return "Only with a squad mate, and everyone still alive has to be here", Look.amber
+		return "[lock]  Only with a squad mate, and everyone still alive has to be here", Look.text
 	elseif status == "call" then
 		local name = Items.name((def.call :: any).item)
 		if view.has then
 			return `[F]  Call the pickup with the {name}`, Look.text
 		end
-		return `Needs a {name} to call the pickup`, Look.amber
+		return `[lock]  Needs a {name} to call the pickup`, Look.text
 	end
 	return "", Look.text
 end
@@ -361,7 +362,7 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 		if early then Look.width(EARLY, Look.body, s) + px(40, s) else 0,
 		if leaving then px(300, s) else Look.width(text, Look.body, s) + px(40, s)
 	)
-	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle")
+	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle", -0.3)
 	y = Look.words(sheet, 0, y, view.width, s, def.name, { size = 34, bold = true, align = "middle" })
 	if leaving then
 		local left, w = math.max(0, exit.leaveAt - view.now), px(300, s)
