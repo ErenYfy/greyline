@@ -7,6 +7,8 @@ local Bosses = harness.shared("Ai/Bosses")
 local Extracts = harness.shared("Raid/Extracts")
 local Here = harness.shared("Map/Here")
 local Marks = harness.shared("Map/Marks")
+local Leave = harness.shared("View/Leave")
+local Ride = harness.shared("View/Ride")
 local Supply = harness.shared("Raid/Supply")
 local Waves = harness.shared("Ai/Waves")
 local Zones = harness.shared("Progress/Zones")
@@ -185,6 +187,43 @@ return {
 		rolls.keys(nil)
 		on(nil)
 		assert(keys().key_factory_lab)
+	end,
+	["the bus has a road, and the free and the paid way a walk out"] = function()
+		local ways: { [string]: any } = {}
+		for _, part in tagged(town(), "Extract") do
+			ways[part:GetAttribute("Id")] = part
+		end
+		local stop = ways.bus_stop
+		local road = Ride.road(Ride.read(stop:GetAttribute("RideWay")))
+		local stood = road.points[#road.points]
+		assert(#road.points > 9 and road.length > 100, "a short road")
+		assert((stood - stop.Position).Magnitude < 25, "it stops somewhere else")
+		-- Seen from outside the gate: in front of the camera, and never through it.
+		local eye = stop:GetAttribute("RideEye")
+		for i = 0, 40 do
+			local away = Ride.away(i / 40 * Ride.LEAVE)
+			local bus = Ride.stand(road, road.length - away, true)
+			assert((bus.Position - eye).Magnitude > 9, "ran over")
+			if away < (eye - stood).Magnitude - Ride.CLOSE then
+				assert(Ride.watch(road, eye, away):PointToObjectSpace(bus.Position).Z < 0)
+			end
+		end
+		for _, id in { "west_line", "roadblock" } do
+			local part = ways[id]
+			local points = Ride.read(part:GetAttribute("WalkWay"))
+			local half = part.Size / 2
+			local off = part.CFrame:PointToObjectSpace(points[1])
+			assert(math.abs(off.X) < half.X + 4 and math.abs(off.Z) < half.Z + 4, `{id} starts elsewhere`)
+			-- From every corner of it there is enough way for the whole walk.
+			for _, x in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					local feet = part.CFrame * Vector3.new(half.X * x, 0, half.Z * z)
+					local way = Leave.way(Vector3.new(feet.X, points[1].Y, feet.Z), points)
+					assert(way.length >= Leave.walked(Leave.WALK), `{id}: {way.length}`)
+				end
+			end
+		end
+		on(nil)
 	end,
 	["the old town gets none of it"] = function()
 		on(nil)

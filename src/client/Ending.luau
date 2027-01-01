@@ -13,11 +13,12 @@ local EndLayout = require(ReplicatedStorage.Shared.Raid.EndLayout)
 local Fallen = require(ReplicatedStorage.Shared.View.Fallen)
 local Figure = require("./Figure")
 local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
+local Leave = require(ReplicatedStorage.Shared.View.Leave)
+local WayOut = require("./WayOut")
 local MenuPlace = require("./MenuPlace")
 local MenuSounds = require("./MenuSounds")
 local Net = require(ReplicatedStorage.Shared.Net)
 local ResultLayout = require(ReplicatedStorage.Shared.Raid.ResultLayout)
-local Ride = require("./Ride")
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Story = require(ReplicatedStorage.Shared.Raid.Story)
 local Watching = require("./Watching")
@@ -53,7 +54,7 @@ type Lost = { eye: CFrame, top: number, since: number }
 type Pages = {
 	since: number,
 	leave: number, -- seconds until they are there
-	ride: boolean,
+	ride: Leave.How?,
 	haul: { Haul.Find },
 	kind: ResultLayout.Kind, -- of the page that is open
 	turned: number, -- since when
@@ -75,9 +76,9 @@ function Ending.open(): number
 	return open
 end
 
--- Whether the bus is seen leaving before you're home.
-function Ending.ride(): boolean
-	return pages ~= nil and pages.ride
+-- What is seen before you're home.
+function Ending.ride(): Leave.How?
+	return if pages then pages.ride else nil
 end
 
 -- Another page is open. The first one after dying ends the picture before it.
@@ -86,7 +87,7 @@ function Ending.turn(kind: ResultLayout.Kind)
 		or {
 			since = os.clock(),
 			leave = 0,
-			ride = false,
+			ride = nil :: Leave.How?,
 			haul = {},
 			kind = kind,
 			turned = 0,
@@ -238,11 +239,11 @@ local function stepPages(now: Pages, dt: number, camera: Camera)
 		MenuPlace.home()
 		MenuPlace.ready()
 		if now.ride then
-			Ride.film(passed, camera)
+			WayOut.film(passed, camera)
 		end
 		return
 	end
-	Ride.clear()
+	WayOut.clear()
 	MenuPlace.home()
 	if #off == 0 then
 		for _, effect in Lighting:GetChildren() do
@@ -274,7 +275,7 @@ local function closePages()
 		return
 	end
 	pages = nil
-	Ride.clear()
+	WayOut.clear()
 	MenuPlace.hide()
 	for _, effect in off do
 		effect.Enabled = true
@@ -408,7 +409,7 @@ function Ending.start()
 		end
 		local camera = workspace.CurrentCamera
 		field = if camera then camera.FieldOfView else nil
-		local ride = Ride.leave()
+		local ride = if camera then WayOut.begin(camera) else nil
 		pages = {
 			since = os.clock(),
 			leave = EndLayout.leave(ride),

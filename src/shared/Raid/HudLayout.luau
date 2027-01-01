@@ -7,6 +7,7 @@ local ArriveLayout = require("./ArriveLayout")
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Leave = require("../View/Leave")
 local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
 local Rules = require("./Rules")
@@ -50,7 +51,7 @@ export type View = {
 	grown: EndLayout.Growth?, -- and what else got better, at its end
 	xp: number,
 	death: EndLayout.Death?,
-	ride: boolean?, -- the bus is seen leaving first
+	ride: Leave.How?, -- what is seen first after getting out
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string, shown: number? }?,
 	status: StatusLayout.Status,
