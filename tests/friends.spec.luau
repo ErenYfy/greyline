@@ -102,7 +102,7 @@ local function into(game: any, line: { number }, lobby: any, a: any, b: any, gap
 	sees(a, "CANCEL")
 	sees(b, "YOUR LEADER CAN CANCEL")
 	assert(not string.find(a.words(), "already", 1, true), a.words())
-	for _ = 1, 40 do
+	for _ = 1, 75 do -- how long a raid fills is in Raid/Rules
 		if #lobby.trips < 2 then
 			a.pass(1)
 		end
