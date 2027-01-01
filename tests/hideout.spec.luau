@@ -207,6 +207,37 @@ return {
 		state.rooms = { solar = 1, water = 3 }
 		local stash = stashWith({ marks = 20000, wrench_adjust = 1, pliers = 1, bolts_box = 1 })
 		assert(Hideout.build(state, stash, "workbench", NOW) == "Something is missing")
+		do
+			-- Just home: part of it is still in the backpack, and only what is missing leaves it.
+			local home, step = Inventory.copy(stash), Hideout.next(state, "workbench")
+			local function new(id: string): any
+				return Inventory.new(id, uid())
+			end
+			local person, bag = new("@person"), new("daypack")
+			person.parts = { backpack = bag }
+			for _, need in step.goods do
+				for _ = 1, need.count + 1 do
+					assert(Inventory.add(bag, new(need.id)) == nil, "no room")
+				end
+			end
+			assert(Inventory.add(home, new(step.goods[1].id)) == nil)
+			local marks = new("marks")
+			marks.count = step.marks
+			assert(Inventory.add(home, marks) == nil)
+			local copy =
+				{ rooms = table.clone(state.rooms), work = {}, jobs = {}, made = {}, power = state.power }
+			setmetatable(copy, { __index = state })
+			local stored: { [string]: number } = {}
+			for _, need in step.goods do
+				stored[need.id] = Deals.has(home, need.id)
+			end
+			assert(Hideout.build(copy, home, "workbench", NOW, nil, person) == nil)
+			for _, need in step.goods do
+				local left = Deals.carries(person, need.id)
+				local taken = math.max(0, need.count - stored[need.id])
+				assert(left == need.count + 1 - taken, `{need.id}: {left} left`)
+			end
+		end
 		assert(Deals.has(stash, "marks") == 20000 and Deals.has(stash, "bolts_box") == 1)
 		Deals.receive(stash, "bolts_box", 2, uid)
 		assert(Hideout.build(state, stash, "workbench", NOW) == nil)

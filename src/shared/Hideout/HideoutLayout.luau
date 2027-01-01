@@ -130,11 +130,11 @@ local function can(view: View, state: Hideout.State, id: string): boolean
 		return false
 	end
 	for _, need in step.goods do
-		if Deals.has(stash, need.id) < need.count then
+		if Deals.has(stash, need.id) + Deals.carries(view.person, need.id) < need.count then
 			return false
 		end
 	end
-	return Deals.has(stash, "marks") >= step.marks
+	return Deals.has(stash, "marks") + Deals.carries(view.person, "marks") >= step.marks
 end
 
 -- "ready" waits for a click, "work" goes on by itself, "can" could be built now.
@@ -550,7 +550,7 @@ local function upgrade(
 		Rows.foot(sheet, area, x, y + h, w, progress(state, id, view.now) or 1)
 		return y + h
 	end
-	local short = step.marks - Deals.has(stash, "marks")
+	local short = step.marks - Deals.has(stash, "marks") - Deals.carries(view.person, "marks")
 	local money = short <= 0
 	local enough, lacks = money, if money then 0 else 1
 	local why = if money then "" else `{Sheet.number(short)} Marks short`
@@ -558,7 +558,10 @@ local function upgrade(
 	local wanted = if view.errands then view.errands[`room/{id}`] else nil
 	local at, below = x + pad, y + h - pad - slot - px(28)
 	for _, need in step.goods do
-		local have = Deals.has(stash, need.id)
+		local stored = Deals.has(stash, need.id)
+		-- What you just brought home counts from your bags too.
+		local carried = if stored < need.count then Deals.carries(view.person, need.id) else 0
+		local have = stored + carried
 		local def = Items.get(need.id)
 		if have < need.count then
 			enough, lacks = false, lacks + 1
@@ -572,6 +575,7 @@ local function upgrade(
 				fade = if have >= need.count then nil else 0.35,
 			})
 			local where = if wanted and have < need.count then wanted.where[need.id] else nil
+			where = if carried > 0 then `{math.min(carried, need.count - stored)} on you` else where
 			if where then
 				-- Where it is from, over its faded picture.
 				local lines = Look.lines(where, slot - px(10), Look.small, s)
@@ -580,7 +584,11 @@ local function upgrade(
 				Sheet.box(sheet, at + 1, below + slot - strip, slot - 2, strip - 1, Look.back, 0.35)
 				for i, line in lines do
 					local ly = below + slot - px(5) - (#lines - i + 1) * row
-					Look.words(sheet, at + px(6), ly, slot - px(8), s, line, { size = Look.small })
+					Look.words(sheet, at + px(6), ly, slot - px(8), s, line, {
+						size = Look.small,
+						bold = carried > 0,
+						colour = if carried > 0 then Look.amber else nil,
+					})
 				end
 			end
 			Look.lookup(sheet, at, below, slot, slot, need.id)

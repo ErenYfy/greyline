@@ -62,7 +62,7 @@ end
 -- `id` is a station, or what the action needs.
 local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 	build = function(ask, id)
-		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask))
+		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask), ask.data.person)
 	end,
 	finish = function(ask, id)
 		local why = Hideout.finish(ask.state, ask.stash, id, ask.now)
@@ -92,6 +92,9 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		local account = TraderServer.account(ask.player)
 		if needs == nil or account == nil then
 			return nil
+		end
+		if kind == "make" then
+			account.person = nil -- only a room is built with what is in the bags
 		end
 		local why = Errand.go(account, needs, ask.now, Saves.newUid)
 		TraderServer.tell(ask.player)

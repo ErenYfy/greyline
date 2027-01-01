@@ -232,14 +232,19 @@ function Hideout.fits(state: State): boolean
 	return level > 0 and state.power.left <= LASTS[level] * (TANK - 1)
 end
 
-local function pay(stash: Item, needs: { Rooms.Need }): boolean
+-- What the stash lacks comes from what `person` carries, if they are given.
+local function pay(stash: Item, needs: { Rooms.Need }, person: Item?): boolean
 	for _, need in needs do
-		if Deals.has(stash, need.id) < need.count then
+		if Deals.has(stash, need.id) + Deals.carries(person, need.id) < need.count then
 			return false
 		end
 	end
 	for _, need in needs do
-		assert(Deals.pay(stash, need.id, need.count), need.id)
+		local there = math.min(need.count, Deals.has(stash, need.id))
+		assert(Deals.pay(stash, need.id, there), need.id)
+		if person and there < need.count then
+			assert(Deals.hand(person, need.id, need.count - there), need.id)
+		end
 	end
 	return true
 end
@@ -307,14 +312,15 @@ function Hideout.blocked(state: State, id: string, who: Who?): string?
 	return nil
 end
 
-function Hideout.build(state: State, stash: Item, id: string, now: number, who: Who?): string?
+-- Somebody just home can build with what is still in their bags (`person`).
+function Hideout.build(state: State, stash: Item, id: string, now: number, who: Who?, person: Item?): string?
 	local step, why = Hideout.next(state, id), Hideout.blocked(state, id, who)
 	if step == nil or why then
 		return why or "This is the highest level"
 	end
 	local needs = table.clone(step.goods)
 	table.insert(needs, { id = "marks", count = step.marks })
-	if not pay(stash, needs) then
+	if not pay(stash, needs, person) then
 		return "Something is missing"
 	end
 	state.work[id] = now + step.time

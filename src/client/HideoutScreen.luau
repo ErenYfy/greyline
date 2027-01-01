@@ -112,9 +112,10 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 		return nil
 	end
 	local level = state.rooms[at]
-	local of = { stash, progress, records, at, level }
+	local person = InventoryClient.person()
+	local of = { stash, progress, records, at, level, person or false }
 	local same = true
-	for i = 1, 5 do
+	for i = 1, 6 do
 		same = same and errandsOf[i] == of[i]
 	end
 	if same then
@@ -126,7 +127,9 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 	local shop = PartShop.list(stash, records, progress, now, true)
 	local step = Hideout.next(state, at)
 	if step then
+		account.person = person -- what is in the bags is used for a room
 		plans[`room/{at}`] = Errand.plan(account, step.goods, now, shop)
+		account.person = nil
 	end
 	for _, recipe in Hideout.makes(at) do
 		plans[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now, shop)

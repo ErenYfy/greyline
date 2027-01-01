@@ -311,6 +311,35 @@ function Deals.carried(person: Item): { Item }
 	return list
 end
 
+-- How many of these somebody carries, free to be given away.
+function Deals.carries(person: Item?, id: string): number
+	local total = 0
+	for _, item in if person then Deals.carried(person) else {} do
+		total += if item.id == id and swappable(item) then Inventory.count(item) else 0
+	end
+	return total
+end
+
+-- The same as `pay`, from what they carry.
+function Deals.hand(person: Item, id: string, amount: number): boolean
+	if amount % 1 ~= 0 or amount < 0 or Deals.carries(person, id) < amount then
+		return false
+	end
+	local left = amount
+	for _, item in Deals.carried(person) do
+		if left > 0 and item.id == id and swappable(item) then
+			local all = Inventory.count(item)
+			if all <= left then
+				Inventory.remove(person, item.uid)
+			else
+				item.count = all - left
+			end
+			left -= math.min(all, left)
+		end
+	end
+	return left <= 0
+end
+
 -- Something for the table: from the stash, or from what they carry.
 local function offered(account: Account, uid: string): (Item?, boolean)
 	local place = Inventory.find(account.stash, uid)
