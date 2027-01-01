@@ -657,14 +657,19 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 	local item, holder = pick(self, visible(from)), pick(self, visible(to))
 	local roll = self.random()
 	local function ask(...: any)
-		if self.roots and from ~= person then
-			rummage.ask(self, player, from, item.uid, ...)
-		else
-			if self.roots then
-				rummage.puts(player, item)
-			end
+		local args = { ... }
+		if self.roots == nil then
 			world.ask(player, "InventoryAsk", ...)
+			return
 		end
+		rummage.during(player, to, function()
+			if from ~= person then
+				rummage.ask(self, player, from, item.uid, table.unpack(args))
+			else
+				rummage.puts(player, item)
+				world.ask(player, "InventoryAsk", table.unpack(args))
+			end
+		end)
 	end
 	if from ~= person then
 		world.ask(player, "InventoryAsk", "look", from.uid)
