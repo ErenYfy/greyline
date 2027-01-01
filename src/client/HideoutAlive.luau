@@ -83,11 +83,6 @@ local function sounds()
 	end
 end
 
--- Lamps at these places are off, whatever the generator does. Fires burn on.
-function HideoutAlive.shut(where: ((at: Vector3) -> boolean)?)
-	shut, still = where, false
-end
-
 -- Everything else that shines or moves.
 function HideoutAlive.part(part: BasePart, room: Vector3, far: number)
 	if part.Name == "spin" and part:IsA("MeshPart") then
@@ -110,14 +105,15 @@ function HideoutAlive.part(part: BasePart, room: Vector3, far: number)
 end
 
 local function light(on: boolean)
+	local switched = shut
 	for _, lamp in lamps do
-		local off = shut and shut(lamp.at)
+		local off = switched and switched(lamp.at)
 		local share = if off then 0 else Alive.lamp(since, lamp.delay, lamp.seed, on)
 		lamp.light.Enabled = share > 0
 		lamp.light.Brightness = lamp.full * share
 	end
 	for _, glow in glows do
-		local off = shut and shut(glow.part.Position)
+		local off = switched and switched(glow.part.Position)
 		local lit = not off and Alive.lamp(since, glow.delay, glow.seed, on) > 0.3
 		if glow.lit ~= lit then
 			glow.lit = lit
@@ -126,6 +122,14 @@ local function light(on: boolean)
 		end
 	end
 	still = Alive.settled(since, on)
+end
+
+-- Lamps at these places are off, whatever the generator does. Fires burn on.
+function HideoutAlive.shut(where: ((at: Vector3) -> boolean)?)
+	shut = where
+	if power ~= nil then
+		light(power)
+	end
 end
 
 -- One frame. Whoever just came sees it as it is, nobody wants to wait for lamps.
