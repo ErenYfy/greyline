@@ -141,6 +141,7 @@ type Settled = (player: Player, data: Data, out: { Items.Item }, alive: boolean)
 local settled: { Settled } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
 local stored: { [Player]: number } = {} -- the newest stamp that is safe
+local brought: { [Player]: { [string]: number } } = {} -- what came in stacks when they went in
 local insisting: { [Player]: boolean } = {}
 local lasts = 0 -- last saves that aren't stored yet
 local sending = 0 -- messages to others that aren't stored yet
@@ -169,6 +170,27 @@ local function everything(person: Items.Item): { Items.Item }
 		end
 	end
 	return list
+end
+
+-- How much of each kind that comes in stacks, and rounds wherever they are in.
+local function amounts(roots: { Items.Item }): { [string]: number }
+	local all: { [string]: number } = {}
+	for _, root in roots do
+		Inventory.walk(root, function(item)
+			local def = Items.get(item.id)
+			if def and def.stack > 1 then
+				all[item.id] = (all[item.id] or 0) + Inventory.count(item)
+			end
+			for _, round in item.rounds or {} do
+				all[round] = (all[round] or 0) + 1
+			end
+			if item.chamber then
+				all[item.chamber] = (all[item.chamber] or 0) + 1
+			end
+			return false
+		end)
+	end
+	return all
 end
 
 -- Things an older server didn't know are back in the game.
@@ -513,6 +535,7 @@ local function join(player: Player)
 	end)
 	if person then
 		raids[player] = person
+		brought[player] = amounts({ profile.Data.person :: Items.Item })
 		for _, callback in entered do
 			callback(player, Inventory.copy(profile.Data.person)) -- what they went in with
 		end
@@ -539,7 +562,7 @@ local function leave(player: Player)
 		abandon(player)
 	end
 	raids[player], borrowed[player] = nil, nil
-	profiles[player], stored[player] = nil, nil
+	profiles[player], stored[player], brought[player] = nil, nil, nil
 	profile:EndSession()
 end
 
@@ -675,6 +698,68 @@ local function settle(player: Player, data: Data, out: { Items.Item }, alive: bo
 	end
 end
 
+-- Takes that many of a kind out of somebody's save, loose ones first.
+local function lessen(person: Items.Item, id: string, count: number)
+	local empty: { string } = {}
+	Inventory.walk(person, function(item)
+		if item.id == id and count > 0 then
+			local take = math.min(count, Inventory.count(item))
+			count -= take
+			if take == Inventory.count(item) then
+				table.insert(empty, item.uid)
+			else
+				item.count = Inventory.count(item) - take
+			end
+		end
+		return false
+	end)
+	for _, uid in empty do
+		Inventory.remove(person, uid)
+	end
+	Inventory.walk(person, function(item)
+		local rounds = item.rounds or {}
+		for i = #rounds, 1, -1 do
+			if rounds[i] == id and count > 0 then
+				table.remove(rounds, i)
+				count -= 1
+			end
+		end
+		if item.freeRounds then
+			item.freeRounds = math.min(item.freeRounds, #rounds)
+		end
+		return false
+	end)
+end
+
+-- The same as handOver for what has no name of its own, like Marks and rounds: as
+-- far as somebody leaves with more than they brought, and others in there have
+-- less than in their save, it may have been theirs.
+local function handOverStacks(player: Player, out: { Items.Item })
+	local more = amounts(out)
+	for id, count in brought[player] or {} do
+		more[id] = (more[id] or 0) - count
+	end
+	for other, carries in raids do
+		local data = if other ~= player and not borrowed[other] then Saves.data(other) else nil
+		local person = data and data.person
+		if person == nil then
+			continue
+		end
+		local now, changed = amounts({ carries }), false
+		for id, count in amounts({ person }) do
+			local take = math.min(more[id] or 0, count - (now[id] or 0))
+			if take > 0 then
+				more[id] -= take
+				changed = true
+				lessen(person, id, take)
+			end
+		end
+		if changed then
+			save(other)
+		end
+	end
+end
+
 -- Somebody got out with these. Whoever went in with one of them and is still in
 -- there has it in their save, for when the server goes down; it would be there twice.
 local function handOver(player: Player, out: { Items.Item })
@@ -718,6 +803,7 @@ local function handOver(player: Player, out: { Items.Item })
 			save(other)
 		end
 	end
+	handOverStacks(player, out)
 end
 
 -- Saves now and waits for it. False when that didn't work. A save that was on its
@@ -748,6 +834,7 @@ function Saves.enter(player: Player): Items.Item?
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
 	raids[player], borrowed[player] = person, nil
+	brought[player] = amounts({ person })
 	data.taken, data.raid = nil, true
 	for _, callback in entered do
 		callback(player, person)
@@ -760,6 +847,7 @@ end
 -- What they bring out comes in a parcel.
 function Saves.borrow(player: Player, person: Items.Item)
 	raids[player], borrowed[player] = person, true
+	brought[player] = amounts({ person })
 end
 
 function Saves.extract(player: Player)
@@ -801,6 +889,7 @@ function Saves.die(player: Player): Items.Item?
 	if data.stash and Kit.needed(kept, data.stash) then
 		Kit.give(kept, data.stash, Saves.newUid) -- what finds no room is free anyway
 	end
+	handOver(player, { kept })
 	settle(player, data, { kept }, false)
 	save(player)
 	return body

@@ -223,6 +223,64 @@ return {
 		player = home(t, 1)
 		assert(not says(t.lobby, player, "LobbyNo", "went down"), "once is enough")
 	end,
+	["money and rounds handed over are there once, also in a crash"] = function()
+		for _, dead in { false, true } do
+			local t = start()
+			local inventory, saves = t.raid.load("InventoryServer"), t.raid.load("Saves")
+			local a, b = inventory.person(t.a), inventory.person(t.b)
+			local function money(root: any, id: string): number
+				local n = 0
+				Inventory.walk(root, function(item)
+					n += if item.id == id then item.count or 1 else 0
+					for _, round in item.rounds or {} do
+						n += if round == id then 1 else 0
+					end
+					return false
+				end)
+				return n
+			end
+			local function some(id: string, count: number, uid: string): any
+				local item = Inventory.new(id, uid)
+				item.count = count
+				return item
+			end
+			-- A came with 500 Marks and a full magazine, and gave 300 and 10 rounds away.
+			local saved = saves.data(t.a).person
+			table.clear(saved.grids[1])
+			table.clear(a.grids[1])
+			local mag = nil
+			Inventory.walk(a, function(item)
+				mag = mag or (if item.rounds and #item.rounds > 10 then item else nil)
+				return false
+			end)
+			local round = mag.rounds[1]
+			table.insert(saved.grids[1], { x = 0, y = 0, turned = false, item = some("marks", 500, "m") })
+			table.insert(a.grids[1], { x = 0, y = 0, turned = false, item = some("marks", 200, "m") })
+			for _ = 1, 10 do
+				table.remove(mag.rounds)
+			end
+			local had, left = money(saved, round), money(a, round)
+			assert(had >= left + 10, "they have less than they came with")
+			-- B has them in the box that stays with the dead.
+			local box = nil
+			Inventory.walk(b, function(item)
+				box = box or (if string.find(item.id, "^secure_") then item else nil)
+				return false
+			end)
+			table.clear(box.grids[1])
+			table.insert(box.grids[1], { x = 0, y = 0, turned = false, item = some("marks", 300, "n") })
+			table.insert(box.grids[1], { x = 1, y = 0, turned = false, item = some(round, 10, "r") })
+			if dead then
+				kill(t, t.b)
+			else
+				walkOut(t, t.b)
+			end
+			t.raid.pass(5)
+			local _, mine = home(t, 1, 700)
+			assert(money(mine.person, "marks") == 200, `{money(mine.person, "marks")} Marks`)
+			assert(money(mine.person, round) == had - 10, `{money(mine.person, round)} of {had}, dead: {dead}`)
+		end
+	end,
 	["a server that crashes takes nothing with it"] = function()
 		local t = start()
 		walkOut(t, t.b)
