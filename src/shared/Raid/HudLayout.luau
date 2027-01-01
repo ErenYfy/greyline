@@ -16,6 +16,9 @@ local StatusLayout = require("./StatusLayout")
 local Style = require("../Menu/Style")
 local Train = require("./Train")
 
+-- `has`: what it asks for is with you.
+export type Way = { id: string, position: Vector3, open: boolean, has: boolean? }
+
 export type View = {
 	width: number,
 	height: number,
@@ -32,7 +35,7 @@ export type View = {
 	mates: { { name: string, here: boolean } }, -- your squad, you first
 	arrived: number?, -- seconds since you stand there
 	endsAt: number?,
-	exits: { { id: string, position: Vector3, open: boolean } },
+	exits: { Way },
 	showing: boolean, -- the clock and the ways out
 	exit: { id: string, status: Extracts.Status, changesAt: number?, leaveAt: number?, early: boolean? }?,
 	has: boolean, -- carrying what this extract asks for
@@ -60,6 +63,8 @@ export type View = {
 }
 
 local HudLayout = {}
+
+local CLOSED: Style.Colour = { 182, 184, 176 } -- a way out that is shut: quieter, still to be read on grass
 
 HudLayout.NIGHT = 0.3 -- how much darker everything is at night
 local QUESTS = 5 -- at most this many lines
@@ -90,15 +95,15 @@ HudLayout.SQUAD_KEYS = {
 }
 
 -- What an extract asks for, in a few words.
-function HudLayout.asks(def: Extracts.Def): string
+function HudLayout.asks(def: Extracts.Def, has: boolean?): string
 	if def.key then
-		return "Needs a key"
+		return if has then "You have the key" else "Needs a key"
 	elseif def.pay then
-		return `{Sheet.number(def.pay)} Marks`
+		return if has then `You have {Sheet.number(def.pay)} Marks` else `Costs {Sheet.number(def.pay)} Marks`
 	elseif def.together then
 		return "Whole squad"
 	elseif def.call then
-		return "Needs a radio"
+		return if has then "You have the radio" else "Needs a radio"
 	elseif def.train then
 		return "Some raids, any time"
 	end
@@ -282,14 +287,18 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	for _, exit in view.exits do
 		local def = Extracts.get(exit.id)
 		if def then
-			local note = if exit.open then HudLayout.asks(def) else "Closed today"
-			local colour = if exit.open then Look.text else Look.dim
+			local note = if exit.open then HudLayout.asks(def, exit.has) else "Closed today"
+			local colour = if exit.open then Look.text else CLOSED
 			-- Names alone stand under the clock.
 			Look.words(sheet, x, y, w, s, def.name, {
 				colour = colour,
 				align = if asked or #quests > 0 then "left" else "right",
 			})
-			Look.words(sheet, x, y, w, s, note, { colour = Look.dim, align = "right" })
+			-- As bright as the name: behind it is grass and sky.
+			Look.words(sheet, x, y, w, s, note, {
+				colour = if not exit.open then CLOSED elseif exit.has then Look.good else Look.amber,
+				align = "right",
+			})
 		end
 		y += row
 	end

@@ -26,13 +26,15 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 export type Figure = {
 	side: number, -- studs beside its place
 	back: number, -- and behind it
+	model: Model?,
 	unarmed: boolean, -- the gun is put away
 	faint: boolean, -- as good as not there. Out of the world it would lose its pictures
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
 	whole: (self: Figure) -> boolean, -- everything on them is there, with its pictures
-	away: (self: Figure) -> (), -- was out of the world: its pictures may be gone
+	-- It was out of the world, and its pictures may be gone. `kept` ones are still there.
+	away: (self: Figure, kept: boolean?) -> (),
 	destroy: (self: Figure) -> (),
 }
 
@@ -41,6 +43,7 @@ Figure.__index = Figure
 
 local CLEAR = 0.97 -- how clear the clothes are that only fetch their pictures
 local SOON, LATE = 0.6, 8 -- seconds new clothes wait at least and at most
+local KEPT = 0.1 -- at least, when a copy of them was drawn all the while (client/Warm)
 
 local function mannequin(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("Mannequins")
@@ -89,6 +92,7 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 		armed = nil :: string?, -- and with which gun
 		came = nil :: number?, -- when they were all here
 		began = nil :: number?,
+		kept = false,
 		side = 0,
 		back = 0,
 		unarmed = false,
@@ -271,8 +275,11 @@ local function patience(self: any, gear: Instance?)
 			end
 		end)
 	end
-	if self.came and os.clock() - self.came > SOON or os.clock() - self.began > LATE then
-		self.patient = false
+	if
+		self.came and os.clock() - self.came > (if self.kept then KEPT else SOON)
+		or os.clock() - self.began > LATE
+	then
+		self.patient, self.kept = false, false
 	end
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
@@ -307,7 +314,8 @@ function Figure.whole(self: any): boolean
 	return self.model ~= nil and not self.patient
 end
 
-function Figure.away(self: any)
+function Figure.away(self: any, kept: boolean?)
+	self.kept = kept == true
 	self.patient, self.asking, self.came, self.began = self.waits, nil, nil, nil
 end
 

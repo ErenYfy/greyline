@@ -2,6 +2,7 @@
 local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
 local Body = harness.shared("Health/Body")
+local Care = harness.shared("Health/Care")
 local Fall = harness.shared("Health/Fall")
 local Items = harness.shared("Items")
 local SpeedGuard = harness.shared("SpeedGuard")
@@ -304,5 +305,21 @@ return {
 			caught = caught or SpeedGuard.check(guard, Vector3.new(x, 0, 0), i * 0.25, 8) ~= nil
 		end
 		assert(caught)
+	end,
+
+	["the screen says which limb a bandage is for, and what is missing"] = function()
+		local body = Body.new()
+		assert(Care.none(body) == "You aren't hurt")
+		local leg = body.parts.leftLeg
+		leg.light = true
+		local plan = Treat.plan(body, Items.get("bandage").medical, 1)
+		assert(Care.words("bandage", plan) == "Field bandage on your left leg")
+		assert(Care.words("painkillers", nil) == Items.name("painkillers"))
+		assert(Care.none(body) == "You have nothing that stops the bleeding")
+		leg.broken = true
+		body.parts.head.heavy = true
+		assert(Care.none(body) == "You have nothing that stops heavy bleeding")
+		body.parts.head.heavy, leg.light = false, false
+		assert(Care.none(body) == "You have no splint for a broken bone")
 	end,
 }

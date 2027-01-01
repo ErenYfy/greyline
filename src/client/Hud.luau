@@ -58,6 +58,8 @@ function Hud.start()
 					then `{Check.chamber(state.chambered)}  ·  {spares}  ·  {fire}`
 					else `{spares}  ·  {fire}`,
 			}
+		elseif GunController.lacks() then
+			shown = { main = "", note = GunController.lacks() :: string }
 		elseif rested and os.clock() - restedAt < MODE_SHOWN then
 			shown = { main = "", note = "Gun rested" }
 		elseif os.clock() - changedAt < MODE_SHOWN then

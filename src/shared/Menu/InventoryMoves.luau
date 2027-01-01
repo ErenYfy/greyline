@@ -291,10 +291,11 @@ function InventoryMoves.quick(
 	if source == nil or root == nil or root.id == "@ground" then
 		return nil
 	end
+	local problem: string? = Inventory.send(Inventory.copy(source), item.uid, Inventory.copy(root))
 	return {
 		name = if from ~= mine then "pick" else "send",
 		args = { from, item.uid, if from == mine then other else nil },
-		problem = Inventory.send(Inventory.copy(source), item.uid, Inventory.copy(root)),
+		problem = if problem == "space" and from ~= mine then "packed" else problem,
 	}
 end
 

@@ -13,6 +13,7 @@ local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Speed = require("./Speed")
 local Stand = require(ReplicatedStorage.Shared.Menu.Stand)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Warm = require("./Warm")
 local Wear = require("./Wear")
 
 local MenuPlace = {}
@@ -131,9 +132,9 @@ local function all(): { Place }
 end
 
 -- Their clothes are asked for again: out of sight they lose their pictures.
-local function undress(place: Place)
+local function undress(place: Place, kept: boolean?)
 	if place.figure then
-		place.figure:away()
+		place.figure:away(kept)
 	end
 	if place.drifter then
 		place.drifter:away()
@@ -171,9 +172,14 @@ local function enter()
 					place.since = os.clock()
 				end
 				if os.clock() - rested > APART then
-					undress(place)
+					undress(place, place == lobby)
 				end
 			end
+			task.delay(1, function()
+				if not resting then
+					Warm.soldier(nil)
+				end
+			end)
 		end
 		inside = true
 		now, from, flown = goal, goal, 1
@@ -249,6 +255,7 @@ function MenuPlace.rest()
 	inside, resting, rested = false, true, os.clock()
 	air:away()
 	shadows(false)
+	Warm.soldier(if lobby.figure then lobby.figure.model else nil)
 	shown = nil
 	home, trader = false, nil
 end
@@ -260,6 +267,7 @@ function MenuPlace.hide()
 	end
 	if resting then
 		shadows(true)
+		Warm.soldier(nil)
 	end
 	inside, resting = false, false
 	air:away()

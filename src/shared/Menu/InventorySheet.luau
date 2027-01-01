@@ -14,7 +14,8 @@ local Style = require("./Style")
 
 type Column = InventoryLayout.Column
 
-export type Meter = { name: string, value: string, share: number?, colour: Style.Colour }
+-- `alarm` stands in place of the name when something is wrong with it.
+export type Meter = { name: string, value: string, share: number?, colour: Style.Colour, alarm: string? }
 
 export type Look = {
 	width: number,
@@ -108,7 +109,11 @@ local function stats(
 	local each = (w + gap) / math.max(1, #list) - gap
 	for i, meter in list do
 		local at, wide = math.floor(x + (i - 1) * (each + gap)), math.floor(each)
-		Look.words(sheet, at, y, wide, s, meter.name, { size = Look.small, colour = Look.dim })
+		Look.words(sheet, at, y, wide, s, meter.alarm or meter.name, {
+			size = Look.small,
+			bold = meter.alarm ~= nil,
+			colour = if meter.alarm then Look.bad else Look.dim,
+		})
 		Look.words(sheet, at, y + math.floor(21 * s), wide, s, meter.value, { bold = true })
 		local thick = math.max(2, math.floor(4 * s))
 		add(sheet, { x = at, y = y + h - thick, w = wide, h = thick, fill = Look.line, fade = 0.3 })

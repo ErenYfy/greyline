@@ -1154,4 +1154,73 @@ return {
 			end
 		end
 	end,
+
+	["one press treats all wounds, says where, and a shot is seen over an open bag"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 8)
+		local health, inventory = m.world.load("Health"), m.world.load("InventoryServer")
+		local Inventory = harness.shared("Inventory")
+		local Body = harness.shared("Health/Body")
+		local person = inventory.person(m.me)
+		local all: { string } = {}
+		Inventory.walk(person, function(item: any)
+			if harness.shared("Items").get(item.id) and harness.shared("Items").get(item.id).medical then
+				table.insert(all, item.uid)
+			end
+			return false
+		end)
+		for _, id in all do
+			Inventory.remove(person, id)
+		end
+		local client, said = m.client("Health"), m.client("Said").get
+		local body = Body.new()
+		body.parts.leftLeg.light, body.parts.rightArm.light = true, true
+		health.setBody(m.me.Character, body)
+		inventory.touched(m.me)
+		wait(m, 0.5)
+		m.key("H")
+		assert(said().text == "You have nothing that stops the bleeding")
+		wait(m, 4)
+		assert(said() == nil)
+		m.hear("InventoryNo", "pick", "space") -- taken from the ground, with no page open
+		assert(said().text == "No room in your bags")
+		person.parts.backpack = Inventory.new("@crate", "pack")
+		for i = 1, 3 do
+			assert(Inventory.add(person.parts.backpack, Inventory.new("bandage", `b{i}`)) == nil)
+		end
+		inventory.touched(m.me)
+		wait(m, 0.5)
+		m.key("H")
+		wait(m, 0.5)
+		local first = client.using().name
+		assert(string.find(first, "Field bandage on your ", 1, true), first)
+		wait(m, 3.5)
+		local second = client.using()
+		assert(second and second.name ~= first, "it stops after one")
+		wait(m, 4)
+		assert(client.using() == nil and not Body.bleeding(health.body(m.me.Character)))
+		-- Over an open bag the edge lights up, and goes again.
+		local gui = m.player.PlayerGui["Shot at"]
+		local function lit(): boolean
+			for _, strip in gui:GetChildren() do
+				if strip.BackgroundTransparency < 0.95 then
+					return true
+				end
+			end
+			return false
+		end
+		local function shot()
+			m.hear("HealthState", health.body(m.me.Character), 25, roblox.Vector3.new(1, 0, 0))
+			wait(m, 0.1)
+		end
+		shot()
+		assert(not lit(), "the dark edge is enough")
+		wait(m, 2)
+		m.key("Tab")
+		wait(m, 0.2)
+		shot()
+		assert(lit())
+		wait(m, 3)
+		assert(not lit())
+	end,
 }

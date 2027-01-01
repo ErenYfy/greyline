@@ -9,6 +9,8 @@ local Blow = require(ReplicatedStorage.Shared.View.Blow)
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local Ears = require("../Ears")
 local Hurt = require("../Hurt")
+local Input = require("../Input")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Settings = require("../Settings")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
 local Struck = require(ReplicatedStorage.Shared.View.Struck)
@@ -24,7 +26,11 @@ local THUMP = 0.45 -- of the dark edges for what armor stopped
 
 local FAINTEST = 0.8 -- even a scratch shows which side it came from
 
+local WARN = 0.07 -- of the screen: thin, a page still has to be read
+local WARNED = 0.5 -- at its strongest, which isn't dazzling at night either
+
 local edges: { Frame } = {}
+local warns: { Frame } = {} -- the same over an open page, where the dark ones can't be seen
 local colours: ColorCorrectionEffect
 local blur: BlurEffect
 
@@ -39,20 +45,21 @@ local struck = Struck.new()
 local listeners: { (strong: number) -> () } = {}
 local clock = 0
 
-local function build(gui: ScreenGui)
-	-- Four strips that fade inwards make a vignette without any image.
+-- Four strips that fade inwards make a vignette without any image.
+local function frame(gui: ScreenGui, wide: number, high: number, colour: Color3): { Frame }
+	local list: { Frame } = {}
 	for _, side in
 		{
-			{ at = UDim2.fromScale(0, 0), size = UDim2.fromScale(0.28, 1), turn = 0 },
-			{ at = UDim2.fromScale(0.72, 0), size = UDim2.fromScale(0.28, 1), turn = 180 },
-			{ at = UDim2.fromScale(0, 0), size = UDim2.fromScale(1, 0.32), turn = 90 },
-			{ at = UDim2.fromScale(0, 0.68), size = UDim2.fromScale(1, 0.32), turn = 270 },
+			{ at = UDim2.fromScale(0, 0), size = UDim2.fromScale(wide, 1), turn = 0 },
+			{ at = UDim2.fromScale(1 - wide, 0), size = UDim2.fromScale(wide, 1), turn = 180 },
+			{ at = UDim2.fromScale(0, 0), size = UDim2.fromScale(1, high), turn = 90 },
+			{ at = UDim2.fromScale(0, 1 - high), size = UDim2.fromScale(1, high), turn = 270 },
 		}
 	do
 		local strip = Instance.new("Frame")
 		strip.Name = "Edge"
 		strip.Position, strip.Size = side.at, side.size
-		strip.BackgroundColor3 = EDGE
+		strip.BackgroundColor3 = colour
 		strip.BackgroundTransparency = 1
 		strip.BorderSizePixel = 0
 		strip.ZIndex = 0
@@ -61,8 +68,14 @@ local function build(gui: ScreenGui)
 		gradient.Transparency = NumberSequence.new(0, 1)
 		gradient.Parent = strip
 		strip.Parent = gui
-		table.insert(edges, strip)
+		table.insert(list, strip)
 	end
+	return list
+end
+
+local function build(gui: ScreenGui, over: ScreenGui)
+	edges = frame(gui, 0.28, 0.32, EDGE)
+	warns = frame(over, WARN * 0.6, WARN, Color3.fromRGB(Look.bad[1], Look.bad[2], Look.bad[3]))
 	colours = Instance.new("ColorCorrectionEffect")
 	colours.Name = "Hurt"
 	colours.Parent = Lighting
@@ -144,6 +157,7 @@ local function step(dt: number)
 	local steady, now = edge * throb, math.max(0, blow:step(dt))
 	for i, share in { from.left, from.right, from.top, from.bottom } do
 		edges[i].BackgroundTransparency = 1 - math.clamp(steady + now * share, 0, 0.92)
+		warns[i].BackgroundTransparency = 1 - (if Input.inMenu() then math.min(now * share, WARNED) else 0)
 	end
 	colours.Saturation = -washed
 	colours.Brightness = -0.06 * washed
@@ -169,8 +183,8 @@ local function step(dt: number)
 	end
 end
 
-function Screen.start(gui: ScreenGui)
-	build(gui)
+function Screen.start(gui: ScreenGui, over: ScreenGui)
+	build(gui, over)
 	RunService:BindToRenderStep("Hurt", Enum.RenderPriority.Camera.Value + 1, step)
 end
 
