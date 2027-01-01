@@ -439,7 +439,9 @@ function Server.new(together: Shared?): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
 				if name == "FindFirstChild" then
-					return function() end -- no models here
+					return function(_, model: string)
+						return if world.models then world.models[model] else nil -- none unless a spec brings them
+					end
 				end
 				return path(`{at}/{name}`)
 			end,

@@ -104,6 +104,7 @@ function GunSounds.shotAt(set: string, position: Vector3, loud: number)
 	if distance > carries then
 		return
 	end
+	Ears.fight()
 	task.delay(distance / SPEED_OF_SOUND, function()
 		local spot = Instance.new("Attachment")
 		spot.WorldPosition = position
