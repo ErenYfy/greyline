@@ -152,7 +152,8 @@ export type Fight = {
 	post: Post?, -- where it waits for them
 	nextCover: number,
 	nextBlind: number,
-	step: Vector3?, -- side-step in the open
+	step: Vector3?,
+	side: Vector3?, -- which way the last step went -- side-step in the open
 	stepTill: number,
 	hits: number, -- taken behind this cover
 	peeks: number, -- since it last changed its place
@@ -177,7 +178,14 @@ export type Aim = { of: Vector3, from: Vector3, at: Vector3 }
 export type Bomb = { position: Vector3, since: number, to: Vector3?, told: boolean? }
 
 -- Lost its courage: hands up, or as far away as it can get.
-export type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
+export type Broken = {
+	up: boolean,
+	till: number,
+	hurtAt: number,
+	to: Vector3?,
+	way: Vector3?, -- it came this way
+	tries: number,
+}
 
 export type Search = {
 	around: Vector3,
@@ -252,6 +260,7 @@ export type Mind = {
 	gives: { spot: Vector3, till: number, back: boolean }?, -- to the next corner (Natures)
 	nextGive: number,
 	nextCreep: number,
+	guards: number?, -- which side of the one it shields
 	blocked: boolean, -- somebody stands where it wanted to go (Apart)
 	aside: { at: Vector3, till: number }?, -- makes room
 	nextAside: number,
