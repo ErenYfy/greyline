@@ -72,6 +72,7 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "Brought" -- server to owner: the kinds of items they have brought out of raids
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
@@ -161,6 +162,7 @@ local NAMES: { Name } = {
 	"DoorNo",
 	"MineClick",
 	"KnownItems",
+	"Brought",
 	"QuickKeys",
 	"Wanted",
 	"GunBuilds",

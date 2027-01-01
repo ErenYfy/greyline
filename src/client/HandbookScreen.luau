@@ -129,6 +129,7 @@ function HandbookScreen.solve(width: number, height: number, notes: { [string]: 
 				return quest(one), home(one)
 			end,
 			have = if stash then Deals.has(stash, item.id) else 0,
+			brought = Habits.brought(),
 			progress = progress,
 			home = HomeClient.state(),
 			lately = lately,

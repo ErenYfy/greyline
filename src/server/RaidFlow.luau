@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Ai = require("./Ai")
 local Characters = require("./Characters")
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Fate = require(ReplicatedStorage.Shared.Raid.Fate)
@@ -81,6 +82,7 @@ export type Result = {
 	found: number, -- Marks worth of things found and brought out
 	through: boolean?, -- out too early to count: nothing of it is "found in raid"
 	haul: { Haul.Find }, -- and what they were
+	new: { string }?, -- those they never brought out before
 	loss: Haul.Loss?, -- what dying cost; not on a drifter run, those things aren't theirs
 	place: string?, -- where on the map it ended, if that has a name
 	backAt: number,
@@ -425,6 +427,7 @@ local function finish(
 	finished[player.UserId] = true
 	local fate: Fate.How = how or (if outcome == "extracted" then "out" else outcome)
 	note(runner.squad, player.UserId, Story.player(player), fate)
+	local data, through = Saves.data(player), outcome == "extracted" and early(runner, time)
 	local result: Result = {
 		outcome = outcome,
 		exit = exit and exit.name,
@@ -435,7 +438,13 @@ local function finish(
 		kills = runner.kills,
 		found = if haul then Haul.worth(haul) else 0,
 		haul = haul or {},
-		through = outcome == "extracted" and early(runner, time),
+		through = through,
+		-- Only what counts as found, and a drifter's things aren't theirs.
+		new = if haul
+				and data
+				and not (through or runner.drifter or practising())
+			then Collection.add(data.brought, haul)
+			else nil,
 		loss = fell and fell.loss,
 		place = fell and (if Town.small() then Town.where(fell.at) else Map.where(fell.at)),
 		backAt = time + Rules.RESULT,

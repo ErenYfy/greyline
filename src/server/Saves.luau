@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -70,6 +71,7 @@ export type Data = {
 	hideout: Hideout.State,
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
+	brought: Collection.State, -- kinds they have brought out of raids
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
@@ -103,6 +105,7 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	injuries = Injuries.new(),
 	known = {},
+	brought = {},
 	keys = {},
 	drawn = {},
 	wanted = {},
