@@ -337,14 +337,16 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 	end
 	-- The dead keep their secure box, and the rounds in it.
 	local die = server.die
-	function server.die(player: any, at: any)
+	function server.die(player: any, at: any): any
 		local person = server.person(player)
-		local kept = person and person.parts and person.parts.secure
-		if kept then
-			self.out += amount(kept)
-			if amount(kept) > 0 then
-				crowd.note(self, "rounds kept in the secure box")
-			end
+		local rounds, drifter = 0, world.load("Drifters").is(player)
+		for _, slot in if person and not drifter then Inventory.KEPT else {} do
+			local kept = person.parts and person.parts[slot]
+			rounds += if kept then amount(kept) else 0
+		end
+		if rounds > 0 then
+			self.out += rounds
+			crowd.note(self, "rounds kept in the secure box")
 		end
 		return die(player, at)
 	end
