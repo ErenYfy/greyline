@@ -4,6 +4,7 @@
 local arena = require("./arena")
 local harness = require("./harness")
 local Cover = harness.shared("Ai/Cover")
+local Idle = harness.shared("Ai/Idle")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
 local Rooms = harness.shared("Ai/Rooms")
@@ -103,5 +104,18 @@ return {
 		end
 		assert(met > 20, `they never met: {met}`)
 		assert(back <= met / 12, `walked towards the leader {back} of {met} times`)
+	end,
+	["somebody who has walked on doesn't go back to lean on the wall they left"] = function()
+		local a = arena.new({}, 3, 300)
+		local p = a:add({ side = "a", at = Vector3.zero, brain = false })
+		local w = arena.world(a, p)
+		local m = Mind.new(Kinds.get("drifter"), Vector3.zero, Squad.new())
+		local body: any = { position = Vector3.zero, look = Vector3.zAxis, armed = true }
+		m.idleAt, m.nextPause = w.now, math.huge
+		m.pause = { what = "lean", at = Vector3.zero, look = Vector3.zAxis, till = w.now + 60 }
+		assert(Idle.step(m, w, body), "leaves the wall at once")
+		m.idleAt = w.now - 5
+		body.position = Vector3.new(30, 0, 0)
+		assert(Idle.step(m, w, body) == nil, "goes all the way back")
 	end,
 }

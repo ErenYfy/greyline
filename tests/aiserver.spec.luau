@@ -310,6 +310,22 @@ return {
 		assert(sent == further, `ends at {sent}`)
 		assert(not walker.stuck, "stuck")
 	end,
+	["the way there tells whether a place lies behind them, not where it is"] = function()
+		local world = start({})
+		boot(world)
+		local ahead, round = Vector3.new(0, 0, -40), Vector3.new(0, 0, 40)
+		world.path = function(_, to)
+			-- The one ahead is behind a wall: the way there leads back first.
+			return if to == ahead
+				then { Vector3.new(0, 0, 12), Vector3.new(20, 0, 12), ahead }
+				elseif to == round then { Vector3.new(8, 0, -6), Vector3.new(20, 0, 20), round }
+				else nil
+		end
+		local Walker, came = world.load("Ai/Walker"), Vector3.new(0, 0, -1)
+		assert(Walker.leads(Vector3.zero, came, { ahead, round }) == 2, "walks back")
+		assert(Walker.leads(Vector3.zero, came, { ahead }) == nil, "not even one leads on")
+		assert(Walker.leads(Vector3.zero, came, { Vector3.new(90, 0, 0), round }) == 2, "no way there at all")
+	end,
 	["getting over a wall is heard on the server, by how fast the body rose"] = function()
 		local Climb = harness.shared("Climb")
 		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
