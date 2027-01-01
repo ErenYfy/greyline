@@ -6,6 +6,7 @@
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
+local There = require("../Items/There")
 
 -- How often each is there, against the others: the id of an item, "round" (loose
 -- ones for their own gun) or a sort of thing. The sorts are LootRoll's, with
@@ -54,13 +55,13 @@ function Pockets.byPrice(choices: { Items.Def }, price: number, random: Random):
 	local total, weights = 0, {}
 	for i, def in choices do
 		local ratio = math.max(def.price, 1) / price
-		weights[i] = if ratio > 1 then ratio ^ -3 else 0.3 + 0.7 * ratio
+		weights[i] = if not There.is(def) then 0 elseif ratio > 1 then ratio ^ -3 else 0.3 + 0.7 * ratio
 		total += weights[i]
 	end
 	local roll = random() * total
 	for i, def in choices do
 		roll -= weights[i]
-		if roll <= 0 then
+		if roll <= 0 and weights[i] > 0 then
 			return def
 		end
 	end
@@ -125,7 +126,16 @@ function Pockets.fill(
 			end
 			local def = if name == "round" then round else Items.get(name)
 			if def == nil and bySort[name] then
-				def = Pockets.byPrice(bySort[name], price, random)
+				local choices = bySort[name]
+				if name == "key" then
+					choices = {}
+					for _, key in bySort.key do
+						if LootRoll.fits(key) then
+							table.insert(choices, key)
+						end
+					end
+				end
+				def = Pockets.byPrice(choices, price, random)
 			end
 			if def == nil or had[def.id] or room(def) > most then
 				continue

@@ -15,6 +15,7 @@ local GunServer = require("./GunServer")
 local Hands = require("./Hands")
 local Health = require("./Health")
 local Home = require("./Home")
+local Homecoming = require(ReplicatedStorage.Shared.Hideout.Homecoming)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
@@ -189,9 +190,17 @@ local function onTake(player: Player, spot: unknown)
 	end
 end
 
--- They shot one of their own squad.
-local function blame(player: Player)
+-- They shot one of their own squad. Between friends on Roblox that stays between
+-- them; anybody else pays for it. Yields.
+local function blame(player: Player, mate: number)
+	local asked, friends = pcall(function()
+		return player:IsFriendsWithAsync(mate)
+	end)
 	local data = Saves.data(player)
+	if asked and friends then
+		Progress.say(player, "You killed your own squad mate")
+		return
+	end
 	if data == nil then
 		return
 	end
@@ -218,7 +227,8 @@ local function onDeath(character: Model, death: Health.Death)
 		(death.player and RaidFlow.sameSquad(killer, death.player))
 		or (death.sleeper and RaidFlow.mateOf(killer, death.sleeper))
 	then
-		blame(killer)
+		local mate = if death.player then death.player.UserId else death.sleeper
+		task.spawn(blame, killer, mate :: number)
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
@@ -276,6 +286,7 @@ local function onOut(player: Player, result: RaidFlow.Result)
 			kills = result.players + result.enemies,
 			found = result.found,
 			through = if result.through then true else nil,
+			things = if result.outcome == "extracted" then Homecoming.keep(result.haul) else nil,
 		})
 	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then

@@ -3,6 +3,10 @@
     python tools/preview/moves.py <claude-items> <out folder> <gun or item id>:<act,act,...> ...
         [--fps 30] [--size 960x540] [--every n]
         [--sounds <guns/parts>] [--uniform <item id>] [--sleeves <sleeves pack>] [--behind <picture>]
+        [--art <part id>=<its folder>,...]
+
+A gun can get parts: `bg50_colossus:aim:optic=optic_8x_long`. Name their folders with --art
+(or a JSON file with them). `:typical3` is a build a player might make, another one for each number.
 
 Runs moves.luau for the frames, or uses.luau for anything but a gun (lune must be on the PATH) and draws them with
 three.js in Chromium (set THREE to a folder with three installed). Writes
@@ -101,7 +105,8 @@ def sleeves(pack, uniform, out):
 
 
 def film(job):
-    folder, out, id, acts, fps, size, every, sounds, uniform, behind, pack = job
+    folder, out, id, acts, fps, size, every, sounds, uniform, behind, pack, art = job
+    acts, _, on = acts.partition(":")
     here = f"{out}/{id}"
     os.makedirs(here, exist_ok=True)
     name = f"{id}_v2" if os.path.isdir(f"{folder}/{id}_v2") else id
@@ -111,7 +116,7 @@ def film(job):
         command = [os.path.join(HERE, "uses.luau"), id, f"{folder}/{name}/rig.json"]
     else:
         command = [os.path.join(HERE, "moves.luau"), id]
-    subprocess.run(["lune", "run", *command, frames, acts, str(fps), *([uniform] if uniform else [])], check=True)
+    subprocess.run(["lune", "run", *command, frames, acts, str(fps), uniform, on], check=True)
     data = json.load(open(frames))
     if not os.path.exists(f"{here}/model.json"):
         rounds = {"357": "ammo_357_fmj", "12": "ammo_12_buck", "762x54": "ammo_762x54_fmj"}
@@ -125,11 +130,14 @@ def film(job):
         # What comes out of a bag or a box.
         others = sorted({f["given"]["id"] for f in data["frames"] if f.get("given")})
         everything["given"] = {other: model(folder, other, here) for other in others}
+        everything["fitted"] = {
+            part["id"]: model(folder, art.get(part["id"], part["id"]), here) for part in data.get("fitted", [])
+        }
         if pack:
             everything["sleeves"] = sleeves(pack, uniform, here)
         elif uniform:
             arms = model(folder, uniform, here, True)
-            everything["sleeves"] = [mesh for mesh in arms if "Arm" in mesh["name"] or "Hand" in mesh["name"]]
+            everything["sleeves"] = [mesh for mesh in arms if any(limb in mesh["name"] for limb in ("Arm", "Hand", "LeftLowerLeg", "LeftFoot"))]
         json.dump(everything, open(f"{here}/model.json", "w"))
     if behind:
         with Image.open(behind) as image:
@@ -154,7 +162,8 @@ def track(data, folder):
         if found:
             files += ["-i", found[i % len(found)]]
             wait = round(sound["at"] * 1000)
-            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
+            how = f"volume={sound.get('volume', 1)},asetrate={round(44100 * sound.get('pitch', 1))}"
+            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,{how},aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
         else:
             print(f"no sound {sound['file']}")
     if not mixed:
@@ -167,7 +176,7 @@ def track(data, folder):
 
 def main():
     args = sys.argv[1:]
-    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--sounds": "", "--uniform": "", "--behind": "", "--sleeves": ""}
+    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--sounds": "", "--uniform": "", "--behind": "", "--sleeves": "", "--art": ""}
     for key in options:
         if key in args:
             at = args.index(key)
@@ -175,7 +184,7 @@ def main():
             del args[at : at + 2]
     folder, out = args[:2]
     jobs = [
-        (folder, os.path.abspath(out), *job.split(":"), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"], options["--uniform"], options["--behind"], options["--sleeves"])
+        (folder, os.path.abspath(out), *job.split(":", 1), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"], options["--uniform"], options["--behind"], options["--sleeves"], json.load(open(options["--art"])) if options["--art"].endswith(".json") else dict(pair.split("=") for pair in options["--art"].split(",") if pair))
         for job in args[2:]
     ]
     with ThreadPoolExecutor(2) as pool:

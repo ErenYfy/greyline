@@ -6,6 +6,8 @@ local InventoryLayout = harness.shared("Menu/InventoryLayout")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
 local Roots = harness.shared("Inventory/Roots")
+local Sizes = harness.shared("View/Sizes")
+local sizes = require("./sizes")
 
 local made = 0
 local function uid(): string
@@ -106,6 +108,62 @@ return {
 			end
 		end
 	end,
+	["on a small spot lies only what fits there, and each raid something else"] = function()
+		local random, seen, kinds = dice(21), {}, 0
+		local space = harness.Vector3.new(1.05, 0.85, 1)
+		for _, kind in { "table", "bed", "floor", "counter", "post", "kitchen", "tools", "medical", "weapon" } do
+			local nothing = 0
+			for _ = 1, 200 do
+				local item = LootRoll.at(kind, uid, random, space)
+				if item then
+					local size = Sizes[item.id]
+					assert(size[1] <= 1.05 and size[2] <= 0.85 and size[3] <= 1, item.id)
+					kinds += if seen[item.id] then 0 else 1
+					seen[item.id] = true
+				else
+					nothing += 1
+				end
+			end
+			assert(nothing > 20 and nothing < 150, `{kind}: {nothing} of 200 times nothing`)
+		end
+		assert(kinds > 80, `only {kinds} different things`)
+	end,
+	["the sizes of the models are the ones written down"] = function()
+		local count = 0
+		for i, def in Items.list do
+			if i % 5 == 0 then
+				local real, known = sizes.of(def), Sizes[def.id]
+				assert((real == nil) == (known == nil), `{def.id}: run tools/sizes`)
+				for side, value in real or {} do
+					count += 1
+					assert(math.abs(value - (known :: any)[side]) < 0.011, `{def.id}: run tools/sizes`)
+				end
+			end
+		end
+		assert(count > 500)
+	end,
+	["the longest guns and the biggest bags have places of their own"] = function()
+		local random = dice(8)
+		local spaces = { longgun = { 7.2, 1.25, 2.6 }, pack = { 3.2, 2.15, 2.6 } }
+		for kind, space in spaces do
+			local there: { [string]: boolean } = {}
+			for _ = 1, 4000 do
+				local item = LootRoll.at(kind, uid, random, harness.Vector3.new(table.unpack(space)))
+				if item then
+					there[item.id] = true
+				end
+			end
+			for _, def in Items.list do
+				local big = def.size.w * def.size.h >= LootRoll.places[kind].least
+				local own = LootRoll.heap(def) == (if kind == "pack" then "bag" else "gun")
+				if there[def.id] then
+					assert(big and own, `{def.id} lies in a place for the biggest`)
+				elseif big and own and Sizes[def.id] and def.price > 0 and not def.trophy then
+					error(`{def.id} turns up nowhere`)
+				end
+			end
+		end
+	end,
 	["what is looked for in a space fits into it"] = function()
 		local random = street.dice(11)
 		for name, kind in street.kinds do
@@ -128,11 +186,54 @@ return {
 			end
 		end
 	end,
+	["what opens nothing here and what only quests need turns up nowhere"] = function()
+		local Here, Features = harness.shared("Map/Here"), harness.shared("Features")
+		local function found(): { [string]: boolean }
+			local all = {}
+			for _, place in LootRoll.places do
+				for id in LootRoll.chances(place) do
+					all[id] = true
+				end
+			end
+			return all
+		end
+		local function map(parts: string?)
+			Here.set(function(name)
+				return if name == "Places" then parts else nil
+			end)
+		end
+		map("station_street,miners_flats,station")
+		local before = Features.quests
+		Features.quests = false
+		local town = found()
+		Features.quests = true
+		local story = found()
+		Features.quests = before
+		map(nil)
+		local old = found()
+		assert(town.key_n9_workroom and town.key_flat_1_right and town.key_freight_gate)
+		assert(not town.key_factory_lab and not town.key_garage_locker, "a key to a door of the old map")
+		assert(old.key_factory_lab and not old.key_n9_workroom)
+		assert(not town.signal_beacon and story.signal_beacon, "only for quests")
+		assert(town.trail_camera and town.field_camera, "the hideout needs these too")
+	end,
+	["a storage case is a great find, and workshops have what the hideout asks for"] = function()
+		local many = street.expected(street.station)
+		local cases = 0
+		for id, count in many do
+			cases += if Items.get(id).keeps then count else 0
+		end
+		assert(cases > 0.02 and cases < 0.25, `{cases} cases in a street`)
+		local tools = LootRoll.chances(LootRoll.places.tools)
+		for _, id in { "car_battery", "electric_motor", "relay_board", "copper_wire" } do
+			assert(tools[id] > 0.02, `{id}: {tools[id]} of what lies in a workshop`)
+		end
+	end,
 	["keys are in jackets, but seldom, and mostly the cheap ones"] = function()
 		local many = street.expected({ jacket = 1 })
 		local all, cheap, dear = 0, 0, 0
 		for _, def in Items.list do
-			if def.key then
+			if def.key and harness.shared("Items/There").is(def) then
 				local here = many[def.id]
 				assert(here, `{def.id} is never in a jacket`)
 				all += here

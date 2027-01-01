@@ -23,11 +23,15 @@ local SquadCalls = {}
 
 local TWICE = 0.3 -- seconds between two presses that count as one warning
 local OVER = Vector3.new(0, 1.5, 0) -- from the middle of a head to its mark
+local HIT = 1.2 -- seconds a hit shows on a friend's mark
+local THERE, LONG = 7, 3 -- studs and seconds: who was with a dead friend that long knows the place
 local LOOT = 6 -- studs from the point to something that can be searched
 
 local player = Players.LocalPlayer
 local list: { Calls.Call } = {}
 local squad: { number } = {} -- everybody looks alike, so they get a mark
+local hurts: { [number]: { body: Model, hurt: number, at: number } } = {} -- when each was last hit
+local gone: { [number]: { name: string, how: "died" | "lost", at: Vector3, since: number? } } = {}
 local pressedAt = -10
 local pending = 0
 
@@ -80,6 +84,42 @@ local function nameOf(id: number): string?
 	return if who == player then nil elseif who then Names.of(who) else "Squad"
 end
 
+-- 1 when they have just been hit, and 0 a moment later. Everybody's body says how badly
+-- hurt it is, in steps.
+local function hit(id: number, body: Model, now: number): number
+	local hurt = body:GetAttribute("Hurt")
+	local new = if type(hurt) == "number" then hurt else 0
+	local was = hurts[id]
+	if was == nil or was.body ~= body then
+		was = { body = body, hurt = new, at = -HIT }
+		hurts[id] = was
+	elseif new > was.hurt then
+		was.at = now
+	end
+	was.hurt = new
+	return math.clamp(1 - (now - was.at) / HIT, 0, 1)
+end
+
+-- Somebody of the squad who is still on their feet stands there.
+local function visited(at: Vector3): boolean
+	for _, id in squad do
+		local mate = Players:GetPlayerByUserId(id)
+		local character = mate and mate.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local head = character and character:FindFirstChild("Head")
+		if
+			humanoid
+			and humanoid.Health > 0
+			and head
+			and head:IsA("BasePart")
+			and (head.Position - at).Magnitude < THERE
+		then
+			return true
+		end
+	end
+	return false
+end
+
 local function draw(view: SheetView.SheetView)
 	local camera = workspace.CurrentCamera
 	local now = os.clock()
@@ -98,8 +138,20 @@ local function draw(view: SheetView.SheetView)
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local head = character and character:FindFirstChild("Head")
 		if mate and humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
-			table.insert(mates, { name = Names.of(mate), at = seen(head.Position + OVER) })
+			table.insert(mates, {
+				name = Names.of(mate),
+				at = seen(head.Position + OVER),
+				hit = hit(id, character :: Model, now),
+			})
 		end
+	end
+	for id, one in gone do
+		one.since = if one.how == "died" and visited(one.at) then one.since or now else nil
+		if one.since and now - one.since > LONG then
+			gone[id] = nil
+			continue
+		end
+		table.insert(mates, { name = one.name, at = seen(one.at + OVER), gone = one.how })
 	end
 	for _, call in list do
 		table.insert(
@@ -125,9 +177,19 @@ function SquadCalls.start()
 	local view = SheetView.new(Own.screen("SquadCalls"))
 	Net.event("RaidState").OnClientEvent:Connect(function(state: any)
 		squad = state.squad
+		if state.phase ~= "running" then
+			table.clear(gone)
+		end
 	end)
 	Net.event("RaidResult").OnClientEvent:Connect(function()
 		squad = {}
+		table.clear(gone)
+	end)
+	Net.event("SquadFate").OnClientEvent:Connect(function(id: number, name: string, how: string, at: Vector3?)
+		local place = at or (gone[id] and gone[id].at)
+		gone[id] = if place and (how == "died" or how == "lost")
+			then { name = name, how = how, at = place }
+			else nil
 	end)
 	Input.onPressed("point", point)
 	Input.onPressed("callHelp", function()

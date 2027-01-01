@@ -23,6 +23,9 @@ export type Character = {
 	apart: number, -- how loosely it walks with friends; below 1 they bunch up
 	calls: number, -- seconds between two shouts
 	signs: number, -- with the hand, as nobody says a word: 0 none, 1 points at people, 2 also waves friends on
+	-- What a player can learn about them (Natures): "crew" waits for a signal and
+	-- comes all at once, "wary" gives way to whoever walks up to it.
+	habit: ("crew" | "wary")?,
 	idles: { [string]: number }, -- what it does while it waits, by how often (Idle)
 }
 
@@ -50,6 +53,7 @@ local all: { [string]: Character } = {
 		apart = 1,
 		calls = 6,
 		signs = 1,
+		habit = "wary",
 		idles = { look = 4, lean = 3, talk = 3, gun = 2, crouch = 1, road = 2 },
 	},
 	-- Never shot at anybody before the mine closed.
@@ -73,6 +77,7 @@ local all: { [string]: Character } = {
 		apart = 0.55,
 		calls = 3.5,
 		signs = 0,
+		habit = "crew",
 		idles = { look = 2, lean = 4, talk = 5, crouch = 3, road = 1 },
 	},
 	-- Has done this for years.
@@ -120,6 +125,29 @@ local all: { [string]: Character } = {
 		calls = 6,
 		signs = 2,
 		idles = { look = 4, gun = 1, road = 2 },
+	},
+	-- Never says a word and never stands in the open for long.
+	silent = {
+		react = 1.15,
+		wild = 1.2,
+		burst = 0.8,
+		pause = 1.1,
+		freezes = 0,
+		startled = 0,
+		runs = 0,
+		raves = 0,
+		hides = 0,
+		leaves = 0,
+		switches = 1,
+		flinches = 0.3,
+		reloads = 0.6,
+		looks = 6,
+		rounds = 1,
+		stalks = true,
+		apart = 1.6,
+		calls = 60,
+		signs = 0,
+		idles = { look = 2, crouch = 6 },
 	},
 }
 

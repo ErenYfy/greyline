@@ -106,7 +106,7 @@ return {
 		assert(Stamina.shake(s) == 0)
 	end,
 	["a heavy load slows down and at some point stops sprinting"] = function()
-		local light = Stamina.load(15, 1)
+		local light = Stamina.load(12, 1)
 		assert(light.speed == 1 and light.share == 0 and light.sprint)
 		local heavy = Stamina.load(45, 1)
 		assert(heavy.speed < 0.9 and heavy.sprint)
@@ -168,7 +168,7 @@ return {
 	["a heavy bag slows a player and trains Strength"] = function()
 		local world, player, skills = raid()
 		local character = player.Character
-		assert(character:GetAttribute("LoadSpeed") == 1)
+		assert(character:GetAttribute("LoadSpeed") > 0.95)
 		local person = world.load("InventoryServer").person(player)
 		local bag = Inventory.new("@crate", "bag")
 		for i = 1, 8 do

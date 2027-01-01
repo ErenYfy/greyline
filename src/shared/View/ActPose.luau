@@ -12,13 +12,14 @@ export type Pose = {
 	left: Vector3?,
 	item: CFrame?, -- which way the item in the right hand is turned
 	bag: boolean, -- the item stands on the left hand instead
+	raps: number?, -- the left hand knocks on the gun: how far it is lifted off, 0 to 1
 	elbows: { left: number, right: number }?, -- how far they are lifted out to the sides, in radians
 }
 
 local ActPose = {}
 
 ActPose.PULL = 1.1 -- the same as Grenades.PULL
-ActPose.THROW = 0.36 -- the same as Grenades.RELEASE / the share at which it leaves
+ActPose.THROW = 0.667 -- the same as Grenades.RELEASE / the share at which it leaves
 
 local function along(keys: { Key }, at: number): (Vector3, CFrame)
 	local from, to = keys[#keys], keys[#keys]
@@ -65,6 +66,15 @@ local SWINGS: { [string]: { Key } } = {
 		{ at = 0.42, hand = Vector3.new(0.6, 0.15, -1.6), turn = Vector3.new(15, 30, -60) },
 		{ at = 0.6, hand = Vector3.new(-0.5, -0.45, -1.2), turn = Vector3.new(0, 85, -75) },
 		{ at = 1, hand = Vector3.new(0.8, -1, -0.8), turn = Vector3.new(10, 20, 0) },
+	},
+	-- A hammer on something that rings: it jumps back.
+	rap = {
+		{ at = 0, hand = Vector3.new(1, -0.55, -0.9), turn = Vector3.new(35, 0, 0) },
+		{ at = 0.26, hand = Vector3.new(0.95, 1.4, 0), turn = Vector3.new(110, 0, 0) },
+		{ at = 0.42, hand = Vector3.new(0.5, 0.2, -1.6), turn = Vector3.new(2, 0, 0) },
+		{ at = 0.54, hand = Vector3.new(0.6, 0.35, -1.45), turn = Vector3.new(26, 0, 0) },
+		{ at = 0.66, hand = Vector3.new(0.65, 0.2, -1.4), turn = Vector3.new(20, 0, 0) },
+		{ at = 1, hand = Vector3.new(1, -0.55, -0.9), turn = Vector3.new(35, 0, 0) },
 	},
 	stab = {
 		{ at = 0, hand = Vector3.new(1.2, -1, -0.5), turn = Vector3.new(10, 0, 0) },
@@ -203,8 +213,24 @@ end
 ActPose.SIGNAL = 1.8 -- seconds
 ActPose.POINT = 1.1 -- the same for a hand that only points
 
--- The free hand waves the others on, or holds the radio on the shoulder.
-function ActPose.signal(what: "wave" | "radio" | "point", now: number): Pose?
+export type Signal = "wave" | "radio" | "point" | "knock"
+local LIFTS = 0.16 -- seconds the hand needs to come off the gun for the next knock
+
+-- The free hand waves the others on, holds the radio on the shoulder, or knocks on
+-- the gun at these seconds (`beats`, Cues.knocks).
+function ActPose.signal(what: Signal, now: number, beats: { number }?): Pose?
+	if what == "knock" then
+		local list: { number } = beats or {}
+		local last = list[#list]
+		if last == nil or now >= last + 0.3 then
+			return nil
+		end
+		local off = 1
+		for _, beat in list do
+			off = math.min(off, math.abs(now - beat) / LIFTS)
+		end
+		return { right = nil, left = nil, item = nil, bag = false, raps = Ease.smooth(off) }
+	end
 	if now >= (if what == "point" then ActPose.POINT else ActPose.SIGNAL) then
 		return nil
 	end

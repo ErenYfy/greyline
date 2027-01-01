@@ -21,6 +21,7 @@ local HandbookScreen = require("./HandbookScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local InsuranceScreen = require("./InsuranceScreen")
 local IntroScreen = require("./IntroScreen")
@@ -62,6 +63,8 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
+local READ = 6 -- the same for a line that isn't about the squad
+local LINES = 4 -- at most that many wait
 local FIRST = 8 -- the same for what is said while the loading screen is still up
 local JOINS = 3 -- seconds in which the answer to a yes comes
 local SLIP = 1 -- seconds: START turns into CANCEL under the mouse, and people click twice
@@ -72,6 +75,8 @@ local notice: string? = nil
 local noticeUntil = 0
 local early = false -- nobody can have read it yet
 local news = false -- it is nothing that went wrong
+local lines: { string } = {} -- what else there is to say, one after the other
+local line: string? = nil -- the one that is the notice now
 local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
@@ -113,7 +118,10 @@ local PAGES: { [string]: Page } = {
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
+local TELLS: { [string]: boolean } =
+	{ hideout = true, insurance = true, market = true, messages = true, player = true, quests = true }
 local page: string? = nil
+local theirs: { Belongings.Theirs }? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
 local hurting: boolean? = nil -- just back from a raid and hurt; nil before the server said
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
@@ -214,6 +222,15 @@ local function lobbyAsk(action: Sheet.Action)
 	Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 end
 
+-- Off this page; from the range back to the gun they tried there.
+local function off()
+	local gun = HideoutScreen.tried()
+	leave()
+	if gun then
+		go("guns", gun)
+	end
+end
+
 local function press(action: Sheet.Action)
 	if Returning.asked() then
 		Returning.press(action)
@@ -231,9 +248,17 @@ local function press(action: Sheet.Action)
 		go("messages", action.arg)
 	elseif action.name == "quest" then
 		go("quests", action.arg)
+	elseif action.name == "try" then
+		local why = HideoutScreen.untried(action.arg)
+		if why then
+			notice, noticeUntil, news = why, os.clock() + NOTICE, false
+			GunsmithScreen.say(why)
+		else
+			go("hideout", action.arg)
+		end
 	elseif page then
 		if action.name == "back" or PAGES[page].click(action) == false then
-			leave()
+			off()
 		end
 	elseif action.name == "practice" then
 		if view then
@@ -275,6 +300,8 @@ local function press(action: Sheet.Action)
 		end
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
+	elseif action.name == "giveBack" then
+		Net.event("InsuranceAsk"):FireServer("giveBack", action.arg)
 	elseif action.name == "fill" then
 		Net.event("Outfits"):FireServer("fill")
 	elseif
@@ -357,6 +384,12 @@ local function asked(width: number, height: number): Going.Screen
 	if early then
 		early = ReplicatedFirst:GetAttribute("Ready") ~= true
 		noticeUntil = os.clock() + FIRST
+	elseif os.clock() >= noticeUntil then
+		line = table.remove(lines, 1)
+		if line then
+			notice, noticeUntil, news = line, os.clock() + READ, true
+			early = ReplicatedFirst:GetAttribute("Ready") ~= true
+		end
 	end
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	local last = progress and progress.record.last[1]
@@ -375,6 +408,7 @@ local function asked(width: number, height: number): Going.Screen
 		money = stash and Money.has(stash),
 		xp = progress and progress.xp,
 		person = InventoryClient.person(),
+		stash = stash,
 		notes = notes(),
 		late = late,
 		step = step,
@@ -394,6 +428,7 @@ local function asked(width: number, height: number): Going.Screen
 		touch = Pointer.kind() == "touch",
 		friends = friends(),
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
+		theirs = theirs,
 	}
 end
 
@@ -467,9 +502,26 @@ function LobbyScreen.start()
 		end
 		InventoryScreen.hurt(state, speed)
 	end)
+	Net.event("ParcelState").OnClientEvent:Connect(function(_, new: { Belongings.Theirs }?)
+		theirs = new
+	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
+		if line and os.clock() < noticeUntil - READ / 2 then
+			table.insert(lines, 1, line) -- nobody can have read that yet
+		end
+		line = nil
 		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
 		early = ReplicatedFirst:GetAttribute("Ready") ~= true
+	end)
+	-- Some pages show such lines themselves. Otherwise they wait for the main menu or the
+	-- steps into a raid.
+	Net.event("ProgressNews").OnClientEvent:Connect(function(text: string)
+		if page == nil or not TELLS[page] then
+			table.insert(lines, text)
+			if #lines > LINES then
+				table.remove(lines, 1)
+			end
+		end
 	end)
 	Pointer.onMoved(function(by)
 		if Input.inMenu() then
@@ -485,7 +537,7 @@ function LobbyScreen.start()
 		if Input.inMenu() or back and back() then
 			return
 		elseif page then
-			leave()
+			off()
 		elseif step and view then
 			forward(Going.back(view, asked(0, 0)))
 		end
@@ -583,7 +635,8 @@ function LobbyScreen.start()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		if page and shown == nil then
-			leave()
+			off()
+			shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
 		end
 		-- The inventory lies over the same soldier.
 		local soldier, gear = InventoryScreen.soldier(), InventoryScreen.isOpen()

@@ -190,6 +190,29 @@ return {
 		plan = Refill.plan(person, mine, 0)
 		assert(plan.open == 1 and plan.rounds + plan.lacks == 27)
 	end,
+	["what filling costs doesn't depend on the order the slots are gone through"] = function()
+		local guns = {}
+		for slot, round in { primary = "ammo_556_fmj", secondary = "ammo_556_sp" } do
+			local gun = new("ar556_sentry")
+			Gunsmith.factory(gun, uid)
+			gun.parts.magazine = magazine(0)
+			gun.parts.magazine.rounds = table.create(5, round)
+			guns[slot] = gun
+		end
+		local empty = magazine(0)
+		local prices = {}
+		for _, order in { { "primary", "secondary" }, { "secondary", "primary" } } do
+			local person, stash = new("@person"), new("@stash")
+			person.parts = {}
+			person.parts.primary = Inventory.copy(guns[order[1]])
+			person.parts.secondary = Inventory.copy(guns[order[2]])
+			put(person, new("rig_grimwald_t56"))
+			put(person, Inventory.copy(empty))
+			assert(Inventory.add(stash, new("ammo_556_sp", 20)) == nil)
+			table.insert(prices, Refill.plan(person, account(stash), 0).price)
+		end
+		assert(prices[1] > 0 and prices[1] == prices[2], `{prices[1]} and {prices[2]}`)
+	end,
 	["a set comes back from the stash just as it was"] = function()
 		local person, stash = ready(), new("@stash")
 		local set = assert(Outfits.of(person))

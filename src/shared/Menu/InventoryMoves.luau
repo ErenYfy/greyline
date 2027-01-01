@@ -364,7 +364,8 @@ function InventoryMoves.choices(
 	item: Item,
 	hidden: boolean?, -- not examined yet
 	away: Ask?, -- what a quick move would do, for something of mine
-	wanted: boolean? -- on your wanted list
+	wanted: boolean?, -- on your wanted list
+	mate: string? -- of the squad, close enough to hand it to
 ): { Choice }
 	local list: { Choice } = {}
 	local group = 1
@@ -383,6 +384,10 @@ function InventoryMoves.choices(
 	local function last()
 		group = 9
 		if from == mine and not home then
+			local place = mate and Inventory.find(root, item.uid)
+			if place and not (place.slot and table.find(Inventory.KEPT, place.slot :: Types.Slot)) then
+				add(`Give to {mate}`, "give", { item.uid })
+			end
 			add("Drop", "drop", { item.uid }, "Del")
 		end
 		return list

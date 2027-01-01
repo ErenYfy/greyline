@@ -43,6 +43,7 @@ for i = 3, #process.args do
 end
 
 local pieces: { any }, lights: { any } = {}, {}
+local panes: { any } = {}
 local function add(part: any)
 	for kind, sketch in part do
 		if not (open and (kind == "lid" or kind == "near")) then
@@ -60,13 +61,11 @@ end
 if above then
 	local known = Place.known("gym", level)
 	add({ cut = View.cut(known) })
+	local rooms: any = {}
 	for _, spot in Place.spots do
-		local room = { built = level[spot.id] or 0, busy = false, known = Place.known(spot.id, level) }
-		local lamp = View.lamp(spot.id, room, not off)
-		if lamp then
-			table.insert(lights, lamp)
-		end
+		rooms[spot.id] = { built = level[spot.id] or 0, busy = false, known = Place.known(spot.id, level) }
 	end
+	panes = View.shade(rooms)
 end
 fs.writeFile(
 	`{folder}/{name}.json`,
@@ -74,7 +73,7 @@ fs.writeFile(
 		pieces = pieces,
 		origin = { 0, 0, 0 },
 		marks = {},
-		lights = lights,
+		lights = if above then {} else lights, -- too far away to be drawn
 		middle = { 0, 0 },
 		surfaces = Surfaces,
 		inside = true, -- no sky, ground or trees
@@ -86,6 +85,9 @@ fs.writeFile(
 				field = View.FIELD,
 				ambient = View.AMBIENT,
 				exposure = View.EXPOSURE,
+				sun = View.SUN,
+				hour = View.HOUR,
+				panes = panes,
 			}
 			else nil,
 	})

@@ -33,6 +33,7 @@ export type Nature =
 	| "ghost" -- shoots, disappears in smoke, waits somewhere else
 	| "vulture" -- waits where people died
 	| "post" -- never leaves its place
+	| "stalk" -- follows a noise, comes from behind, is gone again (Stalk)
 	| "blade" -- no gun: comes running
 
 export type Kind = {
@@ -56,6 +57,7 @@ export type Kind = {
 	tough: number, -- how much more a body takes than a soldier's
 	calls: number, -- how often it can call for help
 	character: string?, -- what sort of person it is (Characters), "ordinary" when left out
+	stance: string?, -- how it stands around with its gun (View/Stance)
 	-- One of these, or none for someone with only a blade. Left out: any gun, by price.
 	guns: { string }?,
 	lights: { string }?, -- for its gun, the first that fits; on once it has noticed something
@@ -63,6 +65,7 @@ export type Kind = {
 	-- "none" leaves it as it came.
 	builds: { string }?,
 	magazine: string?, -- left out: the one its gun comes with
+	reach: number?, -- studs from which on it holds its fire and comes closer
 	ammo: number, -- 0 the cheapest rounds there are for it, 1 the best
 	uniforms: { string },
 	heads: { string }?, -- faces of their own, one of these
@@ -73,6 +76,7 @@ export type Kind = {
 	wears: { [Items.Slot]: { string } }?,
 	carries: { Belonging }?, -- what it has on it for whoever gets that far
 	pockets: Pockets.Pockets, -- and what else, by chance
+	spares: number?, -- magazines besides the one in the gun, 2 or 3 if left out
 	grenades: { number }, -- how many it carries on average, quiet to dangerous
 	throws: string?, -- only this sort of grenade
 	price: { number }, -- what its gear is worth, quiet to dangerous
@@ -88,6 +92,7 @@ export type Look = {
 	guns: { string }?, -- one of these, by price
 	wears: { [Items.Slot]: { string } },
 	character: string?, -- who dresses like this is another sort of person than the rest
+	stance: string?,
 }
 
 -- What goes together on somebody who dresses himself: of each slot one of these, by
@@ -107,8 +112,8 @@ local skills: { [string]: Skill } = {
 	-- being found is bad, but it isn't the end yet (tools/duels).
 	rookie = {
 		reaction = 1.5,
-		wild = 7,
-		steady = 1.45,
+		wild = 7.49,
+		steady = 1.65,
 		settle = 1,
 		kick = 0.5,
 		turn = 170,
@@ -119,8 +124,8 @@ local skills: { [string]: Skill } = {
 	},
 	regular = {
 		reaction = 1.25,
-		wild = 6,
-		steady = 1.05,
+		wild = 6.42,
+		steady = 1.2,
 		settle = 0.85,
 		kick = 0.42,
 		turn = 220,
@@ -131,8 +136,8 @@ local skills: { [string]: Skill } = {
 	},
 	seasoned = {
 		reaction = 1.05,
-		wild = 5.2,
-		steady = 0.8,
+		wild = 5.56,
+		steady = 0.91,
 		settle = 0.75,
 		kick = 0.34,
 		turn = 260,
@@ -143,8 +148,8 @@ local skills: { [string]: Skill } = {
 	},
 	veteran = {
 		reaction = 0.55,
-		wild = 4.2,
-		steady = 0.8,
+		wild = 4.49,
+		steady = 0.91,
 		settle = 0.7,
 		kick = 0.28,
 		turn = 280,
@@ -152,11 +157,23 @@ local skills: { [string]: Skill } = {
 		pause = 0.65,
 		head = 0.06,
 	},
+	-- A soldier who was sent to walk along a fence, not to fight.
+	drafted = {
+		reaction = 1.05,
+		wild = 6.42,
+		steady = 1.31,
+		settle = 0.9,
+		kick = 0.42,
+		turn = 220,
+		burst = 3,
+		pause = 0.95,
+		head = 0.02,
+	},
 	-- Long bursts that keep heads down more than they hit.
 	gunner = {
 		reaction = 0.8,
-		wild = 5,
-		steady = 1.5,
+		wild = 5.35,
+		steady = 1.71,
 		settle = 0.9,
 		kick = 0.09,
 		turn = 170,
@@ -167,8 +184,8 @@ local skills: { [string]: Skill } = {
 	-- Slow and exact: the first shot is a warning, the third isn't.
 	marksman = {
 		reaction = 1.7,
-		wild = 3.2,
-		steady = 0.3,
+		wild = 3.42,
+		steady = 0.34,
 		settle = 2.2,
 		kick = 1.2,
 		turn = 110,
@@ -179,8 +196,8 @@ local skills: { [string]: Skill } = {
 	-- A hunter: few shots, and each one is meant.
 	hunter = {
 		reaction = 0.45,
-		wild = 1.8,
-		steady = 0.3,
+		wild = 1.93,
+		steady = 0.34,
 		settle = 0.5,
 		kick = 0.6,
 		turn = 280,
@@ -257,8 +274,8 @@ local BOSS: Pockets.Pockets = {
 	spoils = { valuable = 2, medical = 2, tool = 2, ammo = 1 },
 }
 
-local FAR_EYES = { range = 460, angle = 150, close = 6, ears = 0.9 }
-local GUARD_EYES = { range = 420, angle = 130, close = 9, ears = 1.1 }
+local FAR_EYES: Senses.Eyes = { range = 460, angle = 150, close = 6, ears = 0.9 }
+local GUARD_EYES: Senses.Eyes = { range = 420, angle = 130, close = 9, ears = 1.1 }
 
 -- How people dress who stayed in the closed town.
 local TOWN: { Style } = {
@@ -369,6 +386,7 @@ local kinds: { [string]: Kind } = {
 		heals = 1,
 		tough = 1,
 		calls = 0,
+		stance = "loose",
 		builds = { "rough", "rough", "kept" },
 		ammo = 0,
 		uniforms = {
@@ -398,6 +416,7 @@ local kinds: { [string]: Kind } = {
 					backpack = { "pack_miner_sack", "none", "none" },
 				},
 				character = "clumsy",
+				stance = "worker",
 				-- What hung on the wall at home, or came cheap.
 				guns = { "b20_coach", "m12_harrow", "dw7_flint", "vk47_bastion", "vk74_stray" },
 			},
@@ -406,12 +425,47 @@ local kinds: { [string]: Kind } = {
 		grenades = { 0.15, 1 },
 		price = { 8000, 60000 },
 	},
+	-- From the shift that never came up again, years ago. They live in the old
+	-- tunnels and come out of cellars.
+	mole = {
+		id = "mole",
+		name = "mole",
+		side = "halvard",
+		folk = "nobody",
+		skills = { "rookie", "regular" },
+		nature = "stalk",
+		quiet = true,
+		eyes = { range = 210, angle = 150, close = 9, ears = 1.9, owl = true },
+		bold = 0.5,
+		nerve = 0.3,
+		breaks = 0,
+		curious = 220,
+		heals = 1,
+		tough = 0.85,
+		calls = 0,
+		stance = "bent",
+		character = "silent",
+		guns = { "k45_bramble" },
+		builds = { "hush" },
+		ammo = 0,
+		uniforms = { "uniform_mole" },
+		heads = { "head_miner_1", "head_miner_2", "head_miner_3" },
+		wears = {
+			helmet = { "hat_mole_hood" },
+			face = { "face_mole_wrap" },
+			backpack = { "pack_mole_roll" },
+		},
+		pockets = MINER,
+		grenades = { 0, 0 },
+		price = { 15000, 30000 },
+	},
 	-- A drifter without a gun. Indoors that is bad enough.
 	cutter = {
 		id = "cutter",
 		name = "cutter",
 		side = "halvard",
 		folk = "drifter",
+		stance = "loose",
 		skills = { "rookie" },
 		nature = "blade",
 		loots = true,
@@ -478,6 +532,7 @@ local kinds: { [string]: Kind } = {
 		name = "soldier of the cordon",
 		side = "cordon",
 		folk = "nobody",
+		stance = "drilled",
 		skills = { "veteran" },
 		nature = "drill",
 		eyes = { range = 440, angle = 140, close = 10, ears = 1.3 },
@@ -525,6 +580,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "shift",
 		eyes = { range = 420, angle = 130, close = 11, ears = 1.2 },
@@ -540,6 +596,8 @@ local kinds: { [string]: Kind } = {
 		guns = { "vs12_brute" },
 		builds = { "foreman" },
 		magazine = "mag_vs12_10",
+		spares = 3, -- he charges with it
+		reach = 90, -- his guards shoot far, he comes
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },
 		-- In the white hat the foremen had, and what else the mine left him.
@@ -572,6 +630,7 @@ local kinds: { [string]: Kind } = {
 		name = "guard of the Foreman",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular" },
 		nature = "hold",
 		ward = "foreman",
@@ -613,6 +672,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "boss",
 		skills = { "veteran" },
 		nature = "command",
 		eyes = { range = 440, angle = 140, close = 11, ears = 1.6 },
@@ -653,6 +713,7 @@ local kinds: { [string]: Kind } = {
 		name = "man of the Dispatcher",
 		side = "halvard",
 		folk = "crew",
+		stance = "guard",
 		skills = { "regular", "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.6,
@@ -685,6 +746,7 @@ local kinds: { [string]: Kind } = {
 		name = "Nils Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "gunner" },
 		nature = "brother",
 		kin = "arvid",
@@ -718,6 +780,7 @@ local kinds: { [string]: Kind } = {
 		name = "Arvid Brandt",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "brother",
 		kin = "nils",
@@ -759,6 +822,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "loose",
 		skills = { "veteran" },
 		nature = "ghost",
 		quiet = true,
@@ -799,6 +863,7 @@ local kinds: { [string]: Kind } = {
 		name = "helper of the Ferryman",
 		side = "halvard",
 		folk = "crew",
+		stance = "worker",
 		skills = { "veteran" },
 		eyes = GUARD_EYES,
 		bold = 0.45,
@@ -831,6 +896,7 @@ local kinds: { [string]: Kind } = {
 		name = "the Undertaker",
 		side = "halvard",
 		folk = "nobody",
+		stance = "worker",
 		skills = { "hunter" },
 		nature = "vulture",
 		quiet = true,
@@ -887,14 +953,38 @@ function Kinds.skill(kind: Kind, danger: number, random: () -> number): Skill
 	return skills[kind.skills[math.floor(place * #kind.skills) + 1]]
 end
 
--- What sort of person this is. Some show it in what they wear.
-function Kinds.character(kind: Kind, uniform: string?): Characters.Character
-	for _, look in kind.looks or {} do
-		if look.character and (look.uniform == uniform or table.find(look.others or {}, uniform or "")) then
-			return Characters.get(look.character)
+-- Whether these two start on each other: soldiers of the cordon and ordinary people
+-- of the town. Bosses, their men and whoever waits at a window are left for the players.
+function Kinds.rivals(a: Kind, b: Kind): boolean
+	local other = if a.side == "cordon" then b else a
+	return a.side ~= b.side and other.folk == "drifter" and other.nature ~= "post"
+end
+
+-- Somebody of a small patrol shoots like this, whoever he is.
+function Kinds.drafted(): Skill
+	return skills.drafted
+end
+
+-- The outfit of its own somebody of this kind wears, if any.
+local function look(kind: Kind, uniform: string?): Look?
+	for _, one in kind.looks or {} do
+		if one.uniform == uniform or table.find(one.others or {}, uniform or "") then
+			return one
 		end
 	end
-	return Characters.get(kind.character)
+	return nil
+end
+
+-- What sort of person this is. Some show it in what they wear.
+function Kinds.character(kind: Kind, uniform: string?): Characters.Character
+	local own = look(kind, uniform)
+	return Characters.get(own and own.character or kind.character)
+end
+
+-- How it stands (View/Stance).
+function Kinds.stance(kind: Kind, uniform: string?): string?
+	local own = look(kind, uniform)
+	return own and own.stance or kind.stance
 end
 
 -- The same skill in the hands of somebody like that.

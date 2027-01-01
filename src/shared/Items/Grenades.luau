@@ -69,6 +69,28 @@ local list: { Types.Def } = {
 		slots = {},
 		grenade = "grenade_smoke_yellow",
 	},
+	{
+		id = "light_flare",
+		name = "Red hand flare",
+		short = "Flare",
+		size = { w = 1, h = 2 },
+		weight = 0.23,
+		price = 3800,
+		stack = 1,
+		slots = {},
+		grenade = "light_flare",
+	},
+	{
+		id = "light_stick",
+		name = "Green light stick",
+		short = "Light stick",
+		size = { w = 1, h = 1 },
+		weight = 0.03,
+		price = 900,
+		stack = 1,
+		slots = {},
+		grenade = "light_stick",
+	},
 }
 
 return list

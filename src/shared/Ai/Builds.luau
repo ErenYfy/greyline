@@ -225,6 +225,10 @@ local TASTES: { [string]: { Build } } = {
 			{ "brake_12_port" },
 		},
 	},
+	-- Nothing that shines or makes a sound.
+	hush = {
+		{ { "supp_bramble" }, maybe(0.5, { "pad_slim", "stock_light_wire" }) },
+	},
 	dispatcher = {
 		{
 			{ "barrel_vigil_16" },

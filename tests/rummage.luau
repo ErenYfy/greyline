@@ -21,6 +21,7 @@ export type Client = {
 	views: { [string]: any }, -- by root, as last sent
 	news: { [string]: number }, -- when that was
 	found: { [string]: number }, -- when the last thing turned up in it
+	foundAt: number?, -- and in anything at all
 	own: { [string]: boolean }, -- what they put somewhere themselves
 	learned: { [string]: boolean }, -- everything they were ever shown
 	since: { [string]: number }, -- looking without a break
@@ -111,9 +112,42 @@ local function plain(root: any, uid: string): boolean
 	return false
 end
 
+-- They put this in themselves, maybe into something they don't look into.
+function rummage.puts(player: any, item: any)
+	local client = rummage.client(player)
+	for uid in uids(item) do
+		client.own[uid] = true
+	end
+end
+
+-- What is in there after they did something and wasn't before is theirs too: a part of
+-- a stack gets a name of its own.
+function rummage.during(player: any, root: any, act: () -> ())
+	local before = uids(root)
+	act()
+	for uid, item in uids(root) do
+		if before[uid] == nil then
+			rummage.puts(player, item)
+		end
+	end
+end
+
+-- What they were told since the last step counts already.
+local function news(self: any, player: any, root: any)
+	local client = rummage.client(player)
+	for _, message in self.world.sent do
+		if message.to == player and message.name == "InventoryRoot" and message.args[1] == root.uid then
+			for shown in if message.args[2] then uids(message.args[2]) else {} do
+				client.learned[shown] = true
+			end
+		end
+	end
+end
+
 -- Asks for something with a thing of a root, and it must not work when they
 -- never saw it.
 function rummage.ask(self: any, player: any, root: any, uid: string, ...: any)
+	news(self, player, root)
 	local secret = root.id ~= "@ground" and not rummage.knows(player, root, uid) and not plain(root, uid)
 	local item = uids(root)[uid]
 	local count = item and Inventory.count(item)
@@ -157,26 +191,27 @@ local function hear(self: any, player: any, uid: string, view: any)
 	end
 	local last = client.views[uid]
 	local known = if last then uids(last) else {}
-	local new = 0
+	local new, seen = 0, ""
 	-- What hangs on a new thing comes with it.
 	Inventory.walk(view, function(item: any)
-		if known[item.uid] or client.own[item.uid] or item.uid == uid then
+		-- Somebody took it out and put it back: they know it already.
+		if known[item.uid] or client.own[item.uid] or client.learned[item.uid] or item.uid == uid then
 			return false
 		end
 		local place = Inventory.find(view, item.uid)
 		local holder = place and place.holder.uid
 		if holder == uid or known[holder] then
-			new += 1
+			new, seen = new + 1, `{item.id} {item.uid}`
 		end
 		return false
 	end)
 	if last and new > 0 then
 		assert(new == 1, `{new} things in {root.id} turned up at once`)
 		local since = now - (client.found[uid] or -math.huge)
-		client.found[uid] = now
+		client.found[uid], client.foundAt = now, now
 		assert(
 			since > QUICKEST,
-			`two things in {root.id} {root.uid} for {player.UserId} after {since} seconds`
+			`two things (now {seen}) in {root.id} {root.uid} for {player.UserId} after {since} seconds`
 		)
 		self:note(if root.id == "@person" then "found on a body" else `found in {root.id}`)
 	end
@@ -313,9 +348,7 @@ local function on(self: any, player: any, person: any, root: any): boolean
 		end
 		local item = pick(self, mine)
 		if item then
-			for uid in uids(item) do
-				client.own[uid] = true
-			end
+			rummage.puts(player, item)
 			local grid = 1 + math.floor(self.random() * #root.grids)
 			local x, y = math.floor(self.random() * 5), math.floor(self.random() * 3)
 			world.ask(player, "InventoryAsk", "move", person.uid, item.uid, root.uid, {
@@ -394,7 +427,7 @@ function rummage.check(self: any)
 			continue
 		end
 		client.since[uid] = client.since[uid] or now
-		local quiet = now - math.max(client.since[uid], client.news[uid] or 0)
+		local quiet = now - math.max(client.since[uid], client.news[uid] or 0, client.foundAt or 0) -- the hands may be in something else
 		if quiet > STUCK then
 			error(`{player.UserId} waits {quiet} seconds before {root.id} {root.uid}, and nothing turns up`)
 		end

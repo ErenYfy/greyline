@@ -22,6 +22,8 @@ local Treating = require("@self/Treating")
 local Health = {}
 
 local OVER = 19 -- above every page, under how the raid ended
+local LATE = 15 -- seconds an answer may take on the worst connection
+local DRIP = 10 -- health, less isn't worth going on for while they bleed
 local SOON = 1 -- seconds in which the body has to come after that
 local BREATH = 0.15 -- seconds between one wound and the next
 local GONE = 1.2 -- seconds until the screen is dark after dying or getting out
@@ -31,6 +33,7 @@ local using: { name: string, from: number, seconds: number }? = nil
 local death: { reason: string, zone: Items.Zone?, tale: Story.Tale?, at: number }? = nil
 local meant: { id: string, words: string }? = nil -- what was asked for last
 local goesOn = false -- all wounds, one after the other, until something else is pressed
+local askedAt = -math.huge -- when that was, until the answer is here
 local doneAt = -math.huge -- one is done, and the body as it is then hasn't come yet
 local listeners: { (body: Body.Body) -> () } = {}
 
@@ -88,6 +91,7 @@ local function use(uid: string?, zone: Items.Zone?)
 		end
 		meant = { id = item.id, words = Care.words(item.id, plan) }
 	end
+	askedAt = os.clock()
 	Net.event("HealthUse"):FireServer(uid, zone)
 end
 
@@ -116,7 +120,10 @@ local function another()
 	local now, item = body, Health.remedy()
 	local medical = item and (Items.get(item.id) :: Items.Def).medical
 	local plan = if now and item and medical then Treat.plan(now, medical, Treat.left(medical, item)) else nil
-	if goesOn and using == nil and plan and plan.action ~= "pain" then
+	-- With a wound open that nothing they have closes, it would drip out of them as
+	-- fast as it goes in, until the kit is empty.
+	local drips = now and plan and plan.action == "heal" and plan.cost <= DRIP and Body.bleeding(now)
+	if goesOn and using == nil and plan and plan.action ~= "pain" and not drips then
 		use()
 	else
 		goesOn = false
@@ -125,7 +132,10 @@ end
 
 function Health.cancel()
 	goesOn, doneAt = false, -math.huge
-	if using then
+	-- Also when they have only just asked: or the hands let go of the gun a moment
+	-- after they reached for it.
+	if using or os.clock() - askedAt < LATE then
+		askedAt = -math.huge
 		Net.event("HealthCancel"):FireServer()
 	end
 end
@@ -135,25 +145,24 @@ function Health.start()
 	Screen.start(gui, Own.screen("Shot at", OVER))
 	Treating.start()
 
-	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?, way: Vector3?)
-		if body == nil or (body.dead and not new.dead) then
-			Screen.reset()
-			death = nil
-		end
-		body = new
-		Screen.show(new, hit, way)
-		if hit and hit > 0 then
-			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
-		end
-		if os.clock() - doneAt < SOON and not new.dead then
-			doneAt = -math.huge
-			task.delay(BREATH, another)
-		end
-		for _, listener in listeners do
-			task.spawn(listener, new)
-		end
-	end)
-	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
+	Net.event("HealthState").OnClientEvent
+		:Connect(function(new: Body.Body, hit: number?, way: Vector3?, zone: Items.Zone?, stopped: boolean?)
+			if body == nil or (body.dead and not new.dead) then
+				Screen.reset()
+				death = nil
+			end
+			body = new
+			Screen.show(new, hit, way, zone, stopped)
+			if os.clock() - doneAt < SOON and not new.dead then
+				doneAt = -math.huge
+				task.delay(BREATH, another)
+			end
+			for _, listener in listeners do
+				task.spawn(listener, new)
+			end
+		end)
+	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?, zone: Items.Zone?)
+		askedAt = -math.huge
 		local def = id and Items.get(id)
 		local words = if meant and meant.id == id then meant.words elseif def then def.name else ""
 		-- Nobody let go of it, so it is done.
@@ -161,7 +170,7 @@ function Health.start()
 		doneAt = if done then os.clock() else -math.huge
 		using = if id then { name = words, from = os.clock(), seconds = seconds or 1 } else nil
 		if id then
-			Treating.begin(id, seconds or 1)
+			Treating.begin(id, seconds or 1, false, zone)
 		else
 			Treating.stop()
 		end

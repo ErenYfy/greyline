@@ -2,11 +2,11 @@
 -- For a longer hunt raise SECONDS and try other seeds.
 local storm = require("./storm")
 
-local SECONDS = 150
+local SECONDS = 400
 
 local function run(seed: number, crash: boolean)
 	local game = storm.new(6, 3, seed)
-	game.lies = 0.1
+	game.lies, game.long = 0.1, true
 	game:run(SECONDS, crash)
 	local _, wrong = game:finish()
 	assert(#wrong == 0, table.concat(wrong, "\n"))

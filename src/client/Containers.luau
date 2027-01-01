@@ -11,13 +11,15 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Layout = require(ReplicatedStorage.Shared.Map.Containers)
 local Lying = require("./Lying")
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReachPose = require(ReplicatedStorage.Shared.View.ReachPose)
 local Roots = require(ReplicatedStorage.Shared.Inventory.Roots)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local Containers = {}
 
-local FAR = 60 -- studs one hears it
+local FAR = Senses.carries(Senses.LOUDNESS.drawer) -- studs one hears it
 local LOUD = 0.55
 local PUSHED = 0.3 -- a drawer that goes back in
 local LATE = 0.5 -- seconds after which an opening isn't news any more
@@ -28,6 +30,7 @@ local SHADE = 0.9 -- how much of the room's daylight gets to what stands inside
 local GLOW = 1
 local GLOW_RANGE = 5
 local GLOW_TIME = 0.8 -- seconds until they are
+local HOLDS = 0.45 -- seconds the hand goes along with a lid, then it's out of the way
 local EXTRA = "@extra"
 local GLOW_AT = Vector3.new(0, 0.25, 0.4) -- metres from where one looks
 
@@ -372,6 +375,15 @@ function Containers.is(part: BasePart): boolean
 	return boxOf(part) ~= nil
 end
 
+-- How one looks into it. Nil when it's no furniture.
+function Containers.into(part: BasePart): ReachPose.Into?
+	local box = boxOf(part)
+	if box == nil then
+		return nil
+	end
+	return if box.kind.front then "front" else "above"
+end
+
 -- What the key does with it while it's shut. Nil when it's open, or no furniture.
 function Containers.shut(part: BasePart): string?
 	local box = boxOf(part)
@@ -386,6 +398,7 @@ function Containers.open(part: BasePart): number?
 		return nil
 	end
 	local first, began = box.kind.first, os.clock()
+	local last = first[#first].after
 	FreeHand.reach("pull", function(): Vector3
 		-- On the first handle until the next one is due.
 		local t = os.clock() - began
@@ -397,7 +410,7 @@ function Containers.open(part: BasePart): number?
 			spot = spot:Lerp(handle, share * share * (3 - 2 * share))
 		end
 		return spot
-	end)
+	end, nil, nil, last + HOLDS)
 	return box.kind.ready
 end
 

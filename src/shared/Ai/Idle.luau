@@ -18,8 +18,11 @@ local Idle = {}
 local WAYS = 8 -- directions it looks for a wall or a view
 local WALL = 9 -- studs to a wall worth leaning on
 local BACK = 1.6 -- studs from the wall to the middle of a body that leans on it
+local ARM = 2.3 -- and of one that has a hand on it
+local HANDS, FREE = 0.5, 12 -- how often it is that, and how far they want to see along the wall
 local CHAT, FACING = 24, 5 -- studs to a friend worth walking over to, and between two who talk
 local VIEW = { 90, 60, 35 }
+local DAY: { [string]: boolean } = { road = true, gun = true } -- there is nothing to see at night
 local NEXT_FROM, NEXT_TO = 5, 14 -- seconds between two of these
 
 local function directions(w: World): { Vector3 }
@@ -31,23 +34,36 @@ local function directions(w: World): { Vector3 }
 	return list
 end
 
--- Back against the nearest wall, eyes on what is in front of it.
-local function lean(w: World, b: Body): (Vector3?, Vector3?)
+-- Back against the nearest wall, eyes on what is in front of it. Or beside it, one
+-- hand on the wall, looking along it.
+local function lean(w: World, b: Body): (Thoughts.Idle, Vector3?, Vector3?)
 	local chest = b.position + Cover.CHEST
 	for _, way in directions(w) do
 		for distance = 2, WALL do
 			-- Nothing lower than a head: a low box is nothing to lean on.
 			if not w.clear(chest, chest + way * distance) then
 				local high = b.position + Cover.EYE
+				if w.clear(high, high + way * distance) then
+					break
+				end
+				local along = way:Cross(Vector3.yAxis) -- the wall is on the left
+				local wall = distance
+				while wall > distance - 1 and not w.clear(chest, chest + way * (wall - 0.25)) do
+					wall -= 0.25
+				end
+				local beside = w.random() < HANDS and w.ground(b.position + way * (wall - ARM))
+				if beside and w.clear(beside + Cover.EYE, beside + Cover.EYE + along * FREE) then
+					return "wall", beside, beside + along * 20 + REACH * 3
+				end
 				local at = w.ground(b.position + way * (distance - BACK))
-				if at and not w.clear(high, high + way * distance) then
-					return at, at - way * 20 + REACH * 3
+				if at then
+					return "lean", at, at - way * 20 + REACH * 3
 				end
 				break
 			end
 		end
 	end
-	return nil, nil
+	return "lean", nil, nil
 end
 
 -- The way one sees furthest.
@@ -88,8 +104,10 @@ end
 local function pick(m: Mind, w: World): Thoughts.Idle
 	local total, words = 0, {}
 	for word, weight in m.character.idles do
-		total += weight
-		table.insert(words, word)
+		if not (w.dark and DAY[word]) then
+			total += weight
+			table.insert(words, word)
+		end
 	end
 	table.sort(words) -- a table without order would make every test another one
 	local roll = w.random() * total
@@ -108,8 +126,8 @@ local function start(m: Mind, w: World, b: Body): Pause?
 	if what == "talk" then
 		return talk(m, w, b, till)
 	elseif what == "lean" then
-		local at, look = lean(w, b)
-		return if at and look then { what = what, at = at, look = look, till = till } else nil
+		local how, at, look = lean(w, b)
+		return if at and look then { what = how, at = at, look = look, till = till } else nil
 	elseif what == "road" then
 		local far = road(w, b)
 		return if far then { what = what, at = b.position, look = far, till = till } else nil
@@ -128,6 +146,7 @@ function Idle.step(m: Mind, w: World, b: Body): Pause?
 	local pause = m.pause
 	if w.now - m.idleAt > 2 then
 		m.nextPause = w.now + between(w, NEXT_FROM, NEXT_TO) * 0.5 -- has a look round first
+		pause = nil -- has been somewhere else since: that wall is behind them
 	end
 	m.idleAt = w.now
 	if pause and w.now >= pause.till then

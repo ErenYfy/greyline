@@ -205,7 +205,7 @@ return {
 	["building costs exactly what it says, or nothing"] = function()
 		local state = Hideout.new()
 		state.rooms = { solar = 1, water = 3 }
-		local stash = stashWith({ marks = 20000, wrench_adjust = 1, pliers = 1, bolts_box = 1 })
+		local stash = stashWith({ marks = 20000, wrench_adjust = 1, bolts_box = 1 })
 		assert(Hideout.build(state, stash, "workbench", NOW) == "Something is missing")
 		do
 			-- Just home: part of it is still in the backpack, and only what is missing leaves it.
@@ -238,10 +238,12 @@ return {
 				assert(left == need.count + 1 - taken, `{need.id}: {left} left`)
 			end
 		end
-		assert(Deals.has(stash, "marks") == 20000 and Deals.has(stash, "bolts_box") == 1)
-		Deals.receive(stash, "bolts_box", 2, uid)
+		assert(Deals.has(stash, "marks") == 20000 and Deals.has(stash, "wrench_adjust") == 1)
+		Deals.receive(stash, "pliers", 2, uid)
 		assert(Hideout.build(state, stash, "workbench", NOW) == nil)
-		assert(Deals.has(stash, "marks") == 5000 and Deals.has(stash, "bolts_box") == 1)
+		local left = 20000 - Hideout.room("workbench").steps[1].marks
+		assert(Deals.has(stash, "marks") == left and Deals.has(stash, "wrench_adjust") == 0)
+		assert(Deals.has(stash, "pliers") == 1 and Deals.has(stash, "bolts_box") == 1)
 		assert(Hideout.build(state, stash, "server", NOW) == "Needs Map table level 2")
 	end,
 	["things are made, and the tank is filled, with what is still in the backpack"] = function()
@@ -708,8 +710,9 @@ return {
 			Deals.receive(saved.stash, id, 1, uid)
 		end
 		local marks = Deals.has(saved.stash, "marks")
+		local price = Hideout.room("medical").steps[1].marks
 		world.ask(player, "HideoutAsk", "build", "medical")
-		assert(Deals.has(saved.stash, "marks") == marks - 15000 and saved.hideout.work.medical)
+		assert(Deals.has(saved.stash, "marks") == marks - price and saved.hideout.work.medical)
 		world.ask(player, "HideoutAsk", "finish", "medical")
 		assert(saved.hideout.rooms.medical == nil)
 		world.pass(301)
@@ -725,7 +728,7 @@ return {
 				world.ask(player, "HideoutAsk", name, bad)
 			end
 		end
-		assert(Deals.has(saved.stash, "marks") == marks - 15000)
+		assert(Deals.has(saved.stash, "marks") == marks - price)
 	end,
 	["everything that is finished is taken out at once, and only that"] = function()
 		local world = Server.new()

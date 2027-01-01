@@ -35,6 +35,8 @@ jobs:
 
       - name: Upload tool against a pretend Roblox
         run: python3 tools/upload/test_upload.py
+      - name: The page of the test notes
+        run: python3 tools/notes/test_page.py
 
       - name: Format (StyLua)
         run: stylua --check src tests tools

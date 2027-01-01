@@ -2,7 +2,8 @@
 
     python tools/preview/soldiers.py <claude-items> <out folder> <name>
         <gun id>:<worn item+worn item>:<act,act,...>[:<view in degrees>] ...
-        [--fps 30] [--size 960x540] [--every n]
+        [--fps 30] [--size 960x540] [--every n] [--art <json: part id to its folder>]
+        [--views <degrees>,<studs>,<field of view>/...]
 
 One soldier for every line, side by side. Runs soldiers.luau for the frames (it
 lists the acts; lune must be on the PATH) and draws them like moves.py does.
@@ -57,7 +58,7 @@ def worn(folder, item, out):
 
 def main():
     args = sys.argv[1:]
-    options = {"--fps": "30", "--size": "960x540", "--every": "0"}
+    options = {"--fps": "30", "--size": "960x540", "--every": "0", "--art": "", "--views": ""}
     for key in options:
         if key in args:
             at = args.index(key)
@@ -76,11 +77,20 @@ def main():
             film["view"] = float(job[3])
     json.dump(data, open(frames, "w"))
 
+    art = json.load(open(options["--art"])) if options["--art"] else {}
+    data["views"] = [[float(n) for n in view.split(",")] for view in options["--views"].split("/") if view]
+    json.dump(data, open(frames, "w"))
     models = {"guns": {}, "items": {}, "worn": {}}
     for film in data["films"]:
         gun = film.get("gun")
         if gun and gun not in models["guns"]:
             models["guns"][gun] = moves.model(folder, newest(folder, gun), here)
+        for part in film["fitted"]:
+            if part["id"] not in models["items"]:
+                models["items"][part["id"]] = moves.model(folder, art.get(part["id"], part["id"]), here)
+        for spare in film["hung"]:
+            if spare["gun"] not in models["guns"]:
+                models["guns"][spare["gun"]] = moves.model(folder, newest(folder, spare["gun"]), here)
         for placed in film["worn"]:
             if placed["item"] not in models["worn"]:
                 models["worn"][placed["item"]] = worn(folder, placed["item"], here)

@@ -11,7 +11,7 @@ local Melee = harness.shared("Melee")
 local ReachPose = harness.shared("View/ReachPose")
 local UsePose = harness.shared("View/UsePose")
 local Using = harness.shared("Health/Using")
-local Vector3 = harness.Vector3
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local MOVES = { "wrap", "strap", "splint", "inject", "taste", "share", "kit", "sew", "set", "photo" }
 local SHOULDER = Vector3.new(1, 0, 0) -- from the middle between them, on the R15 body
@@ -112,6 +112,51 @@ return {
 			end, 21)
 		end
 	end,
+	["a hurt leg or right arm is treated where it is, as smoothly"] = function()
+		for _, id in { "bandage", "tourniquet", "splint", "splint_alu", "medkit_field", "surgery_suture" } do
+			local seconds, use = Items.get(id).medical.time, Using.get(id)
+			local shape = shapeOf(use)
+			for _, zone in { "leftLeg", "rightLeg", "rightArm" } do
+				local function at(now: number): any
+					return UsePose.solve(use, now, seconds, shape, zone)
+				end
+				local late = at(seconds * 0.8)
+				assert((late.leg ~= nil) == (zone ~= "rightArm"), `{id} {zone}`)
+				if zone == "rightArm" then
+					local usual = UsePose.solve(use, seconds * 0.8, seconds, shape)
+					assert((late.right - usual.left * Vector3.new(-1, 1, 1)).Magnitude < 1e-4)
+				end
+				for _, side in { "right", "left" } do
+					smooth(`{id} {zone} {side}`, seconds, function(now)
+						return at(now)[side]
+					end, 21)
+				end
+				smooth(`{id} {zone} leg`, seconds, function(now)
+					local leg = at(now).leg
+					return leg and leg.cframe.Position
+				end, 21)
+			end
+		end
+	end,
+	["the stitches show how far it is"] = function()
+		local use = Using.get("surgery_suture")
+		local function stitches(share: number): number
+			local count = 0
+			for _, bit in UsePose.solve(use, 18 * share, 18, shapeOf(use)).bits do
+				if bit.kind == "thread" and bit.size.Z < 0.02 then
+					count += 1
+				end
+			end
+			return count
+		end
+		local before = -1
+		for _, share in { 0.1, 0.3, 0.5, 0.65, 0.8 } do
+			local now = stitches(share)
+			assert(now > before, `{now} at {share}`)
+			before = now
+		end
+		assert(stitches(0.95) == 0, "a bandage goes over them")
+	end,
 	["every sound comes at the moment the hand gets there"] = function()
 		local function moved(id: string, name: string, length: number, what: (pose: any) -> any)
 			local use = Using.get(id)
@@ -190,6 +235,43 @@ return {
 				end
 			end
 		end
+	end,
+	["they bend over what is low, and the arm stays short and out of its way"] = function()
+		local eyes = Vector3.new(0, 4.6, 0)
+		for _, thing in { Vector3.new(0, 1, -4.5), Vector3.new(0.4, 0.4, -5), Vector3.new(-0.5, 1, -3.9) } do
+			local to = thing - eyes
+			local pitch = CFrame.Angles(0, math.atan2(-to.X, -to.Z), 0)
+				* CFrame.Angles(math.asin(to.Unit.Y), 0, 0)
+			local head = ReachPose.bend(to)
+			assert(head.Y < 0 and head.Magnitude < 1.6, tostring(head))
+			assert((to - head).Magnitude < (to).Magnitude - 0.5)
+			local spot = pitch:PointToObjectSpace(to - head)
+			for now = 0.25, 0.65, 0.05 do
+				-- The lid takes the handle up with it.
+				local up = Vector3.new(0, (now - 0.2) * 3, 0)
+				local pose = ReachPose.solve("pull", now, ReachPose.AWAY, spot + up, 0.65)
+				local arm = ArmPose.solve(
+					ReachPose.shoulder(HandPose.LEFT.shoulder, pose),
+					pose.hand,
+					HandPose.LEFT.pole
+				)
+				assert(pose.hand.Y / -pose.hand.Z <= -0.09, "in front of what they look for")
+				local elbow = (arm.fore.cframe * CFrame.new(0, 0, arm.fore.size.Z / 2)).Position
+				assert(elbow.Y / -elbow.Z < -0.7, `the elbow is in the picture: {elbow}`)
+			end
+		end
+		assert(ReachPose.bend(Vector3.new(0, -2, -3)) == Vector3.zero, "a shelf needs no bending")
+		-- Into a till on a counter one looks from above: higher and nearer.
+		local till = ReachPose.bend(Vector3.new(0, -1.4, -3.5), "above")
+		assert(till.Y > 0.3 and till.Z < -0.5 and till.Magnitude < 1.1, tostring(till))
+		local oven = ReachPose.bend(Vector3.new(0, -3.2, -3), "front")
+		assert(oven.Y < -1.3 and oven.Z == 0, tostring(oven))
+		assert(ReachPose.bend(Vector3.new(0, -2, -3), "front") == Vector3.zero)
+		-- What they kneel before stays where it was in the picture.
+		local safe = Vector3.new(0, -3.2, -3)
+		local down = ReachPose.tilt(safe, ReachPose.bend(safe, "front"))
+		assert(down > math.rad(20) and down < math.rad(50), tostring(math.deg(down)))
+		assert(ReachPose.tilt(safe, Vector3.zero) == 0)
 	end,
 	["a hand on the helmet leaves the picture, one on a switch stays by the gun"] = function()
 		local gun = Vector3.new(-0.1, -0.4, -1.5)

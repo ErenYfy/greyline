@@ -2,6 +2,7 @@
 -- Every page of the lobby, played: the real client on the real server.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 
 local harness = require("./harness")
 local Player = require("./player")
@@ -296,6 +297,51 @@ return {
 			string.find(me.picture("ar556_sentry").gun or "", "optic_holo_mini"),
 			"the sight can't be seen"
 		)
+	end,
+	["a gun goes from the gunsmith to the range and back, and nothing is used up"] = function()
+		local me, world = start()
+		assert(me.press("back"), names(me))
+		local saved = world.saved.player_1
+		local gun = harness
+			.shared("Inventory/LootRoll")
+			.make(harness.shared("Items").get("ar556_sentry"), newUid, math.random)
+		local bare = harness.shared("Inventory").new("k45p_thorn", newUid())
+		for _, item in { gun, bare } do
+			assert(harness.shared("Inventory").add(saved.stash, item) == nil)
+		end
+		world.ask(world.players[1], "InventoryAsk", "look", saved.stash.uid)
+		me.pass(0.5)
+		assert(me.press("go", "guns"), names(me))
+		me.pass(0.5)
+		local function choose(uid: string)
+			me.press("gun", uid) -- it may be there already
+			me.pass(0.3)
+		end
+		choose(gun.uid)
+		assert(me.press("try", gun.uid), names(me))
+		me.pass(0.5)
+		local Screen = me.load("HideoutScreen")
+		assert(Screen.tried() == nil and string.find(me.words(), "Build the shooting range"), me.words())
+
+		saved.hideout.work.range = 0
+		world.ask(world.players[1], "HideoutAsk", "finish", "range")
+		assert(saved.hideout.rooms.range == 1)
+		me.pass(0.5)
+		choose(bare.uid)
+		assert(me.press("try", bare.uid), names(me))
+		me.pass(0.5)
+		assert(Screen.tried() == nil and string.find(me.words(), "parts are missing"), me.words())
+		choose(gun.uid)
+		local before = serde.encode("json", saved.stash)
+		assert(me.press("try", gun.uid), names(me))
+		me.pass(1)
+		assert(Screen.tried() == gun.uid and Screen.free(), `not at the range: {Screen.tried()} {me.words()}`)
+		assert(me.load("HideoutRange").holding(), "no gun in the hands")
+		me.key("Backspace")
+		me.pass(0.5)
+		assert(Screen.tried() == nil and not Screen.free(), "still at the range")
+		assert(me.press("try", gun.uid), `not at the gunsmith: {names(me)}`)
+		assert(serde.encode("json", saved.stash) == before, "the stash changed")
 	end,
 	["a magazine in the stash is emptied where it lies"] = function()
 		local world = Server.new()

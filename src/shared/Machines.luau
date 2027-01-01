@@ -26,6 +26,7 @@ Machines.list = {
 	fridge = { volume = 0.25, carries = 20 },
 	clock = { volume = 0.3, carries = 14 },
 	fire = { volume = 0.5, carries = 70, file = "places/fire" },
+	mains = { volume = 0.35, carries = 40, file = "power/hum" },
 	weir = { volume = 0.9, carries = 260, near = 24, file = "places/weir" },
 } :: { [string]: Machine }
 

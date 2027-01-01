@@ -357,7 +357,7 @@ end
 function street.at(values: { number }, share: number): number
 	local sorted = table.clone(values)
 	table.sort(sorted)
-	return sorted[math.clamp(math.ceil(#sorted * share), 1, #sorted)]
+	return sorted[math.clamp(math.ceil(#sorted * share), 1, math.max(1, #sorted))] or 0
 end
 
 return street

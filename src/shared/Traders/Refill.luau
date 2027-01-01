@@ -25,11 +25,24 @@ local Refill = {}
 type Open = { item: Item, caliber: string, needs: number }
 
 local function opened(person: Item): ({ Open }, { [string]: string })
-	local list: { Open } = {}
-	local usual: { [string]: string }, most = {}, {} :: { [string]: number }
+	local all: { Item } = {}
 	Inventory.walk(person, function(item)
 		local def = Items.get(item.id)
-		local takes = def and (def.magazine or def.holds)
+		if def and (def.magazine or def.holds) then
+			table.insert(all, item)
+		end
+		return false
+	end)
+	-- Always in the same order: a copy goes through its slots in another one, and
+	-- then the price that was shown would not be the one that is paid.
+	table.sort(all, function(a: Item, b: Item): boolean
+		return a.uid < b.uid
+	end)
+	local list: { Open } = {}
+	local usual: { [string]: string }, most = {}, {} :: { [string]: number }
+	for _, item in all do
+		local def = Items.get(item.id) :: Items.Def
+		local takes = def.magazine or def.holds
 		if takes then
 			local rounds: { string } = item.rounds or {}
 			if #rounds > (most[takes.caliber] or 0) then
@@ -39,8 +52,7 @@ local function opened(person: Item): ({ Open }, { [string]: string })
 				table.insert(list, { item = item, caliber = takes.caliber, needs = takes.size - #rounds })
 			end
 		end
-		return false
-	end)
+	end
 	return list, usual
 end
 

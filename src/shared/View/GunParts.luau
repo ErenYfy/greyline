@@ -2,6 +2,7 @@
 -- How the gun's own moving parts sit: bolt, slide, trigger, hammer, cylinder,
 -- feed cover and charging handle. Returns each part's change in the gun's space.
 local Ease = require("../Core/Ease")
+local Hinges = require("../Gunsmith/Hinges")
 local Guns = require("../Guns")
 
 export type Input = {
@@ -14,6 +15,7 @@ export type Input = {
 	charge: number, -- charging handle, 0..1
 	lift: number?, -- a bolt handle turned up, 0..1
 	open: number?, -- cylinder, barrels or feed cover, 0..1
+	rested: number?, -- the legs of a bipod, 0 folded to 1 down
 }
 
 local GunParts = {}
@@ -136,6 +138,15 @@ function GunParts.solve(gun: Guns.Gun, input: Input): { [string]: CFrame }
 		if drill.sight then
 			moved.SightRear = lifted
 		end
+	end
+	local hinge = if gun.legs then Hinges.list[gun.legs] else nil
+	local pin: Vector3? = pivots.Bipod
+	if hinge and pin then
+		-- Gunsmith/Pieces puts them there folded.
+		local down = Ease.smooth(input.rested or 0)
+		moved.Bipod = if hinge.slides
+			then CFrame.new(0, -hinge.slides * down, 0)
+			else about(pin, CFrame.Angles(-math.pi / 2 * down, 0, 0))
 	end
 	if pivots.Hammer then
 		-- The slide pushes it back; a revolver's falls with the shot.

@@ -5,8 +5,11 @@
 --   lune run tools/preview/reflex.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...>:<kind> ...
 --
 -- Acts: <n> waits n seconds; walk, slow, run, stop, crouch, up, aim, low, calm,
--- tense; idle=<word>; limp=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
--- hit=<part>/<from: front, back, left, right>/<force>.
+-- tense; speed=<studs a second>; idle=<word>; limp=<-1..1>; lean=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
+-- hit=<part>/<from: front, back, left, right>/<force>. The body turns and gets
+-- going as in server/Ai/Enemy: turn=<degrees to the left of the start> is where it
+-- looks, way=<degrees> where it goes, left out: where it looks, to=<studs> how far to the right
+-- of the start it goes instead.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -17,6 +20,7 @@ local BodyPose = harness.shared("View/BodyPose")
 local Fit = harness.shared("Wear/Fit")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Movement = harness.shared("Movement")
 local Reflex = harness.shared("View/Reflex")
 local Soldier = harness.shared("Wear/Soldier")
@@ -32,6 +36,11 @@ local FROM: { [string]: any } = {
 	right = Vector3.new(-1, 0, 0),
 }
 
+-- As in server/Ai/Enemy, with a gun arm of the middle sort.
+local GAIN, LOSE = 15, 32
+local EASE, FIGHT, FOLLOWS = math.rad(170), math.rad(420), 20
+local GUN, GUN_FIGHT = math.rad(154), math.rad(220)
+
 local function numbers(cf: any): { number }
 	local list = { cf:GetComponents() }
 	for i, n in list do
@@ -42,31 +51,48 @@ end
 
 local function film(job: string, index: number): any
 	local words = string.split(job, ":")
-	local gun = assert(Guns.get(words[1]))
+	local gun = Size.gun(assert(Guns.get(words[1])))
 	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
 	local motion, reflex = BodyMotion.new(), Reflex.new(index * 7.31, words[4])
 	motion.seed = index * 7.31
-	local how: any = { speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0 }
+	local how: any =
+		{ speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0, turn = 0, lean = 0 }
+	local pace, aim, facing = 0, 0, 0
 	local ground, frames, nextFrame, label = Vector3.zero, {}, 0, ""
 	local solved: any
 
 	local function step()
-		ground += Vector3.new(0, 0, motion.velocity.Z) * STEP
+		local most = if how.calm then GUN else GUN_FIGHT
+		aim += math.clamp(how.turn - aim, -most * STEP, most * STEP)
+		local quick = if how.calm then EASE else FIGHT
+		local turned = math.clamp((aim - facing) * FOLLOWS, -quick, quick) * STEP
+		facing += turned
+		local speed = how.speed
+		if how.goal then
+			local left = how.goal - ground.X
+			how.way = if left > 0 then -math.pi / 2 else math.pi / 2
+			speed = math.min(speed, math.sqrt(2 * LOSE * math.max(0, math.abs(left) - 0.1)))
+		end
+		pace += math.clamp(speed - pace, -LOSE * STEP, GAIN * STEP)
+		local going = CFrame.Angles(0, how.way or aim, 0) * Vector3.new(0, 0, -pace)
+		ground += going * STEP
+		local own = CFrame.Angles(0, facing, 0)
 		solved = BodyMotion.step(motion, {
-			velocity = Vector3.new(0, 0, -how.speed),
-			turned = 0,
+			velocity = own:VectorToObjectSpace(going),
+			turned = turned,
 			crouch = how.crouch,
 			prone = false,
-			lean = 0,
+			lean = how.lean,
 			aside = 0,
 			pitch = 0,
 			gun = gun,
 			low = how.low,
-			stow = false,
+			stow = how.idle ~= nil and Reflex.FREE[how.idle] == true,
 			limp = how.limp,
 		}, STEP)
 		Reflex.step(reflex, {
 			speed = motion.velocity.Magnitude,
+			phase = motion.phase,
 			prone = false,
 			low = how.low,
 			busy = false,
@@ -75,13 +101,18 @@ local function film(job: string, index: number): any
 			wound = how.wound,
 			glance = motion.glance,
 			idle = how.idle,
+			wall = how.wall,
 			near = 1,
+			rig = gun.rig,
 		}, solved, STEP)
 		if motion.now < nextFrame then
 			return
 		end
 		nextFrame += 1 / FPS
 		local parts, placed = {}, BodyPose.parts(solved)
+		for name, at in placed do
+			placed[name] = CFrame.Angles(0, facing, 0) * at
+		end
 		for name, at in placed do
 			parts[name] = numbers(at)
 		end
@@ -122,18 +153,26 @@ local function film(job: string, index: number): any
 		label = word
 		if SPEEDS[verb] then
 			how.speed = SPEEDS[verb]
+		elseif verb == "speed" then
+			how.speed = tonumber(value)
 		elseif verb == "crouch" or verb == "up" then
 			how.crouch = if verb == "crouch" then 1 else 0
 		elseif verb == "aim" or verb == "low" then
 			how.low = verb == "low"
 		elseif verb == "calm" or verb == "tense" then
 			how.calm = verb == "calm"
-		elseif verb == "limp" or verb == "hurt" then
+		elseif verb == "to" then
+			how.goal = tonumber(value)
+		elseif verb == "turn" or verb == "way" then
+			how[verb] = if value ~= "" then math.rad(tonumber(value) :: number) else nil
+		elseif verb == "limp" or verb == "hurt" or verb == "lean" then
 			how[verb] = tonumber(value)
 		elseif verb == "wound" then
 			how.wound = value
+		elseif verb == "wall" then
+			how.wall = tonumber(value)
 		elseif verb == "idle" then
-			how.idle = value -- lean, talk, gun or road (Ai/Idle)
+			how.idle = value -- lean, wall, talk, gun, road, warm or search (Ai/Idle)
 		elseif verb == "crack" then
 			Reflex.crack(reflex, tonumber(value))
 		elseif verb == "hit" then
@@ -162,6 +201,7 @@ local function film(job: string, index: number): any
 		muzzle = { muzzle.X, muzzle.Y, muzzle.Z },
 		worn = meshes,
 		frames = frames,
+		scale = Size.SCALE,
 	}
 end
 

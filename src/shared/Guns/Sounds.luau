@@ -2,7 +2,9 @@
 -- What each gun sounds like. A gun names its set; guns that sound the same in
 -- real life share one. The names are the files in sounds/guns/parts (project
 -- folder), all cut from recordings of the real gun or its closest relative.
+local Figures = require("./Figures")
 local Leads = require("./SoundLeads")
+local Levels = require("./SoundLevels")
 local Sounds = require("../Sounds")
 local Surroundings = require("../Surroundings")
 
@@ -16,6 +18,7 @@ export type Set = {
 	handling: string, -- which kind of reload, a folder in guns/handling
 	volume: number,
 	carries: number, -- studs it can be heard over
+	full: { mid: number, far: number }, -- studs up to which those play at full volume
 }
 
 -- The parts of a reload. Not every kind has every one.
@@ -223,7 +226,7 @@ local HANDLING: { [string]: { Handling } } = {
 
 local SILENCED = 0.6
 local USUAL = 0.35
-local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 260
+local RIFLE, PISTOL, SMALL, QUIET = 3500, 2200, 2600, 400
 
 -- { handling, volume, how far it carries }
 local SETS: { [string]: { any } } = {
@@ -264,6 +267,9 @@ local SETS: { [string]: { any } } = {
 	hush = { "vk", 0.45, QUIET },
 	quiet_rifle = { "ar", 0.45, QUIET }, -- a rifle with a silencer
 	quiet_pistol = { "striker", 0.4, QUIET }, -- a pistol or submachine gun with a silencer
+	quiet_big = { "ar", 0.45, QUIET }, -- .308 and its like
+	quiet_huge = { "heavybolt", 0.45, QUIET }, -- .338 and .50
+	quiet_45 = { "striker", 0.4, QUIET },
 }
 
 -- Reloads of the kinds that aren't rifles, and what comes back after their shots.
@@ -287,6 +293,8 @@ local BIG = 1.15 -- rifles at least this loud roll on for longer
 local SHARED: { [string]: string } = { stuckPull = "stuck_pull", stuckHit = "stuck_hit" }
 local STAND_INS: { Handling } = { "tap", "boltDown", "dry" }
 
+local FULL = { shot = 30, mid = 60, far = 36, quiet = 22 }
+
 local GunSounds = { list = {} :: { [string]: Set }, handling = HANDLING }
 
 for name, row in SETS do
@@ -300,11 +308,41 @@ for name, row in SETS do
 		handling = row[1],
 		volume = row[2],
 		carries = row[3],
+		full = Levels[name] or FULL,
 	}
 end
 
 function GunSounds.get(set: string): Set
 	return GunSounds.list[set] or error(`no gun sounds called {set}`)
+end
+
+-- The volume of an ordinary gun of its kind.
+local function usual(sounds: Set): number
+	return if sounds.carries <= SMALL then SETS.pistol9[2] else SETS.ar556[2]
+end
+
+-- Guns that don't sound like the ordinary silenced rifle or pistol.
+local SILENCERS: { [string]: string } = {
+	battle762 = "quiet_big",
+	dmr762 = "quiet_big",
+	bolt308 = "quiet_big",
+	boreal = "quiet_big",
+	steppe = "quiet_big",
+	thresher = "quiet_big",
+	ploughman = "quiet_big",
+	magnum = "quiet_big",
+	ridge = "quiet_huge",
+	fifty = "quiet_huge",
+	pistol45 = "quiet_45",
+	bramble = "quiet_45",
+}
+
+local function silenced(set: string): Set
+	local own = SILENCERS[set]
+	if own and #GunSounds.get(own).shot > 0 then
+		return GunSounds.get(own)
+	end -- until they are uploaded, the ordinary one
+	return GunSounds.get(if GunSounds.get(set).carries <= SMALL then "quiet_pistol" else "quiet_rifle")
 end
 
 -- What a shot sounds like, its volume and how far it carries. With a silencer
@@ -314,19 +352,72 @@ function GunSounds.fired(set: string, loud: number): (Set, number, number)
 	if loud >= SILENCED then
 		return sounds, sounds.volume * loud, sounds.carries * loud
 	end
-	local quiet = if sounds.carries == QUIET
-		then sounds
-		else GunSounds.get(if sounds.carries <= SMALL then "quiet_pistol" else "quiet_rifle")
+	local quiet = if sounds.carries == QUIET then sounds else silenced(set)
 	-- The recordings are of an ordinary silencer.
 	local share = math.clamp(loud / USUAL, 0.4, 1.6)
-	return quiet, quiet.volume * math.sqrt(share), quiet.carries * share
+	local big = if quiet == sounds then 1 else sounds.volume / usual(sounds)
+	return quiet, quiet.volume * math.sqrt(share * big), quiet.carries * share
 end
 
--- Studs from which on each recording is used, and within which it doesn't get
--- louder. The distant ones are recorded quieter than they are close up, so these
--- keep a shot getting softer all the way without a jump.
+-- How much faster or slower a gun's recordings play, so that no two guns sound the
+-- same: of those that share a shot, the heavier is the deeper one. With a silencer
+-- all rifles share one, and all pistols, so there it's the round that counts.
+local APART, LIGHTER = 0.03, 0.06
+local DEEPEST, HIGHEST = 0.78, 1.08
+
+local shots: { [string]: number } = {}
+local moves: { [string]: number } = {}
+do
+	local sets: { [string]: { string } } = {}
+	local kits: { [string]: { string } } = {}
+	for id, figures in Figures do
+		local kit = SETS[figures.sounds][1]
+		sets[figures.sounds] = sets[figures.sounds] or {}
+		table.insert(sets[figures.sounds], id)
+		kits[kit] = kits[kit] or {}
+		table.insert(kits[kit], id)
+	end
+	for _, ids in sets do
+		table.sort(ids, function(a, b)
+			local one, two = Figures[a].weight, Figures[b].weight
+			return if one == two then a < b else one < two
+		end)
+		for i, id in ids do
+			shots[id] = 1 + APART * ((#ids + 1) / 2 - i)
+		end
+	end
+	for _, ids in kits do
+		local all = 0
+		for _, id in ids do
+			all += Figures[id].weight / #ids
+		end
+		for _, id in ids do
+			moves[id] =
+				math.clamp(1 + LIGHTER * math.log(all / Figures[id].weight, 2), 1 - LIGHTER, 1 + LIGHTER)
+		end
+	end
+end
+
+-- For a shot of this gun that plays `sounds` (from `fired`).
+function GunSounds.pitch(id: string, sounds: Set): number
+	local own = shots[id] or 1
+	local name = if Figures[id] then Figures[id].sounds else ""
+	local set = GunSounds.list[name]
+	if set == nil or set == sounds or sounds == GunSounds.list[SILENCERS[name] or ""] then
+		return own -- its own recording is as deep as it should be
+	end
+	return math.clamp(own * (usual(set) / set.volume) ^ 0.6, DEEPEST, HIGHEST)
+end
+
+-- For the parts of its reload.
+function GunSounds.weight(id: string): number
+	return moves[id] or 1
+end
+
+-- Studs from which on each recording is used. How far it plays at full volume is
+-- measured for every gun (tools/sounds/levels.py), so a shot gets softer all the
+-- way without a jump.
 local MID, FAR = 130, 260
-local FULL = { shot = 30, mid = 60, far = 45, quiet = 12 }
 
 -- What someone hears of a shot this many studs away: the takes and the distance
 -- up to which they play at full volume. What isn't recorded falls back to the
@@ -335,9 +426,9 @@ function GunSounds.heard(sounds: Set, distance: number): ({ string }, number)
 	if sounds.tail == "quiet" then
 		return sounds.shot, FULL.quiet
 	elseif distance >= FAR and #sounds.far > 0 then
-		return sounds.far, FULL.far
+		return sounds.far, sounds.full.far
 	elseif distance >= MID and #sounds.mid > 0 then
-		return sounds.mid, FULL.mid
+		return sounds.mid, sounds.full.mid
 	end
 	return sounds.shot, FULL.shot
 end
@@ -375,23 +466,33 @@ function GunSounds.part(set: string, name: Handling): { string }
 	return Sounds.takes(`guns/handling/{GunSounds.get(set).handling}/{name}`)
 end
 
--- When a sound of a move that takes `length` seconds has to be started, so that
--- the click itself is heard on time: the recordings begin up to a third of a
--- second before it.
-function GunSounds.starts(set: string, sound: Timed, length: number): number
+local function leadOf(set: string, sound: Timed): number
 	local leads: { [string]: number } = Leads[GunSounds.get(set).handling] or {}
 	local plays: string? = GunSounds.plays(set, sound.name :: any)
-	local lead: number = leads[plays or sound.name] or 0
-	return math.max(0, sound.at * length - lead)
+	return leads[plays or sound.name] or 0
 end
 
+-- When a sound of a move that takes `length` seconds has to be started, so that
+-- the click itself is heard on time: the recordings begin up to half a second
+-- before it.
+function GunSounds.starts(set: string, sound: Timed, length: number): number
+	return math.max(0, sound.at * length - leadOf(set, sound))
+end
+
+-- `into`: seconds of the recording to leave out, when the click comes too soon
+-- after the move began for all that is before it.
+export type Due = { name: Handling, into: number }
+
 -- What should be started between two moments of a move, in seconds since it began.
-function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Handling }
-	local found: { Handling } = {}
+function GunSounds.due(set: string, sounds: { Timed }, length: number, from: number, to: number): { Due }
+	local found: { Due } = {}
 	for _, sound in sounds do
 		local start = GunSounds.starts(set, sound, length)
 		if start > from and start <= to then
-			table.insert(found, sound.name :: any)
+			table.insert(found, {
+				name = sound.name :: any,
+				into = math.max(0, leadOf(set, sound) - sound.at * length),
+			})
 		end
 	end
 	return found

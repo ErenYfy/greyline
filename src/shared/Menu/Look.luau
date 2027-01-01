@@ -1,6 +1,5 @@
 --!strict
--- The new look, so far only of the main menu, the inventory and what stands
--- over the game in a raid: cold and dark,
+-- The look of every menu and of what stands over the game in a raid: cold and dark,
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.
@@ -334,11 +333,14 @@ export type Slot = {
 	label: string, -- what goes here
 	picture: string?, -- the item in it
 	gun: string?, -- its parts, from Inventory/Shown
+	shape: boolean?, -- not known yet: only its dark outline
 	name: string?,
 	note: string?,
 	key: string?, -- the quick key it is on
 	like: string?, -- while it is empty: the outline of this item, and the name below
 }
+
+local UNKNOWN = 0.25 -- how much of the cell comes through the outline of something not known yet
 
 function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, slot: Slot)
 	local full = slot.name ~= nil
@@ -362,6 +364,8 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			h = h - px(25, s) - top,
 			picture = slot.picture,
 			gun = slot.gun,
+			shape = slot.shape,
+			fade = if slot.shape then UNKNOWN else nil,
 			pad = if top > 0 then 0.02 elseif w > h * 2.4 then 0.08 else 0.12,
 		})
 	end
@@ -414,6 +418,7 @@ end
 export type Tile = {
 	picture: string?, -- item id
 	gun: string?, -- its parts, from Inventory/Shown
+	shape: boolean?, -- not known yet: only the dark outline of the picture
 	sort: LootRoll.Sort,
 	name: string,
 	label: string?, -- what its owner wrote on it: stands there instead of the name
@@ -500,9 +505,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		y = y + top,
 		w = w,
 		h = h - top,
-		fade = tile.fade,
+		fade = if tile.shape then math.max(UNKNOWN, tile.fade or 0) else tile.fade,
 		picture = tile.picture,
 		gun = tile.gun,
+		shape = tile.shape,
 		pad = if top > 0 then 0.04 else 0.14,
 		turned = tile.turned,
 	})

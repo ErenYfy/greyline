@@ -7,6 +7,7 @@ local Server = require("./server")
 local Ground = harness.shared("Map/Ground")
 local Rules = harness.shared("Raid/Supply")
 local Raid = harness.shared("Raid/Rules")
+local Train = harness.shared("Raid/Train")
 local Vector3 = harness.Vector3
 
 local function dice(seed: number): () -> number
@@ -23,10 +24,24 @@ return {
 			local times = Rules.times(dice(seed * 7919))
 			two += #times - 1
 			for _, at in times do
-				assert(at >= 300 and at + Rules.FALL < Raid.LENGTH - 8 * 60, `after {at} s`)
+				assert(at + Rules.FALL >= 300 and at + Rules.FALL < Raid.LENGTH - 8 * 60, `after {at} s`)
 			end
 		end
 		assert(two > 60 and two < 160, `{two} of 300 raids had two`)
+	end,
+	["it never comes together with the army train"] = function()
+		for seed = 1, 300 do
+			local random = dice(seed * 7919)
+			local plan = Train.plan(0, random)
+			if plan then
+				local times = Rules.times(random, plan.stands, plan.leaves)
+				assert(times[1] + Rules.FALL <= plan.stands - 120, times[1])
+				local again = times[2]
+				if again then
+					assert(again > plan.leaves + 60 and again + Rules.FALL < Raid.LENGTH - 8 * 60, again)
+				end
+			end
+		end
 	end,
 	["it lands on open, level ground only"] = function()
 		local found = 0
@@ -62,11 +77,29 @@ return {
 	end,
 	["the line on the screen says where to look"] = function()
 		local sides = { { x = 0, z = 0, name = "Town centre" }, { x = 600, z = 0, name = "Rail yard" } }
-		assert(
-			Rules.words(Vector3.new(20, 0, 30), sides) == "A supply crate is coming down at the town centre"
-		)
+		assert(Rules.words(Vector3.new(20, 0, 30), sides) == "Supply crate landing at the town centre")
 		assert(string.find(Rules.words(Vector3.new(580, 0, 400), sides), "south of the rail yard"))
 		assert(string.find(Rules.words(Vector3.new(-300, 0, 20), sides), "west of the town centre"))
+	end,
+	["everybody is told which way it is from them"] = function()
+		local land = Vector3.new(100, 0, 100)
+		local function from(x: number, z: number): string
+			return Rules.from("Supply crate landing", land, Vector3.new(x, 40, z))
+		end
+		for way, at in
+			{
+				north = { 110, 500 },
+				south = { 90, -300 },
+				east = { -300, 120 },
+				west = { 500, 80 },
+				["north-east"] = { -200, 400 },
+				["south-west"] = { 400, -200 },
+			}
+		do
+			assert(from(at[1], at[2]) == `Supply crate landing, {way} of you`, way)
+		end
+		assert(from(130, 60) == "Supply crate landing, close to you")
+		assert(Rules.from("Supply crate landing", land, nil) == "Supply crate landing")
 	end,
 	["on the server it lands, can be searched and shows that it was opened"] = function()
 		local world = Server.new()
@@ -82,7 +115,7 @@ return {
 		world.pass(1)
 		local land = world.load("Supply").drop()
 		assert(land)
-		assert(string.find(world.last(player, "ProgressNews")[1], "supply crate"))
+		assert(string.find(world.last(player, "ProgressNews")[1], "^Supply crate landing.* you$"))
 		local box = world.tagged("SupplyCrate")[1]
 		assert(box and not box.CanCollide and #world.tagged("Loot") == 0)
 		player.Character.PivotTo = instances.move
@@ -99,5 +132,24 @@ return {
 		world.ask(player, "InventoryAsk", "look", mark:GetAttribute("Root"))
 		assert(box:GetAttribute("Open") == true)
 		assert(world.last(player, "GrenadeBang")[2] == "grenade_smoke_red")
+	end,
+	["a crate of the last raid doesn't fall in the next one"] = function()
+		local world = Server.new()
+		world.boot({ Range = { build = function() end, hit = function() end } })
+		local flow, supply = world.load("RaidFlow"), world.load("Supply")
+		local begin: any, drops = nil, 0
+		flow.onStart = function(listener)
+			begin = listener
+		end
+		supply.drop = function()
+			drops += 1
+		end
+		supply.start()
+		for _ = 1, 20 do
+			begin()
+		end
+		world.frame = 1
+		world.pass(Raid.LENGTH)
+		assert(drops >= 1 and drops <= 2, `{drops} crates in one raid`)
 	end,
 }

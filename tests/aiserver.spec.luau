@@ -152,8 +152,9 @@ return {
 		end
 		-- Revolvers and old shotguns have no bolt that jams.
 		local kind = harness.shared("Ai/Kinds").get("drifter")
-		local looks, guns = kind.looks, kind.guns
+		local looks, guns, grenades = kind.looks, kind.guns, kind.grenades
 		kind.looks, kind.guns = nil, { "vk47_bastion", "ar556_sentry" }
+		kind.grenades = { 0, 0 } -- one of those would end it: only shots do nothing here
 		local cleared, shot = {}, 0
 		local ok, problem = pcall(function()
 			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
@@ -167,6 +168,7 @@ return {
 			world.load("Health").hit = function()
 				return true
 			end
+			world.load("Health").blast = function() end
 			local busy: { [any]: any } = {}
 			for _ = 1, 600 do
 				put(world, player, at)
@@ -187,7 +189,7 @@ return {
 				end
 			end
 		end)
-		Wear.chance, kind.looks, kind.guns = chance, looks, guns
+		Wear.chance, kind.looks, kind.guns, kind.grenades = chance, looks, guns, grenades
 		assert(ok, problem)
 		local kinds, total = 0, 0
 		for _, count in cleared do
@@ -258,6 +260,74 @@ return {
 		Walker.step(walker, down, 0)
 		assert(walker.stuck, "jumped off")
 	end,
+	["where the way ends at the wrong side of a wall they give up"] = function()
+		local world = start({})
+		boot(world)
+		local here = Vector3.new(0, 3, 0)
+		world.path = function(from)
+			return { from }
+		end
+		local Walker = world.load("Ai/Walker")
+		local humanoid = { MoveTo = function() end }
+		local function tried(goal: any): boolean
+			local walker = Walker.new(humanoid :: any, { Position = here } :: any)
+			for i = 0, 20 do
+				Walker.step(walker, goal, world.now + i / 5)
+			end
+			return walker.stuck
+		end
+		assert(tried(Vector3.new(5, 0, 0)), "beyond the wall")
+		assert(tried(Vector3.new(0, 4, 1)), "on the ledge above")
+		assert(not tried(Vector3.new(1.5, 0, 1)), "as good as there")
+	end,
+	["a goal that moves on a bit doesn't turn them round"] = function()
+		local world = start({})
+		boot(world)
+		local root: any = { Position = Vector3.zero, AssemblyLinearVelocity = Vector3.new(8, 0, 0) }
+		local first, further = Vector3.new(30, 0, 0), Vector3.new(40, 0, 6)
+		local round = { Vector3.new(0, 0, 0), Vector3.new(0, 0, 9), further }
+		world.path = function(_, to)
+			return if to == first then { Vector3.new(10, 0, 0), Vector3.new(20, 0, 0), first } else round
+		end
+		local Walker = world.load("Ai/Walker")
+		local sent: any = nil
+		local humanoid = {
+			MoveTo = function(_, to: any)
+				sent = to
+			end,
+		}
+		local walker = Walker.new(humanoid :: any, root)
+		Walker.step(walker, first, 0)
+		root.Position = Vector3.new(8, 0, 0)
+		Walker.step(walker, first, 0.2)
+		Walker.step(walker, further, 0.4) -- the best way there leads round the other side
+		assert(sent.X > 8, `turned back to {sent}`)
+		-- On the last bit of it the rest is asked for.
+		world.path = function()
+			return { further }
+		end
+		root.Position = Vector3.new(19, 0, 0)
+		Walker.step(walker, further, 0.6)
+		Walker.step(walker, further, 0.8)
+		assert(sent == further, `ends at {sent}`)
+		assert(not walker.stuck, "stuck")
+	end,
+	["the way there tells whether a place lies behind them, not where it is"] = function()
+		local world = start({})
+		boot(world)
+		local ahead, round = Vector3.new(0, 0, -40), Vector3.new(0, 0, 40)
+		world.path = function(_, to)
+			-- The one ahead is behind a wall: the way there leads back first.
+			return if to == ahead
+				then { Vector3.new(0, 0, 12), Vector3.new(20, 0, 12), ahead }
+				elseif to == round then { Vector3.new(8, 0, -6), Vector3.new(20, 0, 20), round }
+				else nil
+		end
+		local Walker, came = world.load("Ai/Walker"), Vector3.new(0, 0, -1)
+		assert(Walker.leads(Vector3.zero, came, { ahead, round }) == 2, "walks back")
+		assert(Walker.leads(Vector3.zero, came, { ahead }) == nil, "not even one leads on")
+		assert(Walker.leads(Vector3.zero, came, { Vector3.new(90, 0, 0), round }) == 2, "no way there at all")
+	end,
 	["getting over a wall is heard on the server, by how fast the body rose"] = function()
 		local Climb = harness.shared("Climb")
 		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
@@ -291,6 +361,44 @@ return {
 		end
 		local run, still = over(18), over(0)
 		assert(run > still * 1.4, `{run} {still}`)
+	end,
+	["hands at work are heard as well, and boots by what is under them"] = function()
+		local Senses = harness.shared("Ai/Senses")
+		local world = start({})
+		boot(world)
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local heard: { number } = {}
+		world.load("Ai").hear = function(_, loudness)
+			table.insert(heard, loudness)
+		end
+		local body = player.Character
+		local function once(name: string, value: any): number?
+			body:SetAttribute(name, value)
+			world.pass(0.6)
+			body:SetAttribute(name, nil)
+			local loud = heard[1]
+			world.pass(0.6)
+			table.clear(heard)
+			return loud
+		end
+		assert(once("Act", "treat bandage") == Senses.LOUDNESS.treat)
+		assert(once("Act", "yield") == nil)
+		assert(once("Prone", true) == Senses.LOUDNESS.gear)
+		assert(once("Searching", true) == Senses.LOUDNESS.search)
+		local eyes = world.load("Ai/Eyes")
+		assert(eyes.floor(body:FindFirstChild("HumanoidRootPart")) ~= nil)
+		local here = Vector3.new(0, 5, 0)
+		-- One wall across the way at 20 studs, a stud thick.
+		world.wall = function(from: any, move: any): any
+			local part = (20 - from.X) / move.X
+			local at = if move.X ~= 0 and part >= 0 and part <= 1 then from + move * part else nil
+			return at
+				and { Position = at, Instance = { Transparency = 0, Anchored = true, IsA = function() end } }
+		end
+		assert(eyes.walls(here, Vector3.new(15, 5, 0)) == 0)
+		assert(eyes.walls(here, Vector3.new(30, 5, 0)) == 1)
+		assert(eyes.walls(here, Vector3.new(300, 5, 0)) > 1, "a house far away")
 	end,
 	["a dead enemy leaves its things and stops thinking"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
@@ -326,11 +434,12 @@ return {
 	end,
 	["armor on the dead is as battered as the shots left it"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
-		drifter.wears = { armor = { "vest_heavy" } }
+		local looks = drifter.looks
+		drifter.wears, drifter.looks = { armor = { "vest_heavy" } }, nil
 		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
-		drifter.wears = nil
+		drifter.wears, drifter.looks = nil, looks
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		local model, health = enemies(world)[1], world.load("Health")
 		local body: any = nil
@@ -422,10 +531,34 @@ return {
 		drifter.grenades = usual
 		assert(thrown > 0 and thrown < 60 and acted, `{thrown} thrown, {acted}`)
 	end,
+	["who looks the other way, or into the dark, doesn't know of a gun"] = function()
+		local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(0, 0, -200))
+		local Alarm = world.load("Ai/Alarm")
+		local who, at = player.Character, player.Character.PrimaryPart.Position
+		instances.move(who, CFrame.lookAt(at, at - Vector3.zAxis))
+		local ahead, behind = at - Vector3.zAxis * 60, at + Vector3.zAxis * 60
+		local now = world.now + 100
+		world.workspace:SetAttribute("Dark", false)
+		assert(Alarm.unaware(who, behind, true, now) and not Alarm.unaware(who, ahead, false, now), "by day")
+		world.workspace:SetAttribute("Dark", true)
+		assert(Alarm.unaware(who, ahead, false, now) and not Alarm.unaware(who, ahead, true, now), "at night")
+		Alarm.mark(who, now)
+		assert(not Alarm.unaware(who, behind, true, now + 5), "after a shot")
+		assert(Alarm.unaware(who, behind, true, now + 30), "long after it")
+		assert(
+			not Alarm.unaware(enemies(world)[1] or instances.new("Model", "x"), behind, true, now),
+			"enemies"
+		)
+	end,
 	["who gives up puts the hands in the air for everyone to see"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
+		-- Nobody goes home only because the others are dead.
+		local characters, leaves = harness.shared("Ai/Characters").all, {}
+		for id, character in characters do
+			leaves[id], character.leaves = character.leaves, 0
+		end
 		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
@@ -440,7 +573,13 @@ return {
 		local ahead = model.PrimaryPart.CFrame.LookVector
 		instances.move(player.Character, CFrame.new(model.PrimaryPart.Position + ahead * 18))
 		world.load("Characters").moved(player, model.PrimaryPart.Position + ahead * 18)
-		world.pass(0.8) -- it has to know who is there; from nowhere it just runs
+		-- It has to know who is there; from nowhere it just runs.
+		for _ = 1, 30 do
+			if model:GetAttribute("Doing") ~= "patrol" then
+				break
+			end
+			world.pass(0.1)
+		end
 		for _, zone in { "stomach", "leftArm", "rightArm", "leftLeg", "rightLeg" } do
 			health.damage(
 				model,
@@ -460,6 +599,9 @@ return {
 		assert(health.alive(model))
 		world.pass(0.4)
 		drifter.breaks = usual
+		for id, character in characters do
+			character.leaves = leaves[id]
+		end
 		local voice = tostring(model:GetAttribute("Voice"))
 		assert(string.find(voice, "^surrender %d+$"), voice)
 		assert(model:GetAttribute("Act") == "yield" and model:GetAttribute("HandsBusy") == "yield")
@@ -470,6 +612,15 @@ return {
 		)
 		world.pass(1)
 		assert(string.find(model:GetAttribute("Voice"), "^flee") and model:GetAttribute("Act") == nil)
+	end,
+	["whoever dies falls, whatever held them until then"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		local model = enemies(world)[1]
+		model.PrimaryPart.Anchored = true
+		wound(world, model, player.Character, 4)
+		assert(not world.load("Health").alive(model), "should be dead")
+		assert(not model.PrimaryPart.Anchored, "dead, and still held by the hips")
 	end,
 	["they patch themselves up"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
@@ -484,6 +635,21 @@ return {
 		instances.move(player.Character, CFrame.new(-800, 3, 0))
 		world.pass(20)
 		assert(health.condition(model).health > before + 0.1, `{before} to {health.condition(model).health}`)
+		-- The one bandage he had is used up: whoever searches him doesn't find it.
+		local body: any, left = nil, 0
+		local inventory = world.load("InventoryServer")
+		local open = inventory.open
+		inventory.open = function(item: any, ...: any)
+			body = item
+			return open(item, ...)
+		end
+		wound(world, model, player.Character, 4)
+		assert(body and not health.alive(model))
+		harness.shared("Inventory").walk(body, function(item: any)
+			left += if item.id == "bandage" then 1 else 0
+			return false
+		end)
+		assert(left == 0, `{left} bandages left`)
 	end,
 	["a crouched soldier sinks and gets up again, feet on the ground"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
@@ -503,6 +669,8 @@ return {
 		local up = root.C0
 		world.ask(player, "Stance", "stand", 1)
 		assert(character:GetAttribute("Lean") == 1 and not character:GetAttribute("Crouched"))
+		world.ask(player, "Stance", "stand", -0.375)
+		assert(character:GetAttribute("Lean") == -0.375, "by degrees")
 		world.ask(player, "Stance", "prone", 1)
 		assert(character:GetAttribute("Prone") and character:GetAttribute("Crouched"))
 		assert(character:GetAttribute("Lean") == 0 and root.C0.LookVector.Y < -0.99, "not lying down")

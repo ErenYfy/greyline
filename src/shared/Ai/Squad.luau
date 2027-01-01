@@ -2,7 +2,7 @@
 -- A few enemies who walk together, warn each other and split up in a fight.
 local Memory = require("./Memory")
 
-type Member = { mind: any, position: Vector3, facing: Vector3 }
+type Member = { mind: any, position: Vector3, facing: Vector3, trail: { Vector3 } }
 type Call = { from: any, who: any, position: Vector3, at: number }
 
 export type Squad = {
@@ -16,6 +16,7 @@ export type Squad = {
 	sent: { mind: any, at: number }?, -- who was just told to go round, and when
 	nextFlank: number,
 	nextThrow: number,
+	blast: { at: Vector3, till: number }?, -- where one of theirs goes off
 	calls: { Call },
 	holds: boolean, -- stays in its building instead of walking about
 	shield: any?, -- the guard who stays right in front of whoever they guard
@@ -23,6 +24,18 @@ export type Squad = {
 	alarmTill: number,
 	dead: { Vector3 }, -- friends nobody has found yet
 	most: number, -- how many they were
+	outing: any?, -- what they are doing together in peace (Outings)
+	nextOuting: number,
+	camps: boolean, -- spends the night at a fire or in a house (Waves.CAMPS)
+	strips: boolean, -- takes along what the dead have, whoever they are
+	nextThrough: number, -- when somebody may shoot through a door again
+	through: any?, -- who does now
+	throughTill: number,
+	roll: any?, -- the Foreman counts his men (Rollcall)
+	rush: { by: any, go: number, stop: number }?, -- they come all at once (Natures)
+	nextRush: number,
+	sort: number?, -- picks whether all of them are miners (Ai/Kit)
+	tell: any?, -- what they have told each other about somebody (Tells)
 }
 
 local Squad = {}
@@ -32,8 +45,13 @@ local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
 local WAVES = 2 -- seconds in which a friend still waves at someone who set off
 local THROW_AGAIN = 13
+local WARNS = 48 -- studs from the grenade
+local THROWN = 5.5 -- seconds from the pin to the bang
 local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
+local PRINT, PRINTS = 3, 16 -- studs between the places somebody has walked over, and how many count
+local LOST = 15 -- studs from that way at which they aren't on it any more
+local BENDS = 2 -- of those, for which way it went there
 local LANE = 13
 local ROUND = 9 -- studs guards keep from whoever they guard
 local COVERED = 1.5 -- seconds a friend's shots keep heads down
@@ -51,7 +69,11 @@ function Squad.new(radio: boolean?): Squad
 		runTill = 0,
 		radio = radio == true,
 		nextFlank = 0,
+		nextThrough = 0,
+		through = nil,
+		throughTill = 0,
 		nextThrow = 0,
+		blast = nil,
 		calls = {},
 		holds = false,
 		shield = nil,
@@ -59,6 +81,15 @@ function Squad.new(radio: boolean?): Squad
 		alarmTill = -math.huge,
 		dead = {},
 		most = 0,
+		outing = nil,
+		nextOuting = 0,
+		camps = false,
+		strips = false,
+		roll = nil,
+		tell = nil,
+		rush = nil,
+		nextRush = 0,
+		sort = nil,
 	}
 end
 
@@ -72,8 +103,13 @@ local function find(squad: Squad, mind: any): (Member?, number)
 end
 
 function Squad.join(squad: Squad, mind: any)
-	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis })
+	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis, trail = {} })
 	squad.most = math.max(squad.most, #squad.members)
+end
+
+function Squad.index(squad: Squad, mind: any): number
+	local _, index = find(squad, mind)
+	return index
 end
 
 -- When the leader dies the next one takes over.
@@ -111,6 +147,13 @@ function Squad.update(squad: Squad, mind: any, position: Vector3, now: number)
 	if moved.Magnitude > 0.8 then
 		me.facing = moved.Unit
 		me.position = position
+		local last = me.trail[#me.trail]
+		if last == nil or (last - position).Magnitude > PRINT then
+			table.insert(me.trail, position)
+			if #me.trail > PRINTS then
+				table.remove(me.trail, 1)
+			end
+		end
 	end
 	for i = #squad.calls, 1, -1 do
 		if now - squad.calls[i].at > 3 then
@@ -133,6 +176,8 @@ end
 
 -- How far back and to the side everybody walks, in steps of SPACING. Never two
 -- in line, so one burst doesn't hit them all.
+-- Only two of them walk side by side.
+local BESIDE = { 0.2, 0.62 }
 local LOOSE = { { 0.8, 0.75 }, { 1.5, -0.55 }, { 2.3, 0.95 }, { 2.9, -0.8 }, { 3.6, 0.35 } }
 
 -- The side this one keeps to when everybody goes to the same place. The first one
@@ -146,17 +191,92 @@ function Squad.lane(squad: Squad): Vector3
 	return Vector3.new(math.cos(angle), 0, math.sin(angle)) * LANE
 end
 
--- Where a follower belongs: loosely behind the leader.
-function Squad.place(squad: Squad, mind: any): Vector3?
+-- Where a follower belongs, or `ahead` studs further on: loosely behind the leader, on
+-- the way that one came, so that nobody cuts a corner through a house. Also that
+-- way itself, for where there is no room beside it, and which way it goes there.
+function Squad.place(squad: Squad, mind: any, ahead: number?): (Vector3?, Vector3, Vector3)
 	local _, index = find(squad, mind)
 	local leader = squad.members[1]
 	if index <= 1 or leader == nil then
+		return nil, Vector3.zero, Vector3.zAxis
+	end
+	local loose = if #squad.members == 2 then BESIDE else LOOSE[(index - 2) % #LOOSE + 1]
+	local apart = SPACING * mind.character.apart
+	local back = apart * loose[1] - (ahead or 0)
+	local trail = leader.trail
+	local at, facing, last = leader.position, leader.facing, #trail
+	while back > 0 and last > 0 do
+		local step = (at - trail[last]) * Vector3.new(1, 0, 1)
+		if step.Magnitude >= back then
+			at -= step.Unit * back
+			back = 0
+			break
+		end
+		back -= step.Magnitude
+		at = trail[last]
+		last -= 1
+	end
+	-- The way over a few steps, or every small bend would throw them to the side.
+	local before = trail[math.max(last - BENDS, 1)]
+	local way = if before then (at - before) * Vector3.new(1, 0, 1) else Vector3.zero
+	if way.Magnitude > PRINT then
+		facing = way.Unit
+	end
+	at -= facing * back -- before the first step, or ahead of the leader
+	return at + facing:Cross(Vector3.yAxis) * apart * loose[2], at, facing
+end
+
+-- The last place on that way where somebody has really been: up to the leader and no
+-- further.
+function Squad.walked(squad: Squad, mind: any, ahead: number): Vector3?
+	local _, on = Squad.place(squad, mind, ahead)
+	local leader = squad.members[1]
+	if leader == nil then
 		return nil
 	end
-	local loose = LOOSE[(index - 2) % #LOOSE + 1]
-	local side = leader.facing:Cross(Vector3.yAxis)
-	local apart = SPACING * mind.character.apart
-	return leader.position - leader.facing * apart * loose[1] + side * apart * loose[2]
+	local beyond = (on - leader.position):Dot(leader.facing) > 0
+	return if beyond then leader.position else on
+end
+
+-- How many studs further back on that way they are than their place, less than
+-- nothing when they are ahead of it.
+function Squad.behind(squad: Squad, mind: any): number
+	local member, index = find(squad, mind)
+	local leader = squad.members[1]
+	if member == nil or index <= 1 then
+		return 0
+	end
+	local trail = leader.trail
+	local at, gone, nearest, away = leader.position, 0, 0, (leader.position - member.position).Magnitude
+	for i = #trail, 1, -1 do
+		gone += (at - trail[i]).Magnitude
+		at = trail[i]
+		local far = (at - member.position).Magnitude
+		if far < away then
+			nearest, away = gone, far
+		end
+	end
+	local loose = if #squad.members == 2 then BESIDE else LOOSE[(index - 2) % #LOOSE + 1]
+	return if away > LOST then away else nearest - SPACING * mind.character.apart * loose[1]
+end
+
+-- Which way this one last walked.
+function Squad.facing(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	return if member then member.facing else nil
+end
+
+-- Which way somebody came to where they stand, over the last few steps. Nil before
+-- they have walked anywhere.
+function Squad.came(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	local trail: { Vector3 } = if member then member.trail else {}
+	if #trail < 2 then
+		return nil
+	end
+	local last, before: Vector3 = trail[#trail], trail[math.max(#trail - BENDS, 1)]
+	local way = (last - before) * Vector3.new(1, 0, 1)
+	return if way.Magnitude > 1 then way.Unit else nil
 end
 
 -- Round the leader instead: the first two ahead of him to both sides, the third
@@ -359,8 +479,19 @@ function Squad.mayThrow(squad: Squad, now: number): boolean
 	return now >= squad.nextThrow
 end
 
-function Squad.threw(squad: Squad, now: number)
+function Squad.threw(squad: Squad, now: number, blast: Vector3?)
 	squad.nextThrow = now + THROW_AGAIN
+	squad.blast = if blast then { at = blast, till = now + THROWN } else nil
+end
+
+-- Somebody saw a grenade: whoever stands near it knows a moment later.
+function Squad.warn(squad: Squad, mind: any, bomb: Vector3, now: number)
+	for _, member in squad.members do
+		local other = member.mind
+		if other ~= mind and other.bomb == nil and (member.position - bomb).Magnitude < WARNS then
+			other.bomb = { position = bomb, since = now + 0.15, to = nil, told = true }
+		end
+	end
 end
 
 function Squad.where(squad: Squad, mind: any): Vector3?
@@ -428,6 +559,15 @@ function Squad.searched(squad: Squad, mind: any): { Vector3 }
 		end
 	end
 	return list
+end
+
+-- One at a time shoots through a door, for `seconds`, and then nobody for a while.
+function Squad.shootsThrough(squad: Squad, mind: any, now: number, seconds: number, pause: number): boolean
+	if now >= squad.nextThrough then
+		squad.through, squad.nextThrough = mind, now + seconds + pause
+		squad.throughTill = now + seconds
+	end
+	return squad.through == mind and now < squad.throughTill
 end
 
 return Squad

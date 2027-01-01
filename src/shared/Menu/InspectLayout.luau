@@ -98,6 +98,8 @@ function InspectLayout.facts(item: Item): { Facts.Fact }
 		add("Free start gear", "Can't be sold")
 	elseif item.found then
 		add("Found", "In a raid")
+	elseif def.price > 0 and not def.money then
+		add("Not from a raid", "Traders pay less")
 	end
 	return facts
 end

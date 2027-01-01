@@ -796,6 +796,13 @@ function GunsmithLayout.solve(input: Input): Output
 		)
 	end
 
+	-- To the range with it, level with its name.
+	Look.button(sheet, x0 + w0 - s(190), top, s(190), s(50), scale, {
+		text = "Try it",
+		middle = true,
+		action = { name = "try", arg = gun.uid },
+	})
+
 	-- Left: your guns.
 	Look.heading(sheet, left, top, leftW, scale, "Your guns", tostring(#input.guns))
 	local listTop = top + s(HEADING)

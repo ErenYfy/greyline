@@ -125,7 +125,7 @@ function clicker.watch(self: any)
 	end
 end
 
-function clicker.new(seed: number, width: number, height: number, save: Save, models: boolean?): any
+function clicker.new(seed: number, width: number, height: number, save: Save, models: any?): any
 	math.randomseed(seed)
 	local random = arena.random(seed)
 	local world = Server.new()
@@ -638,12 +638,23 @@ function clicker.body(m: any): any
 end
 
 -- A player in the middle of a raid: the machine, and the raid's server.
-function clicker.raid(width: number, height: number, models: boolean?, before: ((m: any) -> ())?): any
-	local world = Server.new()
-	world.boot({ Range = { build = function() end, hit = function() end } })
-	world.frame = FRAME
-	local me = world.join(1, V.new(0, 3, 0))
-	world.pass(2)
+-- With `into` they come into a raid that runs already: its world, and who they are.
+function clicker.raid(
+	width: number,
+	height: number,
+	models: any?,
+	before: ((m: any) -> ())?,
+	into: { world: any, me: any }?
+): any
+	local world = if into then into.world else Server.new()
+	if into == nil then
+		world.boot({ Range = { build = function() end, hit = function() end } })
+		world.frame = FRAME
+	end
+	local me = if into then into.me else world.join(1, V.new(0, 3, 0))
+	if into == nil then
+		world.pass(2)
+	end
 	local m = machine.new({ width = width, height = height, world = world, me = me, models = models })
 	m.world, m.me = world, me
 	if before then
@@ -664,7 +675,12 @@ function clicker.raid(width: number, height: number, models: boolean?, before: (
 end
 
 -- The same, for somebody who does everything at random there.
-function clicker.fighter(seed: number, width: number, height: number): any
+function clicker.fighter(
+	seed: number,
+	width: number,
+	height: number,
+	into: { world: any, me: any, models: any? }?
+): any
 	math.randomseed(seed)
 	local self: any = setmetatable({
 		random = arena.random(seed),
@@ -675,10 +691,10 @@ function clicker.fighter(seed: number, width: number, height: number): any
 		log = {},
 		covered = {},
 	}, clicker)
-	clicker.raid(width, height, nil, function(m: any)
+	clicker.raid(width, height, if into then into.models else nil, function(m: any)
 		self.m, self.world, self.player = m, m.world, m.me
 		self:watch()
-	end)
+	end, if into and into.world then into else nil)
 	self.where = function(): string
 		local gear = self.m.player.PlayerGui.Inventory.Enabled
 		return if gear then "gear" elseif self.m.client("Input").inMenu() then "page" else "raid"

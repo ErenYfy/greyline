@@ -109,6 +109,18 @@ return {
 		c:wait(0.5)
 		assert(button(c, "place") or button(c, "way"), "the steps before a raid")
 	end),
+	["what is kept ready for the lobby rests during a raid"] = function()
+		local c = lobby(1366, 768)
+		c:wait(1)
+		local gui = c.m.player.PlayerGui:FindFirstChild("Warm")
+		assert(gui and gui.Enabled and #gui:GetChildren() > 50)
+		c.m.player:SetAttribute("InRaid", true)
+		c:wait(0.1)
+		assert(not gui.Enabled, "the pictures of the menu stay loaded out there")
+		c.m.player:SetAttribute("InRaid", false)
+		c:wait(0.1)
+		assert(gui.Enabled)
+	end,
 
 	["the room behind a page is never put away and back in one frame"] = harness.story(function()
 		for _, save in { "new", "some" } do

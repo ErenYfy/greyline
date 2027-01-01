@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local AreaSounds = require(ReplicatedStorage.Shared.AreaSounds)
+local Dogs = require(ReplicatedStorage.Shared.Dogs)
 local Ears = require("./Ears")
 local Echo = require("./Echo")
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -17,8 +18,10 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local Ambience = {}
 
+local ALL_TOWN: { [AreaSounds.Area]: number } = { town = 1 }
 local FADE = 1.2 -- share of the way per second
 local SINGLE, CARRIES = 0.5, 260 -- volume of the single sounds, and studs
+local BARK, HEARD, LOUD = 0.8, 420, 45 -- the same for a dog, and studs at which it is still as loud
 
 local function weather(name: string): number
 	local value = workspace:GetAttribute(name)
@@ -77,14 +80,23 @@ local function ears(): Vector3
 	return if camera then camera.CFrame.Position else Vector3.zero
 end
 
+local function dog(at: Vector3)
+	Sfx.at(Sounds.either(Dogs.sound((at - ears()).Magnitude)), at, BARK, HEARD, false, LOUD)
+end
+
+-- The mining town isn't where the areas of the old map were.
+local function town(): boolean
+	return workspace:GetAttribute("Mist") == true
+end
+
 -- A gull, a creaking beam or a loose shutter, somewhere around.
 local function singles()
 	while true do
-		task.wait(AreaSounds.pause(math.random()))
+		task.wait(AreaSounds.pause(math.random()) / WorldSounds.hush(Lighting.ClockTime))
 		local at = ears()
-		local area = AreaSounds.main(at.X, at.Z)
+		local area = if town() then "town" :: AreaSounds.Area else AreaSounds.main(at.X, at.Z)
 		local name = if area
-			then AreaSounds.single(area, Lighting.ClockTime, weather("Rain"), math.random())
+			then AreaSounds.single(area, Lighting.ClockTime, weather("Rain"), math.random(), town())
 			else nil
 		if name then
 			local spot = at + AreaSounds.away(math.random(), math.random())
@@ -95,8 +107,11 @@ end
 
 function Ambience.start()
 	Net.event("Thunder").OnClientEvent:Connect(thunder)
+	Net.event("Dog").OnClientEvent:Connect(dog)
 	task.spawn(singles)
-	task.spawn(war)
+	if not town() then
+		task.spawn(war) -- the town has its own, which is seen too (client/Afar)
+	end
 	local places: { [AreaSounds.Area]: Sound } = {}
 	for area, file in AreaSounds.LOOPS do
 		local sound = loop(area, file)
@@ -118,14 +133,17 @@ function Ambience.start()
 			indoors = indoors,
 			rain = weather("Rain"),
 			wind = weather("Wind"),
+			floors = Echo.floors,
+			hall = Echo.place == "hall" and loops.tin ~= nil,
 		})
 		for name, sound in loops do
 			sound.Volume += (wanted[name] - sound.Volume) * math.min(1, dt * FADE)
 		end
 		local at = ears()
-		local shares = AreaSounds.at(at.X, at.Z)
+		local shares = if town() then ALL_TOWN else AreaSounds.at(at.X, at.Z)
+		local hush = WorldSounds.hush(Lighting.ClockTime)
 		for area, sound in places do
-			local volume = AreaSounds.volume(area, shares[area] or 0, indoors)
+			local volume = AreaSounds.volume(area, shares[area] or 0, indoors) * hush
 			sound.Volume += (volume - sound.Volume) * math.min(1, dt * FADE)
 		end
 	end)

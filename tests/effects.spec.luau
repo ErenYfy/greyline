@@ -117,10 +117,35 @@ return {
 		assert(s.fear > once and s.fear <= 1)
 		local look = Strain.step(s, 0.1, 100)
 		assert(look.dark < 0.75 and look.blur < 4, "nobody could see a thing")
-		for _ = 1, 100 do
+		for _ = 1, 300 do -- the breath takes longest
 			look = Strain.step(s, 0.1, 100)
 		end
 		assert(look.dark < 0.01 and look.blur == 0 and look.lift < 0.01)
+	end,
+	["being shot at shakes the hands for a while, and it settles"] = function()
+		local s = Strain.new()
+		assert(Strain.beside(s, Strain.BESIDE + 0.1, 1) == 0)
+		assert(Strain.beside(s, 1.5, 1) > 0 and s.shock > 0)
+		Strain.hurt(s, 1)
+		local once = s.shock
+		assert(once > 0.4 and once < 0.7)
+		for _ = 1, 5 do
+			Strain.hurt(s, 1)
+		end
+		assert(s.shock == 1)
+		local worst = 0
+		for i = 1, 2000 do
+			local shake = Strain.tremble(i / 60, 1)
+			worst = math.max(worst, math.abs(shake.X), math.abs(shake.Y), math.abs(shake.Z))
+		end
+		assert(worst > 0.5 and worst <= 1.01, `{worst}`)
+		assert(Strain.tremble(3, 0).Magnitude == 0)
+		local seconds = 0
+		while s.shock > 0 do
+			Strain.step(s, 0.1, 100)
+			seconds += 0.1
+		end
+		assert(seconds > 12 and seconds < 20, `calm after {seconds} s`)
 	end,
 	["tired legs make the breath heavy"] = function()
 		local s, breaths = Strain.new(), 0

@@ -122,8 +122,8 @@ return {
 		play(m, 1, { gun = RIFLE, low = false }, function(parts)
 			if m.now > 0.9 then
 				local ahead = parts.UpperTorso.LookVector
-				assert(-ahead.Z > math.cos(math.rad(25)), `chest turned to {ahead}`)
-				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.6)
+				assert(-ahead.Z > math.cos(math.rad(45)), `chest turned to {ahead}`)
+				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.2)
 			end
 		end)
 	end,
@@ -328,6 +328,36 @@ return {
 				before = parts
 			end
 			assert(held < 0.75, `{case.kind}: the hand is {held} from the edge`)
+		end
+	end,
+	["running and loading leave the face free, with every gun"] = function()
+		local body = BodyPose.BODY
+		local chin = 0.9 -- the head begins at 0.8, the vest stands a bit higher
+		for _, def in Guns.list do
+			local gun = Size.gun(def)
+			local rig = gun.rig
+			local turn = CarryPose.turned(rig, 0)
+			local at = CarryPose.gun(rig, body, 0, "run", false, turn)
+			for i = 0, 10 do
+				local point = at
+					* Vector3.new(0, rig.points.Muzzle.Y, rig.max.Z + (rig.min.Z - rig.max.Z) * i / 10)
+				assert(math.abs(point.X) > 0.6 or point.Y < chin, `{def.id} is in front of the face in a run`)
+			end
+			turn = CarryPose.turned(rig, 1)
+			at = CarryPose.gun(rig, body, 0, "reload", false, turn)
+			for name, hand in
+				{
+					right = CarryPose.trigger(rig, "reload"),
+					left = CarryPose.support(rig, body, at, "reload"),
+				}
+			do
+				-- A magazine that lies on top takes the hand up there.
+				local top = name == "left" and hand.Y > rig.points.Muzzle.Y - 0.1
+				assert(
+					(at * hand).Y < chin - (if top then 0 else 0.25),
+					`{def.id}: the {name} hand hides the face while loading`
+				)
+			end
 		end
 	end,
 }

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Here = require(ReplicatedStorage.Shared.Map.Here)
 local Models = require("./Models")
 local Scatter = require(ReplicatedStorage.Shared.Map.Scatter)
 
@@ -98,8 +99,8 @@ local function grow()
 
 	RunService.Heartbeat:Connect(function()
 		local camera = workspace.CurrentCamera
-		if camera == nil then
-			return
+		if camera == nil or not Here.has(Here.OLD) then
+			return -- the new town brings its own
 		end
 		local x, z = cell(camera.CFrame.X), cell(camera.CFrame.Z)
 		local wanted = Speed.now().grass

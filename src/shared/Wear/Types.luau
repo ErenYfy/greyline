@@ -14,6 +14,7 @@ export type Piece = {
 export type Seat = {
 	move: Vector3,
 	scale: Vector3?, -- about the centre of the head
+	turn: number?, -- degrees, front up and back down
 	slide: number?, -- forward along a night vision mount's arm
 }
 

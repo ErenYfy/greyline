@@ -27,7 +27,14 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 export type View = LobbyLayout.View
 
 -- A squad that is waiting for its raid to leave.
-type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean, late: boolean }
+type Trip = {
+	leavesAt: number,
+	players: number,
+	going: boolean,
+	busy: boolean,
+	late: boolean,
+	running: boolean, -- it had left already: they go after it
+}
 
 local Lobby = {}
 
@@ -45,6 +52,7 @@ local elsewhere: { [number]: string } = {} -- away ones who are in another lobby
 local written: { [number]: string } = {} -- what the memory knows of them, in short
 local writing: { [number]: boolean } = {}
 local quit: { [number]: { mates: { number }, at: number } } = {} -- who closed the game, and was with whom
+local missed: { [number]: string } = {} -- the raid somebody's trip failed to, by user id
 local limit = RateLimiter.new(4, 8)
 
 -- `news` is nothing that went wrong.
@@ -144,7 +152,13 @@ local function view(player: Player): View?
 		invites = invites,
 		others = others,
 		queue = if trip and (leaving[me] or not trip.going)
-			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
+			then {
+				leavesAt = trip.leavesAt,
+				players = trip.players,
+				going = trip.going,
+				late = trip.late,
+				running = trip.running,
+			}
 			else nil,
 		drifter = data and data.drifter,
 		late = lateOf(squad),
@@ -326,17 +340,37 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		return "Raids open when the game is published"
 	end
 	squad.raid = "" -- nobody gets in or out while the list is being changed
+	-- What they just put on has to be stored, or they'd go in without it.
+	local waits, failed = 0, false
+	for _, member in inSquad(squad) do
+		waits += 1
+		task.spawn(function()
+			failed = not Saves.flush(member) or failed
+			waits -= 1
+		end)
+	end
+	while waits > 0 do
+		task.wait(0.1)
+	end
+	if failed then
+		release(squad)
+		return "Roblox's storage is slow right now. Your gear is safe, try again in a minute"
+	end
 	local called: { string } = {}
 	for _, id in ids do
 		table.insert(called, soldiers[id] or names[id] or "?")
 	end
 	local mine: Queue.Squad =
 		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
+	local others = missed[player.UserId]
+	missed[player.UserId] = nil
 	local raid: Queue.Raid? = nil
 	if drifter then
 		raid = Rosters.drift(mine)
 	elseif squad.practice then
 		raid = Rosters.practice(mine, late)
+	elseif others then
+		raid = Rosters.back(others, mine)
 	end
 	if raid == nil and (drifter or not squad.practice) then
 		raid = Rosters.join(mine, late, Newcomer.among(records))
@@ -346,8 +380,14 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		return "Couldn't find a raid. Try again"
 	end
 	squad.raid = raid.id
-	trips[squad] =
-		{ leavesAt = raid.leavesAt, players = Queue.soldiers(raid), going = false, busy = false, late = late }
+	trips[squad] = {
+		leavesAt = raid.leavesAt,
+		players = Queue.soldiers(raid),
+		going = false,
+		busy = false,
+		late = late,
+		running = raid.leavesAt <= os.time(),
+	}
 	-- Someone may have left while the list was being changed.
 	if #inSquad(squad) < #ids and Rosters.leave(raid.id, ids[1]) then
 		release(squad)
@@ -667,6 +707,7 @@ local function leave(player: Player)
 		task.spawn(Rosters.leave, raid, id)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
+	missed[id] = nil
 	if squad and not toRaid then
 		local who = names[id] or "?"
 		tellSquad(
@@ -716,6 +757,9 @@ function Lobby.start()
 			tellAll()
 			return
 		elseif squad then
+			for _, member in inSquad(squad) do
+				missed[member.UserId] = squad.raid or missed[member.UserId]
+			end
 			settle(squad)
 		end
 		say(player, "Couldn't get to the raid. Your gear is safe")
@@ -725,7 +769,17 @@ function Lobby.start()
 	Returning.start()
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
-	Saves.onLoaded(tellAll) -- level and drifters are known from here on
+	Saves.onLoaded(function(player, data)
+		-- Nobody ever said how their last raid ended: its server is gone.
+		local why = if data.raid
+			then "The raid's server went down. You have everything you went in with"
+			else Travel.reason(player)
+		data.raid = nil
+		if why then
+			say(player, why)
+		end
+		tellAll() -- level and drifters are known from here on
+	end)
 	for _, player in Players:GetPlayers() do
 		join(player)
 	end

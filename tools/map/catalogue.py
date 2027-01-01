@@ -2,6 +2,7 @@
 
     python tools/map/catalogue.py
 """
+import json
 from pathlib import Path
 
 from props import PROPS
@@ -14,12 +15,21 @@ lines = [
     "",
     'export type Prop = { low: { number }, high: { number }, collide: "box" | "hull" | "exact" | "window" | "none" }',
     "",
+    'local Renewed = require("./Renewed")',
+    "",
     "local Props: { [string]: Prop } = {",
 ]
 for id in sorted(PROPS):
     lo, hi = PROPS[id].bounds()
     f = lambda *n: "{ " + ", ".join(f"{round(float(v), 2) + 0:g}" for v in n) + " }"
     lines.append(f'\t{id} = {{ low = {f(lo[0], lo[2], -hi[1])}, high = {f(hi[0], hi[2], -lo[1])}, collide = "{PROPS[id].collide}" }},')
-lines += ["}", "", "return Props", ""]
+# Rooms of the hideout drawn as one: what stops feet there is in Hideout/CellarRooms. A table of their own: the type check gives up on one with more than 500.
+lines += ["}", "", "local Rooms: { [string]: Prop } = {"]
+for id, (lo, hi) in sorted(json.load(open(Path(__file__).with_name("rooms.json"))).items()):
+    f = lambda n: "{ " + ", ".join(f"{v:g}" for v in n) + " }"
+    # Furniture one could stumble over; what lies flat does not count.
+    stops = id.startswith("cellar_thing_camp_") and not id.endswith(("ashes", "sweeping", "drips", "lifting"))
+    lines.append(f'\t{id} = {{ low = {f(lo)}, high = {f(hi)}, collide = "{"box" if stops else "none"}" }},')
+lines += ["}", "", "for id, room in Rooms do", "\tProps[id] = room", "end", "", "for _, id in Renewed do", "\tProps[`cellar_thing_{id}`] = Props[id]", "end", "", "return Props", ""]
 (ROOT / "src/shared/Map/Props.luau").write_text("\n".join(lines))
 print(len(PROPS), "props")

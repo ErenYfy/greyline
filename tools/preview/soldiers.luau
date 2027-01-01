@@ -4,10 +4,12 @@
 --
 --   lune run tools/preview/soldiers.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...> ...
 --
--- An outfit is worn item ids with + between them. Acts: stand, walk, back, left,
+-- An outfit is worn item ids with + between them; guns among them hang on the body. Acts: stand, walk, back, left,
 -- right, sprint, crouch, sneak, up, lie, crawl, rise, leanleft, leanright, aim,
 -- fire, reload (any kind, such as empty), jump, draw, wave, radio, surrender, and
--- <verb>=<item id> for pull, throw, toss, swing, heavy and treat.
+-- <verb>=<item id> for pull, throw, toss, swing, heavy and treat. `sheet` keeps seven
+-- single pictures: standing, running, aiming, crouched, and three moments of a reload.
+-- `<gun id>/<magazine id>` puts that magazine in.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -17,12 +19,15 @@ local Climb = harness.shared("Climb")
 local ClimbPose = harness.shared("View/ClimbPose")
 local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
+local Build = harness.shared("Gunsmith/Build")
 local BodyPose = harness.shared("View/BodyPose")
 local Fit = harness.shared("Wear/Fit")
 local Grenades = harness.shared("Grenades")
 local GunParts = harness.shared("View/GunParts")
 local Guns = harness.shared("Guns")
+local GunFit = harness.shared("Gunsmith/Fit")
 local Size = harness.shared("Guns/Size")
+local Slung = harness.shared("Wear/Slung")
 local Melee = harness.shared("Melee")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
@@ -68,8 +73,29 @@ local TIME: { [string]: number } =
 
 local function film(job: string): any
 	local words = string.split(job, ":")
-	local gun = if words[1] ~= "" then Size.gun(assert(Guns.get(words[1]))) else nil
-	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
+	local id, magazine = string.match(words[1], "^([%w_]*)/?(.*)$")
+	local whole: any = { uid = "shown", id = id }
+	if magazine ~= "" then
+		local made = 0
+		GunFit.factory(whole, function()
+			made += 1
+			return `own{made}`
+		end)
+		whole.parts = whole.parts or {}
+		whole.parts.magazine = { uid = "loaded", id = magazine }
+	end
+	local gun = if id ~= ""
+		then Size.gun(assert(if whole.parts then Build.gun(whole) else Guns.get(id)))
+		else nil
+	local worn, spare = {}, {}
+	for _, id in if words[2] ~= "" then string.split(words[2], "+") else {} do
+		local other = Guns.get(id) -- a gun in the outfit is one they don't hold
+		if other then
+			table.insert(spare, Size.gun(other))
+		else
+			table.insert(worn, id)
+		end
+	end
 	local motion = BodyMotion.new()
 	local how = { ahead = 0, side = 0, crouch = 0, prone = false, lean = 0, pitch = 0, low = true }
 	local rise = 0
@@ -190,7 +216,17 @@ local function film(job: string): any
 	end
 
 	wait(0.1)
-	for _, word in string.split(words[3], ",") do
+	local sheet = words[3] == "sheet"
+	local through = words[3] == "through" -- seven moments of one reload
+	local acts = if through
+		then (if gun and gun.inside then "aim,open,round" else "aim,loaded")
+		elseif sheet then "stand,walk,sprint,turn,aim,low,crouch,up," .. (if gun and gun.inside
+			then "open,round"
+			else "loaded")
+		else words[3]
+	local kept = {}
+	for _, word in string.split(acts, ",") do
+		local from = #frames
 		label = word
 		local pair = string.split(word, "=")
 		local verb, id = pair[1], pair[2]
@@ -279,10 +315,39 @@ local function film(job: string): any
 		else
 			assert(gun and gun.reloadTime[word], `no act {word}`)
 			reload = word
+			local began = #frames
 			wait(gun.reloadTime[word])
+			if sheet then
+				for _, share in
+					if word == "open"
+						then { 0.5 }
+						elseif word == "round" then { 0.15, 0.55 }
+						else { 0.25, 0.42, 0.62 }
+				do
+					table.insert(kept, frames[began + math.round((#frames - began) * share)])
+				end
+			end
+			if through then
+				local shares = if word == "open"
+					then { 0.3, 0.5, 0.8 }
+					elseif word == "round" then { 0.15, 0.4, 0.6, 0.8 }
+					else { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75 }
+				for _, share in shares do
+					table.insert(kept, frames[began + math.round((#frames - began) * share)])
+				end
+			end
 			reload = nil
 			wait(0.3)
 		end
+		if sheet and (word == "stand" or word == "sprint" or word == "aim" or word == "crouch") then
+			table.insert(
+				kept,
+				if word == "sprint" then frames[from + math.round(1.35 * FPS)] else frames[#frames]
+			)
+		end
+	end
+	if sheet or through then
+		frames = kept
 	end
 	local meshes = {}
 	for _, placed in Fit.solve(worn, {}) do
@@ -294,7 +359,25 @@ local function film(job: string): any
 			size = { placed.size.X, placed.size.Y, placed.size.Z },
 		})
 	end
+	local hung = {}
+	for i, place in Slung.places(worn, spare) do
+		table.insert(hung, { gun = spare[i].id, body = place.body, at = numbers(place.at) })
+	end
+	local fitted, off = {}, {}
+	if whole.parts then
+		for _, part in Build.layout(whole).parts do
+			table.insert(fitted, { id = part.id, at = numbers(part.frame), without = part.without })
+		end
+		for mesh, at in Build.layout(whole).own do
+			if at == false then
+				table.insert(off, mesh)
+			end
+		end
+	end
 	return {
+		hung = hung,
+		fitted = fitted,
+		off = off,
 		gun = if gun then gun.id else nil,
 		scale = Size.SCALE,
 		pivot = if gun

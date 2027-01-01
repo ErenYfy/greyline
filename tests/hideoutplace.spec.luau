@@ -3,10 +3,12 @@
 -- to every station at every level.
 local harness = require("./harness")
 
+local Cellar = harness.shared("Hideout/Cellar")
 local Extras = harness.shared("Hideout/Extras")
 local GunState = harness.shared("Guns/GunState")
 local Gunsmith = harness.shared("Gunsmith")
 local Hideout = harness.shared("Hideout")
+local Homecoming = harness.shared("Hideout/Homecoming")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local LootRoll = harness.shared("Inventory/LootRoll")
@@ -27,10 +29,12 @@ local function each(parts: { any }, visit: (piece: any) -> ())
 	end
 end
 
-local function hideout(levels: { [string]: number }): { any }
-	local parts = { Place.shell(Place.stage(levels)) }
+local function hideout(levels: { [string]: number }, whole: boolean?): { any }
+	local parts = { Place.shell(Place.stage(levels), whole) }
 	for _, room in Hideout.list do
-		table.insert(parts, Place.room(room.id, levels[room.id] or 0))
+		local level = levels[room.id] or 0
+		local drawn = whole and Cellar.needs(room.id, level) ~= nil
+		table.insert(parts, Cellar.settle(Place.room(room.id, level, nil, drawn), whole == true))
 	end
 	return parts
 end
@@ -76,19 +80,62 @@ return {
 				end)
 			end
 		end
+		for id, looks in harness.shared("Hideout/CellarRooms") do
+			if id == "hall" then
+				continue
+			end
+			assert(#looks == #Place.levels[id] + 1, id)
+			for i in looks do
+				if Cellar.needs(id, i - 1) == nil then
+					assert(i == 1 and #looks > 4, `{id} {i} is missing`) -- the stash is there from the start
+					continue
+				end
+				each({ Place.room(id, i - 1, nil, true) }, function(piece)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+				end)
+				for _, item in Cellar.items(id, i - 1) do
+					assert(Items.get(item.id), item.id)
+				end
+			end
+		end
+		for _, list in { Cellar.things(), Cellar.camp() } do
+			for _, name in list do
+				assert(Props[string.sub(name, 7)], name)
+			end
+		end
+		-- Where the walls come drawn, so does the paint on them.
+		for _, room in Hideout.list do
+			for level = 0, #room.steps do
+				local painted, drawn = false, false
+				each({ Place.room(room.id, level) }, function(piece)
+					painted = painted or piece.coat == true
+				end)
+				each({ Cellar.renew(Place.room(room.id, level), room.id, level) }, function(piece)
+					assert(not piece.coat and piece.kind ~= "overlay", `{room.id} {level}: old paint`)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+					drawn = drawn or string.find(piece.id, "cellar_coat_") ~= nil
+				end)
+				assert(painted == drawn, `{room.id} {level}: painted {painted}, drawn {drawn}`)
+			end
+		end
 		for stage = 0, 2 do
-			each({ Place.shell(stage) }, function(piece)
-				assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
-			end)
+			for _, drawn in { false, true } do
+				each({ Cellar.renew(Place.shell(stage, drawn)) }, function(piece)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+				end)
+			end
 		end
 	end,
 	["you can walk to every station at every level, up its stairs, and to the range"] = function()
-		for level = 0, 6 do
+		for round = 0, 10 do
+			-- The second time with the rooms that were drawn as one.
+			local level, whole = round % 7, round > 6
 			local levels = {}
 			for _, room in Hideout.list do
 				levels[room.id] = math.min(level, #room.steps)
 			end
-			local parts = hideout(levels)
+			local parts = hideout(levels, whole)
+			table.insert(parts, Homecoming.of(nil).part)
 			for _, room in Hideout.list do
 				if level < #room.steps then
 					table.insert(parts, Place.site(room.id))
@@ -147,6 +194,18 @@ return {
 		assert(Walk.near(36, -11) == "generator" and Walk.near(-26, 18) == "stash")
 		assert(Walk.near(10, 10) == nil and Walk.near(60, 0) == nil)
 		assert(Walk.near(24.5, 10) == nil, "the pit from the floor above it")
+		-- Looking into it from the steps it is the one you mean.
+		for back = 0, 14, 2 do
+			assert(
+				Walk.near(26 - back, 18, math.pi / 2) == "water",
+				`the water room from {back} studs before it`
+			)
+		end
+		-- Nothing is used through the wall behind the hall.
+		assert(Walk.near(50, -14, -math.pi / 2) ~= "generator")
+		-- Close by and turned away from it: no name for what is behind one's back.
+		assert(Walk.near(-12, -11, math.pi) == "workbench", "looking at it")
+		assert(Walk.near(-12, -11, 0) ~= "workbench", "looking away")
 		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }, {}) == "workbench")
 		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }, {}) == "water")
 		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, {}) == nil, "nobody knows of the tunnel yet")

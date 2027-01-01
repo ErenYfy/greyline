@@ -3,7 +3,7 @@
 return {
 	points = {
 		FrontPost = Vector3.new(0.0000, 0.2213, -2.5850),
-		Handguard = Vector3.new(0.0000, -0.1653, -1.2082),
+		Handguard = Vector3.new(0.0000, -0.1653, -0.7140),
 		MagWell = Vector3.new(0.0000, -0.2499, -0.5417),
 		Mount_barrel = Vector3.new(0.0000, 0.0000, -0.9631),
 		Mount_bipod = Vector3.new(0.0000, -0.1040, -1.7905),
@@ -13,7 +13,7 @@ return {
 		Muzzle = Vector3.new(0.0000, 0.0000, -2.8258),
 		PistolGrip = Vector3.new(0.0000, -0.3929, 0.2254),
 		Port = Vector3.new(0.0607, 0.0250, -0.5417),
-		RearAperture = Vector3.new(0.0000, 0.2213, -0.1839),
+		RearAperture = Vector3.new(0.0000, 0.2473, -0.1839),
 		Trigger = Vector3.new(0.0000, -0.2878, 0.0087),
 	} :: { [string]: Vector3 },
 	pivots = {

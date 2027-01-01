@@ -169,7 +169,9 @@ export type Hurt = { state: Injuries.State, speed: number }
 function HealthSheet.home(hurt: Hurt?, now: number): Body.Body
 	local body = Body.new()
 	if hurt then
-		for zone, injury in Injuries.now(hurt.state, now, hurt.speed).parts do
+		local state = Injuries.now(hurt.state, now, hurt.speed)
+		body.energy, body.water = state.energy or 100, state.water or 100
+		for zone, injury in state.parts do
 			local part = body.parts[zone]
 			part.hp, part.broken = part.max * injury.share, injury.broken == true
 		end
@@ -459,6 +461,9 @@ local function effects(body: Body.Body): { Effect }
 	local lost = where(function(part)
 		return part.hp <= 0
 	end)
+	if body.parts.stomach.hp <= 0 then
+		plain("Stomach", "You get hungry and thirsty much faster", nil, Look.bad)
+	end
 	put("Destroyed", lost, limbs(lost, "Needs surgery"))
 	local broken = where(function(part)
 		return part.broken
@@ -469,6 +474,14 @@ local function effects(body: Body.Body): { Effect }
 	end
 	if body.energy <= 0 then
 		plain("Hunger", "You lose health until you eat", nil, Look.bad)
+	end
+	if body.water > 0 and body.water <= 20 or body.energy > 0 and body.energy <= 20 then
+		plain(
+			if body.water <= 20 then "Thirsty" else "Hungry",
+			"Your breath comes back half as fast",
+			nil,
+			Look.amber
+		)
 	end
 	local fresh = where(function(part)
 		return part.fresh ~= nil
@@ -493,7 +506,17 @@ local function left(input: Input): { Effect }
 	if hurt == nil then
 		return list
 	end
-	local now = Injuries.now(hurt.state, input.now, hurt.speed).parts
+	local state = Injuries.now(hurt.state, input.now, hurt.speed)
+	local now = state.parts
+	local function need(name: string, value: number?)
+		if value and value < Injuries.LOW then
+			table.insert(list, {
+				name = name,
+				words = { `{math.floor(value)} of 100. Eat or drink in the raid, or have it treated` },
+				colour = Look.amber,
+			})
+		end
+	end
 	for _, zone in Zones.list do
 		local injury = now[zone]
 		if injury then
@@ -512,6 +535,8 @@ local function left(input: Input): { Effect }
 			})
 		end
 	end
+	need("Thirsty", state.water)
+	need("Hungry", state.energy)
 	return list
 end
 

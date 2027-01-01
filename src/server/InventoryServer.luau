@@ -58,6 +58,7 @@ local REACH = 9 -- studs from the body's middle
 local FAR = 40 -- studs; asking for things this far away is no late message
 local ROUND_TIME = 0.32 -- seconds to press one round in or out
 local FIT_TIME = 3.5 -- seconds to put a gun part on in a raid
+local GIVE_TIME = 0.6 -- to hand something over
 local SEND_SHOTS = 0.5 -- seconds between updates while shooting
 local SETTLE = 0.3 -- seconds: what is done in the stash meanwhile is sent together
 local WAITING = 20 -- magazines that wait for the one in the hands
@@ -77,6 +78,10 @@ local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a whi
 local limiter = RateLimiter.new(20, 40)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
+local takes: (player: Player) -> Player? = function(_player)
+	return nil
+end
+local gave: (from: Player, to: Player, item: Item) -> () = function(_from, _to, _item) end
 local roundListeners: { (player: Player) -> () } = {}
 local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
@@ -212,7 +217,15 @@ local function due(player: Player, hands: Hands): (Root?, Item?, number?)
 	return nil, nil, nil
 end
 
+-- Some come up from behind just then (Ai/Stalk).
+local function rummages(player: Player, does: boolean?)
+	if player.Character then
+		player.Character:SetAttribute("Searching", does)
+	end
+end
+
 local function halt(hands: Hands, player: Player)
+	rummages(player, nil)
 	hands.job += 1
 	hands.busy, hands.thing = false, nil
 	if hands.root then
@@ -226,6 +239,7 @@ local function seek(player: Player)
 	local hands = handsOf(player)
 	halt(hands, player)
 	hands.busy = true
+	rummages(player, true)
 	local job = hands.job
 	task.spawn(function()
 		while hands.job == job do
@@ -243,6 +257,7 @@ local function seek(player: Player)
 			end
 			if root == nil then
 				hands.busy = false
+				rummages(player, nil)
 				break
 			end
 			if thing then
@@ -438,14 +453,19 @@ function InventoryServer.checkHands(player: Player)
 	local held = GunServer.held(player)
 	for _, slot in HANDS do
 		if held and worn[slot] == held then
+			local before = held.chamber
 			GunServer.refresh(player)
+			stale[root] = stale[root] or held.chamber ~= before or nil
 			return
 		end
 	end
 	for _, slot in HANDS do
 		local def = worn[slot] and Items.get(worn[slot].id)
 		if def and def.gun then
+			local before = worn[slot].chamber
 			GunServer.hold(player, root.item, worn[slot])
+			-- The hands brought up a round after the rest was sent.
+			stale[root] = stale[root] or worn[slot].chamber ~= before or nil
 			return
 		end
 	end
@@ -577,6 +597,14 @@ function InventoryServer.onRound(listener: (player: Player) -> ())
 	table.insert(roundListeners, listener)
 end
 
+-- `near` says who takes what a player hands over, `done` runs when they have it.
+function InventoryServer.onGive(
+	near: (player: Player) -> Player?,
+	done: (from: Player, to: Player, item: Item) -> ()
+)
+	takes, gave = near, done
+end
+
 -- Called for every thing someone finds in a crate or on a body.
 function InventoryServer.onFound(listener: (player: Player) -> ())
 	table.insert(foundListeners, listener)
@@ -603,13 +631,13 @@ end
 
 -- Puts something down in front of them, like dropping it.
 function InventoryServer.lay(item: Item, at: CFrame)
-	dropAt(item, at * CFrame.new(0, 0, -2))
+	dropAt(item, at)
 end
 
 -- Ends this life. What was on them can be searched where the body lies.
 function InventoryServer.die(player: Player, at: () -> Vector3?): Item?
 	working[player] = nil
-	GunServer.take(player)
+	GunServer.fall(player)
 	local root = people[player]
 	if root == nil then
 		return nil
@@ -927,7 +955,39 @@ local actions: { [string]: Action } = {
 			return "gone"
 		end
 		changed(me)
-		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
+		dropAt(item, body.CFrame, player, unknown)
+		return nil
+	end,
+	-- item: from me to the squad mate beside me, wherever it fits on them
+	give = function(player, args)
+		local uid = args[1]
+		if type(uid) ~= "string" then
+			return "gone"
+		end
+		byHand(player, 1, function()
+			local me, to = people[player], takes(player)
+			local mate = to and people[to]
+			if to == nil or mate == nil or mate.safe then
+				return "mate"
+			elseif me == nil or me.safe then
+				return "gone"
+			end
+			local place = Inventory.find(me.item, uid)
+			if place == nil or (place.slot and table.find(Inventory.KEPT, place.slot :: Items.Slot)) then
+				return "gone"
+			end
+			local spot = Inventory.quickSpot(mate.item, place.item)
+			if spot == nil then
+				return "theirs"
+			end
+			local problem = Inventory.move(me.item, uid, mate.item, spot, nil, Saves.newUid)
+			if problem == nil then
+				know(to, mate, uid, {})
+				changed(me, mate)
+				gave(player, to, place.item)
+			end
+			return problem
+		end, GIVE_TIME)
 		return nil
 	end,
 	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else

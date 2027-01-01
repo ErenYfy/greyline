@@ -13,6 +13,8 @@ export type Settings = {
 	menu: number,
 	fov: number, -- how wide the view is, in degrees
 	bob: number, -- how much the head goes with every step, 0 to 1
+	hits: number, -- how far a hit throws the view
+	fear: number, -- how dark it gets under fire
 	aimPress: boolean, -- one press aims and the next one stops
 	leanPress: boolean,
 	runPress: boolean,
@@ -23,6 +25,7 @@ export type Settings = {
 	shadows: number,
 	effects: number,
 	distance: number,
+	softFlash: boolean, -- a stun grenade makes the screen dark instead of white
 	found: number, -- what the last raid ran well at, 1 to 3; 0 is not known yet
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
@@ -138,8 +141,28 @@ Settings.VIEW = {
 	{
 		id = "bob",
 		name = "Head movement",
-		hint = "How much the view moves with every step",
+		hint = "How much the view moves with every step, and when you limp",
 		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "hits",
+		name = "Being hit",
+		hint = "How far a hit throws the view. Turned down, the gun takes the knock",
+		from = 0.2,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "fear",
+		name = "Under fire",
+		hint = "How dark and blurred it gets when bullets pass close",
+		from = 0.3,
 		to = 1,
 		step = 0.05,
 		usual = 1,
@@ -168,6 +191,13 @@ Settings.SWITCHES = {
 		hint = "Press once: until you press it again or aim",
 		off = "Hold",
 		on = "Press once",
+	},
+	{
+		id = "softFlash",
+		name = "Stun grenades",
+		hint = "Dark is easier on the eyes. You are blind just as long",
+		off = "White",
+		on = "Dark",
 	},
 } :: { Switch }
 

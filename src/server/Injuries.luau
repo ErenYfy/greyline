@@ -17,7 +17,7 @@ function Injuries.begin(player: Player, character: Model)
 	local data = Saves.data(player)
 	if data then
 		local now = Rules.now(data.injuries, os.time(), Home.help(player, "mend"))
-		if next(now.parts) then
+		if next(now.parts) or now.energy or now.water then
 			Health.setBody(character, Rules.body(now))
 		end
 	end

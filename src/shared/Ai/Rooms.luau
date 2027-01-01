@@ -30,6 +30,7 @@ local APART = 7 -- studs between two who hold the same room
 local BACK = { 11, 8, 14, 6 }
 local ASIDE = { 4, 7 }
 local OTHER_FLOOR = 7
+local OPEN = 10 -- studs that should be free in front of somebody on watch
 local TRIES = 9
 local EDGE = { 3, 6, 10, 15, 22 } -- studs beside someone hidden where they could show up
 local STEPS = 4 -- points of a way that are looked at
@@ -169,7 +170,7 @@ function Rooms.corner(w: World, place: Place, from: Vector3, taken: { Vector3 })
 		for _, aside in ASIDE do
 			for _, way in { first, -first } do
 				local try = place.at + n * back + place.side * way * (place.wide / 2 + aside)
-				if crowded(taken, try, APART) then
+				if crowded(taken, try, APART) or Cover.full(w, try) then
 					continue
 				end
 				local at = w.ground(try)
@@ -236,7 +237,12 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 			if place.kind == "window" then
 				local n = toward(place, from)
 				local at = w.ground(place.at + n * DARK)
-				if at and not crowded(spots, at, APART) and w.clear(at + Cover.EYE, place.at + Cover.EYE) then
+				if
+					at
+					and not crowded(spots, at, APART)
+					and not Cover.full(w, at)
+					and w.clear(at + Cover.EYE, place.at + Cover.EYE)
+				then
 					return { at = at, look = place.at - n * 40 + Cover.CHEST, place = place, till = 0 }
 				end
 			else
@@ -247,18 +253,24 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 			end
 		end
 	end
+	local last: Post?
 	for _ = 1, TRIES do
 		local angle = w.random() * 2 * math.pi
 		local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local at = from + way * between(w, 6, 15)
-		if not crowded(spots, at, APART) then
+		if not crowded(spots, at, APART) and not Cover.full(w, at) then
 			local spot = w.ground(at)
 			if spot and w.clear(from + Cover.CHEST, spot + Cover.CHEST) then
-				return { at = spot, look = spot + way * 40 + Cover.CHEST, place = nil, till = 0 }
+				if w.clear(spot + Cover.EYE, spot + Cover.EYE + way * OPEN) then
+					return { at = spot, look = spot + way * 40 + Cover.CHEST, place = nil, till = 0 }
+				end
+				-- A wall behind it: back to the wall, then.
+				local back: Post = { at = spot, look = spot - way * 40 + Cover.CHEST, place = nil, till = 0 }
+				last = back
 			end
 		end
 	end
-	return nil
+	return last
 end
 
 -- Where someone who was last seen `at` could be by now: there first, then the

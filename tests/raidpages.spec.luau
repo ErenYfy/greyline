@@ -115,7 +115,7 @@ return {
 		local pages = through(me, player)
 		-- They killed nobody and found nothing: no page about that.
 		assert(#pages == 3, table.concat(pages, "\n"))
-		assert(string.find(pages[1], "RUN THROUGH") and string.find(pages[2], "+260", 1, true))
+		assert(string.find(pages[1], "RUN THROUGH") and string.find(pages[2], "+180", 1, true))
 	end,
 	["dying: what happened, what is lost, and home"] = function()
 		local me, world, player, other = start()

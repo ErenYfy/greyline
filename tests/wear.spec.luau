@@ -2,8 +2,10 @@
 local Server = require("./server")
 local harness = require("./harness")
 local Check = harness.shared("Wear/Check")
+local Cloth = harness.shared("Wear/Cloth")
 local Fit = harness.shared("Wear/Fit")
 local Items = harness.shared("Items")
+local Light = harness.shared("Wear/Light")
 local Rules = harness.shared("Wear/Rules")
 local Shapes = harness.shared("Wear/Shapes")
 local Soldier = harness.shared("Wear/Soldier")
@@ -52,6 +54,13 @@ local function moved(worn: { string }, id: string): (number, number, number)
 end
 
 return {
+	["cloth is told from what shines"] = function()
+		assert(Cloth.is("uniform_miner_br", "LeftUpperLeg") and Cloth.is("daypack", "UpperTorso_Fabric_Back"))
+		assert(
+			not Cloth.is("helmet_miner", "Head_Shell") and not Cloth.is("armor_pi4", "UpperTorso_Hardware")
+		)
+		assert(not Cloth.is("uniform_cordon_coat", "UpperTorso"), "that one is rubber")
+	end,
 	["on a bare body every item sits exactly where its model was made"] = function()
 		for id, shape in Shapes.all do
 			if shape.fits then
@@ -89,6 +98,43 @@ return {
 				assert(band.size[axis] / 2 > guard.size[axis] / 2 + apart, `{armor} {axis}`)
 			end
 		end
+	end,
+	["a scarf gives way to a closed helmet, and a hat to big goggles"] = function()
+		local alone = find(Fit.solve({ "face_hollowmere_shemagh" }), "face_hollowmere_shemagh", "Head_Cloth")
+		local under = find(
+			Fit.solve({ "helmet_picket", "face_hollowmere_shemagh" }),
+			"face_hollowmere_shemagh",
+			"Head_Cloth"
+		)
+		assert(under.size.X < alone.size.X and under.offset.LookVector.Y > 0.1) -- in, and the front stays up
+		local low = find(Fit.solve({ "hat_boonie" }), "hat_boonie", "Head_Hat")
+		local high = find(Fit.solve({ "hat_boonie", "eyes_lumivane_otw" }), "hat_boonie", "Head_Hat")
+		assert(high.offset.Position.Y > low.offset.Position.Y)
+	end,
+	["night vision stands in front of goggles and gas masks, and its arm reaches"] = function()
+		local base = { "helmet_varrow_hc", "hp_strake_g24", "hp_nvg_b7" }
+		local function at(extra: string?, item: string, name: string): any
+			local worn = table.clone(base)
+			if extra then
+				table.insert(worn, extra)
+			end
+			return find(Fit.solve(worn, { nightVisionDown = true }), item, name)
+		end
+		local bare = at(nil, "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		local goggles = at("eyes_lumivane_gk50", "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		local mask = at("face_grimwald_gp5", "hp_nvg_b7", "Head_Eyecup").offset.Position.Z
+		assert(goggles < bare - 0.03 and mask < goggles - 0.05)
+		local arm, longer =
+			at(nil, "hp_strake_g24", "Head_Arm"), at("face_grimwald_gp5", "hp_strake_g24", "Head_Arm")
+		assert(longer.size.Y > arm.size.Y * 1.1)
+	end,
+	["a bag slides down the back of someone who lies down, its straps stay"] = function()
+		local up, down = Fit.solve({ "pack_ruck" }), Fit.solve({ "pack_ruck" }, { lying = true })
+		local function y(list: any, name: string): number
+			return find(list, "pack_ruck", name).offset.Position.Y
+		end
+		assert(y(down, "UpperTorso_Fabric_Back") < y(up, "UpperTorso_Fabric_Back") - 0.3)
+		near(y(down, "UpperTorso_Fabric_Front"), y(up, "UpperTorso_Fabric_Front"), 1e-6)
 	end,
 	["every rig lies on every armor"] = function()
 		for _, armor in ofKind("armor") do
@@ -228,7 +274,7 @@ return {
 		assert(Vision.daylight(12) == 1 and Vision.daylight(0) == 0 and Vision.daylight(23) == 0)
 		local tube, heat = Vision.devices.hp_nvg_d31, Vision.devices.hp_thermal_mono
 		local night, day = Vision.look(tube, 0), Vision.look(tube, 1)
-		assert(night.exposure > 2 and day.contrast < night.contrast and day.brightness > night.brightness)
+		assert(night.exposure > 2 and day.exposure < night.exposure and day.contrast < night.contrast)
 		assert(Vision.look(heat, 0).exposure > 0 and Vision.look(heat, 1).exposure == 0)
 		assert(Vision.heat(nil) == 1 and Vision.heat(60) < 1 and Vision.heat(1000) == 0)
 	end,
@@ -326,6 +372,30 @@ return {
 		world.pass(0.5)
 		assert(character:GetAttribute("HeadLight") == nil)
 	end,
+	["an emptied pack lies flatter, without a gap at its seam"] = function()
+		for id, shape in Shapes.all do
+			if shape.kind ~= "pack" then
+				continue
+			end
+			local function reach(level: number?): (number, number)
+				local near, far = math.huge, -math.huge
+				for _, piece in Fit.solve({ id }, { packEmptied = level }) do
+					local z = piece.offset.Z
+					if piece.body == "UpperTorso" and z > 0.36 then
+						near, far = math.min(near, z - piece.size.Z / 2), math.max(far, z + piece.size.Z / 2)
+					end
+				end
+				return near, far
+			end
+			local near, far = reach()
+			local seam, empty = reach(2)
+			local _, half = reach(1)
+			assert(math.abs(near - seam) < 1e-3, `{id}: a gap of {seam - near}`)
+			assert(empty < half and half < far, `{id}: {far}, {half}, {empty}`)
+			-- Not into the back of whoever wears it.
+			assert(empty > 0.5, `{id} sinks in to {empty}`)
+		end
+	end,
 	["a bad import is noticed"] = function()
 		local model = {}
 		for _, piece in Shapes.get("helmet_varrow_hc").pieces do
@@ -384,5 +454,39 @@ return {
 		assert(table.find(Worn.read(model:GetAttribute("Worn")), "rig_split6"))
 		world.quit(player)
 		assert(model.Parent == nil, "it stayed")
+	end,
+	["everything worn has a light model with the same pieces"] = function()
+		local plain = { head = true, hair = true, beard = true }
+		local thin = { hp_cover_scrim = true } -- a net: fewer triangles would tear it
+		for id, shape in Shapes.all do
+			local light = Light[id]
+			if light == nil then
+				assert(
+					plain[shape.kind] or thin[id],
+					`{id} has no light model: run tools/wear/light.py with --list`
+				)
+				continue
+			end
+			local other = Shapes.get(light)
+			assert(other, `{id}: {light} isn't a worn thing`)
+			assert(Light[light] == light, `{light} isn't its own light model`)
+			local names, count = {}, 0
+			for _, piece in other.pieces do
+				names[piece.name] = piece
+			end
+			for _, piece in shape.pieces do
+				count += 1
+				local same = names[piece.name]
+				assert(same, `{light} has no {piece.name}, {id} does`)
+				assert(
+					(same.size - piece.size).Magnitude < 0.05,
+					`{light} {piece.name} has another size than {id}`
+				)
+			end
+			assert(count == #other.pieces, `{light} has more pieces than {id}`)
+		end
+		for id in Light do
+			assert(Shapes.get(id), `{id} isn't a worn thing any more`)
+		end
 	end,
 }

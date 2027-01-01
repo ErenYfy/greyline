@@ -43,6 +43,7 @@ local function mind(a: any, at: any, character: string?, squad: any?, kind: stri
 	self.w.now = 100
 	function self.think(seconds: number?): any
 		self.w.now += seconds or 0
+		p.position = self.body.position
 		return Mind.think(self.m, self.w, self.body)
 	end
 	-- Walks wherever it is told to until it stays, or `steps` thoughts have passed.
@@ -376,14 +377,17 @@ return {
 		assert(alone.think().state ~= "flee", "was never with anybody")
 	end,
 	["while they wait they lean, talk and look over their guns"] = function()
-		local a = arena.new({ box(8, -2, 40, 2), box(-14, 10, 2, 20) }, 9, 600)
-		local squad = Squad.new()
-		local list = {}
-		for i = 1, 3 do
-			table.insert(list, a:add({ side = "a", at = Vector3.new(i * 5, 0, 5), squad = squad }))
-		end
+		local a, list
 		local seen, talks = {}, 0
-		for _ = 1, 900 do
+		for time = 0, 1199 do
+			if time % 400 == 0 then -- three times, since each of them has its own ways
+				a = arena.new({ box(8, -2, 40, 2), box(-14, 10, 2, 20) }, 8 + time // 400, 600)
+				list = {}
+				local squad = Squad.new()
+				for i = 1, 3 do
+					table.insert(list, a:add({ side = "a", at = Vector3.new(i * 5, 0, 5), squad = squad }))
+				end
+			end
 			a:run(0.2)
 			for i, p in list do
 				local idle = p.order and p.order.idle
@@ -396,6 +400,12 @@ return {
 					local back = (p.position - p.order.look) * Vector3.new(1, 0, 1)
 					local eye = p.position + EYE
 					assert(not a:clear(eye, eye + back.Unit * 3), "leans on nothing")
+				elseif idle == "wall" then
+					local ahead = ((p.order.look - p.position) * Vector3.new(1, 0, 1)).Unit
+					local eye = p.position + EYE
+					local left = Vector3.yAxis:Cross(ahead)
+					assert(not a:clear(eye, eye + left * 4), "no wall on the left")
+					assert(a:clear(eye, eye + ahead * 8), "looks into a wall")
 				elseif idle == "talk" then
 					for j, other in list do
 						if i ~= j and other.order.idle == "talk" then
@@ -409,7 +419,7 @@ return {
 				end
 			end
 		end
-		for _, word in { "look", "lean", "talk", "gun", "road" } do
+		for _, word in { "look", "lean", "wall", "talk", "gun", "road" } do
 			assert(seen[word], `nobody did {word}`)
 		end
 		assert(talks > 20, `{talks} looks at each other`)

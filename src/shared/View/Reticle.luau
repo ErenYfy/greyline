@@ -1,5 +1,5 @@
 --!strict
--- The lit mark in a sight: which one each sight has, and where on its glass it
+-- The lit mark in a sight without zoom (View/Scopes has the others): which one each sight has, and where on its glass it
 -- stands. It hangs far ahead on the line of the sights, so it stays on what will
 -- be hit however the gun moves, and is gone once the eye no longer looks
 -- through the glass. The models come with clear lenses and nothing on them.
@@ -18,56 +18,29 @@ export type Mark = {
 	thick: number?, -- of the ring
 	lines: { Line },
 	colour: { number },
-	lit: boolean, -- glows by itself; else it's etched, and dark
 }
 
 export type Glass = { at: Vector3, wide: number, high: number } -- the side towards the eye, in the gun's space
 
 local Reticle = {}
 
-local RED = { 255, 44, 30 }
-local DARK = { 12, 12, 12 }
+local RED = { 255, 20, 10 }
 
 local RING: Mark = {
-	dot = 0.18,
-	ring = 1.25,
-	thick = 0.12,
+	dot = 0.32,
+	ring = 1.9,
+	thick = 0.17,
 	lines = {
-		{ x = 0, y = 0.74, w = 0.12, h = 0.24 },
-		{ x = 0, y = -0.74, w = 0.12, h = 0.24 },
-		{ x = 0.74, y = 0, w = 0.24, h = 0.12 },
-		{ x = -0.74, y = 0, w = 0.24, h = 0.12 },
+		{ x = 0, y = 1.1, w = 0.16, h = 0.28 },
+		{ x = 0, y = -1.1, w = 0.16, h = 0.28 },
+		{ x = 1.1, y = 0, w = 0.28, h = 0.16 },
+		{ x = -1.1, y = 0, w = 0.28, h = 0.16 },
 	},
 	colour = RED,
-	lit = true,
 }
-local DOT: Mark = { dot = 0.24, lines = {}, colour = RED, lit = true }
+local DOT: Mark = { dot = 0.46, lines = {}, colour = RED }
 
--- Thin lines with a gap in the middle and thick ones further out, and marks to
--- hold over by. In a scope everything is as much larger as what is behind it.
-local function etched(zoom: number): Mark
-	local lines: { Line } = {}
-	local thin, thick, far = 0.055, 0.2, 14
-	for _, side in { -1, 1 } do
-		table.insert(lines, { x = side * 2.2, y = 0, w = 3.6, h = thin })
-		table.insert(lines, { x = side * (4 + far / 2), y = 0, w = far, h = thick })
-	end
-	table.insert(lines, { x = 0, y = -2.2, w = thin, h = 3.6 })
-	table.insert(lines, { x = 0, y = -(4 + far / 2), w = thick, h = far })
-	table.insert(lines, { x = 0, y = 2.2, w = thin, h = 3.6 })
-	for i = 1, 3 do
-		table.insert(lines, { x = 0, y = -i, w = 0.7 - i * 0.12, h = thin })
-	end
-	return { dot = if zoom < 5 then 0.16 else 0.1, lines = lines, colour = DARK, lit = false }
-end
-local CLOSE, FAR = etched(4), etched(8)
-
-local SCOPE = 1.4 -- zoom from which a sight is a scope
-
-function Reticle.mark(id: string, zoom: number): Mark
-	if zoom >= SCOPE then
-		return if zoom < 5 then CLOSE else FAR
-	end
+function Reticle.mark(id: string): Mark
 	return if string.find(id, "holo", 1, true) then RING else DOT
 end
 
@@ -87,6 +60,23 @@ function Reticle.place(gun: Guns.Gun, glass: Glass, gunFrame: CFrame): (Vector3?
 		return nil, 0
 	end
 	return Vector3.new(at.X, at.Y, 0), eye.Z - glass.at.Z
+end
+
+-- Where what will be hit is on the screen, from the middle of it: right and down,
+-- as shares of its height. `field` is how high the view is, in degrees.
+function Reticle.onScreen(gun: Guns.Gun, gunFrame: CFrame, field: number): (number, number)
+	local rear, front = gun.rig.points.RearAperture, gun.rig.points.FrontPost
+	local at = gunFrame * (rear + (front - rear).Unit * GunPose.ZERO)
+	local high = 2 * math.tan(math.rad(field / 2)) * math.max(-at.Z, 1e-3)
+	return at.X / high, -at.Y / high
+end
+
+-- The glass on the screen, from the middle of it: its middle right and down, and
+-- half its size, as shares of the screen's height.
+function Reticle.window(glass: Glass, gunFrame: CFrame, field: number): (number, number, number, number)
+	local at = gunFrame * glass.at
+	local high = 2 * math.tan(math.rad(field / 2)) * math.max(-at.Z, 1e-3)
+	return at.X / high, -at.Y / high, glass.wide / 2 / high, glass.high / 2 / high
 end
 
 -- The lens the sights look through, out of all on the gun: `boxes` are their

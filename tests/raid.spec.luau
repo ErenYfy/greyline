@@ -198,7 +198,7 @@ return {
 				assert(#chosen == squads)
 			end
 			local pair = Spawns.assign(places, 2, fixed(luck))
-			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 1600)
+			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 480)
 		end
 		assert(#Spawns.assign({ { CFrame.new() } }, 5, fixed(0.5)) == 5, "a map with one place")
 	end,
@@ -223,6 +223,30 @@ return {
 		assert(#grouped == 2 and #grouped[1] == 2)
 	end,
 
+	["nobody starts in front of a wall or a trunk"] = function()
+		local at = CFrame.new(5, 0, 5)
+		local function look(free: (way: any) -> number): any
+			return Spawns.facing(at, free).LookVector
+		end
+		local function off(way: any, from: any): number
+			return math.deg(math.acos(math.clamp(way:Dot(from), -1, 1)))
+		end
+		local ahead = at.LookVector
+		assert(off(
+			look(function()
+				return 60
+			end),
+			ahead
+		) < 1, "turned although all is open")
+		local trunk = look(function(way)
+			return if off(way, ahead) < 6 then 3 else 60
+		end)
+		assert(off(trunk, ahead) > 15 and off(trunk, ahead) < 50, `{off(trunk, ahead)} off a trunk`)
+		local wall = look(function(way)
+			return if way:Dot(ahead) > 0 then 4 / way:Dot(ahead) else 60
+		end)
+		assert(off(wall, ahead) > 90, `{off(wall, ahead)} off a wall`)
+	end,
 	["a raid fills up, locks and leaves"] = function()
 		local raid = Queue.new("r", 1000)
 		raid = Queue.add(raid, squad(1, 2, 3, 4), 1001)
@@ -233,25 +257,56 @@ return {
 		local new = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
 		assert(Queue.remove(new, 1, 1002).new, "a raid for newcomers that forgot it")
 		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
-		for i = 1, 3 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)
-		end
-		assert(Queue.players(raid) == 16 and Queue.leaving(raid, 1003))
+		raid = Queue.add(raid, squad(10, 11, 12, 13), 1003)
+		assert(Queue.add(raid, squad(30, 31, 32), 1003) == nil, "three where two fit")
+		raid = Queue.add(raid, squad(20, 21), 1003)
+		assert(Queue.players(raid) == 10 and Queue.leaving(raid, 1003))
 		assert(Queue.add(raid, squad(99), 1003) == nil)
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,
 
+	["a young raid with one squad in it takes one more, and back in whom the trip failed"] = function()
+		local raid = Queue.add(Queue.new("r", 1000), squad(1, 2), 1001)
+		local left = raid.leavesAt
+		local two = Queue.follow(raid, squad(5), left + 60)
+		assert(two and two.standing == 2 and Queue.squadOf(two, 5) == 2)
+		assert(Queue.follow(two, squad(6), left + 61) == nil, "somebody behind two who fight")
+		assert(Queue.follow(raid, squad(5), left + Rules.JOIN) == nil, "too late to be fair")
+		assert(Queue.follow(raid, { ids = { 5 }, home = "", drifter = true }, left + 60) == nil)
+		two.standing = 1
+		assert(#Queue.follow(two, squad(6), left + 90).squads == 3, "one of the two is gone")
+		two.standing = 0
+		assert(Queue.follow(two, squad(6), left + 90) == nil, "into a raid without anybody")
+		raid.over = true
+		assert(Queue.follow(raid, squad(5), left + 60) == nil)
+		raid.over = nil
+		-- One of them never got there.
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "back into a raid that never began")
+		raid.endsAt = left + Rules.LENGTH
+		assert(Queue.follow(raid, squad(2), left + 60) == raid)
+		raid.out = { 2 }
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "a second life in the same raid")
+		local ten = Queue.add(Queue.new("t", 1000), squad(1, 2, 3, 4), 1001)
+		ten.squads[1].ids = { 1, 2, 3, 4, 7, 8, 9 }
+		assert(Queue.follow(ten, squad(11, 12, 13, 14), ten.leavesAt + 5) == nil, "more than fit")
+		-- The mark of a raid for newcomers stays whoever comes and goes.
+		local young = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
+		assert(young.new and Queue.follow(young, squad(5), left + 60).new)
+		assert(Queue.remove(young, 1, 1002).new)
+	end,
 	["drifters take no squad's place, and only four fit"] = function()
 		local function drifter(id: number): any
 			return { ids = { id }, home = "h", drifter = true }
 		end
 		local raid = Queue.new("r", 1000)
 		for i = 1, 4 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
 			raid = Queue.add(raid, drifter(i), 1001)
+			if i < 4 then
+				raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
+			end
 		end
-		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 16)
-		assert(Queue.soldiers(raid) == 12 and not Queue.full(raid))
+		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 13)
+		assert(Queue.soldiers(raid) == 9 and not Queue.full(raid))
 		local running = Queue.add(Queue.new("r", 1000), squad(1), 1001)
 		assert(Queue.drift(running, drifter(5), 1100) == nil, "it hasn't begun")
 		running.endsAt = 3000

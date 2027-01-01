@@ -65,6 +65,18 @@ return {
 		assert(#layout.tiles == 1)
 		local tile = layout.tiles[1]
 		assert(tile.name == "?" and tile.note == "" and tile.hidden and tile.key == nil)
+		-- Its dark outline stands there, as of a gun without parts.
+		local sheets = harness.shared("Menu/InventorySheet").build(
+			layout,
+			{ width = 1920, height = 1080, meters = {}, scroll = {}, device = "mouse" } :: any
+		)
+		local outline = nil
+		for _, element in sheets.columns[tile.column] do
+			if element.picture == RARE then
+				outline = element
+			end
+		end
+		assert(outline and outline.shape and outline.gun == nil)
 		local labels = {}
 		for _, choice in Moves.choices({ me = me, crate = crate }, "me", "crate", rare, true) do
 			table.insert(labels, choice.label)

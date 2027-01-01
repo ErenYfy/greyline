@@ -10,7 +10,7 @@ local Types = require("./Types")
 local Size = {}
 
 Size.SCALE = 1.35 -- times as big as the real one, seen from outside
-Size.VIEW = { pistol = 1.1 } :: { [string]: number } -- in your own view, by how it's held
+Size.VIEW = { pistol = 1.3 } :: { [string]: number } -- in your own view, by how it's held
 
 local function bigger(points: { [string]: Vector3 }, scale: number): { [string]: Vector3 }
 	local new = {}
@@ -44,6 +44,14 @@ local function scaled(gun: Types.Gun, scale: number): Types.Gun
 	end
 	grips.under = under
 	grips.magazine, grips.handle = also(grips.magazine, scale), also(grips.handle, scale)
+	grips.hold = also(grips.hold, scale)
+	if grips.busy then
+		local busy = {}
+		for i, ends in grips.busy do
+			busy[i] = { ends[1] * scale, ends[2] * scale }
+		end
+		grips.busy = busy
+	end
 	drill.back *= scale
 	drill.hinge, drill.latch = also(drill.hinge, scale), also(drill.latch, scale)
 	local new = table.clone(gun)

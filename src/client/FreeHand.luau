@@ -22,6 +22,7 @@ type Reach = {
 	done: (() -> ())?,
 	still: (() -> boolean)?, -- it stays where it is for as long as this says so
 	stays: number, -- seconds into the move, where it does that
+	lets: number?, -- seconds until it lets go of what it pulls
 }
 
 local BIGGEST = 1.1 -- studs; more doesn't fit into one hand
@@ -29,6 +30,8 @@ local BIGGEST = 1.1 -- studs; more doesn't fit into one hand
 local OWN: { [string]: boolean } = { down = true, up = true, cap = true, switch = true }
 
 local reach: Reach? = nil
+local over: Vector3? = nil -- what they bend over, in the world
+local inside: ReachPose.Into? = nil -- and how they look into it
 
 -- `done` runs in here too, so what it asks for has to find the hand empty.
 local function clear()
@@ -49,7 +52,13 @@ end
 
 -- Reaches for a place in the world. `done` runs once the hand has done it, and
 -- also when something else comes in between.
-function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), id: string?, done: (() -> ())?)
+function FreeHand.reach(
+	kind: ReachPose.Kind,
+	spot: Vector3 | (() -> Vector3),
+	id: string?,
+	done: (() -> ())?,
+	lets: number?
+)
 	clear()
 	local def = if id then Items.get(id) else nil
 	reach = {
@@ -62,6 +71,7 @@ function FreeHand.reach(kind: ReachPose.Kind, spot: Vector3 | (() -> Vector3), i
 		done = done,
 		still = nil,
 		stays = 0,
+		lets = lets,
 	}
 end
 
@@ -100,6 +110,15 @@ local function fit(now: Reach, item: ItemView.ItemView): CFrame?
 	return ReachPose.held(now.kind, size)
 end
 
+-- They bend over this place, or stand up again. client/Mover moves the head.
+function FreeHand.bend(spot: Vector3?, into: ReachPose.Into?)
+	over, inside = spot, into
+end
+
+function FreeHand.bent(): (Vector3?, ReachPose.Into?)
+	return over, inside
+end
+
 -- What it's doing right now.
 function FreeHand.kind(): ReachPose.Kind?
 	return if reach then reach.kind else nil
@@ -107,11 +126,11 @@ end
 
 -- Where the left hand goes this frame, in camera space. `from` is where the gun
 -- wants it, nil when no gun is up: then the arm is drawn here. `busy` hands
--- don't reach for anything.
-function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number): Vector3?
+-- don't reach for anything. The second is how far the shoulder comes along.
+function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number): (Vector3?, ReachPose.Pose?)
 	local now = reach
 	if now == nil then
-		return from
+		return from, nil
 	end
 	if now.still then
 		if now.still() then
@@ -125,11 +144,12 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number)
 	local t = os.clock() - now.since
 	if busy or t >= ReachPose.TIMES[now.kind] then
 		clear()
-		return from
+		return from, nil
 	end
 	local place = now.spot
 	local spot = if type(place) == "function" then place() else place
-	local pose = ReachPose.solve(now.kind, t, from or ReachPose.AWAY, world:PointToObjectSpace(spot))
+	local pose =
+		ReachPose.solve(now.kind, t, from or ReachPose.AWAY, world:PointToObjectSpace(spot), now.lets)
 	if now.item then
 		now.held = now.held or fit(now, now.item)
 	end
@@ -141,7 +161,11 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number)
 		local sleeves = now.sleeves or Sleeves.new(workspace.CurrentCamera)
 		now.sleeves = sleeves
 		local left = HandPose.LEFT
-		sleeves:show("Left", ArmPose.solve(left.shoulder, pose.hand, left.pole), world)
+		sleeves:show(
+			"Left",
+			ArmPose.solve(ReachPose.shoulder(left.shoulder, pose), pose.hand, left.pole),
+			world
+		)
 	elseif now.sleeves then
 		now.sleeves:destroy()
 		now.sleeves = nil
@@ -151,7 +175,7 @@ function FreeHand.step(world: CFrame, from: Vector3?, busy: boolean, dt: number)
 		now.done = nil
 		done()
 	end
-	return pose.hand
+	return pose.hand, pose
 end
 
 return FreeHand

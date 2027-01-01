@@ -16,6 +16,8 @@ export type Grips = {
 	magazine: Vector3?, -- the magazine's left side, foot and middle; nil when it has none to take out
 	handle: Vector3?, -- what is pulled to bring up a round, nil when there is nothing to pull
 	pulled: string?, -- the part it is on
+	hold: Vector3?, -- where the other hand closes around a foregrip
+	busy: { { number } }?, -- front and back end of what else hangs where that hand goes, Z
 }
 export type Rig = Points & { grips: Grips }
 
@@ -85,6 +87,12 @@ export type Gun = {
 	aimTime: number, -- seconds to bring the sights up
 	aimZoom: number, -- field of view multiplier while aiming, with the sight turned all the way
 	magnifies: Magnifies?, -- how far that sight can be turned
+	optic: boolean?, -- aimed through a sight with glass, not the gun's own irons
+	ring: true?, -- fitted irons with a small hole to look through
+	sight: string?, -- the part one aims through
+	magnified: boolean?, -- a magnifier stands behind it
+	clip: string?, -- what is clipped on in front of it
+	legs: string?, -- the bipod with legs that fold, around the pivot Bipod
 	recoil: Recoil,
 	reloadTime: { [ReloadKind]: number }, -- seconds, with a magazine of the usual weight
 	usualLoad: number?, -- that weight in kg, with its rounds

@@ -6,6 +6,7 @@ export type Call = { kind: Kind, who: number, position: Vector3, at: number }
 
 local Calls = {}
 
+Calls.HAND = 8 -- studs: near enough to hand something over
 Calls.REACH = 1200 -- studs, as far as anyone can point
 Calls.STAYS = { enemy = 6, help = 15, come = 10, loot = 12, look = 8 } :: { [Kind]: number }
 Calls.WORDS = {

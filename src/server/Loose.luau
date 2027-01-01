@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ai = require("./Ai")
 local Breakables = require("./Breakables")
 local Cells = require(ReplicatedStorage.Shared.Core.Cells)
 local Grenades = require("./Grenades")
@@ -13,6 +14,7 @@ local GunServer = require("./GunServer")
 local Kinds = require(ReplicatedStorage.Shared.Map.Loose)
 local Make = require(ReplicatedStorage.Shared.Guns.Make)
 local Melee = require("./Melee")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Tumble = require(ReplicatedStorage.Shared.Map.Tumble)
 
 type Thing = {
@@ -175,6 +177,10 @@ local function kicks()
 				local velocity = Tumble.kick(thing.kind, walk)
 				if velocity then
 					push(thing, velocity)
+					-- Enemies know the sound of their own boots.
+					if not soldier:GetAttribute("Enemy") then
+						Ai.hear(feet, Senses.LOUDNESS.loose, soldier :: Model)
+					end
 				end
 			end
 		end

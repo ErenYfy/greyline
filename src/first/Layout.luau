@@ -64,6 +64,10 @@ Layout.TIPS = {
 	"Talk to your squad, but remember that enemies hear it too.",
 	"Look at how full your magazine is before you open a door.",
 	"Know your way out before you go looking for things.",
+	"A green lamp marks a way out.",
+	"Red smoke marks a supply crate. Everybody in town was told about it.",
+	"The name of a key says which door it fits.",
+	"An electric lock needs the town's power. Look for the Signal Box.",
 }
 
 function Layout.solve(view: View): { Element }
