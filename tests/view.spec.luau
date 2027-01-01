@@ -82,6 +82,17 @@ return {
 			assert(GunPose.irons(same) == 1, same.id)
 		end
 	end,
+	["the hands on a pistol go up with its kick, more than the gun does"] = function()
+		local gun = Guns.get("p9_warden") :: any
+		local kick = CFrame.Angles(math.rad(9), 0, 0)
+		local still = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0 })
+		local up = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, kick = kick })
+		for _, hand in { "support", "trigger" } do
+			local held = up.gun * (still.gun:Inverse() * (still :: any)[hand])
+			local more = (up :: any)[hand].Y - held.Y
+			assert(more > 0.05 and more < 0.15, `{hand}: {more}`)
+		end
+	end,
 	["shots land on the middle of the screen, aimed and from the hip"] = function()
 		each(function(gun)
 			for _, case in { { aim = 1, at = GunPose.ZERO }, { aim = 0, at = 60 } } do

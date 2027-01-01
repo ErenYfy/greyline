@@ -264,6 +264,7 @@ local CHARGE_HAND = Vector3.new(-0.03, 0.02, 0.05)
 local MAG_OUT = Vector3.new(-0.04, -0.62, 0.06)
 local HALF_OUT = 0.32 -- share of that for a look
 local MOUTH_OUT = 0.13 -- and where it catches on the edge of the well
+local FOLLOW = 0.6 -- studs the hands on a pistol rise for a full turn upwards
 local POUCH = CFrame.new(-0.45, -1.75, -0.55) * CFrame.Angles(math.rad(-35), math.rad(20), math.rad(15))
 local HEAVE = 0.035 -- studs a gun comes back with its handle
 local TOSS = Vector3.new(-2.2, 0.3, 0.4) -- studs a second an old magazine is thrown aside with
@@ -663,6 +664,14 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 		-- The other hand lets go of a small gun on its way to the holster.
 		local free = Vector3.new(-0.5, -2, -0.5)
 		support = support:Lerp(free, if hold.reach then 0 else Ease.ramp(away, 0.1, 0.8))
+	end
+
+	if input.kick and gun.kind == "pistol" then
+		-- The ends of the arms don't tip with the gun, so they go up a bit more than it
+		-- does, or it would stand on the gloves while it kicks.
+		local more = pose.UpVector * (math.max(0, input.kick.LookVector.Y) * FOLLOW)
+		support += more * (1 - leftOff)
+		trigger += more * (1 - rightOff)
 	end
 
 	local left = reaching(rig, hold, armBetween(hold.left, hold.leftAimed, Ease.smooth(input.aim)))
