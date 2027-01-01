@@ -204,9 +204,9 @@ return {
 		for _, order in { { "primary", "secondary" }, { "secondary", "primary" } } do
 			local person, stash = new("@person"), new("@stash")
 			person.parts = {}
-			for _, slot in order do
-				person.parts[slot] = Inventory.copy(guns[slot])
-			end
+			person.parts.primary = Inventory.copy(guns[order[1]])
+			person.parts.secondary = Inventory.copy(guns[order[2]])
+			put(person, new("rig_grimwald_t56"))
 			put(person, Inventory.copy(empty))
 			assert(Inventory.add(stash, new("ammo_556_sp", 20)) == nil)
 			table.insert(prices, Refill.plan(person, account(stash), 0).price)
