@@ -492,7 +492,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	if name and name ~= "" and (small or tile.apart or tile.sort ~= "gun" or h < 100 * s) then
 		-- With a number at the foot too, two lines stand on the picture, or none is left of it.
 		local two = if h > 70 * s then 35 elseif tile.note then 13 else 24
-		top = px(if #lines > 1 then two else 15, s)
+		top = px(if #lines > 1 then two elseif small then 15 else 20, s)
 	end
 	add(sheet, {
 		x = x,
