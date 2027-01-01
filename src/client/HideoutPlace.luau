@@ -429,8 +429,19 @@ local function dusk(off: boolean)
 	end
 	dimmed = off
 	RangeTargets.light(not off)
-	HideoutAlive.dim(off, function(at: Vector3)
-		return built.range ~= nil and at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
+	local range = built.range
+	HideoutAlive.dim(off, function(part: BasePart)
+		if range == nil then
+			return false
+		end
+		for _, layer in range.layers do
+			if part:IsDescendantOf(layer) then
+				return true
+			end
+		end
+		-- Of the hall's own piece what stands in there.
+		local at = part.Position
+		return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
 	end)
 end
 

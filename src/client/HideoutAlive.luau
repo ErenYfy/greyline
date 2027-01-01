@@ -120,17 +120,19 @@ local function light(on: boolean)
 end
 
 -- The lamps of one part of it have their own switch.
-function HideoutAlive.dim(off: boolean, there: (at: Vector3) -> boolean)
+function HideoutAlive.dim(off: boolean, there: (part: BasePart) -> boolean)
 	for _, lamp in lamps do
-		lamp.off = off and there((lamp.light.Parent :: BasePart).Position)
+		lamp.off = off and there(lamp.light.Parent :: BasePart)
 	end
 	for _, glow in glows do
-		glow.off = off and there(glow.part.Position)
+		glow.off = off and there(glow.part)
 	end
 	for _, fire in fires do
-		fire.light.Enabled = not (off and there((fire.light.Parent :: BasePart).Position))
+		fire.light.Enabled = not (off and there(fire.light.Parent :: BasePart))
 	end
-	still = false
+	if power ~= nil then
+		light(power)
+	end
 end
 
 -- One frame. Whoever just came sees it as it is, nobody wants to wait for lamps.

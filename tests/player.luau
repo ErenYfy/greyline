@@ -461,6 +461,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			practise = nothing,
 			current = nothing,
 			view = nothing,
+			slung = nothing,
 		},
 	}
 

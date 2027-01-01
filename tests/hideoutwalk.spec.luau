@@ -522,11 +522,16 @@ return {
 			world.now = now
 			world.place.frame(0.5, state, "walk", nil, true)
 		end
+		-- The wash room is behind the range's wall and has a fire of its own.
+		local function there(light: any): boolean
+			local at = light.Parent.Position
+			return at.X > 50 and math.abs(at.Z) < Place.RANGE.z
+		end
 		local function burning(inside: boolean): number
 			return count(world, "PointLight", function(light: any)
-				return light.Enabled and (light.Parent.Position.X > 50) == inside
+				return light.Enabled and there(light) == inside
 			end) + count(world, "SpotLight", function(light: any)
-				return light.Enabled and (light.Parent.Position.X > 50) == inside
+				return light.Enabled and there(light) == inside
 			end)
 		end
 		frame()

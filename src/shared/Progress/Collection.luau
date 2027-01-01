@@ -6,6 +6,7 @@ local Features = require("../Features")
 local Haul = require("../Raid/Haul")
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
+local There = require("../Items/There")
 local Types = require("../Items/Types")
 
 -- Saved with the player, by item id.
@@ -23,7 +24,7 @@ Collection.XP = {
 
 -- If it lies around in raids, so that everybody can find it.
 function Collection.counts(def: Types.Def): boolean
-	return def.price > 0 and not def.trophy and not def.money
+	return def.price > 0 and not def.trophy and not def.money and There.is(def)
 end
 
 -- What the first one gives. What only a boss carries counts as the rarest.
