@@ -138,8 +138,8 @@ floor -27 3 363 1 2.4 1.95 2.35
 floor -3 -8 338 1 1.6 1.1 1.35
 floor -5 -8 343 1 1.6 1.1 1.35
 floor -5 3 365 1 2.4 1.95 2.35
+floor -6 1 -43 1 1.6 1.1 1.35
 floor -60 11 -54 1 1.6 1.1 1.35
-floor -8 1 -43 1 1.6 1.1 1.35
 floor 13 14 -44 1 1.6 1.1 1.35
 floor 130 0 38 1 1.6 1.1 1.35
 floor 28 14 -40 1 1.6 1.1 1.35
@@ -407,6 +407,8 @@ stove 304 -12 -32 1
 stove 313 21 -31 1
 stove 316 -1 -29 0.2
 stove 316 21 -30 1
+stowage -11 -6 240 1
+stowage 300 -15 33 1
 suitcase -29 1 -60 1
 suitcase -43 0 27 1
 suitcase 2 -4 160 1
@@ -488,7 +490,6 @@ toolbox -28 -8 361 1
 toolbox -36 -11 386 1
 toolbox -45 -8 261 1
 toolbox -5 -1 88 1
-toolbox -7 -6 230 1
 toolbox 0 1 -39 1
 toolbox 104 4 -23 1
 toolbox 208 -8 -23 1

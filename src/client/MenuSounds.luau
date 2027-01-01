@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
+local Furniture = require(ReplicatedStorage.Shared.Map.Furniture)
 local Heard = require(ReplicatedStorage.Shared.Hideout.Heard)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Input = require("./Input")
@@ -23,6 +24,12 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local MenuSounds = {}
+
+-- What hands sound like in each piece of furniture.
+local SEARCH: { [string]: string } = {}
+for _, kind in Furniture do
+	SEARCH[kind.root] = kind.search
+end
 
 local RUMMAGE = 0.4 -- seconds: what turns up quicker needs no digging
 local GAP = 0.06 -- seconds, so sorting a whole bag isn't a rattle
@@ -127,7 +134,8 @@ end
 local function rummage(before: Items.Item?, now: Items.Item)
 	local next, last = now.finding, before and before.finding
 	if next and next.time > RUMMAGE and (last == nil or last.till ~= next.till) then
-		MenuSounds.play("loot/search", 0.16)
+		local own = SEARCH[now.id]
+		MenuSounds.play(if own and #Sounds.takes(own) > 0 then own else "loot/search", 0.16)
 	end
 end
 
