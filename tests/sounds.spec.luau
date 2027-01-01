@@ -55,13 +55,71 @@ return {
 		-- Every sound once, however the frames fall.
 		local heard, last = {}, -1
 		for i = 1, 130 do
-			for _, name in GunSounds.due("ar556", { move, rack }, 2, last, i / 60) do
-				table.insert(heard, name)
+			for _, due in GunSounds.due("ar556", { move, rack }, 2, last, i / 60) do
+				table.insert(heard, due.name)
+				assert(due.into == 0)
 			end
 			last = i / 60
 		end
 		table.sort(heard)
 		assert(table.concat(heard, " ") == "chamberBack magIn", table.concat(heard, " "))
+	end,
+	["a click that comes too soon for its recording starts in the middle of it"] = function()
+		local sound = { at = 0.05, name = "round" }
+		local due = GunSounds.due("harrow", { sound }, 1, -1, 0)
+		assert(#due == 1 and due[1].into > 0.05, "nothing left out")
+	end,
+	["every bolt, magazine and cover clicks where it stops or comes loose"] = function()
+		local Cycles = harness.shared("View/Cycles")
+		local OnTime = harness.shared("View/OnTime")
+		for name, kinds in Reloads do
+			for kind, line in kinds do
+				local moments = OnTime.moments(line, name == "clip", name == "pumpTube")
+				for _, sound in line.sounds do
+					local best = math.huge
+					for _, at in moments[sound.name] or { sound.at } do
+						best = math.min(best, math.abs(at - sound.at))
+					end
+					-- A short pull to look at the round stops nowhere.
+					assert(
+						best < 1e-6 or kind == "chamber",
+						`{name} {kind} {sound.name} at {sound.at}: {best}`
+					)
+				end
+			end
+		end
+		for _, action in { "bolt", "pump" } do
+			local cycle = Cycles.get(action)
+			for _, sound in cycle.sounds do
+				local stop = if sound.name == "chamberBack"
+					then cycle.rack[2]
+					elseif sound.name == "chamberForward" then cycle.rack[4]
+					elseif sound.name == "boltUp" then cycle.lift[2]
+					else cycle.lift[4]
+				assert(sound.at == stop, `{action} {sound.name}`)
+			end
+		end
+	end,
+	["no two guns sound the same, with a silencer neither"] = function()
+		for _, loud in { 1, 0.3 } do
+			local heard: { [string]: string } = {}
+			for _, gun in Guns.list do
+				local sounds, volume = GunSounds.fired(gun.sounds, loud)
+				local pitch = GunSounds.pitch(gun.id, sounds)
+				assert(pitch > 0.75 and pitch < 1.1, `{gun.id} {pitch}`)
+				if loud == 1 then
+					local key = `{gun.sounds} {math.round(pitch * 100)}`
+					assert(heard[key] == nil, `{gun.id} sounds like {heard[key]}`)
+					heard[key] = gun.id
+				elseif gun.id == "bg50_colossus" then
+					local small, less = GunSounds.fired("ar556", loud)
+					assert(small == sounds and less < volume)
+					assert(pitch < GunSounds.pitch("ar556_sentry", small) - 0.1)
+				end
+			end
+		end
+		-- Liked as it is.
+		assert(GunSounds.pitch("ar556_sentry", GunSounds.get("ar556")) == 1)
 	end,
 	["a bigger gun is louder and a silenced one doesn't carry"] = function()
 		local function volume(name: string): number
@@ -80,16 +138,22 @@ return {
 		assert(GunSounds.fired("hush", 1) == GunSounds.get("hush"))
 	end,
 	["a shot changes with the distance and never jumps up as it gets further"] = function()
-		local set = { shot = { "s" }, mid = { "m" }, far = { "f" }, tail = "rifle" } :: any
+		local set = {
+			shot = { "s" },
+			mid = { "m" },
+			far = { "f" },
+			tail = "rifle",
+			full = { mid = 60, far = 36 },
+		} :: any
 		assert(GunSounds.heard(set, 20)[1] == "s" and GunSounds.heard(set, 200)[1] == "m")
 		assert(GunSounds.heard(set, 900)[1] == "f")
 		-- Loudest 50 ms of the recordings, in dB.
-		local level = { s = -11, m = -16, f = -9.5 }
+		local level = { s = -12, m = -18, f = -11.5 }
 		local before = math.huge
 		for distance = 10, 1200, 10 do
 			local takes, full = GunSounds.heard(set, distance)
 			local loud = level[takes[1]] + 20 * math.log10(math.min(1, full / distance))
-			assert(loud < before + 4, `{loud} after {before} at {distance}`)
+			assert(loud < before + 2.5, `{loud} after {before} at {distance}`)
 			before = loud
 		end
 		-- What isn't recorded yet is the shot itself, and a silencer stays close by.

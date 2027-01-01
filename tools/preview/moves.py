@@ -154,7 +154,8 @@ def track(data, folder):
         if found:
             files += ["-i", found[i % len(found)]]
             wait = round(sound["at"] * 1000)
-            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
+            how = f"volume={sound.get('volume', 1)},asetrate={round(44100 * sound.get('pitch', 1))}"
+            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,{how},aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
         else:
             print(f"no sound {sound['file']}")
     if not mixed:
