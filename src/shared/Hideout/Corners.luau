@@ -90,13 +90,26 @@ bare.door = function(room: Room)
 	room.part.main:prop("wood_crate", -45.8, 0, -4, 12)
 	room.part.main:prop("wood_crate", -45.7, 2.8, -4, 30, 0.7)
 	room.part.main:prop("oil_drum", -45.6, 0, 4.2, 70)
-	room.part.main:prop("plank_loose", -44, 0, 1, 20, 0.6)
+	-- It doesn't shut, so somebody nailed boards across.
+	for i, tilt in { 7, -5, 4 } do
+		local y = 0.6 + i * 2.5
+		room.part.main:box(
+			"planks",
+			{ 84 + i * 8, 66 + i * 6, 48 + i * 4 },
+			{ -46.5, y, -5.6 },
+			{ -46.2, y + 0.8, 5.6 },
+			{ turn = { tilt, 0, 0 } }
+		)
+	end
 end
 
 levels.door = {
-	function(room: Room)
+	function(room: Room) -- the boards are gone, somebody keeps watch here
 		gate(room)
 		room.part.main:prop("wood_crate", -45.6, 0, -6.6, 8)
+		room.part.fire:prop("lantern", -45.6, 2.82, -6.4, 30)
+		room.part.fire:light(-45.4, 4.4, -6.2, 15, 0.7, FIRE)
+		room.part.main:prop("stool", -43.4, 0, -4.6, 15)
 		room.part.main:prop("fire_extinguisher", -47.9, 3, 5.4, 90)
 	end,
 	function(room: Room)

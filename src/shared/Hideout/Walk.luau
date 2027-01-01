@@ -32,6 +32,8 @@ local HEAD = 5.6
 -- What one looks at counts from further off. Without this the key named the neighbour
 -- of a gun wall one stood six studs before.
 local AHEAD = 16
+local PIT = 3 -- one looks down into the water room from the steps before it
+local EAST = 48 -- the wall the rooms behind the hall begin at, nothing is used through it
 local LOOK = math.rad(10) -- stations this close together in the view: the nearer one
 
 local function solid(
@@ -221,11 +223,13 @@ function Walk.near(x: number, z: number, way: number?): string?
 		local side = (x - dx) * (sx - dx) + (z - dz) * (sz - dz)
 		local into = (x - dx) * (bx - dx) + (z - dz) * (bz - dz)
 		-- Not from the floor below its edge.
+		local over = Place.floor(x, z) - spot.y
 		if
-			math.abs(side) < wide
+			(x > EAST) == (spot.x > EAST)
+			and math.abs(side) < wide
 			and into < deep
 			and -into < (if way then AHEAD else Walk.CLICK)
-			and math.abs(Place.floor(x, z) - spot.y) < 1
+			and (math.abs(over) < 1 or way ~= nil and spot.y < 0 and over > 0 and over < PIT)
 		then
 			local bad = math.max(0, -into)
 			if way then

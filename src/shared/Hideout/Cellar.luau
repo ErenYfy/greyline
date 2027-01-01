@@ -178,8 +178,12 @@ end
 -- floor that stands upright, long side level and its top up.
 local HANGS = CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
 
-function Cellar.items(id: string, level: number): { { id: string, at: CFrame } }
-	local spot, list = Spots.spot(id), {}
+function Cellar.items(
+	id: string,
+	level: number
+): { { id: string, look: string?, at: CFrame, along: boolean?, upright: boolean? } }
+	local spot = Spots.spot(id)
+	local list: { { id: string, look: string?, at: CFrame, along: boolean?, upright: boolean? } } = {}
 	for _, item in CellarRooms[id][level + 1].items do
 		local x, z = Spots.at(spot, item.at[1], item.at[2])
 		table.insert(list, {
