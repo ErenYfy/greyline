@@ -132,4 +132,17 @@ return {
 		assert(#laser.glares == 1 and #laser.dots == 1 and #laser.lights == 0)
 		assert(laser.glares[1].Size.X.Scale < light.glares[1].Size.X.Scale)
 	end,
+	["a strong narrow light reaches twice as far as an old bulb, one without a shadow never"] = function()
+		local function far(seen: any): number
+			local most = 0
+			for _, light in seen.lights do
+				most = math.max(most, light.Range)
+			end
+			return most
+		end
+		local strong = far(look(part("tac_light_harbor", "light"), "light"))
+		local bulb = far(look(part("tac_obsidian_light", "light"), "light"))
+		assert(strong == 120 and bulb <= 65, `{strong} {bulb}`)
+		assert(far(look({}, nil, nil, part("tac_light_harbor", "light"), "light")) == 60)
+	end,
 }
