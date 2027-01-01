@@ -23,7 +23,12 @@ local HOLDERS = { "Gear", "HeldGun" }
 local ROOM = 85
 local WINDOW = 45
 
+-- The ones with a shadow keep it until another is clearly nearer: between two lamps
+-- it would jump back and forth with every step, and flickering light can hurt people.
+local HOLD = 6 -- studs
+
 local lit: { [BasePart]: boolean } = {}
+local shading: { [BasePart]: boolean } = {}
 local wanted: { [Model]: number } = {} -- when somebody was last close enough for pictures
 
 -- What burning lamps do to something at the eyes, 0 to 1, and their colour.
@@ -64,7 +69,7 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		if part:IsA("BasePart") and (dark or not part:GetAttribute("Night")) then
 			local away = (part.Position - eye).Magnitude
 			if away < (if part:GetAttribute("Inside") then math.min(ROOM, level.lamps) else level.lamps) then
-				table.insert(near, { part = part, away = away })
+				table.insert(near, { part = part, away = away - (if shading[part] then HOLD else 0) })
 			end
 		end
 	end
@@ -72,12 +77,17 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		return a.away < b.away
 	end)
 	local on: { [BasePart]: boolean } = {}
-	for i, lamp in near do
+	local shadows = math.max(1, level.shadows)
+	table.clear(shading)
+	for _, lamp in near do
 		local light = lamp.part:FindFirstChildWhichIsA("Light")
 		if light then
 			-- The nearest one always: it would shine through the wall, and whoever turned the
 			-- shadows down would see who stands in the dark behind it.
-			light.Shadows = i <= math.max(1, level.shadows) and not lamp.part:GetAttribute("Plain")
+			local shades = shadows > 0 and not lamp.part:GetAttribute("Plain")
+			shadows -= if shades then 1 else 0
+			light.Shadows = shades
+			shading[lamp.part] = shades or nil
 			light.Enabled = true
 			on[lamp.part] = true
 		end
