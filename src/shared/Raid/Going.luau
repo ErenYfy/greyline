@@ -5,6 +5,7 @@ local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
+local Card = require("../Progress/Card")
 local Deals = require("../Traders/Deals")
 local Outfits = require("../Inventory/Outfits")
 local OutfitShop = require("../Traders/OutfitShop")
@@ -64,6 +65,7 @@ export type Screen = {
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
+	knows: boolean?, -- has been in a raid: may go straight to the last step
 	fell: boolean?, -- you died in your last raid
 	touch: boolean?, -- on a phone, which has no buttons for a raid yet
 	early: Early.Step?, -- what a new player does best next
@@ -72,6 +74,7 @@ export type Screen = {
 	notes: { [string]: string }, -- page id: something waits there
 	again: OutfitShop.Plan?, -- what it takes to wear the same as in the last raid
 	went: Outfits.Thing?, -- and that gear
+	card: Card.Card?, -- somebody they look at closer
 	damage: Deals.Damage?, -- guns and armor on them that have suffered
 	fixes: Refill.Fixes?, -- what is missing and can be had
 	refill: Refill.Plan?, -- what it takes to fill their magazines

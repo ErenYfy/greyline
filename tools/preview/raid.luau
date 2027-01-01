@@ -272,6 +272,7 @@ local death = {
 	tale = {
 		name = "Halvorsen",
 		weapon = "Varnhold VK-47 Bastion",
+		level = 12,
 		metres = 42,
 		from = "Behind you, north-east, from above",
 		you = { head = 1, thorax = 2, leftArm = 1 },
@@ -530,6 +531,7 @@ local screen: any = {
 	person = person,
 	money = 184500,
 	late = false,
+	knows = true,
 	notes = { stash = "Injured", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
@@ -635,6 +637,25 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-ready-card", two, {
+	step = "ready",
+	card = {
+		id = 2,
+		name = "mika_2011",
+		soldier = "Mika",
+		level = 9,
+		raids = 41,
+		outs = 23,
+		enemies = 96,
+		players = 12,
+		seconds = 41000,
+		awards = 6,
+		most = 9,
+		streak = 5,
+		gun = "ar556_sentry",
+		gunKills = 51,
+	},
+})
 go(
 	"go-ready-fill",
 	two,

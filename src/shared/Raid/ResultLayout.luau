@@ -152,6 +152,9 @@ local function fact(
 	local line = px(ROW, s)
 	local at = y + math.floor((line - Look.head * s * 1.2) / 2)
 	Look.words(sheet, x, at, w, s, name, { size = Look.head, colour = Look.dim, fade = fade })
+	-- A long name with a level behind it gets a little smaller.
+	local room = w - Look.width(name, Look.head, s) - px(20, s)
+	local size = Look.head * math.min(1, room / math.max(1, Look.width(value, Look.head, s) * 1.05))
 	Look.words(
 		sheet,
 		x,
@@ -159,7 +162,7 @@ local function fact(
 		w,
 		s,
 		value,
-		{ size = Look.head, bold = true, align = "right", fade = fade, colour = colour }
+		{ size = size, bold = true, align = "right", fade = fade, colour = colour }
 	)
 	Sheet.box(sheet, x, y + line - 1, w, 1, Look.line, 0.4 + 0.6 * fade)
 	return y + line
@@ -228,7 +231,16 @@ local function killer(
 	fade: number
 )
 	y = Look.words(sheet, x, y, w, s, "How you died", { size = 46, bold = true, fade = fade }) + px(8, s)
-	y = fact(sheet, x, y, w, s, "Killed by", tale.name, fade)
+	y = fact(
+		sheet,
+		x,
+		y,
+		w,
+		s,
+		"Killed by",
+		if tale.level then `{tale.name}, level {tale.level}` else tale.name,
+		fade
+	)
 	y = fact(sheet, x, y, w, s, "Weapon", tale.weapon or "Bare hands", fade)
 	y = fact(sheet, x, y, w, s, "Distance", ResultLayout.metres(tale.metres), fade)
 	if zone then

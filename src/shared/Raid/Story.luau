@@ -9,6 +9,7 @@ export type Hits = { [Zones.Zone]: number }
 
 export type Tale = {
 	name: string,
+	level: number?, -- of a player who goes in with their own soldier
 	weapon: string?,
 	metres: number,
 	from: string, -- "Behind you, north-east"
@@ -21,6 +22,7 @@ export type Tale = {
 -- One blow. The positions are of the two bodies at that moment.
 export type Blow = {
 	name: string, -- who struck
+	level: number?,
 	weapon: string?,
 	from: Vector3,
 	at: Vector3,
@@ -111,6 +113,7 @@ function Story.tell(log: Log, victim: any, by: any): Tale?
 	local last = pair.last
 	return {
 		name = last.name,
+		level = last.level,
 		weapon = last.weapon,
 		metres = math.floor((last.from - last.at).Magnitude / Story.METRE + 0.5),
 		from = Story.from(last.from, last.at, last.facing),

@@ -4,6 +4,7 @@
 local Belongings = require("../Economy/Belongings")
 local Going = require("./Going")
 local Injuries = require("../Health/Injuries")
+local Inventory = require("../Inventory")
 local Insurance = require("../Economy/Insurance")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
@@ -156,7 +157,7 @@ function CarryLayout.draw(
 		s,
 		"You carry",
 		if worth > 0
-			then `worth {Sheet.number(worth)} Marks`
+			then `{math.floor(Inventory.weight(person) + 0.5)} kg, worth {Sheet.number(worth)} Marks`
 			elseif #has.rows > 0 then "free start gear"
 			else nil
 	)
