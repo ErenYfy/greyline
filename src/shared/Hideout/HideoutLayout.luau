@@ -590,8 +590,8 @@ local function card(
 		nx += step
 	end
 	local takes = Page.time(Hideout.time(state, recipe))
-	local _, letters = Look.name(string.gsub(Rows.name(gives.id), " ", "_"), textW, Look.body * s)
-	Look.words(sheet, tx, middle - px(28), textW, s, Rows.name(gives.id), {
+	local _, letters = Look.name(string.gsub(Items.name(gives.id), " ", "_"), textW, Look.body * s)
+	Look.words(sheet, tx, middle - px(28), textW, s, Items.name(gives.id), {
 		size = letters / s,
 		bold = true,
 		colour = if open then Look.text else Look.dim,
@@ -737,7 +737,7 @@ local function panel(
 		local cans = Deals.has(stash, Hideout.FUEL)
 		Rows.line(sheet, area, x, y, w, {
 			picture = Hideout.FUEL,
-			text = `{Rows.name(Hideout.FUEL)}, {cans} in your stash`,
+			text = `{Items.name(Hideout.FUEL)}, {cans} in your stash`,
 			button = "Fill up",
 			action = if cans > 0 and Hideout.fits(state) then { name = "fuel", arg = id } else nil,
 		})
@@ -747,7 +747,7 @@ local function panel(
 		local off = if state.power.on then "" else ". The power is off"
 		Rows.line(sheet, area, x, y, w, {
 			picture = makes.id,
-			text = `{Rows.name(makes.id)}: {count} of {makes.most[level]}{off}`,
+			text = `{Items.name(makes.id)}: {count} of {makes.most[level]}{off}`,
 			button = "Take them out",
 			action = if count > 0 then { name = "collect", arg = id } else nil,
 		})

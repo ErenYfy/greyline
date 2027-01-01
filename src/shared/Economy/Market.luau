@@ -117,13 +117,7 @@ end
 
 -- What a thing costs new, with everything on and in it.
 function Market.value(item: Item): number
-	local total = 0
-	Inventory.walk(item, function(inner)
-		local def = Items.get(inner.id)
-		total += if def then def.price * Inventory.count(inner) else 0
-		return false
-	end)
-	return math.max(1, total)
+	return math.max(1, Inventory.price(item))
 end
 
 -- Paid when the offer goes up: a twentieth of the price, and a fifth of what

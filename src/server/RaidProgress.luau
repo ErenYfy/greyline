@@ -19,6 +19,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Measure = require(ReplicatedStorage.Shared.Gunsmith.Measure)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -41,12 +42,6 @@ local STILL = 2.5 -- studs you may move while hiding something
 local limit = RateLimiter.new(2, 4)
 local hiding: { [Player]: number } = {} -- another number stops the old one
 local jobs = 0
-
-local function middle(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-end
 
 -- The mark of a spot, when it is in reach.
 local function mark(id: string, position: Vector3): BasePart?
@@ -129,7 +124,7 @@ local function onPlace(player: Player, spot: unknown)
 		stop(player)
 		return
 	end
-	local body = middle(player)
+	local body = Near.standing(player)
 	if body == nil or hiding[player] or not Validate.string(spot, 40) then
 		return
 	end
@@ -155,7 +150,7 @@ local function onPlace(player: Player, spot: unknown)
 			if hiding[player] ~= job then
 				return
 			end
-			local now = middle(player)
+			local now = Near.standing(player)
 			if now == nil or (now.Position - from).Magnitude > STILL then
 				stop(player)
 				return
@@ -174,7 +169,7 @@ local function onTake(player: Player, spot: unknown)
 		Progress.say(player, "Quests are for your own soldier, not for a drifter")
 		return
 	end
-	local id, body, progress = spot :: string, middle(player), Progress.of(player)
+	local id, body, progress = spot :: string, Near.standing(player), Progress.of(player)
 	local def, part = Spots.get(id), body and mark(id, body.Position)
 	if body == nil or part == nil or progress == nil or def == nil then
 		return
@@ -231,7 +226,7 @@ local function onDeath(character: Model, death: Health.Death)
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
 	local body = character:FindFirstChild("HumanoidRootPart")
-	local progress, from = Progress.of(killer), middle(killer)
+	local progress, from = Progress.of(killer), Near.standing(killer)
 	if progress then
 		local far: number? = nil
 		if death.cause == "shot" and from and body and body:IsA("BasePart") then

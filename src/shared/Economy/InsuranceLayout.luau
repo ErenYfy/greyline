@@ -39,11 +39,6 @@ local CLEAR = { 880, -544 } -- where the soldier is seen, from the left and the 
 local TITLES, ROW, FOOT = 40, 58, 206 -- how high: the strip over the table, a row, what is under it
 local SHOWN = 5 -- pictures on a parcel
 
-local function name(id: string): string
-	local def = Items.get(id)
-	return if def then def.name else id
-end
-
 local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local s, px = area.s, area.px
 	local x, w = area.x, px(LEFT)
@@ -119,7 +114,7 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		local count = each.open + each.insured
 		local pictureW = px(96)
 		Page.thing(sheet, area, x + px(62), top + px(4), pictureW, h - px(8) - 1, each.id, nil, each.look)
-		local text = if count > 1 then `{count} × {name(each.id)}` else name(each.id)
+		local text = if count > 1 then `{count} × {Items.name(each.id)}` else Items.name(each.id)
 		Page.fit(sheet, x + px(174), top, px(330), h, s, text, { bold = true })
 		Page.word(sheet, x + px(510), top, px(120), h, s, Sheet.number(each.worth), {
 			colour = Look.dim,

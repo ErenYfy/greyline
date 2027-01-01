@@ -17,11 +17,6 @@ function Ease.outCubic(t: number): number
 	return 1 - t * t * t
 end
 
-function Ease.inQuad(t: number): number
-	t = math.clamp(t, 0, 1)
-	return t * t
-end
-
 -- 0 before `from`, 1 after `to`.
 function Ease.ramp(t: number, from: number, to: number): number
 	return Ease.smooth((t - from) / (to - from))

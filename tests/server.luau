@@ -68,6 +68,18 @@ local function netNames(): any
 	return luau.load(fs.readFile(file), { debugName = file, environment = environment })()
 end
 
+-- As it is now: what is on its way doesn't change any more.
+local function copied(value: any): any
+	if type(value) ~= "table" or getmetatable(value) then
+		return value
+	end
+	local made = {}
+	for key, inner in value do
+		made[key] = copied(inner)
+	end
+	return made
+end
+
 function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
 	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
@@ -145,7 +157,8 @@ function Server.new(together: Shared?): any
 						for i = 1, select("#", ...) do
 							wire.check((select(i, ...)), `{name}({i})`)
 						end
-						table.insert(world.sent, { to = player, name = name, args = { ... } })
+						local args = if world.copies then copied({ ... }) else { ... }
+						table.insert(world.sent, { to = player, name = name, args = args, at = world.now })
 					end,
 					FireAllClients = function(_, ...)
 						for i = 1, select("#", ...) do

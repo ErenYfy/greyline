@@ -52,16 +52,6 @@ local function missing(item: Item, marks: { [string]: number }): number
 	return count
 end
 
-local function worth(item: Item): number
-	local total = 0
-	Inventory.walk(item, function(inner)
-		local def = Items.get(inner.id)
-		total += if def then def.price * Inventory.count(inner) else 0
-		return false
-	end)
-	return total
-end
-
 local function status(plan: OutfitShop.Plan?): (string, Style.Colour)
 	if plan == nil then
 		return "", Look.dim
@@ -105,7 +95,7 @@ function SetsLayout.solve(view: View): Out
 		scroll = {} :: any,
 	})
 	local weight = Inventory.weight(like)
-	local price = worth(like)
+	local price = Inventory.price(like)
 	local sheets = InventorySheet.build(layout, {
 		width = view.width,
 		height = view.height,

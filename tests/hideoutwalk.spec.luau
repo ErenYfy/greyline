@@ -138,6 +138,11 @@ local function start(): any
 			Color3 = roblox.Color3,
 			Enum = Enum,
 			warn = function() end,
+			os = {
+				clock = function()
+					return world.now or os.clock()
+				end,
+			},
 			require = function(what: any)
 				if what == "./Air" then
 					return load("src/client/Air.luau")
@@ -189,6 +194,38 @@ return {
 		world.here = true
 		world.place.frame(0.02, state, "walk", nil, true)
 		assert(parts() > 50 and count(world, "PointLight", on) > 0)
+	end,
+	["it is built room by room before anybody comes, and then shown at once"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.power = { on = true, left = 100, at = 0 }
+		local built, most, looks = 0, 0, 0
+		local new = instances.new
+		instances.new = function(class: string, name: string?, parent: any?): any
+			built += if class == "Part" then 1 else 0
+			return new(class, name, parent)
+		end
+		local function early()
+			local before = built
+			world.place.early(function()
+				looks += 1
+				return state
+			end)
+			most = math.max(most, built - before)
+		end
+		world.now = 10
+		for _ = 1, 100 do
+			world.now += 0.11
+			early()
+		end
+		local all, asked = built, looks
+		assert(all > 50 and most < all * 0.8, `{most} of {all} parts in one frame`)
+		assert(#world.workspace:GetChildren() == 0, "it stands in the menu")
+		assert(asked < 60, "it goes on for ever")
+		world.place.frame(0.02, state, "walk", nil, true)
+		instances.new = new
+		assert(built == all, `{built - all} parts were built only now`)
+		assert(#world.workspace:GetChildren() == 1 and count(world, "PointLight", on) > 0)
 	end,
 	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
 		local world = start()
@@ -254,7 +291,7 @@ return {
 		for _, spot in Place.spots do
 			assert((world.place.spots()[spot.id] == nil) == (spot.behind ~= nil), spot.id)
 		end
-		state.rooms = { wall = 6 }
+		state.rooms = { wall = 4 }
 		for _, id in { "door", "gym", "hatch", "solar" } do -- a small one from a few steps back
 			world.place.frame(2, state, "room", id, false)
 			world.place.frame(0.02, state, "room", id, false)
@@ -331,7 +368,7 @@ return {
 	["the way down goes in from the front, and from room to room under the ceiling"] = function()
 		local world = start()
 		local state = Hideout.new()
-		state.rooms = { wall = 6 }
+		state.rooms = { wall = 4 }
 		world.place.frame(0.02, state, "above", nil, false)
 		for _, spot in Place.spots do
 			local way = {}

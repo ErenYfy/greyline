@@ -26,6 +26,7 @@ local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Loot = require("./Loot")
 local Map = require(ReplicatedStorage.Shared.Map)
 local Marks = require("./Marks")
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -283,12 +284,6 @@ local function goBack(player: Player, runner: Runner)
 	finished[player.UserId] = nil
 end
 
-local function alive(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-end
-
 -- The squad mates that are still in the raid.
 local function matesOf(player: Player, runner: Runner): { Player }
 	local list: { Player } = {}
@@ -376,7 +371,7 @@ local function watchNext(player: Player, runner: Runner): boolean
 	local mate = mates[(before or 0) % math.max(1, #mates) + 1]
 	runner.watching = mate
 	-- The world around them has to be sent, not the one around the body.
-	player.ReplicationFocus = if mate then alive(mate) else nil
+	player.ReplicationFocus = if mate then Near.standing(mate) else nil
 	Net.event("RaidWatch"):FireClient(player, mate and mate.UserId)
 	return mate ~= nil
 end
@@ -492,7 +487,7 @@ end
 
 local function stepShelter(player: Player, runner: Runner, time: number)
 	local one = runner.shelter
-	local root = one and alive(player)
+	local root = one and Near.standing(player)
 	if one and (root == nil or time >= one.till or (root.Position - one.from).Magnitude > SHELTER_MOVES) then
 		unshelter(runner)
 	end
@@ -613,7 +608,7 @@ local function together(runner: Runner): (number, number)
 end
 
 local function stepExit(player: Player, runner: Runner, time: number)
-	local root = alive(player)
+	local root = Near.standing(player)
 	local id = root and standingIn(root.Position)
 	if id ~= runner.exit then
 		runner.exit, runner.since = id, nil
@@ -662,7 +657,7 @@ local function runOut()
 	phase = "over"
 	for player, runner in table.clone(runners) do
 		if runner.state == "in" then
-			local root = alive(player)
+			local root = Near.standing(player)
 			local position = if root then root.Position else Vector3.zero
 			local fell = { loss = lossOf(player, runner), at = position }
 			InventoryServer.die(player, function()
@@ -696,7 +691,7 @@ local function stepWatch(player: Player, runner: Runner)
 	local other = mate and runners[mate]
 	if mate == nil or runner.state ~= "out" then
 		return
-	elseif other and other.state == "in" and alive(mate) then
+	elseif other and other.state == "in" and Near.standing(mate) then
 		return
 	elseif not watchNext(player, runner) then
 		homeAt(player, runner, math.max(runner.backAt or 0, now() + LAST_LOOK))
@@ -751,7 +746,7 @@ end
 local function onUse(player: Player)
 	local runner, person = runners[player], InventoryServer.person(player)
 	local exit = runner and runner.state == "in" and runner.exit and exits[runner.exit]
-	if not exit or person == nil or alive(player) == nil or not limit:allow(player, os.clock()) then
+	if not exit or person == nil or Near.standing(player) == nil or not limit:allow(player, os.clock()) then
 		return
 	end
 	if Extracts.use(exit, player.UserId, person, now()) then
@@ -951,7 +946,7 @@ local function killOf(killer: Player, runner: Runner, character: Model, death: H
 	local counts = not runner.drifter
 		and not (other and RaidFlow.sameSquad(killer, other))
 		and not (death.sleeper and RaidFlow.mateOf(killer, death.sleeper))
-	local from, to = alive(killer), character:FindFirstChild("HumanoidRootPart")
+	local from, to = Near.standing(killer), character:FindFirstChild("HumanoidRootPart")
 	local near = death.cause == "shot" or death.cause == "melee" or death.cause == "blast"
 	return {
 		name = if other

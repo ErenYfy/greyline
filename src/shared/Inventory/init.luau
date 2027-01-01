@@ -161,6 +161,17 @@ function Inventory.count(item: Item): number
 	return item.count or 1
 end
 
+-- What it costs new, with everything on and in it.
+function Inventory.price(item: Item): number
+	local total = 0
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		total += if def then def.price * Inventory.count(inner) else 0
+		return false
+	end)
+	return total
+end
+
 -- kg, with everything inside.
 function Inventory.weight(item: Item): number
 	local total = 0
@@ -588,6 +599,119 @@ function Inventory.quickSpot(person: Item, item: Item): Target?
 				return found
 			end
 		end
+	end
+	return nil
+end
+
+-- A quick move, without saying where: into stacks of the same kind first, then
+-- where a person would put it or to the first free place. When only a part of a
+-- stack fits, the rest stays where it is.
+function Inventory.send(from: Item, uid: string, to: Item): Problem?
+	local place = Inventory.find(from, uid)
+	if place == nil then
+		return "gone"
+	end
+	local item, some = place.item, false
+	local def = Items.get(item.id)
+	if def and def.stack > 1 then
+		local worn: { [string]: Item } = to.parts or {}
+		for _, holder in if to.id == "@person" then { worn.rig or to, to, worn.backpack or to } else { to } do
+			for _, grid in holder.grids or {} do
+				for _, placed in table.clone(grid) do
+					local there = placed.item
+					-- What was found in a raid stays apart: only that can go on the market.
+					if
+						there.id == item.id
+						and there.found == item.found
+						and Inventory.count(there) < def.stack
+					then
+						if Inventory.merge(from, uid, to, there.uid) == nil then
+							some = true
+							if Inventory.find(from, uid) == nil then
+								return nil
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	local spot = if to.id == "@person" then Inventory.quickSpot(to, item) else Inventory.spot(to, item)
+	local problem: Problem? = if spot == nil
+		then "space"
+		else Inventory.move(from, uid, to, spot, nil, function()
+			return uid
+		end)
+	return if some then nil else problem
+end
+
+-- Puts something on in the place of what is worn there. The old thing goes where
+-- the new one was, or else to the next free place there.
+function Inventory.swap(from: Item, uid: string, to: Item, holder: string, slot: Types.Slot): Problem?
+	local function go(source: Item, target: Item): Problem?
+		local place, on = Inventory.find(source, uid), Inventory.holder(target, holder)
+		local old = on and on.parts and on.parts[slot]
+		if place == nil or on == nil or old == nil or old.uid == uid then
+			return "gone"
+		elseif Inventory.contains(place.item, holder) then
+			return "inside"
+		end
+		local problem: Problem? = stuck(source, place)
+		if problem == nil then
+			problem = stuck(target, { item = old, holder = on, slot = slot })
+		end
+		if problem then
+			return problem
+		end
+		local back: Target = if place.slot
+			then { holder = place.holder.uid, slot = place.slot :: Types.Slot }
+			else { holder = place.holder.uid, grid = place.grid :: number, x = 0, y = 0, turned = false }
+		if place.grid then
+			local lay = ((place.holder.grids :: { { Placed } })[place.grid])[place.index :: number]
+			local at = back :: { x: number, y: number, turned: boolean }
+			at.x, at.y, at.turned = lay.x, lay.y, lay.turned
+		end
+		take(source, place)
+		take(target, { item = old, holder = on, slot = slot })
+		problem = Inventory.put(target, place.item, { holder = holder, slot = slot })
+		if problem then
+			return problem
+		elseif Inventory.put(source, old, back) == nil then
+			return nil
+		elseif place.grid then
+			local at = back :: { turned: boolean }
+			at.turned = not at.turned
+			if Inventory.put(source, old, back) == nil then
+				return nil
+			end
+		end
+		local left = if source.id == "@person"
+			then Inventory.stow(source, old)
+			else Inventory.add(source, old)
+		return if left then "space" else nil
+	end
+	-- Tried on a copy first, so nothing is half done.
+	local trial = Inventory.copy(from)
+	return go(trial, if from == to then trial else Inventory.copy(to)) or go(from, to)
+end
+
+-- Takes the top round out of a magazine and puts it with the others here.
+function Inventory.pressOut(root: Item, magazine: string, newUid: NewUid): Problem?
+	local place = Inventory.find(root, magazine)
+	if place == nil or place.item.rounds == nil then
+		return "gone"
+	end
+	local round, problem = Inventory.unloadMagazine(root, magazine, newUid, 1)
+	if round == nil then
+		return problem
+	end
+	if Inventory.stow(root, round) then
+		-- No room: it goes back in.
+		table.insert(place.item.rounds, round.id)
+		if round.issued then
+			place.item.freeRounds = Inventory.freeRounds(place.item) + 1
+		end
+		return "space"
 	end
 	return nil
 end

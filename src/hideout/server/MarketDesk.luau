@@ -54,11 +54,6 @@ local function send(player: Player)
 	end
 end
 
-local function name(item: Items.Item): string
-	local def = Items.get(item.id)
-	return if def then def.name else item.id
-end
-
 -- Into the stash. What doesn't fit, or finds nobody there, waits as a parcel.
 local function deliver(userId: number, player: Player, items: { Items.Item })
 	local parcel = Parcels.new("market", items, os.time(), Saves.newUid())
@@ -92,7 +87,7 @@ local function close(player: Player, own: Market.Mine)
 	table.remove(data.offers, at)
 	if sold then
 		table.insert(data.ends, { shelf = own.shelf, offer = own.id, bought = false })
-		Progress.say(player, `{name(own.item)} was sold`)
+		Progress.say(player, `{Items.name(own.item.id)} was sold`)
 		Mail.add(data.mail, {
 			from = "market",
 			kind = "sold",
@@ -117,7 +112,7 @@ local function finish(player: Player, deal: Market.Deal, item: Items.Item?)
 	table.remove(data.deals, at)
 	if item then
 		table.insert(data.ends, { shelf = deal.shelf, offer = deal.offer, bought = true })
-		Progress.say(player, `You bought {name(item)}`)
+		Progress.say(player, `You bought {Items.name(item.id)}`)
 		deliver(player.UserId, player, { Inventory.copy(item) })
 	else
 		deliver(player.UserId, player, Money.make(deal.price, Saves.newUid))
@@ -222,7 +217,7 @@ local function buy(player: Player, data: Saves.Data, shelfId: string, id: string
 		end
 		local why = Deals.buy(mine, trader, offer, price // one, os.time(), Saves.newUid)
 		if why == nil then
-			Progress.say(player, `You bought {name({ id = (known :: Traders.Offer).item, uid = "" })}`)
+			Progress.say(player, `You bought {Items.name((known :: Traders.Offer).item)}`)
 			TraderServer.tell(player)
 		end
 		return if why then TraderLayout.why(why) else nil

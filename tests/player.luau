@@ -348,6 +348,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			ready = no,
 		},
 		HideoutPlace = {
+			early = nothing,
 			frame = nothing,
 			hide = nothing,
 			near = nothing,

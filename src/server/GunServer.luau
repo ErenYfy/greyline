@@ -14,6 +14,7 @@ local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Lamps = require(ReplicatedStorage.Shared.Guns.Lamps)
+local Loading = require(ReplicatedStorage.Shared.Guns.Loading)
 local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -44,6 +45,7 @@ type Holder = {
 	state: GunState.State,
 	item: Items.Item,
 	person: Items.Item,
+	busy: number, -- until when a magazine from the inventory is still going in
 }
 type Flight = {
 	by: Model,
@@ -76,6 +78,8 @@ local wears: { [Items.Item]: Wear.Wear } = setmetatable({}, { __mode = "k" }) ::
 local modes: { [Items.Item]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- The lights and lasers each gun was left with.
 local lamps: { [Items.Item]: Lamps.Mode } = setmetatable({}, { __mode = "k" }) :: any
+-- The magazine each gun was last seen with in somebody's hands.
+local fitted: { [Items.Item]: string } = setmetatable({}, { __mode = "k" }) :: any
 local limits = {
 	fire = RateLimiter.new(25, 10),
 	other = RateLimiter.new(6, 6),
@@ -104,6 +108,7 @@ local function tell(player: Player)
 	local left = if reload then math.max(0, reload.endsAt - now) else nil
 	local state = GunState.copy(holder.state)
 	state.wear.heat = Wear.heat(state.wear, now) -- their clock isn't ours
+	state.nextShotAt = math.max(0, holder.busy - now) -- and here only what is left of it
 	Net.event("GunState"):FireClient(player, holder.gun.id, state, left, holder.item.uid)
 end
 
@@ -140,6 +145,19 @@ local function shine(player: Player, holder: Holder?)
 	player.Character:SetAttribute("Lamps", if mode ~= "off" then mode else nil)
 end
 
+-- A magazine put in from the inventory takes as long as a reload, so nobody is
+-- faster with the mouse than with the key. Seconds the gun can't fire.
+local function newMagazine(holder: Holder, chambered: boolean): number
+	local magazine = GunLoad.magazine(holder.item)
+	local now, before = if magazine then magazine.uid else "", fitted[holder.item]
+	fitted[holder.item] = now
+	if before == nil or before == now or magazine == nil then
+		return 0
+	end
+	local kind: Guns.ReloadKind = if chambered then "loaded" else "empty"
+	return Loading.length(holder.gun.reloadTime, kind, holder.state.heft) * holder.state.skill
+end
+
 -- Puts a gun in someone's hands. The item has to be somewhere on the person.
 function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 	local gun, whole = build(item)
@@ -164,7 +182,13 @@ function GunServer.hold(player: Player, person: Items.Item, item: Items.Item)
 		item = item,
 		person = person,
 		state = state,
+		busy = 0,
 	}
+	local wait = newMagazine(holders[player], state.chambered)
+	if wait > 0 then
+		holders[player].busy = os.clock() + wait
+		state.nextShotAt = math.max(state.nextShotAt, holders[player].busy)
+	end
 	if player.Character then
 		Carry.arm(player.Character, item)
 		player.Character:SetAttribute("Holding", item.id)
@@ -186,7 +210,13 @@ function GunServer.refresh(player: Player)
 			end
 			shine(player, holder)
 		end
+		local chambered = holder.state.chambered
 		holder.state = GunLoad.state(holder.gun, holder.person, holder.item, holder.state)
+		local wait = newMagazine(holder, chambered)
+		if wait > 0 then
+			holder.busy = os.clock() + wait
+			holder.state.nextShotAt = math.max(holder.state.nextShotAt, holder.busy)
+		end
 		tell(player)
 	end
 end
@@ -224,6 +254,8 @@ local function finishReload(player: Player, holder: Holder, now: number, early: 
 		end
 	end
 	local old = GunLoad.finish(kind, holder.person, holder.item)
+	local magazine = GunLoad.magazine(holder.item)
+	fitted[holder.item] = if magazine then magazine.uid else ""
 	if old then
 		table.insert(dropped, old)
 	end
