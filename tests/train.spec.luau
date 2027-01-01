@@ -132,6 +132,20 @@ return {
 		local exit = world.last(s.b, "RaidExit")
 		assert(exit == nil or exit[1] == nil)
 	end,
+	["whoever is on board gets out, also when the server stalls as it leaves"] = function()
+		for _, stall in { 0.3, 0.7, 2, 4 } do
+			local s = start()
+			to(s, s.plan.stands + 5)
+			stand(s, s.a, AT)
+			to(s, s.plan.leaves - 0.1)
+			s.world.frame = stall
+			s.world.pass(stall)
+			s.world.frame = 0.1
+			s.world.pass(1)
+			local result = s.world.last(s.a, "RaidResult")
+			assert(result and result[1].outcome == "extracted", `left behind after {stall} s`)
+		end
+	end,
 	["getting off in time keeps you in the raid"] = function()
 		local s = start()
 		to(s, s.plan.stands + 5)
