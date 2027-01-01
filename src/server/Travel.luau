@@ -38,7 +38,6 @@ type Trip = {
 	server: string?,
 	visit: number?, -- the friend it goes to
 	why: Why?,
-	visit: number?,
 	tries: number,
 	at: number, -- when this try began
 	failed: boolean, -- it is known already; Roblox can say so twice
