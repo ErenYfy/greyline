@@ -134,7 +134,6 @@ local NAMES: { Name } = {
 	"LobbyAsk",
 	"LobbyNo",
 	"RaidReturn",
-	"TravelNews",
 	"TraderAsk",
 	"TraderState",
 	"TraderNo",
