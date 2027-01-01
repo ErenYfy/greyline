@@ -117,6 +117,35 @@ BodyPose.SEAT = {
 	asleep = 0.62,
 	idles = { sit = true, eat = true, sleep = true } :: { [string]: boolean },
 }
+-- Going to bed: first down on its edge with the feet on the floor, then over onto
+-- the back. `lies` is where the body ends up, as the middle of a standing one that
+-- has been laid down; `much` goes from 0, standing beside it, to 1. Everything is
+-- seen from the body that stands there with its back to the bed. Gives the hips,
+-- both ankles (left, right) and how the feet are turned.
+local EDGE = 0.45 -- the share of the way at which they sit
+local KNEE, AHEAD = 1.05, 0.95 -- from the hips to the ankles of somebody who sits
+function BodyPose.bed(
+	lies: CFrame,
+	much: number,
+	hips: CFrame
+): (CFrame, Vector3, Vector3, CFrame, number, number)
+	local sits = Ease.smooth(math.clamp(much / EDGE, 0, 1))
+	local down = Ease.smooth(math.clamp((much - EDGE) / (1 - EDGE), 0, 1))
+	local laid = lies * CFrame.new(0, -0.8, 0)
+	local edge = Vector3.new(laid.X, laid.Y + 0.1, laid.Z - 0.95)
+	local deep = math.min(KNEE, edge.Y + BodyPose.HEIGHT - SOLE) -- down to the floor at most
+	local far = AHEAD + 0.6 * (KNEE - deep)
+	local at = hips:Lerp(CFrame.new(edge), sits):Lerp(laid, down)
+	local lift = Vector3.new(0, 0.6 * math.sin(math.pi * down), 0) -- over the edge
+	local function ankle(side: number): Vector3
+		local stands = Vector3.new(0.5 * side, SOLE - BodyPose.HEIGHT, 0)
+		local seated = edge + Vector3.new(0.5 * side, -deep, -far)
+		local out = lies * Vector3.new(0.42 * side, SOLE - BodyPose.HEIGHT + 0.05, 0.05)
+		return stands:Lerp(seated, sits):Lerp(out, down) + lift
+	end
+	return at, ankle(-1), ankle(1), CFrame.identity:Lerp(lies.Rotation, down), sits, down
+end
+
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half

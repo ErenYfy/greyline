@@ -25,6 +25,7 @@ export type Squad = {
 	most: number, -- how many they were
 	outing: any?, -- what they are doing together in peace (Outings)
 	nextOuting: number,
+	camps: boolean, -- spends the night at a fire or in a house (Waves.CAMPS)
 	strips: boolean, -- takes along what the dead have, whoever they are
 	nextThrough: number, -- when somebody may shoot through a door again
 	through: any?, -- who does now
@@ -71,6 +72,7 @@ function Squad.new(radio: boolean?): Squad
 		most = 0,
 		outing = nil,
 		nextOuting = 0,
+		camps = false,
 		strips = false,
 		roll = nil,
 	}

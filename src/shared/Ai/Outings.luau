@@ -3,7 +3,8 @@
 -- with their hands over it, or go through the cupboards of a house while one of
 -- them watches the way in. The first of a squad picks, the others come along. At
 -- night the fire draws them, by day there is more to look for. All of it can be
--- watched from far off, and the first noise ends it.
+-- watched from far off, and the first noise ends it. Some of them go to bed at
+-- night, as long as there is one left who stays awake in that room.
 local Cover = require("./Cover")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
@@ -21,13 +22,17 @@ local flat, plain, between, leashed = Thoughts.flat, Thoughts.plain, Thoughts.be
 type Doing = { what: Idle?, till: number }
 
 export type Outing = {
-	kind: "fire" | "search",
+	kind: "fire" | "search" | "bed",
 	stops: { Haunt }, -- the one they are at comes first
 	from: number, -- the angle the first one came from, seen from the fire
 	seats: { [any]: Vector3 }, -- by mind
 	doing: { [any]: Doing }, -- at the fire
 	came: { [any]: number }, -- when they sat down there last
 	fed: { [any]: boolean },
+	beds: { [any]: Haunt }, -- who has which
+	lost: { [any]: boolean },
+	sought: { [any]: number }, -- since when they look for their place in that room
+	views: { Vector3 }?, -- the ways one sees furthest from where the one on watch stands
 	guard: any?, -- the one who watches the dark
 	after: any?, -- the one who takes over from them
 	spare: Vector3?, -- where that one sat
@@ -61,6 +66,16 @@ local LIGHTS, SHINES = 0.8, 7 -- how often that one takes the light, and for how
 local CLOSE, FAR = 26, 58 -- studs out the light falls on the ground
 local TIRED, HUNGRY = 0.6, 0.7 -- how likely somebody sleeps or eats next
 local MEETS = 6.5 -- studs between two who change over
+local CAMPS = 190 -- and how far those go who came for the night
+local BEDROOM, BEDS = 80, 2 -- studs they go to sleep, and how many of them at most
+local STEPS = 5 -- studs from there on they go straight to it
+local SEEKS = 15 -- seconds
+local DOZES = 6 -- seconds in a bed until they are off
+local WATCH_FROM, WATCH_TO = 70, 120 -- seconds until the one in the bed has to get up
+local WAKES = 3.4 -- studs from a bed to wake who is in it
+local SIGHTS, OPEN = 10, 26 -- ways to look from a place in the room, and how far is far
+local CLOSE_BY = { 3.2, 4, 5 } -- or sits, without a bed
+local WATCHED = { 6, 8, 4.5 } -- studs from the bed to where somebody stays awake
 local MEALS = { "stew_can", "ration_can", "sprats_tin" }
 local NOBODY: { [string]: boolean } = { stalk = true, post = true, ghost = true, hold = true, vulture = true }
 
@@ -68,12 +83,15 @@ local NOBODY: { [string]: boolean } = { stalk = true, post = true, ghost = true,
 local function wants(kind: string, m: Mind, dark: boolean): number
 	if kind == "fire" then
 		return if dark then 0.8 else 0.3
+	elseif kind == "bed" then
+		return if dark and #m.squad.members > 1 then 0.6 else 0
 	end
 	return if not m.kind.loots then 0 elseif dark then 0.2 else 0.6
 end
 
 local function comes(m: Mind): boolean
-	return m.kind.ward == nil and not (m.kind.nature and NOBODY[m.kind.nature])
+	-- A boss and his men have other things to do.
+	return m.kind.folk ~= "crew" and m.kind.ward == nil and not (m.kind.nature and NOBODY[m.kind.nature])
 end
 
 local function free(h: Haunt, squad: any, now: number): boolean
@@ -98,15 +116,28 @@ function Outings.start(m: Mind, w: World, b: Body, reach: number?): boolean
 		return false
 	end
 	squad.nextOuting = w.now + between(w, 8, 25)
-	for _, kind in { "fire", "search" } do
-		if w.random() >= wants(kind, m, w.dark == true) then
+	local camps = squad.camps and w.dark == true
+	for _, kind in if camps and w.random() < 0.5 then { "bed", "fire" } else { "fire", "bed", "search" } do
+		local much = if camps and kind ~= "search" then 1 else wants(kind, m, w.dark == true)
+		if much == 0 or w.random() >= much then
 			continue
 		end
-		local far = math.min(if kind == "fire" then FIRE else SEARCH, reach or math.huge)
+		local far = math.min(
+			if camps and kind ~= "search"
+				then CAMPS
+				elseif kind == "fire" then FIRE
+				elseif kind == "bed" then BEDROOM
+				else SEARCH,
+			reach or math.huge
+		)
+		local most = if kind == "fire"
+			then 1
+			elseif kind == "bed" then math.min(BEDS, #squad.members - 1)
+			else MOST
 		local list = w.haunts(b.position, far)
 		local stops: { Haunt } = {}
 		local at = b.position
-		while #stops < (if kind == "fire" then 1 else MOST) do
+		while #stops < most do
 			local next = nearest(list, at, function(haunt)
 				return haunt.kind == kind
 					and table.find(stops, haunt) == nil
@@ -132,11 +163,17 @@ function Outings.start(m: Mind, w: World, b: Body, reach: number?): boolean
 				doing = {},
 				came = {},
 				fed = {},
+				beds = {},
+				lost = {},
+				sought = {},
 				since = nil,
 				till = math.huge,
-				ends = w.now + LATE,
+				ends = w.now + LATE * (if camps then 2 else 1),
 			}
 			first.by, first.till = squad, w.now + LATE * 2
+			if kind == "bed" and stops[2] then
+				stops[2].by, stops[2].till = squad, w.now + LATE * 2
+			end
 			return true
 		end
 	end
@@ -405,6 +442,195 @@ local function atCupboard(m: Mind, w: World, b: Body, o: Outing, index: number):
 	return order
 end
 
+-- Somewhere in the room to stay awake in, and what can be watched from there.
+local function lookout(
+	w: World,
+	bed: Haunt,
+	seats: { [any]: Vector3 },
+	far: { number }
+): (Vector3?, { Vector3 })
+	local way = bed.way or Vector3.zAxis
+	local first = math.atan2(way.Z, way.X)
+	local best, most, views = nil, -1, {}
+	for _, out in far do
+		for turn = -90, 90, 45 do
+			local at = w.ground(bed.at + towards(first + math.rad(turn)) * out)
+			if
+				at == nil
+				or math.abs(at.Y - bed.at.Y) > 1.5
+				or not w.clear(bed.at + Cover.EYE, at + Cover.EYE)
+			then
+				continue
+			end
+			local taken = false
+			for _, other in seats do
+				taken = taken or flat(other, at) < 2.5
+			end
+			if taken then
+				continue
+			end
+			-- The ways on: a door, a window, the length of the room.
+			local open = {}
+			for k = 0, SIGHTS - 1 do
+				local to = towards(k / SIGHTS * 2 * math.pi)
+				if w.clear(at + Cover.EYE, at + Cover.EYE + to * OPEN) then
+					table.insert(open, to)
+				end
+			end
+			-- Who only sits there likes a corner.
+			local worth = if far == WATCHED then #open else SIGHTS - #open
+			if worth > most then
+				best, most, views = at, worth, open
+			end
+		end
+		if best and most > 0 then
+			break
+		end
+	end
+	return best, if #views > 0 then views else { way }
+end
+
+local function asleep(m: Mind, w: World, b: Body, o: Outing, bed: Haunt): Order?
+	local order = plain("patrol")
+	if flat(bed.at, b.position) > 1.1 then
+		if b.stuck or math.abs(bed.at.Y - b.position.Y) > 2 and flat(bed.at, b.position) < 2 then
+			o.beds[m] = nil -- no way to get in
+			bed.by, bed.done = nil, w.now + 600
+			return nil
+		end
+		-- Paths end a step or two away from furniture.
+		order.move, order.near = bed.at, flat(bed.at, b.position) < STEPS
+		return order
+	end
+	local out = bed.way or Vector3.zAxis
+	o.came[m] = o.came[m] or w.now
+	order.state, order.dark, order.idle = "post", true, "bed"
+	order.look, order.lies = bed.at + Cover.EYE + out * 30, bed.lies
+	m.seat, m.seatAt = if w.now - o.came[m] > DOZES then "sleep" else "sit", w.now
+	return order
+end
+
+-- One or two lie down, another one stays awake in the same room, and after a while
+-- they change over: that one goes to the bed, waits until the other is up, and has it.
+local function atBed(m: Mind, w: World, b: Body, o: Outing, index: number): Order?
+	local members = m.squad.members
+	if o.guard == nil or Squad.where(m.squad, o.guard) == nil then
+		o.guard, o.change, o.after = members[#members].mind, nil, nil
+		local bed = o.beds[o.guard]
+		if bed then
+			o.beds[o.guard], o.came[o.guard] = nil, nil
+		end
+	end
+	local first = o.stops[1]
+	if index == 1 and o.since == nil and flat(first.at, b.position) < 12 then
+		o.since, o.till = w.now, w.now + between(w, 150, 300) * (if m.squad.camps then 2 else 1)
+		for _, bed in o.stops do
+			bed.till = o.till + 10
+		end
+	end
+	if o.guard ~= m and o.after ~= m and o.beds[m] == nil then
+		for _, bed in o.stops do
+			local taken = false
+			for _, other in o.beds do
+				taken = taken or other == bed
+			end
+			if not taken and w.now >= (bed.done or 0) then
+				o.beds[m] = bed
+				break
+			end
+		end
+	end
+	local own = o.beds[m]
+	if own and o.after ~= m then
+		local order = asleep(m, w, b, o, own)
+		if order then
+			return order
+		end
+	end
+	local order = plain("patrol")
+	local after = o.after
+	local bed = if after then o.beds[after] else nil
+	if o.guard == m and after and bed then
+		-- Time to change over.
+		local way = bed.way or Vector3.zAxis
+		local beside = w.ground(bed.at + way * 2.6) or bed.at
+		if flat(bed.at, b.position) > WAKES and not b.stuck then
+			order.move = beside
+			return order
+		end
+		o.meet = o.meet or w.now
+		order.state, order.look, order.idle = "post", bed.at + Cover.EYE - way, "talk"
+		if w.now - (o.meet :: number) > 4 then
+			o.beds[after], o.beds[m] = nil, bed
+			o.seats[after], o.seats[m] = o.seats[m], nil
+			o.came[after], o.came[m] = nil, nil
+			o.guard, o.after, o.change, o.meet = after, nil, nil, nil
+		end
+		return order
+	elseif after == m and o.meet then
+		-- Being woken: up, and a few words with the other one.
+		local at = Squad.where(m.squad, o.guard)
+		order.state, order.idle = "post", "talk"
+		order.look = if at then at + Cover.EYE else nil
+		return order
+	elseif after == m and own then
+		return asleep(m, w, b, o, own)
+	end
+	local seat = o.seats[m]
+	if o.lost[m] then
+		return nil
+	elseif seat == nil then
+		local found, views = lookout(w, first, o.seats, if o.guard == m then WATCHED else CLOSE_BY)
+		if found == nil then
+			return nil
+		end
+		seat = found
+		o.seats[m] = found
+		o.views = if o.guard == m then views else o.views
+	end
+	if b.stuck and flat(seat, b.position) > STEPS then
+		o.lost[m] = true -- no way there
+		return nil
+	elseif not there(b, order, seat) then
+		local since = o.sought[m] or w.now
+		o.sought[m] = since
+		if w.now - since > SEEKS then
+			o.seats[m], o.sought[m] = b.position, nil -- here will do
+		end
+		order.near = flat(seat, b.position) < STEPS and w.clear(seat + Cover.EYE, b.position + Cover.EYE)
+		return order
+	end
+	order.state = "post"
+	if o.guard ~= m then
+		-- No bed left for this one.
+		order.look, order.idle, order.crouch = first.at + Vector3.new(0, 2, 0), "sit", true
+		m.seat, m.seatAt = "sit", w.now
+		return order
+	end
+	if o.change == nil then
+		o.change = w.now + between(w, WATCH_FROM, WATCH_TO)
+	elseif w.now >= o.change and after == nil then
+		for mind in o.beds do
+			if o.came[mind] and w.now - o.came[mind] > 20 then
+				o.after = mind
+			end
+		end
+	end
+	local views = o.views or { first.way or Vector3.zAxis }
+	local turn = math.floor((w.now + index * 3.7) / TURNS)
+	local since = w.now + index * 3.7 - turn * TURNS
+	local out = views[turn % #views + 1]
+	order.look = b.position + Cover.EYE + out * 40
+	order.idle = if turn % 5 == 0 then "gun" else nil
+	if turn % 3 == 0 and since < SHINES then
+		-- A light that wanders behind a window can be seen from the street.
+		local swing = CFrame.Angles(0, 0.45 * math.cos(since / SHINES * math.pi), 0):VectorToWorldSpace(out)
+		order.look, order.lights = b.position + swing * CLOSE, true
+		order.state, order.idle = "check", nil
+	end
+	return order
+end
+
 -- What this one does of it, or nil when there is nothing for it to do.
 function Outings.step(m: Mind, w: World, b: Body): Order?
 	local squad = m.squad
@@ -415,6 +641,12 @@ function Outings.step(m: Mind, w: World, b: Body): Order?
 	local index = Squad.index(squad, m)
 	local over = if o.since then w.now >= o.till else w.now >= o.ends
 	if Squad.alarmed(squad, w.now) or (index == 1 and w.now < m.wary) then
+		Outings.stop(m, w.now, w)
+		return nil
+	elseif over and o.kind == "bed" then
+		for _, bed in o.stops do
+			bed.done = w.now + 90
+		end
 		Outings.stop(m, w.now, w)
 		return nil
 	elseif over then
@@ -434,7 +666,10 @@ function Outings.step(m: Mind, w: World, b: Body): Order?
 	if not comes(m) or (o.kind == "search" and index > 2) then
 		return nil
 	end
-	local order = if o.kind == "fire" then atFire(m, w, b, o, index) else atCupboard(m, w, b, o, index)
+	local order = if o.kind == "fire"
+		then atFire(m, w, b, o, index)
+		elseif o.kind == "bed" then atBed(m, w, b, o, index)
+		else atCupboard(m, w, b, o, index)
 	if order == nil and index == 1 then
 		o.ends = 0 -- no room to stand there: on to the next one
 		if o.since then

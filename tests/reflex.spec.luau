@@ -59,6 +59,8 @@ local function play(
 			idle = how.idle,
 			near = how.near or 1,
 			rig = if how.bare then nil else RIFLE.rig,
+			laid = how.laid,
+			bed = how.bed,
 		}, solved, dt)
 		who.solved, who.parts = solved, BodyPose.parts(solved)
 		if see then
@@ -569,6 +571,70 @@ return {
 						assert(fast.X == fast.X and fast.Magnitude < speed + 25, `{part} at {fast}`)
 					end
 				end
+			end
+		end
+	end,
+	["into a bed: onto its edge, over onto the back, flat on the mattress, and up again"] = function()
+		for _, high in { 2.15, 0.5 } do
+			for _, side in { 1, -1 } do
+				-- The bed is behind them, its pillow to one side.
+				local head, top = Vector3.new(side, 0, 0), high - BodyPose.HEIGHT
+				local down = -Vector3.yAxis
+				local at = Vector3.new(0.45 * side, top, 2.95) + head * 0.35 + Vector3.new(0, 0.5, 0)
+				local bed = harness.CFrame.fromMatrix(at, head:Cross(down), head, down)
+				local who = someone(side + 2)
+				local how = { calm = true, idle = nil :: string?, laid = 0, bed = bed }
+				play(who, 1, how)
+				local last
+				local function smooth(parts: any)
+					for name, part in parts do
+						local before = last and last[name]
+						if before then
+							local step = (before.Position - part.Position).Magnitude
+							assert(step < 0.25, `{name} jumps {step} at {who.reflex.laid}`)
+						end
+						assert(part.Position.Y > -3.05, `{name} goes through the floor`)
+					end
+					last = parts
+				end
+				for k = 1, 8 do
+					how.laid, how.idle = k / 8, "bed"
+					play(who, 3.4 / 8, how, smooth)
+				end
+				play(who, 1.5, how, smooth)
+				local parts = who.parts
+				for name, part in parts do
+					if name ~= "HumanoidRootPart" then
+						assert(
+							part.Position.Y > top + 0.15,
+							`{name} in the mattress: {part.Position.Y - top}`
+						)
+						assert(part.Position.Y < top + 1.9, `{name} in the air: {part.Position.Y - top}`)
+					end
+				end
+				assert(
+					parts.UpperTorso.UpVector:Dot(head) > 0.95 and parts.UpperTorso.LookVector.Y > 0.9,
+					"not on the back"
+				)
+				assert(
+					parts.Head.Position.X * side > 1.5 and parts.LeftFoot.Position.X * side < -1.5,
+					"wrong way round"
+				)
+				-- What bullets hit lies in the same place.
+				local hips, left = BodyPose.bed(bed, 1, harness.CFrame.new(0, -0.8, 0))
+				assert((hips.Position - parts.LowerTorso.Position).Magnitude < 0.2)
+				assert((left - parts.LeftFoot.Position).Magnitude < 1)
+				how.idle = nil
+				for k = 7, 0, -1 do
+					how.laid = k / 8
+					play(who, 1.3 / 8, how, smooth)
+				end
+				how.bed = nil
+				play(who, 1, how, smooth)
+				assert(
+					math.abs(who.parts.LowerTorso.Position.Z) < 0.4 and who.reflex.bed == nil,
+					"never stands"
+				)
 			end
 		end
 	end,
