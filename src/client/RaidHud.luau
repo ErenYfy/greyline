@@ -195,6 +195,10 @@ local function when(): string
 	)}`
 end
 
+local function showFor(seconds: number)
+	showUntil = math.max(showUntil, os.clock() + seconds)
+end
+
 -- The first words wait until the loading screen (src/first) is gone.
 local function arrive(there: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
@@ -202,11 +206,8 @@ local function arrive(there: boolean)
 		arrivedAt = nil
 	elseif there and arrivedAt == nil and gui and gui:FindFirstChild("Loading") == nil then
 		arrivedAt = os.clock()
+		showFor(START_SHOW)
 	end
-end
-
-local function showFor(seconds: number)
-	showUntil = math.max(showUntil, os.clock() + seconds)
 end
 
 -- What the first raids are reminded of (Raid/Reminders).
@@ -343,9 +344,6 @@ function RaidHud.start()
 	local sheet: Sheet.Sheet = {}
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
-		if new.phase == "running" and #new.exits > 0 and (state.phase ~= "running" or result) then
-			showFor(START_SHOW)
-		end
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
@@ -467,7 +465,7 @@ function RaidHud.start()
 			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = known(),
-			showing = os.clock() < showUntil and not Input.inMenu(),
+			showing = black == 0 and os.clock() < showUntil and not Input.inMenu(),
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,

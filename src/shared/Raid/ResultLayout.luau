@@ -74,6 +74,7 @@ local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
 local SMALL, LARGE, WIDE = 136, 200, 8 -- tiles of what is lost, and how many of them beside each other
 local GROWN, GROWS = 520, 58 -- a list of what got better, and one line of it
+local EARNED = 900 -- how wide the experience and its bar are
 local NEXT = 60 -- room between two groups of them
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
@@ -503,6 +504,9 @@ local function grown(sheet: Sheet.Sheet, view: View, s: number, all: Growth.Grow
 	end
 	local gap = px(NEXT, s)
 	local w = math.min(px(GROWN, s), (view.width - gap * 4) // 3)
+	if #lists < 3 then -- as wide as what stands over it
+		w = (math.min(px(EARNED, s), view.width - px(40, s)) - (#lists - 1) * gap) // #lists
+	end
 	local x = (view.width - #lists * w - (#lists - 1) * gap) // 2
 	local first = y + px(50, s)
 	local room = (view.height - px(FOOT, s) - first) // px(GROWS, s)
@@ -554,7 +558,7 @@ local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Res
 	end
 	-- The bar runs from where you were to where you are.
 	local before = math.max(0, view.xp - sum)
-	local w = math.min(px(900, s), view.width - px(40, s))
+	local w = math.min(px(EARNED, s), view.width - px(40, s))
 	y += px(if view.grown then 34 else 50, s)
 	level(sheet, (view.width - w) // 2, y, w, s, math.floor(before + (view.xp - before) * share))
 	if view.grown then
