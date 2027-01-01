@@ -166,19 +166,20 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 			* (if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch, 0, 0))
 		return { joints = joints }
 	end
-	joints.Waist = rest.Waist * CarryPose.waist(pitch, lean, prone)
-	if character:GetAttribute("Idle") == "sleep" then
-		joints.Waist = rest.Waist * CFrame.Angles(-BodyPose.SEAT.asleep, 0, 0)
-	end
-	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone)
-	if joints.Root ~= rest.Root and number(character, "Laid") > 0 then
-		joints.Waist, joints.Neck = rest.Waist, rest.Neck
-	end
 	local how: "aimed" | "low" | "reload" = "aimed"
 	if character:GetAttribute("Reloading") then
 		how = "reload"
 	elseif character:GetAttribute("Low") or character:GetAttribute("HandsBusy") then
 		how = "low"
+	end
+	local turn = CarryPose.turned(rig, if how == "low" then 0 else 1)
+	joints.Waist = rest.Waist * CarryPose.waist(pitch, lean, prone, turn)
+	if character:GetAttribute("Idle") == "sleep" then
+		joints.Waist = rest.Waist * CFrame.Angles(-BodyPose.SEAT.asleep, 0, 0)
+	end
+	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone, turn)
+	if joints.Root ~= rest.Root and number(character, "Laid") > 0 then
+		joints.Waist, joints.Neck = rest.Waist, rest.Neck
 	end
 	local gun = CarryPose.gun(rig, BodyPose.BODY, pitch, how, prone)
 	reach(joints, rest, "Left", gun * CarryPose.support(rig, BodyPose.BODY, gun, how))

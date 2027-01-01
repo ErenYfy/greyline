@@ -33,6 +33,7 @@ export type Input = {
 	low: number?, -- 1 carried, 0 aimed
 	armed: number?, -- 0 empty hands at the side, 1 ready for the gun
 	away: number?, -- 1 hanging from its sling, or in the holster
+	drawn: boolean?, -- it comes from the back, where the guns hang that nobody holds (Wear/Slung)
 	reload: { kind: GunTypes.ReloadKind, progress: number }?,
 	cycle: number?, -- 0 to 1 while the bolt or pump is worked
 	kick: number?, -- 0 to 1 right after a shot
@@ -263,11 +264,17 @@ local SLUNG = CFrame.new(0.05, -0.2, -0.78)
 	* CFrame.Angles(0, 0, math.rad(90))
 local HOLSTER = CFrame.new(1.12, -1.35, 0.1) * CFrame.Angles(math.rad(-90), 0, 0)
 
-local function stored(gun: GunTypes.Gun): CFrame
+-- The grip beside the right shoulder blade, the muzzle down.
+local BEHIND_BACK = CFrame.new(1.2, -0.05, 0.6) * CFrame.Angles(math.rad(-105), 0, 0)
+
+local function stored(gun: GunTypes.Gun, drawn: boolean?): CFrame
 	if gun.hold == "pistol" then
 		return HOLSTER * CFrame.new(-gun.rig.points.PistolGrip)
 	end
 	local rig = gun.rig
+	if drawn then
+		return BEHIND_BACK * CFrame.new(-rig.points.PistolGrip)
+	end
 	return SLUNG * CFrame.new(-(rig.min + rig.max) / 2)
 end
 
@@ -309,13 +316,20 @@ local function solve(input: Input, prone: boolean): Output
 	local against = math.cos(cycle - BEHIND_LEGS) -- 1 the left foot and the right hand ahead
 	local dips = math.max(0, -limp * math.cos(cycle - 0.6)) -- just after the bad foot lands
 
+	-- Long guns go up with a turn of the chest.
+	local low = if prone then 0 else Ease.smooth(input.low or 0)
+	local loads = if gun and input.reload
+		then GunPose.tipped(gun, input.reload.kind, input.reload.progress)
+		else 0
+	local turn = if gun then CarryPose.turned(gun.rig, math.max(1 - low, loads)) else CarryPose.TURN
+
 	-- Chest and head, seen from the middle of the body.
 	local bareWaist = if prone
 		then CarryPose.waist(pitch, 0, true)
 		else CFrame.Angles(0, 0, -lean) * CFrame.Angles(pitch * 0.35, 0, 0)
-	local waist = bareWaist:Lerp(CarryPose.waist(pitch, lean, prone), armed)
+	local waist = bareWaist:Lerp(CarryPose.waist(pitch, lean, prone, turn), armed)
 	local bareNeck = if prone then CarryPose.neck(pitch, 0, true) else CFrame.Angles(pitch * 0.65, 0, 0)
-	local neck = bareNeck:Lerp(CarryPose.neck(pitch, lean, prone), armed)
+	local neck = bareNeck:Lerp(CarryPose.neck(pitch, lean, prone, turn), armed)
 
 	local hips: CFrame
 	if prone then
@@ -459,7 +473,7 @@ local function solve(input: Input, prone: boolean): Output
 
 	-- Arms at the side, swinging against the legs.
 	local look = CFrame.new(0, 0.563, 0)
-		* CFrame.Angles(0, math.rad(if prone then CarryPose.PRONE_TURN else CarryPose.TURN) * armed, 0)
+		* CFrame.Angles(0, math.rad(if prone then CarryPose.PRONE_TURN else turn) * armed, 0)
 	local function loose(side: number): Vector3
 		local swing = against * side * (0.35 + 0.55 * fast) * moving
 		local bent = 0.08 + 0.55 * fast + 0.12 * moving
@@ -475,11 +489,10 @@ local function solve(input: Input, prone: boolean): Output
 	local frame: CFrame? = nil
 	if gun then
 		local rig, body = gun.rig, BodyPose.BODY
-		local low = if prone then 0 else Ease.smooth(input.low or 0)
-		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
-		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
+		local at = CarryPose.gun(rig, body, pitch, "aimed", prone, turn)
+		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone, turn), low)
 		if run > 0 then
-			at = between(gun, at, CarryPose.gun(rig, body, pitch, "run", prone), run)
+			at = between(gun, at, CarryPose.gun(rig, body, pitch, "run", prone, turn), run)
 			-- Both arms pump with the shoulders.
 			at = CFrame.new(
 				math.sin(cycle) * 0.13 * run,
@@ -489,8 +502,7 @@ local function solve(input: Input, prone: boolean): Output
 		end
 		local reload = input.reload
 		if reload then
-			local tipped = GunPose.tipped(gun, reload.kind, reload.progress)
-			at = between(gun, at, CarryPose.gun(rig, body, pitch, "reload", prone), tipped)
+			at = between(gun, at, CarryPose.gun(rig, body, pitch, "reload", prone, turn), loads)
 		end
 		-- It moves a little with every step, and back with every shot.
 		local step, kick = phase * 2 * math.pi, input.kick or 0
@@ -533,7 +545,7 @@ local function solve(input: Input, prone: boolean): Output
 			trigger = trigger:Lerp(inside(body.rightShoulder, held.trigger), held.rightOff)
 		end
 		if away > 0 then
-			at = between(gun, at, stored(gun), Ease.smooth(away))
+			at = between(gun, at, stored(gun, input.drawn), Ease.smooth(away))
 		end
 		frame = at
 		right, left = right:Lerp(trigger, armed), left:Lerp(support, armed)

@@ -122,8 +122,8 @@ return {
 		play(m, 1, { gun = RIFLE, low = false }, function(parts)
 			if m.now > 0.9 then
 				local ahead = parts.UpperTorso.LookVector
-				assert(-ahead.Z > math.cos(math.rad(25)), `chest turned to {ahead}`)
-				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.6)
+				assert(-ahead.Z > math.cos(math.rad(45)), `chest turned to {ahead}`)
+				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.2)
 			end
 		end)
 	end,

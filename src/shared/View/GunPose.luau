@@ -498,9 +498,11 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 			pose = pose * grip * lean * grip:Inverse()
 		end
 		-- Swung out to the side or tipped up, but never further than the hand that
-		-- stays at the front can follow.
-		local front = if timeline.tip == 0
-			then 1
+		-- stays at the front can follow. Seen from outside CarryPose takes care of that:
+		-- these shoulders belong to one's own view.
+		local front = if input.at
+			then 0
+			elseif timeline.tip == 0 then 1
 			else tippedBy * ((if from == "handguard" then 1 - t else 0) + (if to == "handguard"
 				then t
 				else 0))

@@ -4,6 +4,7 @@
 -- factory, so only what differs from that counts.
 local Fit = require("./Fit")
 local Guns = require("../Guns")
+local Hinges = require("./Hinges")
 local ItemTypes = require("../Items/Types")
 local Muzzle = require("../Effects/Muzzle")
 local Numbers = require("./Numbers")
@@ -192,7 +193,8 @@ function Build.gun(item: Item): Guns.Gun?
 	end
 	local spots = Fit.spots(item)
 	local c = Build.change(item)
-	local points = table.clone(base.rig.points)
+	local points, pivots = table.clone(base.rig.points), base.rig.pivots
+	local legs: string? = nil
 	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local grips, max = table.clone(base.rig.grips), base.rig.max
 	local busy: { { number } } = {}
@@ -267,6 +269,14 @@ function Build.gun(item: Item): Guns.Gun?
 			if ends and (down.Y < -ASIDE or down.X < -ASIDE) then
 				table.insert(busy, { spot.frame.Position.Z + ends[1], spot.frame.Position.Z + ends[2] })
 			end
+			local hinge = Hinges.list[part.id]
+			if hinge then
+				legs = part.id
+				if hinge.at then
+					pivots = table.clone(pivots)
+					pivots.Bipod = spot.frame * hinge.at
+				end
+			end
 		elseif part.kind == "barrel" and part.caliber then
 			caliber = part.caliber
 		elseif part.kind == "muzzle" and not spot.closed then
@@ -275,11 +285,11 @@ function Build.gun(item: Item): Guns.Gun?
 	end
 	local gun = table.clone(base)
 	gun.rig = table.clone(base.rig)
-	gun.rig.points = points
+	gun.rig.points, gun.rig.pivots = points, pivots
 	grips.busy = if #busy > 0 then busy else nil
 	gun.rig.grips, gun.rig.max = grips, max
 	gun.rig.min = Vector3.new(base.rig.min.X, base.rig.min.Y, points.Muzzle.Z)
-	gun.caliber = caliber
+	gun.caliber, gun.legs = caliber, legs
 	gun.device = device
 	gun.muzzleSpeed = base.muzzleSpeed * factor(c.speed, 0.5)
 	gun.spread = base.spread * factor(c.spread, 0.3)

@@ -14,6 +14,7 @@ local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local ClimbPose = require(ReplicatedStorage.Shared.View.ClimbPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
+local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local GunParts = require(ReplicatedStorage.Shared.View.GunParts)
 local GunSoundList = require(ReplicatedStorage.Shared.Guns.Sounds)
 local Guns = require(ReplicatedStorage.Shared.Guns)
@@ -52,6 +53,7 @@ local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
 local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and are gone
+local LEGS_DOWN = 0.35 -- seconds a bipod takes to fold out
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
@@ -64,6 +66,7 @@ type Held = {
 	gun: Guns.Gun, -- as big as it is drawn (Guns/Size)
 	pieces: { { weld: Weld, part: BasePart, rest: CFrame } },
 	moved: boolean,
+	legs: number, -- of a bipod, 0 folded to 1 down
 }
 type Actor = {
 	character: Model,
@@ -175,7 +178,7 @@ local function gunOf(a: Actor): Held?
 	if gun == nil then
 		return nil
 	end
-	local new: Held = { mount = mount, gun = Size.gun(gun), pieces = {}, moved = false }
+	local new: Held = { mount = mount, gun = Size.gun(gun), pieces = {}, moved = false, legs = 0 }
 	for _, part in mount:GetChildren() do
 		local weld = part:FindFirstChildOfClass("Weld")
 		if weld and part:IsA("BasePart") then
@@ -290,9 +293,13 @@ local function carry(a: Actor, item: ItemView.ItemView, pose: ActPose.Pose, solv
 end
 
 -- The magazine goes with the hand, and the bolt goes back and forth.
-local function pieces(held: Held, solved: BodyPose.Output, sinceShot: number)
+local function pieces(held: Held, solved: BodyPose.Output, sinceShot: number, lies: boolean, dt: number)
 	local moves = solved.held
-	if moves == nil and sinceShot > 0.2 and not held.moved then
+	local before = held.legs
+	if held.gun.legs then
+		held.legs = Ease.approach(before, if lies then 1 else 0, dt / LEGS_DOWN)
+	end
+	if moves == nil and sinceShot > 0.2 and not held.moved and held.legs == before then
 		return
 	end
 	held.moved = moves ~= nil or sinceShot <= 0.2
@@ -306,6 +313,7 @@ local function pieces(held: Held, solved: BodyPose.Output, sinceShot: number)
 		charge = if moves then moves.charge else 0,
 		lift = if moves then moves.lift else 0,
 		open = if moves then moves.open else 0,
+		rested = held.legs,
 	})
 	local magazine: CFrame? = CFrame.new()
 	if moves then
@@ -333,8 +341,8 @@ local function leave(a: Actor)
 	end
 	table.clear(a.turns)
 	local held = a.held
-	if held and held.moved then
-		held.moved = false
+	if held and (held.moved or held.legs > 0) then
+		held.moved, held.legs = false, 0
 		for _, piece in held.pieces do
 			piece.part.LocalTransparencyModifier = 0
 			piece.weld.C0 = piece.rest
@@ -468,7 +476,9 @@ local function step(a: Actor, now: number, dt: number)
 		if mount then
 			turn(a, mount, mount.C0:Inverse() * solved.gun)
 		end
-		pieces(held, solved, motion.now - motion.shotAt)
+		-- Lying behind the gun it stands on its legs.
+		local lies = motion.prone > 0.9 and motion.velocity.Magnitude < 0.5
+		pieces(held, solved, motion.now - motion.shotAt, lies, dt)
 	end
 	if a.item and pose and stow then
 		carry(a, a.item, pose, solved)
