@@ -170,7 +170,7 @@ local function sell(player: Player, data: Saves.Data, uid: string, price: number
 	-- The buyer's one: nobody sells it on.
 	local copy = Inventory.copy(item)
 	Inventory.walk(copy, function(inner)
-		inner.found, inner.insured = nil, nil
+		inner.found, inner.insured, inner.label = nil, nil, nil
 		return false
 	end)
 	local shelfId = Market.shelf(item.id) :: string
@@ -400,7 +400,10 @@ local function ask(player: Player, what: unknown, a: any, b: any, c: any, d: any
 		end
 		return
 	elseif what ~= "look" and Progress.level(player) < Market.LEVEL then
-		return -- everybody may see what there is
+		-- Everybody may see what there is, and buy what the traders would sell them anyway.
+		if what ~= "buy" or not Validate.string(b, 64) or TraderShelf.read(b) == nil then
+			return
+		end
 	end
 	if what == "look" then
 		if isShelf(a) and (b == nil or Validate.string(b, 64)) and Validate.number(c, 1, 1000) then

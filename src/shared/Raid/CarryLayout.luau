@@ -134,7 +134,8 @@ function CarryLayout.draw(
 		open += row.open
 		price += row.price
 	end
-	if open > 0 then
+	-- Nothing is lost on a practice raid.
+	if open > 0 and not Going.practice(view, screen) then
 		table.insert(offers, {
 			text = if open == 1 then "1 thing isn't insured" else `{open} things aren't insured`,
 			note = "What nobody takes comes back",

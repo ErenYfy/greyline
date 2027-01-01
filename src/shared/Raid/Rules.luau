@@ -9,6 +9,7 @@ return {
 	SQUADS = 8, -- the map has eight places to start
 
 	GATHER = 60, -- seconds a raid waits for more squads before it leaves
+	PRACTICE = 8, -- the same for a practice raid, which waits for nobody
 	LOCK = 3, -- seconds before leaving when nobody gets in or out any more
 	TICKET = 15 * 60, -- seconds a place in a raid stays good
 	ARRIVE = 45, -- seconds the raid waits for slow connections

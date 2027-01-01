@@ -3,6 +3,7 @@
 -- row with a tile for every room along the bottom, a small mark where it is, a
 -- key when walking, and on the right the panel of the room you use.
 local Deals = require("../Traders/Deals")
+local Early = require("../Progress/Early")
 local Hideout = require("../Hideout")
 local ExtrasLayout = require("./ExtrasLayout")
 local Items = require("../Items")
@@ -44,6 +45,7 @@ local CARD = 60 -- how high a thing to make is, at least
 local PANEL = 780 -- how wide a room's panel is
 local TILE = { w = 100, h = 108, gap = 6, name = 28 } -- of a room, at most
 local CHIP = 34 -- how high the name of a room is, where the room is
+local GOAL = 470 -- how wide the card with the next room is
 local ABOVE = 14 -- free space over the row
 
 -- What a room is called on its tile, and a thing that says what it is.
@@ -388,6 +390,51 @@ local function legend(sheet: Sheet.Sheet, view: View, state: Hideout.State, area
 	})
 end
 
+-- For somebody new: which room is the next one, and what it still takes.
+local function goal(
+	sheet: Sheet.Sheet,
+	view: View,
+	state: Hideout.State,
+	stash: Items.Item,
+	area: Page.Area,
+	y: number
+)
+	local next = Early.goal(state, stash, view.who)
+	if next == nil then
+		return
+	end
+	local s, px = area.s, area.px
+	local w, h, side = px(GOAL), px(112), px(84)
+	table.insert(
+		sheet,
+		{
+			x = area.x,
+			y = y,
+			w = w,
+			h = h,
+			fill = Look.back,
+			fade = 0.1,
+			line = Look.line,
+			over = Look.line,
+			action = { name = "room", arg = next.id },
+		} :: Sheet.Element
+	)
+	local picture = { x = area.x + px(8), y = y + px(14), w = side, h = side, picture = TILES[next.id].like }
+	table.insert(sheet, picture :: Sheet.Element)
+	local x, wide = area.x + side + px(24), w - side - px(36)
+	local has = #next.lacks == 0
+	Look.words(sheet, x, y + px(8), wide, s, if next.first then "Build this first" else "Build this next", {
+		size = Look.small,
+		colour = Look.dim,
+	})
+	Look.words(sheet, x, y + px(32), wide, s, next.name, { size = Look.head, bold = true })
+	local text = if has then "You have all it takes" else `Still missing: {table.concat(next.lacks, ", ")}`
+	Page.fit(sheet, x, y + px(70), wide, px(28), s, text, {
+		size = Look.small,
+		colour = if has then Look.good else Look.amber,
+	})
+end
+
 -- Power and fuel, in the strip at the top. A click goes to the generator.
 local function power(sheet: Sheet.Sheet, state: Hideout.State, area: Page.Area)
 	local s, px = area.s, area.px
@@ -491,14 +538,19 @@ local function upgrade(
 		Rows.foot(sheet, area, x, y + h, w, progress(state, id, view.now) or 1)
 		return y + h
 	end
-	local money = Deals.has(stash, "marks") >= step.marks
-	local enough = money
+	local short = step.marks - Deals.has(stash, "marks")
+	local money = short <= 0
+	local enough, lacks = money, if money then 0 else 1
+	local why = if money then "" else `{Sheet.number(short)} Marks short`
 	local slot = px(104)
 	local at, below = x + pad, y + h - pad - slot - px(28)
 	for _, need in step.goods do
 		local have = Deals.has(stash, need.id)
 		local def = Items.get(need.id)
-		enough = enough and have >= need.count
+		if have < need.count then
+			enough, lacks = false, lacks + 1
+			why = `{if def then def.short else "Something"} missing`
+		end
 		if def then
 			Look.tile(sheet, at, below, slot, slot, s, {
 				picture = need.id,
@@ -528,14 +580,22 @@ local function upgrade(
 		align = "right",
 		colour = Look.dim,
 	})
+	-- A button that can't be pressed says why.
+	local free = Hideout.blocked(state, id, view.who) == nil
+	for _, ask in asks do
+		if not ask.met then
+			lacks += 1
+			why = `Needs {ask.text}`
+		end
+	end
+	why = if state.jobs[id] then "In use right now" elseif lacks > 1 then `{lacks} things missing` else why
+	local can = enough and free
 	Look.button(sheet, buttonX, buttonY, buttonW, buttonH, s, {
-		-- What is being made there has to come out first.
-		text = if state.jobs[id] then "Busy" elseif level == 0 then "Build" else "Upgrade",
+		text = if not can then why elseif level == 0 then "Build" else "Upgrade",
+		size = if can then nil else Look.small,
 		main = true,
 		middle = true,
-		action = if enough and Hideout.blocked(state, id, view.who) == nil
-			then { name = "build", arg = id }
-			else nil,
+		action = if can then { name = "build", arg = id } else nil,
 	})
 	return y + h
 end
@@ -850,9 +910,12 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		area.bottom = row(sheet, view, state, area) - px(ABOVE)
 		legend(sheet, view, state, area, area.bottom - px(22))
 		marks(sheet, view, state, area)
+		local top = area.y
 		if view.device ~= "touch" then -- a phone has no stick to walk with
 			button(sheet, area, "Walk around", "walk")
+			top += px(70)
 		end
+		goal(sheet, view, state, stash, area, top)
 	end
 	local marks = if stash then `{Sheet.number(Deals.has(stash, "marks"))} Marks` else nil
 	Look.top(sheet, width, s, "Hideout", marks, area.x)

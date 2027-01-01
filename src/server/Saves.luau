@@ -80,6 +80,7 @@ export type Data = {
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
+	before: any?, -- on a practice raid: the whole save as it was, see Saves.rehearse
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
@@ -280,6 +281,23 @@ local function deepCopy(value: any): any
 	return copy
 end
 
+-- A practice raid is behind them: everything is as it was before. What they set in
+-- the settings meanwhile stays.
+local function unrehearse(data: Data)
+	local all, before = data :: any, data.before :: any
+	if before == nil then
+		return
+	end
+	local stamp, settings = data.stamp, data.settings
+	for key in all do
+		all[key] = nil
+	end
+	for key, value in before do
+		all[key] = value
+	end
+	data.stamp, data.settings = stamp, settings
+end
+
 -- They are back where their soldier stands: everything is as it was.
 local function wake(player: Player, data: Data): Items.Item?
 	local away = data.away
@@ -336,6 +354,7 @@ local function join(player: Player)
 		return
 	end
 	profile:AddUserId(player.UserId)
+	unrehearse(profile.Data)
 	profile:Reconcile()
 	local data: Data = profile.Data
 	local away = data.away
@@ -396,6 +415,9 @@ local function join(player: Player)
 		task.spawn(callback, player, profile.Data)
 	end
 	profile:MessageHandler(function(message: any, processed: () -> ())
+		if profile.Data.before then
+			return -- it would be forgotten with the practice raid; it comes again after it
+		end
 		for _, callback in messages do
 			callback(player, profile.Data, message)
 		end
@@ -544,6 +566,15 @@ function Saves.flush(player: Player): boolean
 	return done
 end
 
+-- From here on nothing counts for them: the whole save is kept as it is now, and the
+-- next server that loads it puts it back (`unrehearse`), however this one ends.
+function Saves.rehearse(player: Player)
+	local data = Saves.data(player)
+	if data and data.before == nil then
+		data.before = deepCopy(data)
+	end
+end
+
 -- Goes into a raid with a copy of the saved gear.
 function Saves.enter(player: Player): Items.Item?
 	local data = Saves.data(player)
@@ -552,6 +583,13 @@ function Saves.enter(player: Player): Items.Item?
 	end
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
+	if data.before then
+		-- Or what stays there would be sent home, beside the real one.
+		Inventory.walk(person, function(item)
+			item.insured = nil
+			return false
+		end)
+	end
 	raids[player], borrowed[player] = person, nil
 	data.taken = nil
 	for _, callback in entered do

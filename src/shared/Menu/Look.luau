@@ -415,6 +415,8 @@ export type Tile = {
 	gun: string?, -- its parts, from Inventory/Shown
 	sort: LootRoll.Sort,
 	name: string,
+	label: string?, -- what its owner wrote on it: stands there instead of the name
+	locked: boolean?,
 	apart: boolean?, -- the picture starts under the name, also on a big one
 	note: string?, -- rounds, count or condition
 	turned: boolean?,
@@ -468,7 +470,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		fade = tile.fade,
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
-	local name = tile.name
+	local name = tile.label or tile.name
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
 	local top = 0
 	if name and name ~= "" and (small or tile.apart or h < 100 * s) then
@@ -513,6 +515,21 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			})
 		end
 	end
+	if tile.label then
+		-- Like a strip of tape with a word on it.
+		local long = 0
+		for _, line in lines do
+			long = math.max(long, Letters.width(line, letters))
+		end
+		add(sheet, {
+			x = x + edge,
+			y = y,
+			w = math.min(w - edge, math.ceil(long) + px(8, s)),
+			h = math.ceil(letters * (1.3 + (#lines - 1) * 0.92)),
+			fill = Look.bone,
+			fade = tile.fade,
+		})
+	end
 	for i, line in lines do
 		if line ~= "" then
 			add(sheet, {
@@ -523,7 +540,7 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				text = line,
 				look = true,
 				size = letters,
-				colour = Look.text,
+				colour = if tile.label then Look.ink else Look.text,
 				align = "left",
 				down = "top",
 				inset = px(3, s),
@@ -567,6 +584,14 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 				fade = tile.fade,
 			})
 		end
+	end
+	if tile.locked then
+		local box = px(if small then 20 else 24, s)
+		-- In the corner, above the number if there is one.
+		local noted = tile.note ~= nil and tile.note ~= ""
+		local top = y + h - box - (if noted then px(24, s) else 0)
+		add(sheet, { x = x + w - box, y = top, w = box, h = box, fill = Look.back, fade = tile.fade or 0.2 })
+		Look.padlock(sheet, x + w - box, top, box)
 	end
 	if tile.busy then
 		local thick = math.max(3, px(5, s))
@@ -704,9 +729,51 @@ function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: n
 end
 
 local DARK = 0.5
+local BESIDE = 0.44 -- the same from an edge of the screen, where all of it is as dark
 local WIDER, HIGHER = 1.5, 2.1 -- a soft spot is thin at its edge, so it is bigger than the letters
 
--- A soft dark spot behind letters that stand on the game itself, so they can be
+-- From an edge of the screen inwards, even behind all letters, and thinner only past
+-- them. One round spot was dark in the middle of a list and left its two ends on the sky.
+local function dusk(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	left: boolean,
+	fade: number
+)
+	local solid, soft = math.floor(w * 0.7), math.floor(math.max(w * 0.7, h * 1.2))
+	local edge = math.floor(math.max(h * 0.9, math.min(soft * 0.5, h * 2)))
+	x, y, h = math.floor(x), math.floor(y), math.floor(h)
+	local from = if left then x - solid else x
+	local past = if left then from - soft else from + solid
+	local function put(at: number, top: number, wide: number, high: number, fades: any)
+		add(sheet, {
+			x = at,
+			y = top,
+			w = wide,
+			h = high,
+			fill = Look.back,
+			fade = fade,
+			fades = fades,
+			soft = fades ~= nil,
+		})
+	end
+	local away = if left then "left" else "right"
+	put(from, y, solid, h, nil)
+	put(past, y, soft, h, away)
+	for _, side in { "up", "down" } do
+		local top = if side == "up" then y - edge else y + h
+		if top + edge <= 0 then
+			continue -- it starts at the edge of the screen
+		end
+		put(from, top, solid, edge, side)
+		put(past, top, soft, edge, side .. away)
+	end
+end
+
+-- Soft darkness behind letters that stand on the game itself, so they can be
 -- read on fog and snow too. The letters start at x and go to the "right" of it,
 -- to the "left", or stand around it in the "middle". It has no edge anywhere.
 function Look.shade(
@@ -718,16 +785,20 @@ function Look.shade(
 	side: "left" | "right" | "middle",
 	fade: number?
 )
-	local middle = if side == "right" then x + w * 0.4 elseif side == "left" then x - w * 0.4 else x
+	local thin = 1 - (if side == "middle" then DARK else BESIDE) * (1 - (fade or 0))
+	if side ~= "middle" then
+		dusk(sheet, x, y, w, h, side == "left", thin)
+		return
+	end
 	local wide, high = math.floor(w * WIDER), math.floor(h * HIGHER)
 	add(sheet, {
-		x = math.floor(middle - wide / 2),
+		x = math.floor(x - wide / 2),
 		y = math.floor(y + h / 2 - high / 2),
 		w = wide,
 		h = high,
 		soft = true,
 		fill = Look.back,
-		fade = 1 - DARK * (1 - (fade or 0)),
+		fade = thin,
 	})
 end
 
@@ -746,7 +817,7 @@ end
 
 Look.LOCK = "lock" -- instead of a key's name: a padlock, no key does anything here
 
-local function padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
+function Look.padlock(sheet: Sheet.Sheet, x: number, y: number, h: number)
 	local w, body = math.floor(h * 0.56), math.floor(h * 0.42)
 	local left, top = x + (h - w) // 2, y + math.floor(h * 0.46)
 	local bow, thick = math.floor(w * 0.68), math.max(2, math.floor(h * 0.09))
@@ -803,7 +874,7 @@ function Look.prompt(
 		sheet[#sheet].action = action
 	end
 	if key == Look.LOCK then
-		padlock(sheet, x, y, h)
+		Look.padlock(sheet, x, y, h)
 	elseif key then
 		add(sheet, {
 			action = action,

@@ -94,6 +94,7 @@ local function start(): any
 		Enum = roblox.Enum,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		os = {
 			clock = function()
 				return world.now
@@ -144,6 +145,11 @@ local function start(): any
 			act()
 		end
 	end
+	function world.frames(count: number)
+		for _ = 1, count do
+			world.frame()
+		end
+	end
 	function world.frame()
 		world.now += 0.016
 		beat.fire(0.016)
@@ -175,7 +181,7 @@ local function seen(world: any, row: number): { [string]: boolean }?
 	local box = world.page.children[row]
 	local frame = box:FindFirstChildOfClass("ViewportFrame")
 	local image = box:FindFirstChildOfClass("ImageLabel")
-	if frame == nil or not frame.Visible then
+	if frame == nil or not frame.Visible or frame.ImageTransparency > 0.9 then
 		assert(image == nil or image.Visible, "a gun with no picture at all")
 		return nil
 	end
@@ -245,12 +251,39 @@ return {
 		assert(seen(world, 1) == nil, "a gun without models")
 		world.come()
 		world.frame()
+		assert(seen(world, 1) == nil, "its surfaces can't be there yet, the cell is empty")
+		local frame = world.page.children[1]:FindFirstChildOfClass("ViewportFrame")
+		assert(frame.Visible and frame.ImageTransparency < 1, "nobody draws it, so they never come")
+		world.frames(20)
 		local names = seen(world, 1)
 		assert(names and names.Receiver and names.Barrel, "the real gun didn't come")
 		assert(not names.Magazine, "a bare gun has a magazine")
 		-- As it is on the still picture again.
 		world.view:draw(sheet({ "" }))
 		assert(seen(world, 1) == nil, "the old gun is still there")
+	end,
+
+	["a gun that gets another part never turns into a third one on the way"] = function()
+		local world = start()
+		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.4, 1) })
+		world.here = true
+		world.view:draw(sheet({ `{ID};muzzle=part1` }))
+		world.frames(30)
+		local box = world.page.children[1]
+		local image = box:FindFirstChildOfClass("ImageLabel")
+		world.view:draw(sheet({ `{ID};muzzle=part2` }))
+		for i = 1, 40 do
+			local full = 0
+			for _, each in box:GetChildren() do
+				if each.ClassName == "ViewportFrame" and each.Visible and each.ImageTransparency < 0.9 then
+					full += 1
+				end
+			end
+			assert(full == 1 and not image.Visible, `{full} guns in frame {i}`)
+			world.frame()
+		end
+		world.view:draw(sheet({ "" }))
+		assert(image.Visible and box:FindFirstChildOfClass("ViewportFrame") == nil)
 	end,
 
 	["a list that moves takes its pictures along"] = function()
@@ -264,12 +297,11 @@ return {
 		world.view:draw(sheet(guns))
 		local first = 0
 		for i = 1, 12 do
-			first += if seen(world, i) then 1 else 0
+			local frame = world.page.children[i]:FindFirstChildOfClass("ViewportFrame")
+			first += if frame.Visible then 1 else 0
 		end
 		assert(first > 0 and first < 12, `{first} guns were built in one frame`)
-		for _ = 1, 12 do
-			world.frame()
-		end
+		world.frames(40)
 		for i = 1, 12 do
 			assert(seen(world, i), `gun {i} never came`)
 		end
@@ -324,7 +356,7 @@ return {
 			end
 			return least, all
 		end
-		moves(12)
+		moves(40)
 		local _, open = moves(60)
 		assert(open == 0, `{open} drawn in a second for nothing`)
 		screen.Enabled = false

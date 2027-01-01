@@ -3,6 +3,7 @@
 -- they are built (Hideout/Place), lamps that go out with the generator, and the
 -- three ways to look at it: from above, into a room, or walking through it.
 -- HideoutScreen says which.
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -27,6 +28,7 @@ local Steps = require("./Steps")
 local Speed = require("./Speed")
 local View = require(ReplicatedStorage.Shared.Hideout.View)
 local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
+local Warm = require("./Warm")
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 export type Way = "above" | "room" | "walk"
@@ -434,6 +436,13 @@ function HideoutPlace.early(ask: () -> Hideout.State?)
 	refresh(state)
 	most = math.huge
 	prepared = not changed and next(coming) == nil
+	if prepared and root then
+		Warm.surfaces(root)
+		local parts = root:GetDescendants()
+		task.spawn(function()
+			ContentProvider:PreloadAsync(parts)
+		end)
+	end
 end
 
 -- Another page is open: the place rests, and the light is as it was.
@@ -638,6 +647,11 @@ end
 -- The room you can use from where you stand and look, or "bench" for the range's own.
 function HideoutPlace.near(): string?
 	return if shooting() then "bench" else Walk.near(x, z, math.rad(yaw) + math.pi)
+end
+
+-- Whether the camera is far above all of it, or on its way there.
+function HideoutPlace.aloft(): boolean
+	return way == "above"
 end
 
 -- Where every room is on the screen: its open front, so nothing is hidden.

@@ -93,6 +93,7 @@ local WHY: { [string]: string } = {
 	issued = "Free start gear can't be sold",
 	whole = "There is nothing to repair",
 	filled = "Empty it first",
+	locked = "It's locked. Unlock it in your stash first",
 	mixed = "Crowns are changed on their own",
 }
 
@@ -509,6 +510,8 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 			gun = Shown.of(item),
 			sort = thing.sort,
 			name = thing.name,
+			label = thing.label,
+			locked = thing.locked,
 			-- When you sell it is what a thing brings, not how many there are.
 			note = if worth
 				then worthOn(Traders.pays(TraderLayout.paid(trader, item), worth), thing.w // cell)

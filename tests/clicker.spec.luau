@@ -158,13 +158,24 @@ return {
 			frame(self, ...)
 			waits = waits or (self.trader == nil and self.patient)
 		end
-		-- From down in a room the lamps of the menu are far away, so they were out.
+		-- From down in a room the place of the menu is far away. It comes along, but its
+		-- lamps take a moment.
 		press(c, "room", "kitchen")
-		c:wait(2)
 		press(c, "go", "raid")
-		c:wait(0.5)
+		c:wait(0.2)
 		assert(dark == 1, "somebody black stands there")
+		c:wait(3)
+		assert(dark == 0)
+		press(c, "go", "hideout")
+		c:wait(1)
+		press(c, "room", "kitchen")
+		c:wait(4)
+		waits = false
+		press(c, "go", "raid")
+		c:step(1 / 60)
 		assert(waits, "white clothes")
+		c:wait(0.8)
+		assert(dark == 0, "black after the hideout")
 		c:wait(3)
 		assert(dark == 0)
 		press(c, "go", "traders")
@@ -255,7 +266,7 @@ return {
 		press(c, "back")
 		press(c, "go", "guns")
 		c:wait(1)
-		press(c, "builds", true)
+		press(c, "builds", "builds")
 		c:wait(0.2)
 		press(c, "save")
 		c:wait(1)

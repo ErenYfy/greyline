@@ -28,10 +28,8 @@ local Said = require("./Said")
 local InventoryScreen = require("./InventoryScreen")
 local MapPage = require("./MapPage")
 local Leaving = require("./Leaving")
-local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Mover = require("./Mover")
 local MenuSounds = require("./MenuSounds")
-local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Own = require("./Own")
@@ -73,6 +71,7 @@ type State = {
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number },
 	called: { string }?,
+	practice: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -92,7 +91,6 @@ local hurtAt = -math.huge
 local showUntil = 0
 local hidingTill: number? = nil -- while leaving something for a quest
 local hidingTakes = Spots.TIME
-local tags: { [Player]: BillboardGui } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -173,54 +171,6 @@ local function questRows(): { { text: string, count: string } }
 		end
 	end
 	return rows
-end
-
-local function tag(mate: Player, head: BasePart): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "SquadTag"
-	gui.AlwaysOnTop = true
-	gui.Size = UDim2.fromOffset(240, 28)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
-	gui.Adornee = head
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.FontFace = Font.new(Look.font, Enum.FontWeight.Bold)
-	label.TextSize = 23
-	label.TextColor3 = Color3.fromRGB(Look.good[1], Look.good[2], Look.good[3])
-	label.TextStrokeTransparency = 0.6
-	label.Text = Names.of(mate)
-	label.Parent = gui
-	gui.Parent = player:FindFirstChild("PlayerGui")
-	return gui
-end
-
--- Everyone looks alike, so squad mates carry their name.
-local function tagSquad()
-	for _, mate in Players:GetPlayers() do
-		local character = mate.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local head = character and character:FindFirstChild("Head") :: BasePart?
-		local wanted = mate ~= player
-			and table.find(state.squad, mate.UserId) ~= nil
-			and head
-			and humanoid
-			and humanoid.Health > 0
-		local old = tags[mate]
-		if old and (not wanted or old.Adornee ~= head) then
-			old:Destroy()
-			tags[mate] = nil
-		end
-		if wanted and head and tags[mate] == nil then
-			tags[mate] = tag(mate, head)
-		end
-	end
-	for mate, gui in tags do
-		if mate.Parent == nil then
-			gui:Destroy()
-			tags[mate] = nil
-		end
-	end
 end
 
 -- You, then the others of the squad. Who isn't here yet has no name.
@@ -464,7 +414,6 @@ function RaidHud.start()
 	end)
 
 	local before = math.huge
-	local waited = 1
 	RunService.RenderStepped:Connect(function(dt)
 		local left = if state.endsAt then state.endsAt - now() else math.huge
 		for _, warn in Rules.WARN do
@@ -498,6 +447,7 @@ function RaidHud.start()
 			expected = state.expected,
 			place = Grounds.called(workspace:GetAttribute("Chart")),
 			when = when(),
+			practice = state.practice,
 			waited = os.clock() - waitedSince,
 			startsAt = state.startsAt,
 			black = black,
@@ -536,11 +486,6 @@ function RaidHud.start()
 		local at = Pointer.at()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		view:draw(sheet, if result then hover else nil)
-		waited += dt
-		if waited >= 0.5 then
-			waited = 0
-			tagSquad()
-		end
 	end)
 end
 

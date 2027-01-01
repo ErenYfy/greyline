@@ -195,6 +195,12 @@ local both = harness.shared("Economy/TraderShelf").offers(
 )
 table.move(rounds, 1, #rounds, #both + 1, both)
 market("market-traders", { shelf = "ammo", found = Market.page(both, nil, 1, NOW), counts = {} })
+market("market-new", {
+	shelf = "ammo",
+	level = 1,
+	found = Market.page(both, nil, 1, NOW),
+	counts = { ammo = #both },
+})
 market("market-afford", { found = Market.page({}, nil, 1, NOW), counts = {} })
 market("market-mine", { tab = "mine" })
 market("market-add", {
@@ -213,6 +219,23 @@ market("market-add", {
 })
 market("market-add-none", { tab = "add" })
 
+-- Before the first raid: nothing but what everybody starts with.
+save(
+	"insurance-new",
+	InsuranceLayout.solve({
+		width = width,
+		height = height,
+		unix = NOW,
+		me = 1,
+		person = new("@person"),
+		stash = stash,
+		off = {},
+		page = 1,
+		parcels = {},
+		news = {},
+	}),
+	"#000 url(soldier.jpg) center/100% 100%"
+)
 local person = new("@person")
 local rifle = new("ar556_sentry", nil, 96)
 rifle.parts.magazine = new("mag_ar556_30")

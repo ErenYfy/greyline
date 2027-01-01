@@ -14,6 +14,7 @@ local Keys = harness.shared("Keys")
 local Daily = harness.shared("Progress/Daily")
 local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
+local MateLayout = harness.shared("Raid/MateLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
 local Inventory = harness.shared("Inventory")
@@ -118,6 +119,15 @@ do
 	local plan = Treat.plan(body, Items.get("bandage").medical, 1)
 	pressed("hud-care", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52)
 	pressed("hud-care-night", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52, true)
+	hud("hud-sky", {
+		status = { bodyFade = 1, stance = "stand", legs = 100, arms = 100 },
+		showing = true,
+		endsAt = 2095,
+		arrived = 4,
+		name = "ErenYfy",
+		exits = ways,
+		news = { "The last train leaves in 5 minutes" },
+	}, "linear-gradient(#c3c6bd,#aeb0a4)")
 	pressed("hud-nothing", { grenade = { text = Care.none(body), fade = 0 } }, 640)
 end
 do
@@ -182,6 +192,13 @@ hud("hud-counting", {
 		{ name = "Jonas", here = true },
 	},
 }, "#000 url(outlook.png) center/cover")
+hud("hud-practice", {
+	arrived = 3,
+	practice = true,
+	name = "ErenYfy",
+	now = 1_798_646_000,
+	endsAt = 1_798_648_096,
+}, "#000 url(street.png) center/cover")
 hud("hud-arrived", {
 	arrived = 3,
 	name = "ErenYfy",
@@ -426,6 +443,26 @@ for page = 1, 4 do
 		grown = grown,
 	})
 end
+hud("hud-practised", {
+	open = 1,
+	page = 1,
+	name = "ErenYfy",
+	result = {
+		outcome = "extracted",
+		exit = "Bus Stop",
+		time = 914,
+		players = 0,
+		enemies = 4,
+		kills = {},
+		found = 21300,
+		haul = {},
+		practice = true,
+		backAt = 62,
+		mates = 0,
+		squad = { { id = 2, name = "Mika", how = "out" } },
+	},
+	gained = 800,
+})
 hud("hud-through", {
 	open = 1,
 	page = 1,
@@ -586,6 +623,11 @@ local function go(name: string, view: any, more: { [string]: any })
 end
 go("go-who", two, { step = "who" })
 go("go-where", two, { step = "where" })
+two.practice = true
+go("go-where-practice", two, { step = "where" })
+go("go-where-practice-dark", two, { step = "where", late = true })
+go("go-ready-practice", two, { step = "ready" })
+two.practice = nil
 go("go-closed", two, { step = "where", place = "clinic", drifts = true })
 two.squad = {
 	two.squad[1],
@@ -854,6 +896,13 @@ do
 	local none: any = table.clone(me)
 	none.tab, none.boards = "boards", {}
 	save("player-nobody", PlayerLayout.solve(none), "#000")
+	-- Before the first raid.
+	for _, tab in { "me", "skills", "guns", "awards" } do
+		local first: any = table.clone(me)
+		first.progress, first.marks = Quests.new(), 30000
+		first.tab = if tab == "me" then nil else tab
+		save(`player-new-{tab}`, PlayerLayout.solve(first), if tab == "me" then TUNNEL else "#000")
+	end
 end
 save(
 	"uniform",
@@ -929,6 +978,24 @@ do
 		mine.xp += Quests.get(id).reward.xp * 4
 	end
 	sync(3 * 86400)
+	save(
+		"messages-new",
+		MailLayout.solve({
+			width = width,
+			height = height,
+			unix = day,
+			list = table.clone(mail.list),
+			read = {},
+			seen = 0,
+			from = if mail.list[1] then mail.list[1].from else "quartermaster",
+			up = 0,
+			parcels = {},
+			progress = mine,
+			traders = {},
+			marks = 30000,
+		}).sheet,
+		"#000"
+	)
 	done("qm_first")
 	sync(2 * 86400)
 	done("tinker_magazines")
@@ -1142,6 +1209,38 @@ save(
 	),
 	"#000 url(street.png) center/cover"
 )
+for name, more in
+	{
+		day = {},
+		aim = { aim = 1 },
+		night = { dark = 1 - HudLayout.NIGHT },
+	}
+do
+	local view: any = {
+		width = width,
+		height = height,
+		fov = 70,
+		now = 4,
+		mates = {
+			{ name = "Mika", at = Vector3.new(-9, 1, -26) },
+			{ name = "Jonas", at = Vector3.new(5, 1.5, -150) },
+			{ name = "Lena", at = Vector3.new(-62, 6, -160) },
+		},
+		calls = {
+			{ name = "Lena", at = Vector3.new(16, 6, -120), call = { kind = "enemy", who = 2, at = 1 } },
+			{ at = Vector3.new(-38, -6, -90), call = { kind = "loot", who = 1, at = 1 } },
+			{ name = "Jonas", at = Vector3.new(30, 2, 20), call = { kind = "help", who = 3, at = 1 } },
+		},
+	}
+	for key, value in more :: any do
+		view[key] = value
+	end
+	save(
+		`mates-{name}`,
+		MateLayout.solve(view),
+		if name == "night" then "linear-gradient(rgba(3,5,9,.9),rgba(3,5,9,.9)), " .. GAME else GAME
+	)
+end
 Look.named = keys
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(

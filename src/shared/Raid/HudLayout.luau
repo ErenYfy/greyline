@@ -42,6 +42,7 @@ export type View = {
 	name: string?, -- what your soldier is called
 	page: number?, -- of the result, and seconds since it opened
 	turned: number?,
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 	outlook: number?, -- how much of the place is seen while waiting, 0 to 1
 	watching: string?, -- the squad mate whose eyes these are
 	quests: { { text: string, count: string } }, -- what is still to do
@@ -128,7 +129,13 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	ArriveLayout.shade(sheet, width, height)
 	local edge = px(ArriveLayout.EDGE, s)
 	local top = px(76, s)
-	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when) + px(52, s)
+	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when)
+	if view.practice then
+		y = Look.words(sheet, edge, y + px(10, s), width // 2, s, "Practice raid, nothing counts", {
+			colour = Look.amber,
+		})
+	end
+	y += px(52, s)
 	if #view.mates > 1 then
 		local w, row = px(440, s), px(46, s)
 		y = Look.heading(sheet, edge, y, w, s, "Squad")
@@ -204,6 +211,9 @@ local function arrived(sheet: Sheet.Sheet, view: View, s: number)
 		local lines = { view.when, ArriveLayout.date(view.now) }
 		if view.name then
 			table.insert(lines, view.name)
+		end
+		if view.practice then
+			table.insert(lines, "Practice raid, nothing counts")
 		end
 		local x = px(StatusLayout.EDGE, s)
 		ArriveLayout.arrived(sheet, x, math.floor(view.height * 0.3), s, view.place, lines, gone)
@@ -308,7 +318,8 @@ local function clock(sheet: Sheet.Sheet, view: View, s: number)
 	end
 end
 
--- The line under the name of the extract, and whether it's good news.
+-- The line under the name of the extract. A padlock says no: coloured letters are
+-- lost against a pale sky.
 local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	local exit = view.exit :: any
 	local status: Extracts.Status = exit.status
@@ -317,27 +328,27 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	elseif status == "coming" then
 		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.text
 	elseif status == "closed" then
-		return "Not running today. Find another way out", Look.amber
+		return "[lock]  Not running today. Find another way out", Look.text
 	elseif status == "key" then
 		local name = Items.name(def.key :: string)
 		if view.has then
 			return `[F]  Open with the {name}`, Look.text
 		end
-		return `Locked. Needs the {name}`, Look.amber
+		return `[lock]  Needs the {name}`, Look.text
 	elseif status == "pay" then
 		local amount = Sheet.number(def.pay :: number)
 		if view.has then
 			return `[F]  Pay the guard {amount} Marks`, Look.text
 		end
-		return `The guard wants {amount} Marks. You don't have that on you`, Look.amber
+		return `[lock]  The guard wants {amount} Marks. You don't have that on you`, Look.text
 	elseif status == "squad" then
-		return "Only with a squad mate, and everyone still alive has to be here", Look.amber
+		return "[lock]  Only with a squad mate, and everyone still alive has to be here", Look.text
 	elseif status == "call" then
 		local name = Items.name((def.call :: any).item)
 		if view.has then
 			return `[F]  Call the pickup with the {name}`, Look.text
 		end
-		return `Needs a {name} to call the pickup`, Look.amber
+		return `[lock]  Needs a {name} to call the pickup`, Look.text
 	end
 	return "", Look.text
 end
@@ -361,7 +372,7 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 		if early then Look.width(EARLY, Look.body, s) + px(40, s) else 0,
 		if leaving then px(300, s) else Look.width(text, Look.body, s) + px(40, s)
 	)
-	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle")
+	Look.shade(sheet, view.width / 2, y - px(24, s), wide * 1.5, high + px(52, s), "middle", -0.3)
 	y = Look.words(sheet, 0, y, view.width, s, def.name, { size = 34, bold = true, align = "middle" })
 	if leaving then
 		local left, w = math.max(0, exit.leaveAt - view.now), px(300, s)
@@ -406,6 +417,7 @@ function HudLayout.solve(view: View): Sheet.Sheet
 	local s = math.max(0.6, math.min(view.width / 1920, view.height / 1080))
 	if view.watching then
 		watching(sheet, view, s)
+		Sheet.dim(sheet, 1 - HudLayout.NIGHT * (view.night or 0))
 	elseif view.result or view.death then
 		EndLayout.draw(sheet, view, s)
 	elseif view.phase == "waiting" then

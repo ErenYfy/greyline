@@ -15,6 +15,10 @@ local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Menu/InventoryLayout")
 local InventorySheet = harness.shared("Menu/InventorySheet")
 local Look = harness.shared("Menu/Look")
+-- "#" is for the game: a key that can't be put elsewhere.
+Look.named = function(text: string): string
+	return (string.gsub(text, "%[#", "["))
+end
 local Choices = harness.shared("Menu/ChoiceLayout")
 local Compare = harness.shared("Menu/Compare")
 local Inspect = harness.shared("Menu/InspectLayout")
@@ -215,7 +219,7 @@ elseif scene == "guns" then
 	})
 	me.parts.primary = build("ar556_sentry", "mag_ar_drum", full)
 	others = { stash }
-elseif scene == "cases" then
+elseif scene == "cases" or scene == "case-menu" or scene == "labels" then
 	local stash, case = new("@stash"), new("case_ammo")
 	fill(stash, {
 		new("case_items"),
@@ -239,7 +243,27 @@ elseif scene == "cases" then
 		new("ammo_9mm_hp", 50),
 		new("ammo_12_slug", 12),
 	})
-	others, opened = { stash }, { { root = stash, bag = case } }
+	-- What their owner wrote on them, and what they keep.
+	for id, word in { case_items = 8, case_ammo = 4, case_mags = 10, case_medical = 5 } do
+		for _, placed in stash.grids[1] do
+			placed.item.label = if placed.item.id == id then word else placed.item.label
+			placed.item.locked = placed.item.id == "case_weapons" or placed.item.locked
+		end
+	end
+	fill(
+		stash,
+		{ gun("vd54_steppe", 9), new("gold_chain"), new("old_watch"), new("data_drive"), new("daypack") }
+	)
+	for _, placed in stash.grids[1] do
+		local id = placed.item.id
+		placed.item.locked = if id == "vd54_steppe"
+				or id == "old_watch"
+				or id == "data_drive"
+			then true
+			else placed.item.locked
+		placed.item.label = if id == "daypack" then 11 else placed.item.label
+	end
+	others, opened = { stash }, if scene == "cases" then { { root = stash, bag = case } } else {}
 else
 	local body, crate = new("@person"), new("@crate")
 	body.parts = {
@@ -457,6 +481,22 @@ if scene == "inspect" then
 		e.picture, e.pad = process.args[8], 0.1
 		over({ e })
 	end
+elseif scene == "case-menu" or scene == "labels" then
+	local at = tile("case_items", "other")
+	over((Choices.solve({
+		width = screen,
+		height = height,
+		scale = scale,
+		x = at.x,
+		y = at.y,
+		item = at,
+		name = if scene == "labels" then "What is in it" else at.name,
+		choices = if scene == "labels"
+			then Moves.labels(at.root, at.item)
+			else Moves.choices(roots, me.uid, at.root, at.item),
+		why = {},
+		keys = true,
+	})))
 elseif scene == "menu" then
 	local at = tile("mag_ar556_30", "other")
 	for _, each in layout.tiles do

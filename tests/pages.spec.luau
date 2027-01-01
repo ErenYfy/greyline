@@ -297,4 +297,67 @@ return {
 		world.pass(1)
 		assert(world.last(player, "InventoryNo")[2] == "gone")
 	end,
+	["a case gets a word on it, and what is locked can't be sold by accident"] = function()
+		local me, world, player = start()
+		local Inventory, Labels = harness.shared("Inventory"), harness.shared("Inventory/Labels")
+		local Moves, Traders = harness.shared("Menu/InventoryMoves"), harness.shared("Traders")
+		local saved = world.saved.player_1
+		local stash = saved.stash
+		table.clear(stash.grids[1])
+		local case, watch = Inventory.new("case_ammo", newUid()), Inventory.new("old_watch", newUid())
+		for i, item in { case, watch } do
+			table.insert(stash.grids[1], { item = item, x = (i - 1) * 4, y = 0, turned = false })
+		end
+		me.press("back")
+		assert(me.press("go", "stash"), names(me))
+		world.ask(player, "InventoryAsk", "look", stash.uid)
+		me.pass(0.5)
+		local function choose(item: any, label: string)
+			local person = saved.person
+			local all = { [person.uid] = person, [stash.uid] = stash }
+			for i, choice in Moves.choices(all, person.uid, stash.uid, item) do
+				if choice.label == label then
+					local seen = me.picture(item.id)
+					me.click(Vector2.new(seen.x + seen.w / 2, seen.y + seen.h / 2), true)
+					me.pass(0.1)
+					assert(me.press("choose", i), names(me))
+					me.pass(0.2)
+					return
+				end
+			end
+			error(`no {label}`)
+		end
+		choose(case, "Label")
+		assert(string.find(me.words(), "Next raid", 1, true), "no words to pick")
+		assert(me.press("choose", 4))
+		me.pass(0.3)
+		assert(Labels.of(case) == "Ammo", case.label)
+		choose(watch, "Lock")
+		assert(watch.locked and string.find(me.words(), "Ammo", 1, true))
+		-- No trader gets it, no swap takes it, the market doesn't either.
+		for _, trader in Traders.list do
+			local worth, why = Traders.worth(trader, watch)
+			assert(worth == nil and why ~= nil)
+			world.ask(player, "TraderAsk", "sell", trader.id, { watch.uid })
+			world.pass(0.5)
+		end
+		assert(Inventory.find(stash, watch.uid) and Deals.has(stash, "old_watch") == 0)
+		watch.found = true
+		assert(harness.shared("Economy/Market").refuses(watch))
+		choose(watch, "Unlock")
+		assert(watch.locked == nil and Deals.has(stash, "old_watch") == 1)
+		-- Nonsense is refused, and so is a word on something without room in it.
+		for _, bad in { -1, 0.5, 99, 0 / 0, "Ammo", {} } :: { any } do
+			world.ask(player, "InventoryAsk", "label", stash.uid, case.uid, bad)
+			world.pass(0.2)
+			assert(Labels.of(case) == "Ammo")
+		end
+		world.ask(player, "InventoryAsk", "label", stash.uid, watch.uid, 3)
+		world.pass(0.2)
+		assert(watch.label == nil and not Labels.lock(Inventory.new("ammo_556_fmj", "r"), true))
+		-- Whoever gets it next sees nothing of this.
+		case.locked = true
+		Labels.clear(stash)
+		assert(case.label == nil and case.locked == nil)
+	end,
 }

@@ -135,6 +135,7 @@ type Menu = {
 	item: ChoiceLayout.Box?,
 }
 local menu: Menu? = nil
+local menuAt: ChoiceLayout.Box? = nil -- the thing the last one was about
 local menuSheet: Sheet.Sheet = {}
 local menuBox: ChoiceLayout.Box? = nil
 local menuView: SheetView.SheetView
@@ -598,6 +599,24 @@ local function askHow(
 	drawSplitter()
 end
 
+-- The words for a case, where the menu was that asked for them.
+local function pickLabel(ask: InventoryMoves.Ask)
+	local item, at = ask.item, Pointer.at()
+	if item == nil then
+		return
+	end
+	local list = InventoryMoves.labels(ask.args[1], item)
+	menu = {
+		name = "What is in it",
+		choices = list,
+		why = {},
+		x = at.X,
+		y = at.Y,
+		item = menuAt,
+	}
+	drawMenu()
+end
+
 local function send(ask: InventoryMoves.Ask?)
 	if ask == nil then
 		return
@@ -616,6 +635,8 @@ local function send(ask: InventoryMoves.Ask?)
 		draw()
 	elseif ask.name == "want" then
 		Habits.want(ask.args[1])
+	elseif ask.name == "labels" then
+		pickLabel(ask)
 	elseif ask.name == "inspect" then
 		inspect(ask.args[1], ask.args[2])
 	elseif ask.name == "split" then
@@ -809,13 +830,14 @@ local function openMenu(tile: InventoryLayout.Tile)
 		why[i] = if choice.ask.problem then reason(choice.ask) else nil
 	end
 	local at = Pointer.at()
+	menuAt = { x = tile.x - math.floor(pan), y = tile.y, w = tile.w, h = tile.h }
 	menu = {
 		name = if tile.hidden then "Not examined yet" else def.short,
 		choices = list,
 		why = why,
 		x = at.X,
 		y = at.Y,
-		item = { x = tile.x - math.floor(pan), y = tile.y, w = tile.w, h = tile.h },
+		item = menuAt,
 	}
 	drawMenu()
 end
@@ -1252,6 +1274,10 @@ function InventoryScreen.soldier(): Set.Shot?
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
+	if size.X < 1 or size.Y < 1 then
+		-- Shown for the very first time it has no size yet, and the camera got lost.
+		size = workspace.CurrentCamera.ViewportSize
+	end
 	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
