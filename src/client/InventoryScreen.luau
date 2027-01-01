@@ -7,6 +7,7 @@
 -- also everything the mouse is pulled over · Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
 -- right click for more · 4 to 9 put what is under the mouse on that key ·
 -- a click on pockets, a rig or a bag nobody went through yet searches them first.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -35,6 +36,7 @@ local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Uses = require(ReplicatedStorage.Shared.Items.Uses)
@@ -42,6 +44,7 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Care = require(ReplicatedStorage.Shared.Health.Care)
 local Said = require("./Said")
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
@@ -528,6 +531,7 @@ local function draw()
 		health = health,
 		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
 		chart = chart ~= nil,
+		night = if cash then 0 else Night.depth(Lighting.ClockTime),
 		width = wide,
 		height = size.Y,
 		money = cash,
@@ -949,7 +953,8 @@ local function press(more: boolean, how: Pointer.Press)
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()
 			else
-				say("remedy")
+				local body = Health.body()
+				tell(if body then Care.none(body, action.arg) else Reasons("remedy"))
 			end
 		elseif action.name == "useItem" then
 			Health.use(action.arg)
