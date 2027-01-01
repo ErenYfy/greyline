@@ -273,7 +273,7 @@ function Characters.start()
 			if stance ~= "stand" and stance ~= "crouch" and stance ~= "prone" then
 				return
 			end
-			if lean ~= -1 and lean ~= 0 and lean ~= 1 then
+			if not Validate.number(lean, -1, 1) then
 				return
 			end
 			if aside ~= nil and aside ~= -1 and aside ~= 0 and aside ~= 1 then

@@ -6,6 +6,7 @@ local harness = require("./harness")
 local near = harness.near
 local Vector3 = harness.Vector3
 local Movement = harness.shared("Movement")
+local Stamina = harness.shared("Stamina")
 
 local FLOOR = Legs.box(-200, -1, -200, 400, 1, 400)
 local AHEAD = Vector3.new(0, 0, -1)
@@ -196,5 +197,83 @@ return {
 		late.go(1, nil, function()
 			assert(late.camera.CFrame.Position.Y > 4.2)
 		end)
+	end,
+	["what people carry home is felt, heavy armor clearly, and nobody's walk wears them out"] = function()
+		local function raid(kilos: number): any
+			local load = Stamina.load(kilos, 1)
+			local legs = Legs.new({ FLOOR }, { LoadShare = load.share, LoadSpeed = load.speed })
+			local found: any = { starts = 0, stops = 0, runs = 0 }
+			legs.controls.way, legs.held.sprint = AHEAD, true
+			repeat
+				legs.step(1 / 60)
+				found.starts += 1 / 60
+			until legs.speed > 17 * load.speed or found.starts > 9
+			legs.controls.way, legs.held.sprint = Vector3.zero, false
+			repeat
+				legs.step(1 / 60)
+				found.stops += 1 / 60
+			until legs.speed < 0.5
+			legs = Legs.new({ FLOOR }, { LoadShare = load.share, LoadSpeed = load.speed })
+			legs.controls.way, legs.held.sprint = AHEAD, true
+			repeat
+				legs.step(1 / 30)
+				found.runs += 1 / 30
+			until not legs.mover.sprinting()
+			legs.held.sprint = false
+			legs.go(20)
+			found.walk, found.breath = legs.speed, legs.mover.stamina().legs
+			return found
+		end
+		-- The free kit, a good bag home with it, and the plates of heavy armor.
+		local kit, home, heavy = raid(11.9), raid(15.5), raid(28)
+		near(kit.walk, Movement.WALK, 0.01)
+		assert(home.walk > kit.walk * 0.95, `{home.walk}`)
+		assert(home.runs > kit.runs * 0.85 and home.starts < kit.starts * 1.15, `{home.runs} {home.starts}`)
+		assert(heavy.runs < kit.runs * 0.75, `{kit.runs} {heavy.runs}`)
+		assert(
+			heavy.starts > kit.starts * 1.05 and heavy.stops > kit.stops * 1.1,
+			`{heavy.starts} {heavy.stops}`
+		)
+		assert(heavy.walk > kit.walk * 0.84 and heavy.breath > 60, `{heavy.walk} {heavy.breath}`)
+	end,
+	["with Alt the side keys lean by degrees, it stays, and Q, E or a run end it"] = function()
+		local RIGHT = Vector3.new(1, 0, 0)
+		for _, dt in { 1 / 30, 1 / 144 } do
+			local legs = Legs.new({ FLOOR })
+			legs.held.aside, legs.controls.way = true, RIGHT
+			legs.go(0.6, dt)
+			legs.held.aside, legs.controls.way = false, Vector3.zero
+			legs.go(0.5, dt)
+			local part = legs.mover.lean()
+			assert(part > 0.25 and part < 0.6, `{part}`)
+			assert(math.abs(legs.root.Position.X) < 0.01, "walked off")
+			assert(#legs.sent <= 6 and math.abs(legs.sent[#legs.sent][2] - part) < 0.07, `{#legs.sent} told`)
+			legs.controls.way = AHEAD
+			legs.go(1, dt)
+			near(legs.mover.lean(), part, 1e-3, "walking")
+			legs.controls.way = Vector3.zero
+			legs.held.leanLeft = true
+			legs.go(0.5, dt)
+			assert(legs.mover.lean() == -1)
+			legs.held.leanLeft = false
+			legs.go(0.5, dt)
+			assert(legs.mover.lean() == 0, "the key for all of it ends the other")
+			legs.held.aside, legs.controls.way = true, RIGHT
+			legs.go(3, dt)
+			assert(legs.mover.lean() == 1)
+			legs.held.aside, legs.controls.way, legs.held.sprint = false, AHEAD, true
+			legs.go(1, dt)
+			assert(legs.mover.lean() == 0 and legs.speed > Movement.WALK)
+		end
+	end,
+	["leaning by degrees stops at a wall and comes back at once"] = function()
+		local legs = Legs.new({ FLOOR, Legs.box(0.8, 0, -5, 1, 8, 10) })
+		legs.held.aside, legs.controls.way = true, Vector3.new(1, 0, 0)
+		legs.go(3)
+		local most = legs.mover.lean()
+		assert(most < 0.95, `{most}`)
+		legs.controls.way = Vector3.new(-1, 0, 0)
+		legs.go(0.4)
+		assert(legs.mover.lean() < most - 0.1, `{most} {legs.mover.lean()}`)
 	end,
 }

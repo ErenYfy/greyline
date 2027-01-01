@@ -255,8 +255,8 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 	table.insert(list, {
 		name = "Weight",
 		value = string.format("%.1f kg", weight),
-		share = weight / Stamina.FULL,
-		colour = if weight > Stamina.LIGHT then Look.amber else Look.weight,
+		share = weight / Stamina.MOST,
+		colour = if weight > Stamina.HEAVY then Look.amber else Look.weight,
 	})
 	return list
 end

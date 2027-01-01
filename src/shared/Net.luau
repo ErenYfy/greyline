@@ -12,7 +12,7 @@ export type Name =
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
+	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1 to 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
 	| "MapPencil" -- client: x, z and kind, without a kind to rub out, with nothing to see it · server: a list of Raid/Pencil.Sheet
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position

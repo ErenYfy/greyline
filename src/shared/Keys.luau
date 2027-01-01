@@ -66,6 +66,7 @@ Keys.FIXED = {
 	},
 	{ name = "Walk", key = "#W #A #S #D", pad = "Left stick", group = "body" },
 	{ name = "Slower or faster", key = "Mouse wheel", pad = "Left stick", group = "body" },
+	{ name = "Lean by degrees", key = "Step aside + #A #D", pad = "-", group = "body" },
 	{ name = "Jump, climb", key = "Space", pad = "{ButtonA}", group = "body" },
 	{ name = "Back in a menu", key = "Backspace", pad = "{ButtonB}", group = "gear" },
 	{ name = "Press the bright button", key = "Enter", pad = "{ButtonA} on it", group = "gear" },
