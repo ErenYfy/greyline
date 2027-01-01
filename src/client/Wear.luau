@@ -30,7 +30,7 @@ local function headOf(character: Model): string
 	return if type(own) == "string" and not Models.missing(`Wear/{own}`) then own else HEAD
 end
 
-local SWINGS = { "NightVisionDown", "VisorDown" }
+local SWINGS = { "NightVisionDown", "VisorDown", "PackEmptied" }
 
 local HANDS = 9 -- studs somebody who searches a body is away from it at most
 local LIFT = 0.5 -- of the way to them what they take is seen to go
@@ -110,12 +110,13 @@ end
 
 local function pose(character: Model): Fit.Pose
 	return {
+		packEmptied = character:GetAttribute("PackEmptied") :: number?,
 		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
 		visorDown = character:GetAttribute("VisorDown") == true,
 	}
 end
 
--- Only a visor or night vision moved: swing it instead of dressing again.
+-- Only a visor or night vision moved, or a pack was emptied: move it instead of dressing again.
 local function swing(character: Model, now: Dressed)
 	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
 		local key = `{piece.item}/{piece.name}`
@@ -124,6 +125,10 @@ local function swing(character: Model, now: Dressed)
 			local goal = piece.offset * now.turns[key]
 			if not weld.C0:FuzzyEq(goal, 1e-3) then
 				TweenService:Create(weld, SWING, { C0 = goal }):Play()
+			end
+			local mesh = weld.Part1
+			if mesh and not mesh.Size:FuzzyEq(piece.size, 1e-3) then
+				TweenService:Create(mesh, SWING, { Size = piece.size }):Play()
 			end
 		end
 	end

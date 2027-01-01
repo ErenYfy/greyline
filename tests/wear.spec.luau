@@ -326,6 +326,30 @@ return {
 		world.pass(0.5)
 		assert(character:GetAttribute("HeadLight") == nil)
 	end,
+	["an emptied pack lies flatter, without a gap at its seam"] = function()
+		for id, shape in Shapes.all do
+			if shape.kind ~= "pack" then
+				continue
+			end
+			local function reach(level: number?): (number, number)
+				local near, far = math.huge, -math.huge
+				for _, piece in Fit.solve({ id }, { packEmptied = level }) do
+					local z = piece.offset.Z
+					if piece.body == "UpperTorso" and z > 0.36 then
+						near, far = math.min(near, z - piece.size.Z / 2), math.max(far, z + piece.size.Z / 2)
+					end
+				end
+				return near, far
+			end
+			local near, far = reach()
+			local seam, empty = reach(2)
+			local _, half = reach(1)
+			assert(math.abs(near - seam) < 1e-3, `{id}: a gap of {seam - near}`)
+			assert(empty < half and half < far, `{id}: {far}, {half}, {empty}`)
+			-- Not into the back of whoever wears it.
+			assert(empty > 0.5, `{id} sinks in to {empty}`)
+		end
+	end,
 	["a bad import is noticed"] = function()
 		local model = {}
 		for _, piece in Shapes.get("helmet_varrow_hc").pieces do
