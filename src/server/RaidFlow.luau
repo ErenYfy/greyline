@@ -331,6 +331,17 @@ local function onGround(at: CFrame): CFrame
 	return if result then CFrame.new(result.Position) * at.Rotation else at
 end
 
+-- There, looking where nothing stands right in front of them.
+local EYES = Vector3.new(0, 4.5, 0)
+local function facing(at: CFrame): CFrame
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	return Spawns.facing(at, function(way)
+		local result = workspace:Raycast(at.Position + EYES, way * 60, params)
+		return if result then result.Distance else 60
+	end)
+end
+
 local deploy: (player: Player, runner: Runner) -> ()
 
 local function goBack(player: Player, runner: Runner, why: Travel.Why?)
@@ -598,7 +609,7 @@ function deploy(player: Player, runner: Runner)
 		runner.players, runner.enemies, runner.kills = 0, 0, {}
 	end
 	runner.exit, runner.since, runner.told = nil, nil, nil
-	local at = onGround(if back then back.at else firstPlace(runner))
+	local at = if back then onGround(back.at) else facing(onGround(firstPlace(runner)))
 	local character = Characters.spawn(player, at)
 	player.ReplicationFocus = nil
 	if runners[player] ~= runner then

@@ -223,6 +223,30 @@ return {
 		assert(#grouped == 2 and #grouped[1] == 2)
 	end,
 
+	["nobody starts in front of a wall or a trunk"] = function()
+		local at = CFrame.new(5, 0, 5)
+		local function look(free: (way: any) -> number): any
+			return Spawns.facing(at, free).LookVector
+		end
+		local function off(way: any, from: any): number
+			return math.deg(math.acos(math.clamp(way:Dot(from), -1, 1)))
+		end
+		local ahead = at.LookVector
+		assert(off(
+			look(function()
+				return 60
+			end),
+			ahead
+		) < 1, "turned although all is open")
+		local trunk = look(function(way)
+			return if off(way, ahead) < 6 then 3 else 60
+		end)
+		assert(off(trunk, ahead) > 15 and off(trunk, ahead) < 50, `{off(trunk, ahead)} off a trunk`)
+		local wall = look(function(way)
+			return if way:Dot(ahead) > 0 then 4 / way:Dot(ahead) else 60
+		end)
+		assert(off(wall, ahead) > 90, `{off(wall, ahead)} off a wall`)
+	end,
 	["a raid fills up, locks and leaves"] = function()
 		local raid = Queue.new("r", 1000)
 		raid = Queue.add(raid, squad(1, 2, 3, 4), 1001)
