@@ -205,6 +205,7 @@ return {
 		local game = Server.shared()
 		local lobby, other = lobbyServer(game), lobbyServer(game)
 		local a, b = lobby.join(1), lobby.join(2)
+		lobby.join(9) -- somebody who stays, so this lobby is still there afterwards
 		local c = other.join(3)
 		lobby.pass(0.2)
 		lobby.ask(a, "Uniform", "uniform_field_wood")
