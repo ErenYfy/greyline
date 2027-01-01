@@ -11,6 +11,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Meets = require(ServerScriptService.Common.Meets)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Returning = require("./Returning")
@@ -71,6 +72,17 @@ local function toFollow(squad: Squads.Squad, me: number): number?
 		end
 	end
 	return nil
+end
+
+-- The time of day a squad goes at. Until somebody has picked one, a leader who is new
+-- or on a bad streak is offered the brighter of the two, and their squad with them.
+local function lateOf(squad: Squads.Squad): boolean
+	if squad.late ~= nil then
+		return squad.late
+	end
+	local leader = Players:GetPlayerByUserId(Squads.leader(squad) or 0)
+	local data = if leader then Saves.data(leader) else nil
+	return data ~= nil and Newcomer.is(data.progress.record) and Newcomer.late(os.time() + Rules.GATHER)
 end
 
 local function view(player: Player): View?
@@ -134,7 +146,7 @@ local function view(player: Player): View?
 			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
 			else nil,
 		drifter = data and data.drifter,
-		late = squad.late == true,
+		late = lateOf(squad),
 		practice = squad.practice == true,
 		follow = toFollow(squad, me),
 	}
@@ -297,7 +309,7 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		end
 	end
 	if #ids > 1 then
-		late = squad.late == true -- what the others saw and were ready for
+		late = lateOf(squad) -- what the others saw and were ready for
 	end
 	local data = Saves.data(player)
 	if drifter and #ids > 1 then
@@ -422,7 +434,7 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	end
 	local why: string?
 	local before = Squads.of(book, player.UserId)
-	local late = before ~= nil and before.late == true
+	local late = before ~= nil and lateOf(before)
 	local practice = before ~= nil and before.practice == true
 	local led = if before then Squads.leader(before) else nil
 	local _, mine = Squads.of(book, player.UserId)
@@ -436,11 +448,17 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	elseif name == "drift" and (arg == nil or type(arg) == "boolean") then
 		why = start(player, arg == true, true)
 	elseif name == "late" and type(arg) == "boolean" then
+		if before and led == player.UserId then
+			before.late = late -- what they saw, so that picking the other one counts
+		end
 		why = Squads.plan(book, player.UserId, arg)
 	elseif name == "practice" and type(arg) == "boolean" then
 		why = Squads.practise(book, player.UserId, arg)
 	elseif name == "ready" and type(arg) == "boolean" then
 		why = Squads.ready(book, player.UserId, arg)
+		if before and arg and why == nil then
+			before.late = late -- doesn't change any more under who said yes to it
+		end
 	else
 		return
 	end

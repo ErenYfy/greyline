@@ -6,7 +6,9 @@ local instances = require("./instances")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Newcomer = harness.shared("Raid/Newcomer")
 local Rules = harness.shared("Raid/Rules")
+local Sky = harness.shared("Sky")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local RANGE = { build = function() end, hit = function() end }
@@ -470,6 +472,45 @@ return {
 		raid.pass(9)
 		assert(#raid.trips == 1 and raid.trips[1].player == dead and dead.ReplicationFocus == nil)
 	end,
+	["a new leader's squad is offered the brighter time until somebody picks"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local DAY = 24 * 3600 / Sky.SPEED
+		-- The next midnight a raid could begin at.
+		local night = DAY - (Server.EPOCH + Rules.GATHER) % DAY
+		local noon = night + DAY / 2
+		lobby.now = night
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		local function ask(player: any, name: string, arg: any)
+			lobby.ask(player, "LobbyAsk", name, arg)
+			lobby.pass(1)
+		end
+		assert(lobbyView(lobby, a).late, "a newcomer sent into the night")
+		ask(a, "invite", 2)
+		ask(b, "accept", 1)
+		assert(lobbyView(lobby, b).late)
+		-- It goes with the clock, but not under somebody who said yes to it.
+		lobby.now = noon
+		ask(b, "look", 1)
+		ask(b, "ready", false)
+		assert(not lobbyView(lobby, b).late)
+		ask(b, "ready", true)
+		lobby.now = night + DAY
+		ask(a, "invite", 9)
+		assert(not lobbyView(lobby, b).late and lobbyView(lobby, b).squad[2].ready)
+		-- Alone again and with a few raids behind them, the other one counts too.
+		local c, d = lobby.join(3), lobby.join(4)
+		lobby.pass(0.2)
+		assert(lobbyView(lobby, c).late)
+		ask(c, "late", false)
+		assert(not lobbyView(lobby, c).late, "what they picked didn't count")
+		lobby.load("Saves").data(d).progress.record.raids = Newcomer.RAIDS
+		for i = 1, Newcomer.LOST do
+			lobby.load("Saves").data(d).progress.record.last[i] = { outcome = "extracted" }
+		end
+		ask(d, "ready", false)
+		assert(not lobbyView(lobby, d).late, "somebody with experience is offered what's first")
+	end,
 	["the squad in the lobby hears who comes, goes and picks another time"] = function()
 		local lobby = lobbyServer(Server.shared())
 		local a, b, c = lobby.join(1), lobby.join(2), lobby.join(3)
@@ -500,7 +541,10 @@ return {
 		-- By night one needs other things than by day.
 		ask(b, "late", true)
 		assert(lobby.last(b, "LobbyNo")[1] == "Only the leader can do that")
+		ask(a, "late", false)
 		assert(not lobbyView(lobby, c).late)
+		ask(b, "ready", true)
+		ask(c, "ready", true)
 		ask(a, "late", true)
 		local view = lobbyView(lobby, c)
 		assert(view.late and not view.squad[2].ready and not view.squad[3].ready)

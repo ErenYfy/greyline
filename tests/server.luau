@@ -15,8 +15,8 @@ local wire = require("./wire")
 local signal = instances.signal
 
 local Server = {}
+Server.EPOCH = 1_800_000_000
 
-local EPOCH = 1_800_000_000
 local servers = 0
 
 local function deepCopy(value: any): any
@@ -530,7 +530,7 @@ function Server.new(together: Shared?): any
 		return if world.room then world.room(at, size) else {}
 	end
 	space.GetServerTimeNow = function()
-		return EPOCH + world.now
+		return Server.EPOCH + world.now
 	end
 	-- Specs play on the flat test range, not on the map.
 	space:SetAttribute("TestRange", true)
@@ -594,7 +594,7 @@ function Server.new(together: Shared?): any
 				return world.now
 			end,
 			time = function()
-				return math.floor(EPOCH + world.now)
+				return math.floor(Server.EPOCH + world.now)
 			end,
 		}, { __index = os }),
 		warn = function(text: string)
