@@ -312,7 +312,7 @@ function arena.noise(self: any, by: any, at: any, loudness: number, nameless: bo
 end
 
 local function die(self: any, p: any, by: any)
-	p.alive = false
+	p.alive, p.killer = false, by
 	table.insert(self.log, `{math.round(self.now * 10) / 10}s {by.name} dropped {p.name}`)
 	if p.mind then
 		Mind.leave(p.mind)

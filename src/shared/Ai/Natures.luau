@@ -534,7 +534,7 @@ end
 local function search(m: Mind, w: World, b: Body): Order?
 	local body = m.body
 	if body == nil then
-		if not m.kind.loots or w.now < m.nextBody then
+		if not (m.kind.loots or m.squad.strips) or w.now < m.nextBody then
 			return nil
 		end
 		m.nextBody = w.now + BODY_AGAIN
