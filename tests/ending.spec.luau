@@ -446,7 +446,8 @@ return {
 						not words or e.y + e.h <= size[2] - 112 * s,
 						`{e.text} is on the button at {size[2]}`
 					)
-					if words and e.align ~= "right" then
+					-- In a tiny window the columns come closer, as on the first page.
+					if words and e.align ~= "right" and size[1] >= 1024 then
 						assert(e.x < middle - 150 * s or e.x > middle + 150 * s, `{e.text} is on the soldier`)
 					end
 				end
