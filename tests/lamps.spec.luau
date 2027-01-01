@@ -60,12 +60,12 @@ local function look(
 		end
 		soldier:AddTag("Soldier")
 	end
-	pc.client("Lamps").start()
+	pc.client("GunLamps").start()
 	for _ = 1, if busy then 60 else 2 do
 		pc.step(1 / 60)
 	end
 	local seen: any = { pc = pc, lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
-	for _, thing in pc.workspace.Lamps:GetDescendants() do
+	for _, thing in pc.workspace.GunLamps:GetDescendants() do
 		if thing:IsA("SpotLight") and thing.Enabled then
 			table.insert(seen.lights, thing)
 		elseif thing:IsA("Part") and thing.Shape == roblox.Enum.PartType.Ball and thing.Transparency < 1 then
