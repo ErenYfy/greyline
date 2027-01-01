@@ -143,6 +143,13 @@ local function aimed(): BasePart?
 	return best
 end
 
+-- Something one looks into or through: open furniture, or somebody on the ground.
+local function opensUp(part: BasePart): boolean
+	return if Containers.is(part)
+		then Containers.shut(part) == nil
+		else part:GetAttribute("Item") == "@person"
+end
+
 local function look()
 	current = if Input.inMenu() then nil else aimed()
 	if current and not Dim.shows(current) then
@@ -151,6 +158,7 @@ local function look()
 	offered, leading = nil, nil
 	if Input.shut() then
 		current = nil -- nothing can be seen yet (Curtain)
+		GunController.aside(false)
 		return
 	end
 	for _, offer in first do
@@ -159,6 +167,7 @@ local function look()
 	for _, offer in offers do
 		offered = offered or (if current or leading or Input.inMenu() then nil else offer())
 	end
+	GunController.aside(current ~= nil and opensUp(current))
 end
 
 local function use()

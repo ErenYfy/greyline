@@ -65,6 +65,24 @@ return {
 		assert(table.concat(got) == "123")
 	end,
 
+	["a gun sunk beside an open cupboard still takes a quick click as a shot"] = harness.story(function()
+		local t = raid(0.05, true)
+		local hands = t.m.client("GunController")
+		hands.aside(true)
+		hands.aside = function() end -- nothing open lies here, and Interact would say so
+		t.c:wait(2)
+		local _, before = hands.current()
+		local full = before.mag
+		t.m.down()
+		t.c:wait(0.05)
+		t.m.up()
+		local _, early = hands.current()
+		assert(early.mag == full, "it fired out of the pocket")
+		t.c:wait(0.3)
+		local _, fired = hands.current()
+		assert(fired.mag == full - 1, `{fired.mag} of {full}`)
+	end),
+
 	["shots the server never took come back into the gun"] = harness.story(function()
 		local t = raid(0.2, true)
 		local hands = t.m.client("GunController")
