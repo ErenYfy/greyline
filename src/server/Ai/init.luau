@@ -14,6 +14,7 @@ local Containers = require("./Containers")
 local DoorPlan = require(ReplicatedStorage.Shared.Map.Doors)
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
+local Alarm = require("@self/Alarm")
 local Haunts = require("@self/Haunts")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
@@ -187,6 +188,9 @@ local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vect
 	local _, _, carries = GunSounds.fired(gun.sounds, loud)
 	Ai.hear(origin, Senses.shot(carries), by, true)
 	local shooter = byModel[by]
+	if shooter == nil then
+		Alarm.mark(by, os.clock())
+	end
 	if shooter and not divided then
 		return
 	end

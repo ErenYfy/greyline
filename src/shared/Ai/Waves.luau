@@ -51,6 +51,7 @@ Waves.areas = {
 	["Miners' flats"] = { start = 2, most = 3, raid = 7 },
 	["Upper street"] = { start = 2, most = 3, raid = 6 },
 	["Old street"] = { start = 2, most = 3, raid = 6 },
+	["Number 9"] = { start = 1, most = 2, raid = 4 },
 	["Allotments"] = { start = 0, most = 1, raid = 2 },
 } :: { [string]: Crowd }
 

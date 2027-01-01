@@ -143,7 +143,7 @@ function BodyPose.bed(
 		local out = lies * Vector3.new(0.42 * side, SOLE - BodyPose.HEIGHT + 0.05, 0.05)
 		return stands:Lerp(seated, sits):Lerp(out, down) + lift
 	end
-	return at, ankle(-1), ankle(1), CFrame.identity:Lerp(lies.Rotation, down), sits, down
+	return at, ankle(-1), ankle(1), CFrame.new():Lerp(lies.Rotation, down), sits, down
 end
 
 local TOE = 0.42 -- from the ankle to where the foot rolls off
