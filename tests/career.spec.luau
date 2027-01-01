@@ -61,7 +61,7 @@ return {
 					return hour.rooms
 				end),
 				8,
-				28
+				32 -- the good one; the blocked tunnel added levels to build
 			)
 			for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
 				within(
