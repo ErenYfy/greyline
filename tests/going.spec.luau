@@ -100,6 +100,20 @@ return {
 		assert(string.find(said(on), "Only you") and acts(on, "practice", false))
 		local last = said(GoLayout.solve(told, screen({ step = "ready" })))
 		assert(string.find(last, "nothing counts") and not string.find(last, "insured"))
+		-- Waiting: who else comes, and since when it goes on.
+		local function waits(more: any): string
+			local queued = lobby()
+			queued.squad, queued.practice = { queued.squad[1] }, more.practice
+			queued.queue =
+				{ leavesAt = 1_798_646_000 + more.left, players = more.players, going = false, late = false }
+			queued.queue.running = more.running
+			return said(GoLayout.solve(queued, screen({ step = "ready" })))
+		end
+		assert(string.find(waits({ left = 20, players = 1 }), "Nobody else yet"))
+		assert(string.find(waits({ left = 20, players = 2 }), "2 of 16"))
+		assert(string.find(waits({ left = 6, players = 1, practice = true }), "Nobody else comes"))
+		local after = waits({ left = -130, players = 3, running = true })
+		assert(string.find(after, "2:10") and string.find(after, "has begun"))
 		-- A drifter has nothing to lose: no tick, and a real raid.
 		told.drifter = { readyAt = 0, standing = 0 }
 		local drifts = GoLayout.solve(told, screen({ step = "where", drifts = true }))

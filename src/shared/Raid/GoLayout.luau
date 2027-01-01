@@ -510,13 +510,43 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	foot(sheet, area, view, screen, start(view, screen))
 end
 
+-- What is waited for, and for how long.
+local function waits(view: View, queue: any, going: boolean, now: number): ArriveLayout.Wait
+	local left = math.max(0, queue.leavesAt - now)
+	local others = queue.players > #view.squad
+	local count = `{queue.players} of {Rules.PLAYERS} are going`
+	if queue.running then
+		return {
+			doing = "Going into a raid that has begun",
+			note = count,
+			clock = math.max(0, now - queue.leavesAt),
+			clockNote = "since it began",
+			share = 1,
+		}
+	elseif view.practice then
+		return {
+			doing = if going then "Leaving now" else "Practice raid",
+			note = "Nobody else comes, nothing counts",
+			clock = left,
+			clockNote = "until it leaves",
+			share = 1 - left / Rules.PRACTICE,
+		}
+	end
+	return {
+		doing = if going then "Leaving now" else "Waiting for players",
+		note = if others then count else "Nobody else yet. It leaves anyway",
+		clock = left,
+		clockNote = "until it leaves, sooner when full",
+		share = 1 - left / Rules.GATHER,
+	}
+end
+
 -- After Start: the place, big, the squad, and how long it still takes.
 local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
 	local queue = view.queue :: any
 	local ground = Grounds.get(Grounds.NOW) :: Grounds.Ground
 	local going = Going.leaving(view, screen.now)
-	local left = math.max(0, queue.leavesAt - screen.now)
 	local x = area.x
 	local clock = Sky.clock(Sky.hour(queue.leavesAt, queue.late))
 	local sky = string.lower(Going.sky(queue.leavesAt))
@@ -529,18 +559,8 @@ local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: 
 		main = false,
 		action = if leads and not going then { name = "stop", arg = nil } else nil,
 	})
-	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, {
-		doing = if going
-			then "Leaving now"
-			elseif view.practice then "Practice raid"
-			else "Waiting for players",
-		note = if view.practice
-			then "Nobody else comes, nothing counts"
-			else `{queue.players} of {Rules.PLAYERS} are going`,
-		clock = left,
-		clockNote = if view.practice then "until it leaves" else "until it leaves, sooner when full",
-		share = 1 - left / (if view.practice then Rules.PRACTICE else Rules.GATHER),
-	})
+	local wait = waits(view, queue, going, screen.now)
+	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, wait)
 end
 
 function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
