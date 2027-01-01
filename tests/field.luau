@@ -158,4 +158,12 @@ end
 
 field.characters = characters
 
+-- Everyone who joins has many raids behind them. Newcomers among themselves meet no boss
+-- (Shared/Raid/Newcomer). Before `boot`.
+function field.veterans(world: any)
+	world.load("Saves").onLoaded(function(_, data)
+		data.progress.record.raids = 50
+	end)
+end
+
 return field

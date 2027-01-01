@@ -132,6 +132,7 @@ local function newUid(): () -> string
 end
 
 local function boot(world: any)
+	field.veterans(world)
 	world.boot({ Range = { build = function() end, hit = function() end } })
 end
 
