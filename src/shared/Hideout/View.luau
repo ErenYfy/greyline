@@ -51,6 +51,16 @@ function View.exposure(stage: number): number
 	return EXPOSURE - (PALER[stage] or 0)
 end
 
+-- How much of the light down here goes when the generator stops. Nobody misses it
+-- before there is one; in a finished hideout an outage must be felt, and the fires
+-- and lanterns are what one sees by.
+View.GLOOM = { 78, 82, 104 } :: Colour
+View.OUTAGE = 0.35 -- and from above, where no lamp is seen, so much exposure
+local MISSED = { 0.5, 1 }
+function View.gloom(stage: number, on: boolean): number
+	return if on then 0 else MISSED[stage] or 0
+end
+
 -- How much one is above it all: 0 inside, 1 where the whole place is to be seen.
 function View.aloft(y: number): number
 	return math.clamp((y - View.LOW) / 90, 0, 1)

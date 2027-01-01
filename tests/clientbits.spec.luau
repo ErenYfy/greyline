@@ -461,4 +461,129 @@ return {
 		end)
 		assert(not there, "somebody wades through a street")
 	end,
+	["nothing of the town goes that anybody would miss, and a suitcase is full the moment it opens"] = function()
+		local world, frame = instances.new("Model", "World"), instances.signal()
+		local street = instances.new("Model", "Street", world)
+		local function piece(name: string, size: any, away: number, parent: any, leaf: string?): any
+			local part = instances.new("MeshPart", name)
+			part.Size, part.CFrame, part.Position = size, CFrame.new(0, 0, -away), Vector3.new(0, 0, -away)
+			part.Transparency, part.CastShadow, part.LocalTransparencyModifier = 0, true, 0
+			if leaf then
+				part:SetAttribute("Leaf", leaf)
+			end
+			part.Parent = parent
+			return part
+		end
+		local case = instances.new("Model", "Suitcase", street)
+		case:SetAttribute("Kind", "suitcase")
+		local folds = piece("TopFolds", Vector3.new(1, 0.1, 0.6), 10, case)
+		local lid = piece("Top", Vector3.new(2.2, 0.3, 1.6), 10, case)
+		case.GetPivot = function()
+			return lid.CFrame
+		end
+		case.ChildAdded, street.ChildAdded = instances.signal(), instances.signal()
+		local lamp = piece("lamp", Vector3.new(0.4, 1, 0.4), 150, street)
+		local near = piece("lamp", Vector3.new(0.4, 1, 0.4), 10, street)
+		local basket = piece("basket", Vector3.new(2, 1.4, 2), 350, street)
+		local bush = piece("bush", Vector3.new(1, 1, 1), 350, street, "fir")
+		local level = harness.shared("Speed").LEVELS[1]
+		local lighting = { FogEnd = 400 }
+		local clutter = load("Clutter", {
+			CollectionService = {
+				GetTagged = function()
+					return { case }
+				end,
+				GetInstanceAddedSignal = instances.signal,
+				GetInstanceRemovedSignal = instances.signal,
+			},
+			Lighting = lighting,
+			RunService = { Heartbeat = frame },
+		}, {
+			["./Speed"] = {
+				now = function()
+					return level
+				end,
+			},
+		}, {
+			task = {
+				spawn = function(act: () -> ())
+					act()
+				end,
+			},
+			workspace = setmetatable(
+				{ CurrentCamera = { CFrame = CFrame.new(), FieldOfView = 70 } },
+				{ __index = world }
+			),
+		})
+		clutter.start()
+		frame.fire(1)
+		local function hidden(part: any): boolean
+			return part.LocalTransparencyModifier == 1
+		end
+		assert(hidden(folds) and not hidden(lid), "the cloth in a shut suitcase")
+		assert(hidden(lamp) and not hidden(near), "only what is a few pixels big")
+		assert(not hidden(basket), "a head could be behind it")
+		assert(not hidden(bush), "leaves hide people")
+		assert(not near.CastShadow and basket.CastShadow, "shadows")
+		case:SetAttribute("Top", 5)
+		assert(not hidden(folds), "empty for a moment")
+		frame.fire(1)
+		assert(not hidden(folds), "empty again")
+		level = harness.shared("Speed").LEVELS[3]
+		frame.fire(1)
+		assert(not hidden(lamp) and near.CastShadow, "a better level brings it all back")
+		lighting.FogEnd = -60
+		frame.fire(1)
+		assert(hidden(lid), "behind the mist")
+	end,
+	["the town is fetched in the hideout, but only once the menu is there and nobody else waits"] = function()
+		local folder = instances.new("Folder", "TownFiles")
+		local text = instances.new("StringValue", "1", folder)
+		text.Value = "m11\np12\nm13"
+		local got: { string }, ready, waited = {}, false, 0
+		local content = { RequestQueueSize = 30 }
+		function content.PreloadAsync(_, lot: { any })
+			assert(ready, "before the menu was there")
+			assert(content.RequestQueueSize <= 8, "the pages wait for pictures")
+			for _, thing in lot do
+				table.insert(got, thing.MeshId or thing.Texture)
+			end
+		end
+		local ahead = load("TownAhead", {}, { ["./Own"] = {} }, {
+			Instance = { new = instances.new },
+			Enum = { MeshType = { FileMesh = 1 } },
+			task = {
+				spawn = function(act: () -> ())
+					act()
+				end,
+				wait = function()
+					waited += 1
+					ready = waited > 5
+					content.RequestQueueSize = if waited > 12 then 0 else 30
+				end,
+			},
+			game = {
+				GetService = function(_, name: string): any
+					return ({
+						ContentProvider = content,
+						ReplicatedFirst = {
+							GetAttribute = function()
+								return ready
+							end,
+							SetAttribute = function() end,
+						},
+						ReplicatedStorage = {
+							Shared = { TownFiles = { path = "TownFiles" } },
+							FindFirstChild = function()
+								return folder
+							end,
+						},
+					} :: any)[name]
+				end,
+			},
+		})
+		ahead.start()
+		local row = table.concat(got, " ")
+		assert(row == "rbxassetid://11 rbxassetid://12 rbxassetid://13", row)
+	end,
 }

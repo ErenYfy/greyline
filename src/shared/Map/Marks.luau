@@ -249,7 +249,7 @@ walk(TOWN, "Number 9", -48, -10.6, 372)
 walk(TOWN, "Number 9", -60, -10.8, 348)
 walk(TOWN, "Number 9", -24, -10.3, 384)
 -- Allotments
-drifters(TOWN, "Allotments", 0.3, 150.5, 0.3, -25.5)
+drifters(TOWN, "Allotments", 0.3, 150.5, 0.3, -26.5)
 drifters(TOWN, "Allotments", 0.3, 180.5, -1.7, -10.5)
 drifters(TOWN, "Allotments", 0.3, 220.5, -13.1, -10.5)
 party(TOWN, "Goods yard", 0.8, "foreman", 97.5, 3, -28.5)

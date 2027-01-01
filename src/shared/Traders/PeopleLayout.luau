@@ -4,8 +4,10 @@
 -- done. A click on one goes to their table (Traders/TraderLayout).
 local Deals = require("./Deals")
 local Features = require("../Features")
+local Items = require("../Items")
 local Kinds = require("./Kinds")
 local Look = require("../Menu/Look")
+local LootRoll = require("../Inventory/LootRoll")
 local Page = require("../Menu/Page")
 local Quests = require("../Progress/Quests")
 local Sheet = require("../Menu/Sheet")
@@ -31,6 +33,7 @@ local BAR = 50
 local ACROSS = 8 -- kinds of things they sell next to each other, in two rows
 local BIG = 6 -- the same without quests
 local MOST_APART = 60
+local NEXT, NEXT_HIGH = 3, 72 -- things of the next level, and how high they are
 
 export type Need = { name: string, have: number, need: number }
 
@@ -61,6 +64,27 @@ function PeopleLayout.needs(
 		})
 	end
 	return needs
+end
+
+-- What they sell from their next level on, the best of each kind first, and how many
+-- things that are.
+function PeopleLayout.next(trader: string, level: number): { string }
+	local list: { Traders.Offer } = {}
+	for _, offer in Traders.offers(trader) do
+		if offer.level == level + 1 and offer.wants == nil then
+			table.insert(list, offer)
+		end
+	end
+	table.sort(list, function(a: Traders.Offer, b: Traders.Offer)
+		return if a.worth ~= b.worth then a.worth > b.worth else a.item < b.item
+	end)
+	local first: { string }, others: { string }, kinds = {}, {}, {} :: { [string]: boolean }
+	for _, offer in list do
+		local kind = Kinds.of(offer.item)
+		table.insert(if kinds[kind] then others else first, offer.item)
+		kinds[kind] = true
+	end
+	return table.move(others, 1, #others, #first + 1, first)
 end
 
 -- What waits at them: amber when it is something to do.
@@ -171,6 +195,34 @@ function PeopleLayout.solve(view: View): Sheet.Sheet
 				add({ x = cell, y = top, w = size, h = size, fill = Look.cell, line = Look.line })
 				add({ x = cell, y = top, w = size, h = size, picture = picture, pad = 0.1 })
 				shown += 1
+			end
+		end
+		-- And what there will be: something to work for.
+		local later = PeopleLayout.next(trader.id, level)
+		local high = px(NEXT_HIGH)
+		local at = row - px(34 + 14) - high
+		if #later > 0 and at - px(34) >= y - px(8) then
+			Look.words(sheet, left, at - px(34), room, s, `From level {level + 1}`, {
+				size = Look.small,
+				colour = Look.dim,
+			})
+			Look.words(
+				sheet,
+				left,
+				at - px(34),
+				room,
+				s,
+				if #later == 1 then "1 more thing" else `{#later} more things`,
+				{ size = Look.small, colour = Look.dim, align = "right" }
+			)
+			local each = (room - px(6) * (NEXT - 1)) // NEXT
+			for i = 1, math.min(NEXT, #later) do
+				local def = assert(Items.get(later[i]))
+				Look.tile(sheet, left + (i - 1) * (each + px(6)), at, each, high, s, {
+					picture = def.id,
+					sort = LootRoll.sort(def),
+					name = def.short or def.name,
+				})
 			end
 		end
 		local _, wait = Traders.restock(trader.id, view.now)

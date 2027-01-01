@@ -272,6 +272,7 @@ local death = {
 	tale = {
 		name = "Halvorsen",
 		weapon = "Varnhold VK-47 Bastion",
+		level = 12,
 		metres = 42,
 		from = "Behind you, north-east, from above",
 		you = { head = 1, thorax = 2, leftArm = 1 },
@@ -530,6 +531,7 @@ local screen: any = {
 	person = person,
 	money = 184500,
 	late = false,
+	knows = true,
 	notes = { stash = "Injured", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
@@ -635,6 +637,59 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-ready-card", two, {
+	step = "ready",
+	card = {
+		id = 2,
+		name = "mika_2011",
+		soldier = "Mika",
+		level = 9,
+		raids = 41,
+		outs = 23,
+		enemies = 96,
+		players = 12,
+		seconds = 41000,
+		awards = 6,
+		most = 9,
+		streak = 5,
+		gun = "ar556_sentry",
+		gunKills = 51,
+	},
+})
+go(
+	"go-ready-fill",
+	two,
+	{ step = "ready", refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 } }
+)
+local dead = Inventory.new("@person", newUid())
+dead.parts = {}
+go("go-ready-again", two, {
+	step = "ready",
+	person = dead,
+	went = harness.shared("Inventory/Outfits").of(pack),
+	again = { worn = false, lacking = {}, marks = {}, buys = { 1, 2 }, price = 96240, never = {} },
+})
+-- After a hard raid: a vest shot through and half the rounds gone.
+local tired = Inventory.copy(pack);
+(tired.parts :: any).armor.durability = 17
+Inventory.walk(tired, function(item: any)
+	if item.id == "mag_ar556_30" then
+		item.rounds = table.create(12, "ammo_556_fmj")
+	end
+	return false
+end)
+local thin = Inventory.copy(pack)
+thin.grids = Inventory.new("@person", newUid()).grids
+if thin.parts then
+	thin.parts.rig, thin.parts.backpack = Inventory.new("rig_grimwald_t56", newUid()), nil :: any
+end
+go("go-ready-thin", two, { step = "ready", person = thin, fixes = { care = 2500, spare = 6900 } })
+go("go-ready-worn", two, {
+	step = "ready",
+	refill = { open = 4, rounds = 72, lacks = 0, bought = 38, price = 3420 },
+	person = tired,
+	damage = { count = 2, worst = "carrier_strake_op6", left = 0.38, price = 8450 },
+})
 go("go-where-dark", two, { step = "where", late = true })
 go("go-ready-dark", two, { step = "ready", late = true })
 go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })

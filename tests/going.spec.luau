@@ -100,6 +100,31 @@ return {
 		local on = GoLayout.solve(told, screen({ step = "where" }))
 		assert(string.find(said(on), "Only you") and acts(on, "practice", false))
 		local last = said(GoLayout.solve(told, screen({ step = "ready" })))
+		assert(not acts(GoLayout.solve(told, screen({ step = "who" })), "step", "ready"), "the first time")
+		local first = GoLayout.solve(told, screen({ step = "who", knows = true }))
+		assert(acts(first, "step", "ready") and acts(first, "step", "where"))
+		local card =
+			harness.shared("Progress/Card").of(2, "Mika", nil, harness.shared("Progress/Quests").new())
+		local seen = GoLayout.solve(told, screen({ step = "ready", card = card }))
+		assert(acts(seen, "look", 2) and string.find(said(seen), "Most in one raid"))
+		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
+		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
+		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))
+		local same = { worn = false, lacking = {}, marks = {}, buys = {}, price = 4000, never = {} }
+		half = GoLayout.solve(told, screen({ step = "ready", again = same }))
+		assert(string.find(said(half), "Same gear as last raid") and acts(half, "again"))
+		local bare =
+			{ uid = "bare", id = "@person", parts = { primary = { uid = "gun", id = "ar556_sentry" } } }
+		half = GoLayout.solve(told, screen({ step = "ready", person = bare, fixes = { care = 2500 } }))
+		assert(acts(half, "care") and not acts(half, "spare"))
+		local hit = { count = 2, worst = "vest_soft", left = 0.38, price = 4000 }
+		half = GoLayout.solve(told, screen({ step = "ready", refill = fill, damage = hit }))
+		assert(string.find(said(half), "2 things are damaged") and acts(half, "mend") and acts(half, "fill"))
+		fill.price = 9001
+		assert(
+			not acts(GoLayout.solve(told, screen({ step = "ready", refill = fill })), "fill"),
+			"not enough money"
+		)
 		assert(string.find(last, "nothing counts") and not string.find(last, "insured"))
 		-- Waiting: who else comes, and since when it goes on.
 		local function waits(more: any): string

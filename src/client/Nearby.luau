@@ -16,6 +16,7 @@ local Nearby = {}
 
 local EVERY = 0.3 -- seconds
 local TALL = 5.3 -- studs, a soldier
+local CLEARLY = 12 -- pixels more before somebody gets the full gear back
 local KEEP = 20 -- seconds the pictures stay on after they're needed, for scopes
 local HOLDERS = { "Gear", "HeldGun", "SlungGun1", "SlungGun2", "SlungGun3" }
 
@@ -23,7 +24,12 @@ local HOLDERS = { "Gear", "HeldGun", "SlungGun1", "SlungGun2", "SlungGun3" }
 local ROOM = 85
 local WINDOW = 45
 
+-- The ones with a shadow keep it until another is clearly nearer: between two lamps
+-- it would jump back and forth with every step, and flickering light can hurt people.
+local HOLD = 6 -- studs
+
 local lit: { [BasePart]: boolean } = {}
+local shading: { [BasePart]: boolean } = {}
 local wanted: { [Model]: number } = {} -- when somebody was last close enough for pictures
 
 -- What burning lamps do to something at the eyes, 0 to 1, and their colour.
@@ -64,7 +70,7 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		if part:IsA("BasePart") and (dark or not part:GetAttribute("Night")) then
 			local away = (part.Position - eye).Magnitude
 			if away < (if part:GetAttribute("Inside") then math.min(ROOM, level.lamps) else level.lamps) then
-				table.insert(near, { part = part, away = away })
+				table.insert(near, { part = part, away = away - (if shading[part] then HOLD else 0) })
 			end
 		end
 	end
@@ -72,10 +78,17 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		return a.away < b.away
 	end)
 	local on: { [BasePart]: boolean } = {}
-	for i, lamp in near do
+	local shadows = math.max(1, level.shadows)
+	table.clear(shading)
+	for _, lamp in near do
 		local light = lamp.part:FindFirstChildWhichIsA("Light")
 		if light then
-			light.Shadows = i <= level.shadows and not lamp.part:GetAttribute("Plain")
+			-- The nearest one always: it would shine through the wall, and whoever turned the
+			-- shadows down would see who stands in the dark behind it.
+			local shades = shadows > 0 and not lamp.part:GetAttribute("Plain")
+			shadows -= if shades then 1 else 0
+			light.Shadows = shades
+			shading[lamp.part] = shades or nil
 			light.Enabled = true
 			on[lamp.part] = true
 		end
@@ -115,6 +128,11 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 	elseif os.clock() - (wanted[character] or -KEEP) >= KEEP then
 		Wear.plain(character, true)
 	end
+	if Rules.seen(TALL, away, view, level.full + CLEARLY) then
+		Wear.light(character, false)
+	elseif not Rules.seen(TALL, away, view, level.full) then
+		Wear.light(character, true)
+	end
 	for _, name in HOLDERS do
 		local holder = character:FindFirstChild(name)
 		for _, part in if holder then holder:GetChildren() else {} do
@@ -138,6 +156,16 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 end
 
 function Nearby.start()
+	-- One that comes on somewhere far away stays off here; `lamps` puts on what is near.
+	local function added(part: Instance)
+		if part:IsA("BasePart") then
+			lit[part] = true
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("MapLamp"):Connect(added)
+	for _, part in CollectionService:GetTagged("MapLamp") do
+		added(part)
+	end
 	Wear.isFar = function(character: Model): boolean
 		local camera = workspace.CurrentCamera
 		if camera == nil or character == Players.LocalPlayer.Character then

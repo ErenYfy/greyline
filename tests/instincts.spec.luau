@@ -43,6 +43,7 @@ local function mind(a: any, at: any, character: string?, squad: any?, kind: stri
 	self.w.now = 100
 	function self.think(seconds: number?): any
 		self.w.now += seconds or 0
+		p.position = self.body.position
 		return Mind.think(self.m, self.w, self.body)
 	end
 	-- Walks wherever it is told to until it stays, or `steps` thoughts have passed.

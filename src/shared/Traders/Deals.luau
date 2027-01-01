@@ -347,6 +347,18 @@ function Deals.repairs(trader: Traders.Trader, items: { Item }, share: Traders.S
 	return total, nil
 end
 
+local function renew(item: Item)
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		if def and def.armor then
+			inner.durability = def.armor.durability
+		elseif def and def.gun then
+			inner.durability = nil -- new
+		end
+		return false
+	end)
+end
+
 function Deals.repair(account: Account, trader: string, uids: { string }): Problem?
 	local person = Traders.get(trader)
 	if person == nil then
@@ -370,15 +382,57 @@ function Deals.repair(account: Account, trader: string, uids: { string }): Probl
 		return "money"
 	end
 	for _, item in items do
+		renew(item)
+	end
+	return nil
+end
+
+-- Guns and armor somebody has on that have suffered: what making them whole costs.
+-- A scratch isn't worth a word.
+Deals.SCRATCH = 0.9
+export type Damage = { count: number, worst: string, left: number, price: number }
+
+local function suffered(person: Item): { Item }
+	local list: { Item } = {}
+	for _, item in person.parts or {} do
+		local low = false
 		Inventory.walk(item, function(inner)
 			local def = Items.get(inner.id)
-			if def and def.armor then
-				inner.durability = def.armor.durability
-			elseif def and def.gun then
-				inner.durability = nil -- new
+			low = def ~= nil and (def.gun or def.armor) ~= nil and Traders.condition(inner) < Deals.SCRATCH
+			return low
+		end)
+		if low then
+			table.insert(list, item)
+		end
+	end
+	return list
+end
+
+function Deals.damage(person: Item, share: Traders.Share?): Damage?
+	local found: Damage = { count = 0, worst = "", left = 1, price = 0 }
+	for _, item in suffered(person) do
+		found.count += 1
+		found.price += Traders.repair(item, share) or 0
+		Inventory.walk(item, function(inner)
+			local def = Items.get(inner.id)
+			if def and (def.gun or def.armor) and Traders.condition(inner) < found.left then
+				found.worst, found.left = inner.id, Traders.condition(inner)
 			end
 			return false
 		end)
+	end
+	return if found.count > 0 then found else nil
+end
+
+function Deals.mend(account: Account, person: Item): Problem?
+	local damage = Deals.damage(person, account.repairs)
+	if damage == nil then
+		return "whole"
+	elseif not Deals.pay(account.stash, "marks", damage.price) then
+		return "money"
+	end
+	for _, item in suffered(person) do
+		renew(item)
 	end
 	return nil
 end

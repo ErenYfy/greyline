@@ -79,6 +79,7 @@ export type Data = {
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	builds: { Builds.Build }, -- how they had their guns, see server/Builds
 	outfits: { Outfits.Thing }, -- gear sets, see server/Outfits
+	went: Outfits.Thing?, -- what they had on going into their last raid, to put it on again
 	mail: Mail.State, -- letters, see hideout/server/MailDesk
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
@@ -941,6 +942,9 @@ function Saves.enter(player: Player): Items.Item?
 	end
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
+	if Outfits.armed(person) then
+		data.went = Outfits.of(person)
+	end
 	if data.before then
 		-- Or what stays there would be sent home, beside the real one.
 		Inventory.walk(person, function(item)

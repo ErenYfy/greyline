@@ -49,6 +49,7 @@ export type Name =
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
+	| "PersonCard" -- server to who asked with "look": how somebody here has done, see Progress/Card
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
@@ -87,7 +88,7 @@ export type Name =
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 	| "Mail" -- client: whose letters I read · server to owner: all letters, and what was read by who wrote
-	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy · server to owner: all sets, and what was in the way
+	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy, "fill" magazines, "mend" what is worn, "again" as last raid, "care" and "spare" for what is missing · server to owner: all sets, what was in the way, what they wore last raid
 	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
@@ -133,6 +134,7 @@ local NAMES: { Name } = {
 	"TravelNews",
 	"RaidWatch",
 	"LobbyState",
+	"PersonCard",
 	"LobbyAsk",
 	"LobbyNo",
 	"RaidReturn",
