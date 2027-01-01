@@ -17,6 +17,7 @@ type Screen = Going.Screen
 local CarryLayout = {}
 
 local GAP = 8
+local HIGH, SLIM = 78, 56 -- of an offer; slim ones when there are more than two
 
 -- Something that can still be done before going: a line with a button.
 type Offer = { text: string, note: string, colour: any, button: string, price: number, action: string }
@@ -27,16 +28,21 @@ local function offer(
 	x: number,
 	y: number,
 	w: number,
-	it: Offer
+	it: Offer,
+	slim: boolean
 ): number
 	local s, px = area.s, area.px
-	local h, button = px(78), px(196)
+	local h, button = px(if slim then SLIM else HIGH), px(196)
 	Look.surface(sheet, x, y, w, h)
 	local room = w - button - px(44)
-	Look.words(sheet, x + px(18), y + px(9), room, s, it.text, { bold = true, colour = it.colour })
-	Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
+	local top = if slim then px(13) else px(9)
+	Look.words(sheet, x + px(18), y + top, room, s, it.text, { bold = true, colour = it.colour })
+	if not slim then
+		Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
+	end
 	local can = screen.money ~= nil and screen.money >= it.price
-	local bx, by, high = x + w - button - px(12), y + px(12), h - px(24)
+	local edge = if slim then px(6) else px(12)
+	local bx, by, high = x + w - button - px(12), y + edge, h - 2 * edge
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
 		note = if it.price > 0 then Sheet.number(it.price) else nil,
@@ -143,6 +149,20 @@ function CarryLayout.draw(
 			action = "fill",
 		})
 	end
+	local damage = screen.damage
+	if damage then
+		local worst = Items.get(damage.worst)
+		table.insert(offers, {
+			text = if damage.count == 1 then "1 thing is damaged" else `{damage.count} things are damaged`,
+			note = `{if worst then worst.short or worst.name else "The worst"} at {math.floor(
+				damage.left * 100
+			)}%`,
+			colour = if damage.left < 0.4 then Look.amber else Look.text,
+			button = "Repair",
+			price = damage.price,
+			action = "mend",
+		})
+	end
 	local open, price = 0, 0 -- a gun with its parts is one thing
 	for _, row in Insurance.rows(person, view.me) do
 		open += row.open
@@ -166,10 +186,12 @@ function CarryLayout.draw(
 			table.insert(small, lack)
 		end
 	end
-	local room = bottom - y - #offers * px(78 + GAP) - #small * px(36)
+	local slim = #offers > 2
+	local each = px((if slim then SLIM else HIGH) + GAP)
+	local room = bottom - y - #offers * each - #small * px(36)
 	local h = math.clamp(room // math.max(1, #has.rows) - px(GAP), px(58), px(76))
 	for _, row in has.rows do
-		if y + h > bottom - #offers * px(78 + GAP) then
+		if y + h > bottom - #offers * each then
 			break
 		end
 		Look.surface(sheet, x, y, w, h)
@@ -200,9 +222,9 @@ function CarryLayout.draw(
 		y += px(36)
 	end
 	y += px(4)
-	for _, each in offers do
-		if y + px(78) <= bottom + px(GAP) then
-			y = offer(sheet, area, screen, x, y, w, each)
+	for _, one in offers do
+		if y + each <= bottom + px(2 * GAP) then
+			y = offer(sheet, area, screen, x, y, w, one, slim)
 		end
 	end
 end

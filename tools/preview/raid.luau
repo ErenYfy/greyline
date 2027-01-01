@@ -640,6 +640,21 @@ go(
 	two,
 	{ step = "ready", refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 } }
 )
+-- After a hard raid: a vest shot through and half the rounds gone.
+local tired = Inventory.copy(pack);
+(tired.parts :: any).armor.durability = 17
+Inventory.walk(tired, function(item: any)
+	if item.id == "mag_ar556_30" then
+		item.rounds = table.create(12, "ammo_556_fmj")
+	end
+	return false
+end)
+go("go-ready-worn", two, {
+	step = "ready",
+	refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 },
+	person = tired,
+	damage = { count = 2, worst = "carrier_strake_op6", left = 0.38, price = 8450 },
+})
 go("go-where-dark", two, { step = "where", late = true })
 go("go-ready-dark", two, { step = "ready", late = true })
 go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })

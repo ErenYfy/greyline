@@ -37,6 +37,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
 local Pointer = require("./Pointer")
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local HomeClient = require("./HomeClient")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -234,6 +236,8 @@ local function press(action: Sheet.Action)
 		Net.event("Injuries"):FireServer()
 	elseif action.name == "fill" then
 		Net.event("Outfits"):FireServer("fill")
+	elseif action.name == "mend" then
+		Net.event("Outfits"):FireServer("mend")
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
@@ -257,6 +261,17 @@ local function refill(): Refill.Plan?
 		refillPlan = Refill.plan(person, account :: any, now)
 	end
 	return refillPlan
+end
+
+-- What has suffered on them, and what the repair costs with their hideout.
+local function damage(): Deals.Damage?
+	local person = InventoryClient.person()
+	return if person
+		then Deals.damage(
+			person,
+			{ guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") }
+		)
+		else nil
 end
 
 -- What the main menu and the pages before a raid have to know.
@@ -287,6 +302,7 @@ local function asked(width: number, height: number): Going.Screen
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
 		refill = if step == "ready" then refill() else nil,
+		damage = if step == "ready" then damage() else nil,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}

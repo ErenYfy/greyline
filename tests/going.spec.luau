@@ -102,6 +102,9 @@ return {
 		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
 		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
 		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))
+		local hit = { count = 2, worst = "vest_soft", left = 0.38, price = 4000 }
+		half = GoLayout.solve(told, screen({ step = "ready", refill = fill, damage = hit }))
+		assert(string.find(said(half), "2 things are damaged") and acts(half, "mend") and acts(half, "fill"))
 		fill.price = 9001
 		assert(
 			not acts(GoLayout.solve(told, screen({ step = "ready", refill = fill })), "fill"),

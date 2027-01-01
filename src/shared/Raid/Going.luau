@@ -4,6 +4,7 @@
 local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Injuries = require("../Health/Injuries")
+local Deals = require("../Traders/Deals")
 local Refill = require("../Traders/Refill")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
@@ -65,6 +66,7 @@ export type Screen = {
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
+	damage: Deals.Damage?, -- guns and armor on them that have suffered
 	refill: Refill.Plan?, -- what it takes to fill their magazines
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
 }
