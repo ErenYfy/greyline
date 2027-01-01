@@ -31,6 +31,7 @@ local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Kickback = require(ReplicatedStorage.Shared.View.Kickback)
+local Laden = require(ReplicatedStorage.Shared.View.Laden)
 local Mover = require("./Mover")
 local Nerves = require("./Effects/Nerves")
 local Movement = require(ReplicatedStorage.Shared.Movement)
@@ -724,11 +725,18 @@ function GunController.step(dt: number)
 	end
 	raised = aiming
 	local before = aim
-	local heft = Sway.heft(h.gun.aimTime)
+	local load = Mover.load()
+	local heft = Sway.heft(h.gun.aimTime) * Laden.trails(load)
 	aim = Ease.approach(
 		aim,
 		if aiming then 1 else 0,
-		dt / (h.gun.aimTime * (1 + WEARY * Stamina.weary(Mover.stamina())) * Ailing.slower(badArm()))
+		dt
+			/ (
+				h.gun.aimTime
+				* (1 + WEARY * Stamina.weary(Mover.stamina()))
+				* Ailing.slower(badArm())
+				* Laden.raises(load)
+			)
 	)
 	-- A heavy gun takes longer to swing up from a run.
 	sprint = Ease.approach(sprint, if Mover.sprinting() then 1 else 0, dt / (SPRINT_TIME * heft ^ 0.7))
@@ -952,8 +960,9 @@ function GunController.start()
 		Mover.handsFull = next(stowing) ~= nil
 		local h = held
 		Mover.step(dt, aim, GunController.busy(), {
-			burden = (if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1)
-				* Ailing.tires(badArm()),
+			burden = (if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1) * Ailing.tires(
+				badArm()
+			) * Laden.tires(Mover.load()),
 			breath = if breath.holding then Steady.COST else 0,
 		})
 		GunController.stow("climb", Mover.climbing())

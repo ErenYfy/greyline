@@ -30,6 +30,7 @@ local rose = 0 -- got up this far since the last step, 1 from lying to standing
 local lost = 0 -- the share of their speed a landing took
 local softUntil = 0 -- the hands take the weight of coming down behind a wall
 local limp = 0 -- which leg is bad: -1 the left one, 1 the right one
+local faced: number? = nil -- where the body looked a frame ago, in radians
 local aside = 0 -- a step to the side with the feet left where they are, -1 to 1
 local stepping = 0 -- what the keys ask for
 local leaning = 0 -- -1 left, 1 right: what the keys ask for
@@ -355,6 +356,9 @@ local function favour(now: number)
 	end
 end
 
+-- How loaded they are, 0 to 1.
+Mover.load = load
+
 function Mover.stamina(): Stamina.Stamina
 	return stamina
 end
@@ -453,6 +457,9 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 	local steps = Input.held("aside")
 	local still = way.Magnitude < 0.1
 	setStance(stance, if steps then 0 else side, if steps and still then side else 0)
+	local _, yaw = root.CFrame:ToOrientation()
+	local turned = if faced then (yaw - faced + math.pi) % (2 * math.pi) - math.pi else 0
+	faced = yaw
 	Heave.step(heave, dt, {
 		velocity = root.CFrame:VectorToObjectSpace(Mover.velocity),
 		grounded = Mover.grounded and climb == nil,
@@ -460,6 +467,7 @@ function Mover.step(dt: number, aim: number, busy: boolean, held: { burden: numb
 		sprinting = sprinting,
 		lean = Mover.lean(),
 		load = burden,
+		turn = turned / math.max(dt, 1e-3),
 	}, Tread.beat(tread))
 	plant(root, aim)
 	eye.speed = 9.5 / slowness
@@ -574,7 +582,7 @@ function Mover.start()
 	end)
 	local function added(character: Model)
 		stance, leaning, lean, climb = "stand", 0, 0, nil
-		depth, stepping, aside = 1, 0, 0
+		depth, stepping, aside, faced = 1, 0, 0, nil
 		limp = number(character, "Limp", 0) -- hurt before they came
 		pace, ducks, rose, lost, climbed, softUntil = 1, false, 0, 0, 0, 0
 		stamina = Stamina.new()

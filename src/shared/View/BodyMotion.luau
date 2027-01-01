@@ -34,6 +34,7 @@ export type Motion = {
 	now: number,
 	phase: number,
 	steps: number, -- footfalls so far
+	rightFoot: boolean, -- the last one was the right foot's
 	velocity: Vector3,
 	moving: number,
 	crouch: number,
@@ -97,6 +98,7 @@ function BodyMotion.new(): Motion
 		now = 0,
 		phase = 0,
 		steps = 0,
+		rightFoot = false,
 		velocity = Vector3.zero,
 		moving = 0,
 		crouch = 0,
@@ -209,6 +211,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 	m.phase += flat.Magnitude * dt / (2 * WorldSounds.stride(m.velocity.Magnitude))
 	if math.floor(before * 2) ~= math.floor(m.phase * 2) then
 		m.steps += 1
+		m.rightFoot = math.floor(m.phase * 2) % 2 == 1
 	end
 
 	plant(m, wants.turned, dt)

@@ -41,6 +41,7 @@ export type Going = {
 	sprinting: boolean,
 	lean: number, -- -1 to 1
 	load: number, -- 0 to 1
+	turn: number?, -- radians a second, to the left
 }
 
 export type Head = { offset: Vector3, pitch: number, roll: number } -- studs, radians
@@ -107,6 +108,7 @@ local BRAKES = 3.6 -- degrees the head goes forward when a run stops
 local SETS_OFF = 1.7 -- and when it starts
 local WALKS = 0.8 -- the same for a walk
 local HARD = 34 -- studs per second squared that count as all of it
+local TURNS, SWINGS = 9, 0.7 -- radians a second of turning that swing the bag this much
 local RUNNING = 3 -- per second a run is forgotten
 
 local FELT = 12 -- studs per second a landing starts to be felt at
@@ -306,11 +308,11 @@ function Heave.step(
 	local forward = if z > 0
 		then z * (WALKS + (BRAKES - WALKS) * self.running)
 		else -z * (if going.sprinting then SETS_OFF * 2 else WALKS)
-	self.tilt.target = Vector3.new(-forward * (1 + 0.5 * self.load), 0, 0)
+	self.tilt.target = Vector3.new(-forward * (1 + 0.65 * self.load), 0, 0)
 	self.tilt:step(dt)
 	-- The bag wants to stay where it is, and swings.
 	self.pack.target = Vector3.new(
-		math.clamp(-gain.X / HARD, -1, 1),
+		math.clamp(-gain.X / HARD, -1, 1) + math.clamp((going.turn or 0) / TURNS, -1, 1) * SWINGS,
 		-step.weight * step.pace,
 		if going.grounded then math.clamp(-gain.Z / HARD, -1, 1) else 0
 	)
