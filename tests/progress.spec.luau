@@ -801,6 +801,15 @@ return {
 	["awards are read off what somebody has done"] = function()
 		local new = Quests.new()
 		assert(next(Awards.reached(new)) == nil)
+		-- On the first day getting out alive comes first, and one of each kind is enough.
+		local near, have = Awards.nearest(new)
+		assert(near[1].award.id == "out_1" and have == 0)
+		local kinds = {}
+		for _, each in near do
+			local kind = string.match(each.award.id, "^(.-)_") :: string
+			assert(not kinds[kind] and each.share >= 0 and each.share < 1, each.award.id)
+			kinds[kind] = true
+		end
 		local raid: any = { outcome = "extracted", time = 600, kills = 10, found = 250000 }
 		Record.raid(new.record, raid)
 		Record.kill(new.record, "foreman", true, 40 * Record.STUDS)

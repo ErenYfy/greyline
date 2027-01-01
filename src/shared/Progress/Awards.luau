@@ -195,6 +195,30 @@ function Awards.at(award: Award, progress: Quests.Progress): (number, boolean)
 	return math.min(now, award.goal), now >= award.goal
 end
 
+export type Near = { award: Award, now: number, share: number }
+
+-- What they are closest to, and how many they have. Of a row of the same kind (10
+-- players, 100 players) only the next one; before the first step the order of the list.
+function Awards.nearest(progress: Quests.Progress): ({ Near }, number)
+	local open: { Near }, place: { [string]: number }, seen, got = {}, {}, {}, 0
+	for i, award in Awards.all() do
+		local now, done = Awards.at(award, progress)
+		local kind = string.match(award.id, "^(.-)_") or award.id
+		if done then
+			got += 1
+		elseif not seen[kind] then
+			seen[kind], place[award.id] = true, i
+			-- Everybody starts at level 1, that is no step yet.
+			local from = if kind == "level" then 1 else 0
+			table.insert(open, { award = award, now = now, share = (now - from) / (award.goal - from) })
+		end
+	end
+	table.sort(open, function(a: Near, b: Near)
+		return if a.share == b.share then place[a.award.id] < place[b.award.id] else a.share > b.share
+	end)
+	return open, got
+end
+
 function Awards.reached(progress: Quests.Progress): { [string]: boolean }
 	local got = {}
 	for _, award in Awards.all() do
