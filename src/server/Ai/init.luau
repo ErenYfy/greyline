@@ -159,7 +159,7 @@ local function onBang(kind: string, position: Vector3, by: Model?)
 	noise(position, loud, maker, nil)
 	if kind == "frag" then
 		for _, e in alive do
-			Mind.bang(e.mind)
+			Mind.bang(e.mind, position)
 		end
 	end
 	if kind ~= "flash" then

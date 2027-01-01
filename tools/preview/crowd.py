@@ -53,8 +53,15 @@ SHOTS["crew"] = [
     dict(**{"from": 3.6}, at=[19, 5, 7], look=[2, 3.4, -50], to=[19.4, 5, 8], then=[14, 3.2, -8], time=5.4, fov=40)]
 SHOTS["wary"] = [dict(**{"from": 0}, at=[15, 5, 10], look=[4, 3.4, -58], to=[4.6, 5, -82], then=[5, 3.4, -100], time=7.8, fov=26)]
 
+SHOTS["bomb"] = [dict(**{"from": 0}, at=[6.4, 3.9, -46.5], look=[-1, 2.7, -68], to=[6, 4.4, -45], then=[0, 2.5, -66], time=7.5, fov=50)]
+SHOTS["toss"] = [
+    dict(**{"from": 0}, at=[-4, 5, -49], look=[4, 3.6, -58], to=[-3.4, 4.9, -48.4], then=[4, 3.9, -57.5], time=2.6, fov=42),
+    dict(**{"from": 2.6}, at=[13.6, 4.6, 9], look=[13.6, 3.6, -14], to=[13.6, 4.6, 8], then=[13.6, 1.2, -3], time=1.4, fov=44),
+    dict(**{"from": 4}, at=[13.6, 4.6, 8], look=[13.6, 1.2, -3], to=[-7, 4.6, 7.4], then=[13.6, 2, 0], time=1.9, fov=58),
+    dict(**{"from": 5.9}, at=[-7, 4.6, 7.4], look=[13.6, 2, 0], to=[-8, 4.5, 7.4], then=[13.6, 3, 0], time=2, fov=58)]
+
 # Which seconds of a long night the film shows.
-CUTS = dict(crew=[(8.6, 12.2), (12.2, 17.6)], wary=[(1, 11)], signs=[(1.5, 6.5), (11.5, 16), (79.5, 84.5)], beds=[(0, 8), (19.5, 24.5), (81.5, 93), (189, 193)], clash=[(3, 8), (13, 20.5), (40, 43.5), (57, 62), (65.3, 72.8)], night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
+CUTS = dict(bomb=[(.8, 7.7)], toss=[(5.6, 13.4)], crew=[(8.6, 12.2), (12.2, 17.6)], wary=[(1, 11)], signs=[(1.5, 6.5), (11.5, 16), (79.5, 84.5)], beds=[(0, 8), (19.5, 24.5), (81.5, 93), (189, 193)], clash=[(3, 8), (13, 20.5), (40, 43.5), (57, 62), (65.3, 72.8)], night=[(16, 24), (70.2, 74.2), (77.3, 82.3), (118.5, 126), (163.5, 172)])
 
 def cut(data, cuts):
     """Keeps only these seconds, one after the other."""
@@ -63,13 +70,15 @@ def cut(data, cuts):
         return [f for a, b in cuts for f in frames[int(a * fps):int(b * fps)]]
     for p in data["people"]:
         p["frames"] = pick(p["frames"])
-    data["doors"], data["swings"] = pick(data["doors"]), pick(data["swings"])
+    for k in ("doors", "swings", "bombs"):
+        data[k] = pick(data[k])
     for a, b in cuts:
         times.append((a, b, start - a))
         start += b - a
     def moved(t):
         return next((t + by for a, b, by in times if a <= t < b), None)
     data["foe"] = [t for t in map(moved, data["foe"]) if t is not None]
+    data["bangs"] = [[moved(t), at] for t, at in data["bangs"] if moved(t) is not None]
     data["said"] = [[moved(s[0]), *s[1:]] for s in data["said"] if moved(s[0]) is not None]
     data["shots"] = [[t, gun] for t, gun in ((moved(s[0]), s[1]) for s in data["shots"]) if t is not None]
 
@@ -109,7 +118,7 @@ def main():
             p["worn"].append(dict(item=h, name=worn[h][0]["name"], body="Head", cframe=[0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], size=[1.2] * 3))
     guns = {g: moves.model(items, soldiers.newest(items, g), out) for g in {p["gun"] for p in data["people"]}}
     json.dump(data, open(out + "/frames.json", "w"))
-    held = dict(foreman="melee_ram30", night="stew_can").get(scene)
+    held = dict(foreman="melee_ram30", night="stew_can", bomb="grenade_frag", toss="grenade_frag").get(scene)
     items_ = dict(held=moves.model(items, held, out)) if held else {}
     json.dump(dict(guns=guns, worn=worn, items=items_), open(out + "/model.json", "w"))
     subprocess.run(["node", HERE + "/moves.js", out, size, every, "crowd_scene.js"], check=True, cwd=HERE)

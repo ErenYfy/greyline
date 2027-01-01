@@ -28,6 +28,7 @@ export type Mind = Thoughts.Mind
 local Mind = {}
 
 local NOTICE = 0.35 -- seconds until it understands what just landed there
+local OWN_BLAST = 42 -- studs
 local DUD = 5 -- seconds it stays away from one that never goes off
 local FIGHT = 25 -- seconds without a round until it is over
 local WAKES = 0.3 -- how loud a noise has to arrive to wake somebody
@@ -201,9 +202,11 @@ function Mind.grenade(m: Mind, w: World, position: Vector3, at: Vector3)
 	bomb.position = position
 end
 
--- It went off. Whatever it was running from is over.
-function Mind.bang(m: Mind)
-	m.bomb = nil
+-- One went off at `at`. Whatever it was running from is over, if it was that one.
+function Mind.bang(m: Mind, at: Vector3)
+	if m.bomb and flat(m.bomb.position, at) < 15 then
+		m.bomb = nil
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -254,7 +257,12 @@ local function decide(m: Mind, w: World, b: Body): Order
 	if bomb and w.now - bomb.since >= NOTICE then
 		m.fight = nil
 		Squad.stopFlanking(m.squad, m)
-		return Instincts.dodge(w, b, bomb)
+		local order = Instincts.dodge(w, b, bomb)
+		if not bomb.told then
+			bomb.told, order.say = true, "bomb"
+			Squad.warn(m.squad, m, bomb.position, w.now)
+		end
+		return order
 	end
 	if b.blind then
 		return Instincts.blinded(m, w, b, threat)
@@ -339,6 +347,14 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if not b.armed then
 		order.target, order.blind, order.reload = nil, false, false
 	end
+	-- Nobody walks into what a friend has thrown.
+	local blast, goal = m.squad.blast, order.move
+	if blast and goal and w.now < blast.till and order.state ~= "dodge" then
+		local ends = flat(goal, blast.at)
+		if ends < OWN_BLAST and ends < flat(b.position, blast.at) then
+			order.move = nil
+		end
+	end
 	m.does = order.state
 	Apart.step(m, w, b, order)
 	Tells.step(m, w, order)
@@ -352,7 +368,7 @@ function Mind.threw(m: Mind, w: World, throw: Throw, bang: Vector3?)
 		m.squad.nextThrow = math.max(m.squad.nextThrow, w.now + 3)
 		return
 	end
-	Squad.threw(m.squad, w.now)
+	Squad.threw(m.squad, w.now, if throw.sort == "frag" then bang else nil)
 	local f = m.fight
 	if throw.sort == "flash" and f then
 		m.flashedFor = f.who

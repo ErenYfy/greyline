@@ -76,6 +76,7 @@ export type Kind = {
 	wears: { [Items.Slot]: { string } }?,
 	carries: { Belonging }?, -- what it has on it for whoever gets that far
 	pockets: Pockets.Pockets, -- and what else, by chance
+	spares: number?, -- magazines besides the one in the gun, 2 or 3 if left out
 	grenades: { number }, -- how many it carries on average, quiet to dangerous
 	throws: string?, -- only this sort of grenade
 	price: { number }, -- what its gear is worth, quiet to dangerous
@@ -595,6 +596,7 @@ local kinds: { [string]: Kind } = {
 		guns = { "vs12_brute" },
 		builds = { "foreman" },
 		magazine = "mag_vs12_10",
+		spares = 3, -- he charges with it
 		reach = 90, -- his guards shoot far, he comes
 		ammo = 0.6,
 		uniforms = { "uniform_foreman" },

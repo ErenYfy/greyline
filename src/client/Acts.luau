@@ -59,6 +59,7 @@ local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 local SIGNALS: { [string]: ActPose.Signal } = {
 	charge = "wave",
 	go = "wave",
+	bomb = "wave",
 	ready = "knock",
 	lost = "knock",
 	clear = "knock",
