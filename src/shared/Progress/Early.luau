@@ -20,7 +20,7 @@ local Early = {}
 Early.LEAST = 2000 -- Marks: for less nobody has to go to a trader
 Early.ROOMS = 3 -- after so many they know how it goes
 
--- The trader who gives most for what is only good for selling: found in a raid, no
+-- The trader who gives most Marks for what is only good for selling: found in a raid, no
 -- gear, and no room takes it next.
 function Early.sale(state: Hideout.State, stash: Item): Sale?
 	local takes = Wanted.takes(state)
@@ -29,12 +29,22 @@ function Early.sale(state: Hideout.State, stash: Item): Sale?
 	for _, placed in grids[1] or {} do
 		local item = placed.item
 		local def = Items.get(item.id)
-		if def and item.found and not def.money and not takes[item.id] and LootRoll.sort(def) == "other" then
+		-- A key may open the best room of the map.
+		local free = def and item.found and not def.money and not def.key
+		if def and free and not takes[item.id] and LootRoll.sort(def) == "other" then
 			table.insert(things, item)
 		end
 	end
 	local best: Sale?, most = nil, Early.LEAST
-	for _, trader in Traders.list do
+	-- Marks first: what Crowns are for somebody new doesn't know yet.
+	local order = table.clone(Traders.list)
+	table.sort(order, function(a, b)
+		return a.currency == "marks" and b.currency ~= "marks"
+	end)
+	for _, trader in order do
+		if best and trader.currency ~= "marks" then
+			break
+		end
 		local taken: { Item }, marks = {}, 0
 		for _, item in things do
 			local worth = Traders.worth(trader, item)

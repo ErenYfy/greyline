@@ -36,14 +36,34 @@ return {
 		local step = Early.step(home, root, {}, who)
 		local sale = step.sale
 		assert(step.room == nil and sale and #sale.uids == 2, "the wrong things")
-		local most = 0
-		for _, trader in Traders.list do
-			most = math.max(most, (Traders.worth(trader, root.grids[1][1].item)) or 0)
-		end
-		local pays = Traders.worth(Traders.get(sale.trader), root.grids[1][1].item)
-		assert(pays == most and sale.total > 0)
+		assert(sale.trader == "broker" and sale.currency == "Crowns" and sale.total > 0, sale.trader)
 		assert(Early.step(home, root, { ilse = { rep = 0, traded = 50, bought = {} } }, who).sale == nil)
 		assert(Early.step(home, stash({}), {}, who).sale == nil)
+	end,
+
+	["whoever pays Marks is asked first, and keys are kept"] = function()
+		local home = Hideout.new()
+		for _, def in harness.shared("Items").list do
+			if def.key and not def.hidden then
+				assert(Early.sale(home, stash({ { def.id, true } })) == nil, def.id)
+			end
+		end
+		local marks = 0
+		for _, def in harness.shared("Items").list do
+			local one = { uid = "x", id = def.id, found = true }
+			local sale = if def.hidden
+				then nil
+				else Early.sale(home, { uid = "s", id = "@stash", grids = { { { item = one } } } })
+			if sale and sale.currency == "Marks" then
+				marks += 1
+			elseif sale then
+				for _, trader in Traders.list do
+					local worth = trader.currency == "marks" and Traders.worth(trader, one)
+					assert(not worth or worth < Early.LEAST, `{def.id}: {trader.id}`)
+				end
+			end
+		end
+		assert(marks > 5, tostring(marks))
 	end,
 
 	["the first room comes before selling, and only the first"] = function()

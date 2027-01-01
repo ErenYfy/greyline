@@ -186,11 +186,14 @@ local function advice(view: View, screen: Screen): Card?
 			action = { name = "room", arg = room.id },
 		}
 	elseif sale then
+		local what = if #sale.uids == 1 then "one thing" else `{#sale.uids} things`
+		local why = if sale.currency == "Crowns"
+			then "You get Crowns, and can change them into Marks there too."
+			elseif #sale.uids == 1 then "Your hideout doesn't need it yet."
+			else "Your hideout doesn't need them yet."
 		return {
 			title = "Sell what you found",
-			text = if #sale.uids == 1
-				then `{sale.name} buys one thing you brought home. Your hideout doesn't need it yet.`
-				else `{sale.name} buys {#sale.uids} things you brought home. Your hideout doesn't need them yet.`,
+			text = `{sale.name} buys {what} you brought home. {why}`,
 			button = `See the offer: {Sheet.number(sale.total)} {sale.currency}`,
 			action = { name = "shop", arg = `sell/{sale.trader}/{table.concat(sale.uids, ",")}` },
 		}
