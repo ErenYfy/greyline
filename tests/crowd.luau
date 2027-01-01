@@ -25,8 +25,10 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 local crowd = {}
 
 -- Nobody here plays long enough for the real one: it comes at once, in every raid.
+-- Only while the crowd plays, because other specs may run in the same process.
 local Train = harness.shared("Raid/Train")
-function Train.plan(startedAt: number, random: () -> number): any
+local realPlan = Train.plan
+local function soon(startedAt: number, random: () -> number): any
 	local stands = startedAt + 15 + random() * 15
 	return { stands = stands, leaves = stands + Train.WHISTLE + 5 }
 end
@@ -879,7 +881,9 @@ function crowd.step(self: any)
 			humanoid.goal = way[1]
 		end
 	end
+	Train.plan = soon
 	world.pass(FRAME)
+	Train.plan = realPlan
 	for _, message in world.sent do
 		self.tally[message.name] = (self.tally[message.name] or 0) + 1
 		rummage.hear(self, message)

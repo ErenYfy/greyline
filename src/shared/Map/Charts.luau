@@ -182,7 +182,7 @@ local all: { [string]: Chart } = {
 		},
 		shut = {},
 		ways = {
-			{ name = "Railway Line", x = -78, z = -93 },
+			{ name = "Cut Fence", x = -78, z = -93 },
 			{ name = "Freight Gate", x = -79, z = -43 },
 			{ name = "Roadblock", x = 16, z = 421 },
 			{ name = "Bus Stop", x = 357, z = 14 },

@@ -17,9 +17,9 @@ local DoorSounds = {}
 local FAR = Senses.carries(Senses.LOUDNESS.door)
 local LOCK = Senses.carries(Senses.LOUDNESS.key)
 local EASED = Senses.carries(Senses.LOUDNESS.doorEased) -- somebody opens it so nobody hears
+local BELL = 160 -- Raid/Mains.BELL
 local KICKED = Senses.carries(Senses.LOUDNESS.doorKick) -- heard through the whole street
 local BURST = Senses.carries(Senses.LOUDNESS.doorBurst)
-local BELL = 160 -- Raid/Mains.BELL
 local KEY = 0.42 -- seconds until the hand has the key at the lock
 
 -- One that streams out and in again may be the same one, still listened to.

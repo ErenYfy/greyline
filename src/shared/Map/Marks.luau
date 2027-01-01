@@ -51,7 +51,7 @@ local function way(part: string, id: string, x: number, y: number, z: number, si
 	mark("Extract", part, Vector3.new(x, y + size.Y / 2 - 2, z), { Id = id }, size)
 end
 
-way(TOWN, "west_line", -78, -0.9, -93, Vector3.new(10, 14, 16)) -- along the rails, past the waggons
+way(TOWN, "west_line", -78, -0.9, -93, Vector3.new(10, 14, 16)) -- through the hole in the army's fence, beside the track
 way(TOWN, "freight_gate", -79, 0, -43.5, Vector3.new(9, 14, 11)) -- the iron gate behind the coal yard
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
