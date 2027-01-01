@@ -815,7 +815,7 @@ end
 -- is left. Only what changed is sent.
 local reported, reporting = "", false
 local function report(time: number)
-	if roster == nil or continued or reporting or time - startedAt > Rules.LATE then
+	if roster == nil or practising() or continued or reporting or time - startedAt > Rules.LATE then
 		return
 	end
 	local squads: { [number]: boolean }, n = {}, 0

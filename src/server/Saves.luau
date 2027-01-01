@@ -366,14 +366,14 @@ local function unrehearse(data: Data)
 	if before == nil then
 		return
 	end
-	local stamp, settings = data.stamp, data.settings
+	local stamp, settings, watch = data.stamp, data.settings, data.watch
 	for key in all do
 		all[key] = nil
 	end
 	for key, value in before do
 		all[key] = value
 	end
-	data.stamp, data.settings = stamp, settings
+	data.stamp, data.settings, data.watch = stamp, settings, watch -- cheating counts there too
 end
 
 -- They are back where their soldier stands: everything is as it was.

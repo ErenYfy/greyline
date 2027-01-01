@@ -119,7 +119,7 @@ end
 -- gets nobody new behind them.
 function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
 	local players, squads = Queue.soldiers(raid)
-	if raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
+	if raid.practice or raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
 		return nil
 	end
 	-- Their trip failed, and the raid runs without them: they have a place in it.

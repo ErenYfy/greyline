@@ -111,7 +111,7 @@ return {
 			return said(GoLayout.solve(queued, screen({ step = "ready" })))
 		end
 		assert(string.find(waits({ left = 20, players = 1 }), "Nobody else yet"))
-		assert(string.find(waits({ left = 20, players = 2 }), "2 of 16"))
+		assert(string.find(waits({ left = 20, players = 2 }), `2 of {Rules.PLAYERS}`))
 		assert(string.find(waits({ left = 6, players = 1, practice = true }), "Nobody else comes"))
 		local after = waits({ left = -130, players = 3, running = true })
 		assert(string.find(after, "2:10") and string.find(after, "has begun"))
