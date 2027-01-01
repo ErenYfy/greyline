@@ -4,6 +4,7 @@
 -- key when walking, and on the right the panel of the room you use.
 local Deals = require("../Traders/Deals")
 local Early = require("../Progress/Early")
+local Errand = require("../Traders/Errand")
 local Hideout = require("../Hideout")
 local ExtrasLayout = require("./ExtrasLayout")
 local Items = require("../Items")
@@ -26,6 +27,7 @@ export type View = {
 	who: Hideout.Who?,
 	pause: number?, -- of the runner, see Extras.away
 	picked: { string }?, -- for the hatch: uids
+	errands: { [string]: Errand.Plan }?, -- what is missing and sold, by "room/<id>" and "make/<id>"
 	page: number?, -- of the things from the stash
 	room: string?, -- its panel is open
 	walking: boolean?,
@@ -39,6 +41,15 @@ export type View = {
 }
 
 local HideoutLayout = {}
+
+-- What a click on "Buy" brings, when somebody sells it. Short: only some of it.
+local function errand(view: View, id: string): (Errand.Plan?, boolean)
+	local plan = if view.errands then view.errands[id] else nil
+	if plan == nil or plan.sold == 0 or view.stash == nil then
+		return nil, false
+	end
+	return plan, Deals.has(view.stash, "marks") >= plan.price
+end
 
 local GAP, PAD = Rows.GAP, Rows.PAD
 local CARD = 60 -- how high a thing to make is, at least
@@ -405,10 +416,11 @@ local function goal(
 	end
 	local s, px = area.s, area.px
 	local w, h, side = px(GOAL), px(112), px(84)
+	local left = area.x + area.w - w -- over the corner where nothing is built
 	table.insert(
 		sheet,
 		{
-			x = area.x,
+			x = left,
 			y = y,
 			w = w,
 			h = h,
@@ -419,9 +431,9 @@ local function goal(
 			action = { name = "room", arg = next.id },
 		} :: Sheet.Element
 	)
-	local picture = { x = area.x + px(8), y = y + px(14), w = side, h = side, picture = TILES[next.id].like }
+	local picture = { x = left + px(8), y = y + px(14), w = side, h = side, picture = TILES[next.id].like }
 	table.insert(sheet, picture :: Sheet.Element)
-	local x, wide = area.x + side + px(24), w - side - px(36)
+	local x, wide = left + side + px(24), w - side - px(36)
 	local has = #next.lacks == 0
 	Look.words(sheet, x, y + px(8), wide, s, if next.first then "Build this first" else "Build this next", {
 		size = Look.small,
@@ -543,6 +555,7 @@ local function upgrade(
 	local enough, lacks = money, if money then 0 else 1
 	local why = if money then "" else `{Sheet.number(short)} Marks short`
 	local slot = px(104)
+	local wanted = if view.errands then view.errands[`room/{id}`] else nil
 	local at, below = x + pad, y + h - pad - slot - px(28)
 	for _, need in step.goods do
 		local have = Deals.has(stash, need.id)
@@ -558,6 +571,18 @@ local function upgrade(
 				name = def.short,
 				fade = if have >= need.count then nil else 0.35,
 			})
+			local where = if wanted and have < need.count then wanted.where[need.id] else nil
+			if where then
+				-- Where it is from, over its faded picture.
+				local lines = Look.lines(where, slot - px(10), Look.small, s)
+				local row = px(20)
+				local strip = #lines * row + px(8)
+				Sheet.box(sheet, at + 1, below + slot - strip, slot - 2, strip - 1, Look.back, 0.35)
+				for i, line in lines do
+					local ly = below + slot - px(5) - (#lines - i + 1) * row
+					Look.words(sheet, at + px(6), ly, slot - px(8), s, line, { size = Look.small })
+				end
+			end
 			Look.lookup(sheet, at, below, slot, slot, need.id)
 		end
 		Look.words(sheet, at, below + slot + px(3), slot, s, `{have}/{need.count}`, {
@@ -590,6 +615,18 @@ local function upgrade(
 	end
 	why = if state.jobs[id] then "In use right now" elseif lacks > 1 then `{lacks} things missing` else why
 	local can = enough and free
+	local plan, rich = errand(view, `room/{id}`)
+	if plan and free and not enough then
+		-- All the rest is there: what is missing and sold can be had at once.
+		Look.button(sheet, buttonX - px(70), buttonY, buttonW + px(70), buttonH, s, {
+			text = if plan.sold == plan.missing then "Buy the rest" else `Buy {plan.sold} of {plan.missing}`,
+			note = Sheet.number(plan.price),
+			noteSize = Look.body,
+			noteColour = if rich then Look.text else Look.bad,
+			action = if rich then { name = "errand", arg = `room/{id}` } else nil,
+		})
+		return y + h
+	end
 	Look.button(sheet, buttonX, buttonY, buttonW, buttonH, s, {
 		text = if not can then why elseif level == 0 then "Build" else "Upgrade",
 		size = if can then nil else Look.small,
@@ -611,7 +648,8 @@ local function card(
 	y: number,
 	w: number,
 	h: number,
-	busy: boolean
+	busy: boolean,
+	view: View
 )
 	local s, px = area.s, area.px
 	local open = Hideout.level(state, recipe.room) >= recipe.level
@@ -657,6 +695,17 @@ local function card(
 		size = Look.small,
 		colour = Look.dim,
 	})
+	local plan, rich = errand(view, `make/{recipe.id}`)
+	if plan and open and not has and plan.sold == plan.missing then
+		Look.button(sheet, bx, middle - px(22), side, px(44), s, {
+			text = "Buy",
+			size = Look.small,
+			note = Sheet.number(plan.price),
+			noteColour = if rich then Look.text else Look.bad,
+			action = if rich then { name = "errand", arg = `make/{recipe.id}` } else nil,
+		})
+		return
+	end
 	Look.button(sheet, bx, middle - px(22), side, px(44), s, {
 		text = if open then "Make" else `Level {recipe.level}`,
 		middle = true,
@@ -677,12 +726,7 @@ local function making(
 	y: number,
 	w: number
 )
-	local recipes: { Hideout.Recipe } = {}
-	for _, recipe in Hideout.recipes do
-		if recipe.room == id then
-			table.insert(recipes, recipe)
-		end
-	end
+	local recipes = Hideout.makes(id)
 	if #recipes == 0 then
 		return
 	end
@@ -725,7 +769,7 @@ local function making(
 	end
 	local h = math.min(px(74), (area.bottom - y + gap) // math.min(fit, #recipes) - gap)
 	for i = first + 1, math.min(first + fit, #recipes) do
-		card(sheet, area, state, stash, recipes[i], x, y + (i - 1 - first) * (h + gap), w, h, busy)
+		card(sheet, area, state, stash, recipes[i], x, y + (i - 1 - first) * (h + gap), w, h, busy, view)
 	end
 end
 
@@ -910,12 +954,19 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		area.bottom = row(sheet, view, state, area) - px(ABOVE)
 		legend(sheet, view, state, area, area.bottom - px(22))
 		marks(sheet, view, state, area)
-		local top = area.y
 		if view.device ~= "touch" then -- a phone has no stick to walk with
 			button(sheet, area, "Walk around", "walk")
-			top += px(70)
 		end
-		goal(sheet, view, state, stash, area, top)
+		local finished = #Hideout.finished(state, view.now)
+		if finished > 0 then
+			Look.button(sheet, area.x, area.y + area.px(66), area.px(220), area.px(54), area.s, {
+				text = "Take it all out",
+				note = if finished > 1 then `{finished}` else nil,
+				middle = finished == 1,
+				action = { name = "all", arg = "" },
+			})
+		end
+		goal(sheet, view, state, stash, area, area.y)
 	end
 	local marks = if stash then `{Sheet.number(Deals.has(stash, "marks"))} Marks` else nil
 	Look.top(sheet, width, s, "Hideout", marks, area.x)

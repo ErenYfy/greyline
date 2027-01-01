@@ -205,6 +205,7 @@ hud("hud-arrived", {
 	now = 1_798_646_000,
 	endsAt = 1_798_648_096,
 }, "#000 url(street.png) center/cover")
+hud("hud-slow", { black = 1, shut = 4, got = 140, all = 190 }, "#000")
 hud("hud-early", { exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4, early = true } })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
@@ -272,6 +273,7 @@ local death = {
 	tale = {
 		name = "Halvorsen",
 		weapon = "Varnhold VK-47 Bastion",
+		level = 12,
 		metres = 42,
 		from = "Behind you, north-east, from above",
 		you = { head = 1, thorax = 2, leftArm = 1 },
@@ -435,6 +437,7 @@ for page = 1, 4 do
 			kills = kills,
 			found = 184300,
 			haul = haul,
+			new = { "data_drive", "surgery_kit", "car_battery", "spark_plugs" },
 			backAt = 62,
 			mates = if page == 1 then 1 else 0,
 			squad = { { id = 2, name = "Mika", how = "in" }, { id = 3, name = "Jonas", how = "lost" } },
@@ -530,6 +533,7 @@ local screen: any = {
 	person = person,
 	money = 184500,
 	late = false,
+	knows = true,
 	notes = { stash = "Injured", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")
@@ -635,6 +639,59 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-ready-card", two, {
+	step = "ready",
+	card = {
+		id = 2,
+		name = "mika_2011",
+		soldier = "Mika",
+		level = 9,
+		raids = 41,
+		outs = 23,
+		enemies = 96,
+		players = 12,
+		seconds = 41000,
+		awards = 6,
+		most = 9,
+		streak = 5,
+		gun = "ar556_sentry",
+		gunKills = 51,
+	},
+})
+go(
+	"go-ready-fill",
+	two,
+	{ step = "ready", refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 } }
+)
+local dead = Inventory.new("@person", newUid())
+dead.parts = {}
+go("go-ready-again", two, {
+	step = "ready",
+	person = dead,
+	went = harness.shared("Inventory/Outfits").of(pack),
+	again = { worn = false, lacking = {}, marks = {}, buys = { 1, 2 }, price = 96240, never = {} },
+})
+-- After a hard raid: a vest shot through and half the rounds gone.
+local tired = Inventory.copy(pack);
+(tired.parts :: any).armor.durability = 17
+Inventory.walk(tired, function(item: any)
+	if item.id == "mag_ar556_30" then
+		item.rounds = table.create(12, "ammo_556_fmj")
+	end
+	return false
+end)
+local thin = Inventory.copy(pack)
+thin.grids = Inventory.new("@person", newUid()).grids
+if thin.parts then
+	thin.parts.rig, thin.parts.backpack = Inventory.new("rig_grimwald_t56", newUid()), nil :: any
+end
+go("go-ready-thin", two, { step = "ready", person = thin, fixes = { care = 2500, spare = 6900 } })
+go("go-ready-worn", two, {
+	step = "ready",
+	refill = { open = 4, rounds = 72, lacks = 0, bought = 38, price = 3420 },
+	person = tired,
+	damage = { count = 2, worst = "carrier_strake_op6", left = 0.38, price = 8450 },
+})
 go("go-where-dark", two, { step = "where", late = true })
 go("go-ready-dark", two, { step = "ready", late = true })
 go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })
@@ -928,6 +985,19 @@ local Hideout = harness.shared("Hideout")
 local Handbook = harness.shared("Menu/Handbook")
 local Needs = harness.shared("Progress/Needs")
 local Traders = harness.shared("Traders")
+-- Somebody who has been out about fifty times.
+local brought: { [string]: boolean } = {}
+for i, def in Items.list do
+	local often = harness.shared("Inventory/LootRoll").rarity(def)
+	local every = if often == "common"
+		then 1
+		elseif often == "uncommon" then 3
+		elseif often == "rare" then 9
+		else 40
+	if i * 7 % 10 < 8 and i % every == 0 then
+		brought[def.id] = true
+	end
+end
 for name, id in
 	{
 		handbook = "vk47_bastion",
@@ -952,6 +1022,7 @@ do
 				return mark(item), false
 			end,
 			have = if id == "copper_wire" then 3 else 0,
+			brought = brought,
 			progress = grown,
 			home = Hideout.new(),
 			lately = if id == "copper_wire"
@@ -1112,6 +1183,24 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	for key, value in more do
 		view[key] = value
 	end
+	if more.room then
+		-- What the traders sell of what is missing, as the game's page asks it.
+		local Errand = harness.shared("Traders/Errand")
+		local home = harness.shared("Hideout")
+		local account =
+			{ stash = stash, traders = {}, progress = { xp = 30000, skills = {}, quests = {}, done = {} } }
+		local now = os.time()
+		view.errands = {}
+		local step = home.next(view.state, more.room)
+		if step then
+			view.errands[`room/{more.room}`] = Errand.plan(account, step.goods, now)
+		end
+		for _, recipe in home.recipes do
+			if recipe.room == more.room then
+				view.errands[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now)
+			end
+		end
+	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
 -- Where the game's camera of Hideout/Place sees them from above.
@@ -1125,6 +1214,13 @@ for _, spot in Place.spots do
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
+-- Rooms with some of their things missing: what traders sell of them, and who.
+for room, level in { workbench = 1, kitchen = 0, light = 1 } do
+	local early = table.clone(rooms)
+	early.rooms = table.clone(rooms.rooms)
+	early.rooms[room], early.jobs = if level > 0 then level else nil, {}
+	hideout(`hideout-buy-{room}`, "workbench", { room = room, state = early })
+end
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end
@@ -1146,6 +1242,20 @@ for _, tab in SettingsLayout.TABS do
 			marks = 184500,
 		}),
 		"#000 url(back-empty.png) center/100% 100%"
+	)
+end
+for i, quit in { {}, { sure = true }, { practice = true } } do
+	save(
+		`settings-raid-{i}`,
+		SettingsLayout.solve({
+			width = width,
+			height = height,
+			settings = settings,
+			tab = if i == 3 then "keys" else "game",
+			raid = true,
+			quit = quit :: any,
+		}),
+		GAME
 	)
 end
 -- A German keyboard, and somebody who swapped two keys.

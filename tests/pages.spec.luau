@@ -186,6 +186,25 @@ return {
 			print(seen, me.said, world.trips[1] ~= nil)
 		end
 	end,
+	["a room of the hideout is bought for, built and opened with clicks alone"] = function()
+		local me, world = start()
+		local saved = world.saved.player_1
+		me.press("back")
+		assert(me.press("go", "hideout"), names(me))
+		assert(me.press("room", "medical"), names(me))
+		local before = Deals.has(saved.stash, "marks")
+		assert(me.press("errand", "room/medical"), names(me))
+		me.pass(0.5)
+		assert(Deals.has(saved.stash, "marks") < before, "nothing was bought")
+		assert(me.press("build", "medical"), names(me))
+		me.pass(0.5)
+		assert(saved.hideout.work.medical, "it isn't being built")
+		world.pass(400)
+		me.pass(0.5)
+		assert(me.press("finish", "medical"), names(me))
+		me.pass(0.5)
+		assert(saved.hideout.rooms.medical == 1)
+	end,
 	["a stash is packed by hand: turned, dragged, split, and scrolled on the way"] = function()
 		local me, world = start()
 		local Inventory = harness.shared("Inventory")

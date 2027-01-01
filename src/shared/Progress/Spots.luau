@@ -61,7 +61,7 @@ add(STATION, "goods_office", "on the clerk's desk in the goods shed", 87.2, 6.4,
 add(STATION, "goods_family", "under the stairs in the goods shed", 106, 3.6, -26.5)
 add(STATION, "supplies", "at the crates with the medicine in the goods shed", 103.8, 6, -38.4)
 add(STATION, "lockup", "in the lock-up of the goods shed", 115.4, 5, -37.4)
-add(STATION, "army_lorry", "at the army lorry in the goods yard", 107.4, 3.4, -2.2)
+add(STATION, "army_lorry", "at the army truck in the goods yard", 107.4, 3.4, -2.2)
 add(STATION, "weigh_hut", "on the scales in the weighbridge hut", 85.4, 3.7, 9.2)
 add(STATION, "coal_hut", "on the bench in the coal man's hut", -56.8, 3.1, -21.8)
 add(STATION, "water_tower", "at the iron door of the water tower", -77.4, 2, -46.8)

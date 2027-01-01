@@ -6,9 +6,11 @@ local GunWear = require("./Guns/Wear")
 local Gunsmith = require("./Gunsmith")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
+local Here = require("./Map/Here")
 local Labels = require("./Inventory/Labels")
 local LootRoll = require("./Inventory/LootRoll")
 local People = require("@self/People")
+local There = require("./Items/There")
 local Types = require("./Items/Types")
 
 type Item = Types.Item
@@ -136,11 +138,12 @@ local function most(def: Types.Def, marks: number): number
 	return if marks <= 50000 then 3 else 1
 end
 
-local shelves: { [string]: { Offer } } = {} -- by trader, with and without quests
+local shelves: { [string]: { Offer } } = {} -- by trader and by what the game has now
 
--- Everything a trader has, for every level, cheapest level first.
+-- Everything a trader has, for every level, cheapest level first. Nobody sells a key
+-- to a door that isn't there.
 function Traders.offers(id: string): { Offer }
-	local key = if Features.quests then `{id} quests` else id
+	local key = `{id} {Here.version} {Features.quests}`
 	if shelves[key] then
 		return shelves[key]
 	end
@@ -163,7 +166,7 @@ function Traders.offers(id: string): { Offer }
 				level = i
 			end
 		end
-		if level and def.id ~= "marks" and not def.trophy then
+		if level and def.id ~= "marks" and not def.trophy and There.is(def) then
 			local currency = if def.money then "marks" else trader.currency
 			table.insert(
 				list,
@@ -183,7 +186,7 @@ function Traders.offers(id: string): { Offer }
 		end
 	end
 	for _, swap in People.swaps do
-		if swap.trader == id then
+		if swap.trader == id and There.is(Items.get(swap.gives.id) :: Types.Def) then
 			table.insert(
 				list,
 				{

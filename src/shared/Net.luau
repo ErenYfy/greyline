@@ -14,6 +14,7 @@ export type Name =
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
+	| "MapPencil" -- client: x, z and kind, without a kind to rub out, with nothing to see it · server: a list of Raid/Pencil.Sheet
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
@@ -44,9 +45,10 @@ export type Name =
 	| "RaidSquad" -- server to owner: after RaidResult, what became of the others since
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
-	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "RaidLeave" -- client: done with the result, back to the lobby; with "give up": out of the raid one is still in
 	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
+	| "PersonCard" -- server to who asked with "look": how somebody here has done, see Progress/Card
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
@@ -59,7 +61,7 @@ export type Name =
 	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
 	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
-	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
+	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id, all (take out what is finished), errand with room/<id> or make/<id>
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id), lately (item id)
 	| "MarketLately" -- server, answer to lately: item id, Economy/Lately.Seen or nil
 	| "MarketRows" -- server, answer to look: shelf, item id or nil, Market.Found
@@ -70,6 +72,7 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
 	| "KnownItems" -- server to owner: the kinds of items they have examined
+	| "Brought" -- server to owner: the kinds of items they have brought out of raids
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
 	| "Models" -- owner to server: models they need, "shelf/id" (server/Shelf); server to owner: which of them don't exist
@@ -82,7 +85,7 @@ export type Name =
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 	| "Mail" -- client: whose letters I read · server to owner: all letters, and what was read by who wrote
-	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy · server to owner: all sets, and what was in the way
+	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy, "fill" magazines, "mend" what is worn, "again" as last raid, "care" and "spare" for what is missing · server to owner: all sets, what was in the way, what they wore last raid
 	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {
@@ -95,6 +98,7 @@ local NAMES: { Name } = {
 	"Climb",
 	"Look",
 	"SquadCall",
+	"MapPencil",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
@@ -126,6 +130,7 @@ local NAMES: { Name } = {
 	"TravelNews",
 	"RaidWatch",
 	"LobbyState",
+	"PersonCard",
 	"LobbyAsk",
 	"LobbyNo",
 	"RaidReturn",
@@ -157,6 +162,7 @@ local NAMES: { Name } = {
 	"DoorNo",
 	"MineClick",
 	"KnownItems",
+	"Brought",
 	"QuickKeys",
 	"Wanted",
 	"GunBuilds",
@@ -176,6 +182,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Climb = true,
 	Look = true,
 	SquadCall = true,
+	MapPencil = true,
 	HealthUse = true,
 	HealthCancel = true,
 	GrenadePick = true,

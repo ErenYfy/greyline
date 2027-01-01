@@ -7,6 +7,7 @@ local CarryLayout = require("./CarryLayout")
 local Going = require("./Going")
 local Grounds = require("./Grounds")
 local Look = require("../Menu/Look")
+local PersonLayout = require("./PersonLayout")
 local Packed = require("./Packed")
 local Night = require("./Night")
 local Page = require("../Menu/Page")
@@ -35,7 +36,7 @@ local TIMES, BLIND = 152, 76 -- how high a time of day is, and the warning over 
 local SHADES = 60 -- steps in the strip of the sky
 
 -- The strip along the bottom: back, what went wrong, and the one bright button.
-type Main = { text: string, action: Sheet.Action?, main: boolean? }
+type Main = { text: string, action: Sheet.Action?, main: boolean?, ahead: string? } -- ahead: note of "Ready"
 local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, main: Main)
 	local s, px = area.s, area.px
 	local h, y = px(GoLayout.FOOT), screen.height - px(GoLayout.FOOT)
@@ -53,12 +54,23 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 		action = { name = "step", arg = Going.back(view, screen) },
 	})
 	local wide = px(RIGHT)
+	local left = area.x + area.w - wide
+	if main.ahead then
+		-- As in Tarkov: with nothing to change, straight to the last step.
+		left -= px(320 + 12)
+		Look.button(sheet, left, top, px(320), high, s, {
+			text = "Ready",
+			size = 30,
+			note = main.ahead,
+			action = { name = "step", arg = "ready" },
+		})
+	end
 	local said = screen.notice
 	if said == nil and view.queue == nil then
 		said = Going.squad(view) -- why it can't start yet, or that it can
 	end
 	if said then
-		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, said, {
+		Page.word(sheet, area.x + px(230), y, left - area.x - px(270), h, s, said, {
 			size = Look.head,
 			colour = if screen.notice == nil then Look.dim elseif screen.news then Look.text else Look.bad,
 		})
@@ -72,8 +84,8 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 	})
 end
 
--- Which question this is, in the middle of the top strip. The ones before can be
--- gone back to.
+-- Which question this is, in the middle of the top strip. Who has been in a raid can
+-- jump to each, others only back.
 local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, step: Step)
 	local s, px = area.s, area.px
 	Page.finish(sheet, screen.width, screen.height, { title = "Enter the raid", marks = screen.money })
@@ -86,6 +98,7 @@ local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 	for i, each in STEPS do
 		local on = each.id == step
 		passed = passed and not on
+		local open = not on and (passed or screen.knows == true)
 		if on then
 			Sheet.box(sheet, x, h - px(5), w, px(5), Look.bone)
 		end
@@ -101,9 +114,9 @@ local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 				size = Look.body * s,
 				bold = on,
 				colour = if on then Look.text else Look.dim,
-				fade = if on or passed then nil else 0.4,
+				fade = if on or open then nil else 0.4,
 				align = "middle",
-				action = if passed then { name = "step", arg = each.id } else nil,
+				action = if open then { name = "step", arg = each.id } else nil,
 			} :: Sheet.Element
 		)
 		x += w
@@ -208,7 +221,12 @@ local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scre
 		)
 	end
 	-- Who has to wait can still pick a time and see the place.
-	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "where" } })
+	local hour = Sky.hour(screen.now + Rules.GATHER, screen.late)
+	foot(sheet, area, view, screen, {
+		text = "NEXT",
+		action = { name = "step", arg = "where" },
+		ahead = if screen.knows then `{Sky.clock(hour)}, {string.lower(Night.word(hour))}` else nil,
+	})
 end
 
 -- The sky from the first minute of a raid to the last, as a strip.
@@ -461,7 +479,8 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	local s, px = area.s, area.px
 	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 24)
 	local w = px(LEFT)
-	local y = SquadLayout.draw(sheet, area, view, area.x, top, w)
+	local seen = if screen.card then screen.card.id else nil
+	local y = SquadLayout.draw(sheet, area, view, area.x, top, w, seen)
 	if not Going.alone(view) then
 		Look.button(sheet, area.x + w - px(124), y, px(124), px(42), s, {
 			text = "Leave squad",
@@ -474,7 +493,7 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		y += px(46)
 	end
 	y = SquadLayout.invites(sheet, view, area.x, y + px(14), w, bottom, s)
-	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom)
+	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom, seen)
 
 	w = px(RIGHT)
 	local x = area.x + area.w - w
@@ -510,13 +529,43 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	foot(sheet, area, view, screen, start(view, screen))
 end
 
+-- What is waited for, and for how long.
+local function waits(view: View, queue: any, going: boolean, now: number): ArriveLayout.Wait
+	local left = math.max(0, queue.leavesAt - now)
+	local others = queue.players > #view.squad
+	local count = `{queue.players} of {Rules.PLAYERS} are going`
+	if queue.running then
+		return {
+			doing = "Going into a raid that has begun",
+			note = count,
+			clock = math.max(0, now - queue.leavesAt),
+			clockNote = "since it began",
+			share = 1,
+		}
+	elseif view.practice then
+		return {
+			doing = if going then "Leaving now" else "Practice raid",
+			note = "Nobody else comes, nothing counts",
+			clock = left,
+			clockNote = "until it leaves",
+			share = 1 - left / Rules.PRACTICE,
+		}
+	end
+	return {
+		doing = if going then "Leaving now" else "Waiting for players",
+		note = if others then count else "Nobody else yet. It leaves anyway",
+		clock = left,
+		clockNote = "until it leaves, sooner when full",
+		share = 1 - left / Rules.GATHER,
+	}
+end
+
 -- After Start: the place, big, the squad, and how long it still takes.
 local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
 	local queue = view.queue :: any
 	local ground = Grounds.get(Grounds.NOW) :: Grounds.Ground
 	local going = Going.leaving(view, screen.now)
-	local left = math.max(0, queue.leavesAt - screen.now)
 	local x = area.x
 	local clock = Sky.clock(Sky.hour(queue.leavesAt, queue.late))
 	local sky = string.lower(Going.sky(queue.leavesAt))
@@ -529,18 +578,8 @@ local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: 
 		main = false,
 		action = if leads and not going then { name = "stop", arg = nil } else nil,
 	})
-	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, {
-		doing = if going
-			then "Leaving now"
-			elseif view.practice then "Practice raid"
-			else "Waiting for players",
-		note = if view.practice
-			then "Nobody else comes, nothing counts"
-			else `{queue.players} of {Rules.PLAYERS} are going`,
-		clock = left,
-		clockNote = if view.practice then "until it leaves" else "until it leaves, sooner when full",
-		share = 1 - left / (if view.practice then Rules.PRACTICE else Rules.GATHER),
-	})
+	local wait = waits(view, queue, going, screen.now)
+	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, wait)
 end
 
 function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
@@ -561,6 +600,9 @@ function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
 	end
 	if screen.whole ~= false then
 		SquadLayout.names(sheet, view, screen, area.s)
+	end
+	if screen.card and step == "ready" and view.queue == nil then
+		PersonLayout.draw(sheet, area.s, area.x + area.px(LEFT + 14), area.px(Look.NAV + 28), screen.card)
 	end
 	head(sheet, area, view, screen, step)
 	return sheet

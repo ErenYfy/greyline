@@ -72,6 +72,7 @@ local REMOTES = {
 	"Wanted",
 	"GunLamps",
 	"SquadCall",
+	"MapPencil",
 	"Settings",
 	"Callout",
 	"Tripwire",
@@ -697,6 +698,9 @@ local function act(self: any, player: any)
 	if humanoid == nil or humanoid.Health <= 0 or person == nil then
 		world.ask(player, if self.random() < 0.3 then "RaidLeave" else "RaidWatch")
 		return
+	elseif self.random() < 0.0005 then
+		world.ask(player, "RaidLeave", "give up")
+		return
 	end
 	local here = character.PrimaryPart.Position
 	if rummage.act(self, player, person, here) then
@@ -832,6 +836,14 @@ local function act(self: any, player: any)
 				break
 			end
 		end
+	elseif roll < 0.98 then
+		world.ask(
+			player,
+			"MapPencil",
+			self.random() * 400 - 200,
+			self.random() * 400 - 100,
+			pick(self, { "cross", "loot" })
+		)
 	elseif roll < 0.985 then
 		world.ask(player, "Wanted", pick(self, { "bandage", "multitool", "marks" }))
 	elseif roll < 0.99 then

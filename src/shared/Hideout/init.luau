@@ -10,6 +10,7 @@ local Inventory = require("./Inventory")
 local Items = require("./Items")
 local Skills = require("./Progress/Skills")
 local Rooms = require("@self/Rooms")
+local There = require("./Items/There")
 local Traders = require("./Traders")
 
 type Item = Items.Item
@@ -64,6 +65,18 @@ local recipes: { [string]: Recipe } = {}
 for _, recipe in Rooms.recipes do
 	assert(recipes[recipe.id] == nil, `recipe {recipe.id} is listed twice`)
 	recipes[recipe.id] = recipe
+end
+
+-- What can be made in this room, without what nobody needs now.
+function Hideout.makes(room: string): { Recipe }
+	local list: { Recipe } = {}
+	for _, recipe in Rooms.recipes do
+		local def = Items.get(recipe.gives.id)
+		if recipe.room == room and def and There.is(def) then
+			table.insert(list, recipe)
+		end
+	end
+	return list
 end
 
 function Hideout.new(): State
@@ -190,6 +203,18 @@ function Hideout.at(state: State, now: number): State
 	end
 	Hideout.pass(copy, now)
 	return copy
+end
+
+-- The rooms where finished things wait, not those that were built: each of these is
+-- opened by itself, to see what is new.
+function Hideout.finished(state: State, now: number): { string }
+	local list: { string } = {}
+	for _, room in Hideout.list do
+		if state.work[room.id] == nil and Hideout.ready(state, room.id, now) then
+			table.insert(list, room.id)
+		end
+	end
+	return list
 end
 
 -- Whether a click would bring something: a new level, or things to take out.

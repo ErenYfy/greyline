@@ -632,6 +632,8 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		return all
 	end
 
+	me.visible = visible
+
 	-- Everything with something behind it, with the middle of it on the screen.
 	function me.buttons(): { any }
 		local found = {}

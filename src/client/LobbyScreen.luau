@@ -37,9 +37,15 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
 local Pointer = require("./Pointer")
+local Card = require(ReplicatedStorage.Shared.Progress.Card)
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local HomeClient = require("./HomeClient")
+local OutfitShop = require(ReplicatedStorage.Shared.Traders.OutfitShop)
+local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Refill = require(ReplicatedStorage.Shared.Traders.Refill)
 local Returning = require("./Returning")
 local SetsScreen = require("./SetsScreen")
 local SettingsScreen = require("./SettingsScreen")
@@ -66,6 +72,7 @@ local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
+local card: Card.Card? = nil -- somebody they look at closer
 local queued = false -- the squad waited for a raid already
 local joining: { to: number, at: number }? = nil -- whose squad you said yes to
 
@@ -143,7 +150,7 @@ local function leave()
 end
 
 local function forward(to: Going.Step?)
-	step, fresh = to, fresh or page == nil
+	step, fresh, card = to, fresh or page == nil, nil
 end
 
 local function go(to: string, uid: string?)
@@ -206,6 +213,8 @@ local function press(action: Sheet.Action)
 			view.practice = action.arg -- at once; the server's word comes after it
 		end
 		Net.event("LobbyAsk"):FireServer("practice", action.arg)
+	elseif action.name == "look" and card and card.id == action.arg then
+		card = nil
 	elseif action.name == "late" then
 		late = action.arg
 		Net.event("LobbyAsk"):FireServer("late", late) -- the squad sees it too
@@ -231,11 +240,67 @@ local function press(action: Sheet.Action)
 		end)
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
+	elseif action.name == "fill" then
+		Net.event("Outfits"):FireServer("fill")
+	elseif
+		action.name == "mend"
+		or action.name == "again"
+		or action.name == "care"
+		or action.name == "spare"
+	then
+		Net.event("Outfits"):FireServer(action.name)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
 		lobbyAsk(action)
 	end
+end
+
+-- What it takes to fill their magazines. It goes through the whole stash, so only after
+-- something in there or on them has changed.
+local refillOf: { any } = {}
+local refillPlan: Refill.Plan?, fixes = nil, nil :: Refill.Fixes?
+local function refill(): (Refill.Plan?, Refill.Fixes?)
+	local person, stash = InventoryClient.person(), InventoryClient.stash()
+	local records, now = TraderScreen.records()
+	if person == nil or stash == nil then
+		return nil, nil
+	end
+	if refillOf[1] ~= person or refillOf[2] ~= stash or refillOf[3] ~= records then
+		refillOf = { person, stash, records }
+		local account = { stash = stash, traders = records, progress = ProgressClient.get() }
+		refillPlan = Refill.plan(person, account :: any, now)
+		fixes = Refill.fixes(person, account :: any, now)
+	end
+	return refillPlan, fixes
+end
+
+-- With no gun on them, after dying: what it takes to go as they went the last time.
+local againOf: { any } = {}
+local againPlan: OutfitShop.Plan? = nil
+local function again(): OutfitShop.Plan?
+	local person, stash, went = InventoryClient.person(), InventoryClient.stash(), SetsScreen.went()
+	local records, now = TraderScreen.records()
+	if person == nil or stash == nil or went == nil or Outfits.armed(person) then
+		return nil
+	end
+	if againOf[1] ~= person or againOf[2] ~= stash or againOf[3] ~= records or againOf[4] ~= went then
+		againOf = { person, stash, records, went }
+		local account = { stash = stash, traders = records, progress = ProgressClient.get() }
+		againPlan = OutfitShop.plan(person, account :: any, went, now)
+	end
+	return againPlan
+end
+
+-- What has suffered on them, and what the repair costs with their hideout.
+local function damage(): Deals.Damage?
+	local person = InventoryClient.person()
+	return if person
+		then Deals.damage(
+			person,
+			{ guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") }
+		)
+		else nil
 end
 
 -- What the main menu and the pages before a raid have to know.
@@ -246,6 +311,10 @@ local function asked(width: number, height: number): Going.Screen
 	end
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	local last = progress and progress.record.last[1]
+	local plan, missing = nil :: Refill.Plan?, nil :: Refill.Fixes?
+	if step == "ready" then
+		plan, missing = refill()
+	end
 	return {
 		width = width,
 		height = height,
@@ -263,8 +332,15 @@ local function asked(width: number, height: number): Going.Screen
 		place = pin,
 		drifts = drifts,
 		brought = InsuranceScreen.brought(),
+		knows = last ~= nil,
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
+		refill = plan,
+		fixes = missing,
+		again = if step == "ready" then again() else nil,
+		went = SetsScreen.went(),
+		card = card,
+		damage = if step == "ready" then damage() else nil,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}
@@ -322,6 +398,9 @@ function LobbyScreen.start()
 				forward("ready")
 			end
 		end
+	end)
+	Net.event("PersonCard").OnClientEvent:Connect(function(new: Card.Card)
+		card = if step == "ready" then new else nil
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }

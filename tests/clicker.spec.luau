@@ -158,14 +158,19 @@ return {
 			frame(self, ...)
 			waits = waits or (self.trader == nil and self.patient)
 		end
-		-- From down in a room the place of the menu is far away. It comes along, but its
-		-- lamps take a moment.
+		-- From down in a room the place of the menu is far away. It comes along, and until
+		-- its lamps shine it is light without them.
+		local lighting = c.m.game:GetService("Lighting")
+		local function light(): number
+			return lighting.Ambient.R * 255
+		end
 		press(c, "room", "kitchen")
+		c:wait(0.1)
 		press(c, "go", "raid")
-		c:wait(0.2)
-		assert(dark == 1, "somebody black stands there")
+		c:wait(0.1)
+		assert(dark == 0 and light() > 120, "somebody black stands there")
 		c:wait(3)
-		assert(dark == 0)
+		assert(dark == 0 and math.abs(light() - 58) < 1.5)
 		press(c, "go", "hideout")
 		c:wait(1)
 		press(c, "room", "kitchen")
@@ -173,7 +178,7 @@ return {
 		waits = false
 		press(c, "go", "raid")
 		c:step(1 / 60)
-		assert(waits, "white clothes")
+		assert(not waits, "nobody stands there, and a copy of them was drawn all the while")
 		c:wait(0.8)
 		assert(dark == 0, "black after the hideout")
 		c:wait(3)
@@ -416,6 +421,10 @@ return {
 		local function join(id: number): any
 			local mate = world.join(id)
 			c:wait(1)
+			world.ask(me, "LobbyAsk", "look", id)
+			local card = world.last(me, "PersonCard")[1]
+			assert(card.id == id and card.raids == 0 and card.level == 1)
+			world.ask(me, "LobbyAsk", "look", { id })
 			world.ask(me, "LobbyAsk", "invite", id)
 			world.ask(mate, "LobbyAsk", "accept", 1)
 			c:wait(3)
@@ -857,7 +866,7 @@ return {
 			m.step(1 / 30)
 			assert(dark(), "an empty map")
 		end
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
 		wait(m, 8)
 		assert(dark() and says("longer than usual"), "black, and nobody says why")
 		clicker.body(m)
@@ -865,7 +874,33 @@ return {
 		assert(dark())
 		wait(m, 6)
 		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
+	end,
+
+	["a raid is given up with two clicks in the settings, not with one"] = function()
+		local c = clicker.fighter(1, 1920, 1080)
+		c:wait(9)
+		local function quit()
+			for _, button in c:buttons() do
+				if button.action.name == "quit" then
+					c:click(button)
+					c:wait(0.5)
+					return
+				end
+			end
+			error("no such button")
+		end
+		c.m.key("P")
+		c:wait(0.5)
+		quit()
+		assert(string.find(c:state(), "Sure?", 1, true) and c.world.last(c.player, "RaidResult") == nil)
+		c:wait(6) -- too long ago, it asks again
+		quit()
+		assert(c.world.last(c.player, "RaidResult") == nil)
+		quit()
+		c:wait(3)
+		assert(c.world.last(c.player, "RaidResult")[1].gaveUp)
+		assert(string.find(c:state(), "You gave up", 1, true), c:state())
 	end,
 
 	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()

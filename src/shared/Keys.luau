@@ -20,7 +20,7 @@ Keys.ACTIONS = {
 	{ id = "mode", name = "Fire mode", keys = { "B" }, group = "gun" },
 	{ id = "primary", name = "First gun", keys = { "One" }, group = "gun" },
 	{ id = "secondary", name = "Second gun", keys = { "Two" }, group = "gun" },
-	{ id = "holster", name = "Pistol", keys = { "Three" }, group = "gun" },
+	{ id = "holster", name = "Sidearm", keys = { "Three" }, group = "gun" },
 	{ id = "melee", name = "Melee", keys = { "V" }, group = "gun" },
 	{ id = "grenade", name = "Grenade", keys = { "G" }, group = "gun" },
 	{ id = "nextGrenade", name = "Next grenade", keys = { "T" }, group = "gun" },

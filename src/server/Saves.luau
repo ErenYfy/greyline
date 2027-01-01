@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -27,6 +28,7 @@ local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
+local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
@@ -69,10 +71,13 @@ export type Data = {
 	hideout: Hideout.State,
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
+	brought: Collection.State, -- kinds they have brought out of raids
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	builds: { Builds.Build }, -- how they had their guns, see server/Builds
 	outfits: { Outfits.Thing }, -- gear sets, see server/Outfits
+	went: Outfits.Thing?, -- what they had on going into their last raid, to put it on again
 	mail: Mail.State, -- letters, see hideout/server/MailDesk
 	settings: Settings.Settings?, -- see server/Preferences
 	blame: Blame.State, -- for shooting their own squad
@@ -100,7 +105,9 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	injuries = Injuries.new(),
 	known = {},
+	brought = {},
 	keys = {},
+	drawn = {},
 	wanted = {},
 	builds = {},
 	outfits = {},
@@ -350,7 +357,7 @@ local function join(player: Player)
 		task.wait(try)
 	end
 	if profile == nil then
-		player:Kick("Your gear couldn't be loaded. Please join again.")
+		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
 	profile:AddUserId(player.UserId)
@@ -369,7 +376,7 @@ local function join(player: Player)
 			profile:EndSession() -- the way back stays open
 			return
 		elseif not profile:IsActive() then
-			player:Kick("You joined from somewhere else.")
+			player:Kick("You joined from somewhere else")
 			return
 		end
 		data.away = nil
@@ -395,7 +402,7 @@ local function join(player: Player)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		raids[player], borrowed[player] = nil, nil
-		player:Kick("You joined from somewhere else.")
+		player:Kick("You joined from somewhere else")
 	end)
 	if player.Parent ~= Players then
 		profile:EndSession()
@@ -583,6 +590,9 @@ function Saves.enter(player: Player): Items.Item?
 	end
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
+	if Outfits.armed(person) then
+		data.went = Outfits.of(person)
+	end
 	if data.before then
 		-- Or what stays there would be sent home, beside the real one.
 		Inventory.walk(person, function(item)

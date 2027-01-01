@@ -26,6 +26,9 @@ Awards.pictures = {
 	streak_15 = "energy_voltra",
 	found_250 = "case_money",
 	found_1000 = "pack_grimwald_bergen",
+	kinds_50 = "silver_coin",
+	kinds_250 = "brass_lighter",
+	kinds_750 = "gold_chain",
 	hours_20 = "old_watch",
 	enemies_50 = "ar556_sentry",
 	enemies_500 = "hn76_paladin",
@@ -94,6 +97,9 @@ end
 local function outs(record: Record.State): number
 	return record.outs
 end
+local function kinds(record: Record.State): number
+	return record.kinds or 0
+end
 local function enemies(record: Record.State): number
 	return (Record.killed(record))
 end
@@ -131,6 +137,9 @@ Awards.list = {
 			return record.bestFound
 		end
 	),
+	count("kinds_50", "Full pockets", "Bring 50 different things out of raids", 50, kinds),
+	count("kinds_250", "Magpie", "Bring 250 different things out of raids", 250, kinds),
+	count("kinds_750", "A museum of it", "Bring 750 different things out of raids", 750, kinds),
 	count("hours_20", "Long shift", "Spend 20 hours in raids", 20, function(record)
 		return record.seconds // 3600
 	end),
@@ -138,7 +147,7 @@ Awards.list = {
 	count("enemies_500", "Quiet streets", "Kill 500 enemies", 500, enemies),
 	count("players_10", "Not alone out here", "Kill 10 players", 10, players),
 	count("players_100", "Feared", "Kill 100 players", 100, players),
-	count("heads_50", "Steady hand", "Kill 50 with a shot to the head", 50, function(record)
+	count("heads_50", "Steady hand", "Kill 50 with a headshot", 50, function(record)
 		return record.heads
 	end),
 	count("far_30", "Long look", "Kill from 30 meters away", 30, function(record)
@@ -182,7 +191,8 @@ Awards.list = {
 function Awards.all(): { Award }
 	local all: { Award } = {}
 	for _, award in Awards.list do
-		if Features.quests or string.sub(award.id, 1, 7) ~= "quests_" then
+		local kind = string.match(award.id, "^(.-)_")
+		if (Features.quests or kind ~= "quests") and (Features.collection or kind ~= "kinds") then
 			table.insert(all, award)
 		end
 	end

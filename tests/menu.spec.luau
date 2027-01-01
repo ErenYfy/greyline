@@ -342,6 +342,42 @@ return {
 		hurt.parts.leftLeg.light = true
 		assert(HealthSheet.goes(hurt, kit) == "Left leg")
 	end,
+	["a click on the map says where on it, and what was drawn stays on the paper"] = function()
+		local Charts = harness.shared("Map/Charts")
+		local MapSheet = harness.shared("Menu/MapSheet")
+		local chart = Charts.get("station_street")
+		local input: any =
+			{ x = 30, y = 60, w = 1200, h = 600, s = 2 / 3, chart = chart, ways = {}, quests = {} }
+		local plain = #MapSheet.build(input)
+		input.pencil = "meet"
+		local edge = chart.to
+		input.drawn = {
+			{
+				who = 1,
+				marks = { { x = 20, z = 30, kind = "loot" }, { x = edge.x, z = edge.z, kind = "danger" } },
+			},
+			{ who = 2, name = "Mika", marks = { { x = 60, z = 30, kind = "meet" } } },
+		}
+		local sheet = MapSheet.build(input)
+		assert(#sheet > plain and #MapSheet.build(input) == #sheet, "it stays on the printed paper")
+		local words: { [string]: any } = {}
+		local paper: any = nil
+		for _, e in sheet do
+			if e.text and e.flat then
+				words[e.text] = e
+			end
+			paper = if e.action and e.action.name == "draw" then e else paper
+		end
+		assert(words.Loot and words["Meet here (Mika)"] and words.Danger)
+		assert(words.Danger.x + words.Danger.w <= paper.x + paper.w, "over the edge")
+		-- There and back again.
+		local cross = words.Loot
+		local x, _, reach = MapSheet.place(cross.x - 14, cross.y + cross.h / 2)
+		assert(math.abs(x - 20) < reach)
+		local left, top = MapSheet.place(paper.x, paper.y)
+		assert(math.abs(left - chart.from.x) < 1 and math.abs(top - chart.from.z) < 1)
+		assert(MapSheet.place(paper.x - 5, paper.y) == nil)
+	end,
 	["the map shows ways out and quests on its paper, not where you are"] = harness.story(function()
 		local Charts = harness.shared("Map/Charts")
 		local MapSheet = harness.shared("Menu/MapSheet")

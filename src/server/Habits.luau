@@ -64,6 +64,7 @@ function Habits.start()
 			Examine.owned(data.known, root)
 		end
 		Net.event("KnownItems"):FireClient(player, data.known)
+		Net.event("Brought"):FireClient(player, data.brought)
 		Net.event("QuickKeys"):FireClient(player, data.keys)
 		tellWanted(player, data)
 	end)

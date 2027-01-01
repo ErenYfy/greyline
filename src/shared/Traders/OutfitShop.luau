@@ -28,7 +28,7 @@ local FOUND = "Only found in raids"
 
 -- Somebody to ask for missing things. What they give is written into `buys`. With
 -- `pays` it's for real: money goes and the trader remembers it.
-local function seller(
+function OutfitShop.seller(
 	account: Deals.Account,
 	now: number,
 	newUid: Inventory.NewUid,
@@ -103,7 +103,7 @@ function OutfitShop.plan(person: Item, account: Deals.Account, set: Outfits.Thin
 		return plan
 	end
 	local stash = Inventory.copy(account.stash)
-	local sell = seller({
+	local sell = OutfitShop.seller({
 		stash = stash,
 		traders = account.traders,
 		progress = account.progress,
@@ -141,7 +141,7 @@ function OutfitShop.wear(
 	local like = Outfits.make(set)
 	local function go(on: Item, mine: Deals.Account): string?
 		local buys: { Buy } = {}
-		local sell = if buy then seller(mine, now, newUid, buys, true) else nil
+		local sell = if buy then OutfitShop.seller(mine, now, newUid, buys, true) else nil
 		return Outfits.wear(on, mine.stash, like, newUid, sell).problem
 	end
 	if buy and Deals.has(account.stash, "marks") < OutfitShop.plan(person, account, set, now).price then

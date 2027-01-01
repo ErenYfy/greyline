@@ -291,7 +291,7 @@ return {
 		lobby.ask(a, "LobbyAsk", "practice", 1)
 		assert(not lobbyView(lobby, a).practice)
 		lobby.ask(a, "LobbyAsk", "practice", true)
-		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practise")
+		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practice")
 		assert(lobbyView(lobby, b).practice and not lobbyView(lobby, b).squad[2].ready)
 		lobby.pass(1)
 		lobby.ask(b, "LobbyAsk", "ready", true)
@@ -327,10 +327,9 @@ return {
 		a2.humanoid.Health = 0
 		local dead = result(raid, a2)
 		assert(dead.outcome == "died" and dead.practice and dead.loss == nil)
-		stand(raid, b2, EXITS.rail_tunnel)
-		raid.pass(8)
+		raid.ask(b2, "RaidLeave", "give up")
 		local out = result(raid, b2)
-		assert(out.outcome == "extracted" and out.practice)
+		assert(out.outcome == "missing" and out.practice and out.gaveUp and out.loss == nil)
 		raid.pass(Rules.RESULT + 1)
 		raid.quit(a2)
 		raid.quit(b2)
@@ -370,6 +369,46 @@ return {
 		lobby.ask(a3, "LobbyAsk", "start")
 		lobby.pass(1)
 		assert(lobbyView(lobby, a3).queue, "can't go again")
+	end,
+	["what somebody draws on their map stays, and only the squad sees it"] = function()
+		local world, player = studio()
+		world.workspace:SetAttribute("Chart", "station_street")
+		local other = world.join(2)
+		world.pass(1)
+		local flow = world.load("RaidFlow")
+		local function drawn(who: any): any
+			local message = world.last(who, "MapPencil")
+			return message and message[1]
+		end
+		world.ask(player, "MapPencil", 20.4, 30.2, "loot")
+		world.pass(1)
+		local mine = drawn(player)[1]
+		assert(mine.who == 1 and #mine.marks == 1 and mine.marks[1].x == 20 and mine.marks[1].kind == "loot")
+		assert(not flow.sameSquad(player, other) and drawn(other) == nil, "a stranger was told")
+		for _, bad in
+			{
+				{ 1e9, 0, "loot" },
+				{ 0 / 0, 0, "loot" },
+				{ 20, 30, "bomb" },
+				{ "20", 30 },
+				{ 20, nil, "loot" },
+			} :: { any }
+		do
+			world.ask(player, "MapPencil", bad[1], bad[2], bad[3])
+			world.pass(1)
+		end
+		assert(#world.saved.player_1.drawn.station_street == 1)
+		for i = 1, 12 do
+			world.ask(player, "MapPencil", i * 4, 60, "cross")
+			world.pass(1)
+		end
+		local marks = world.saved.player_1.drawn.station_street
+		assert(#marks == 10 and marks[1].x == 12, "the oldest didn't go")
+		for _, mark in table.clone(marks) do
+			world.ask(player, "MapPencil", mark.x, mark.z)
+			world.pass(1)
+		end
+		assert(world.saved.player_1.drawn.station_street == nil and #drawn(player)[1].marks == 0)
 	end,
 	["the dead can watch their squad, and nobody else, until it is over for all"] = function()
 		local game = Server.shared()
@@ -700,6 +739,21 @@ return {
 		player.humanoid.Health = 0
 		world.pass(5)
 		assert(result(world, player).outcome == "died" and inventory.person(player) == nil)
+	end,
+	["giving up loses what one carries, and lies there for others"] = function()
+		local world, player, inventory = studio()
+		local gun = inventory.person(player).parts.primary.uid
+		world.pass(20)
+		for _, bad in { false, 1, true, "up", {} } :: { any } do
+			world.ask(player, "RaidLeave", bad)
+		end
+		assert(result(world, player) == nil and player.Character, "a word was enough")
+		world.ask(player, "RaidLeave", "give up")
+		local over = result(world, player)
+		assert(over.outcome == "missing" and over.gaveUp and #over.loss.gone > 0)
+		assert(player.Character == nil and not Inventory.contains(world.saved.player_1.person, gun))
+		world.ask(player, "RaidLeave", "give up") -- twice changes nothing
+		assert(result(world, player) == over)
 	end,
 	["when the time is up everything is lost"] = function()
 		local world, player, inventory = studio()

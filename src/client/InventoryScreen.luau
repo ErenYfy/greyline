@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
 local Dusk = require("./Dusk")
@@ -337,6 +338,12 @@ local function drawSplitter()
 end
 
 -- The closer look at one item, over everything else.
+-- In a raid: that they never brought one of these out.
+local function newKind(id: string): string?
+	local brought = Habits.brought()
+	return if brought and InventoryClient.stash() == nil then Collection.line(brought, id) else nil
+end
+
 local function drawCloser()
 	local size, now = gui.AbsoluteSize, closer
 	local root = now and InventoryClient.roots()[now.root]
@@ -352,6 +359,10 @@ local function drawCloser()
 	local needs = if progress then Needs.lines(progress, item) else {}
 	for _, line in Habits.wantedLines(item.id) do
 		table.insert(needs, line)
+	end
+	local new = newKind(item.id)
+	if new then
+		table.insert(needs, new)
 	end
 	table3d:show(item)
 	local out = InspectLayout.solve({
@@ -456,6 +467,13 @@ local function seek()
 	seeker.glint.Visible = lit
 end
 
+-- Shown for the very first time it has no size yet: the page was laid out for nothing
+-- and the camera got lost.
+local function extent(): Vector2
+	local size = gui.AbsoluteSize
+	return if size.X < 1 or size.Y < 1 then workspace.CurrentCamera.ViewportSize else size
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -465,7 +483,7 @@ local function draw()
 		InventoryScreen.close()
 		return
 	end
-	local size = gui.AbsoluteSize
+	local size = extent()
 	local scale = Zoom.scale(size.X, size.Y)
 	local least = if tab == "Health" then HealthSheet.LEAST else 1920
 	local wide = math.max(size.X, math.floor(least * scale + 0.5))
@@ -888,6 +906,10 @@ local function tip(tile: InventoryLayout.Tile): { Words }
 	for _, need in if progress then Needs.lines(progress, tile.item) else {} do
 		table.insert(lines, { text = need, colour = Look.amber })
 	end
+	local new = newKind(def.id)
+	if new then
+		table.insert(lines, { text = new, colour = Look.amber })
+	end
 	return lines
 end
 
@@ -955,7 +977,9 @@ local function press(more: boolean, how: Pointer.Press)
 	if action == nil then
 		action = pressable(x, y)
 	end
-	if action and not more then
+	if action and tab == "Map" and not more and MapPage.press(action, x, y) then
+		draw()
+	elseif action and not more then
 		if action.name == "tab" and action.arg == "Sets" then
 			if goTo then
 				InventoryScreen.close()
@@ -964,6 +988,7 @@ local function press(more: boolean, how: Pointer.Press)
 		elseif action.name == "tab" then
 			if action.arg == "Map" then
 				MenuSounds.play("loot/bag_open", 0.3)
+				MapPage.look()
 			end
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
@@ -1273,11 +1298,7 @@ function InventoryScreen.soldier(): Set.Shot?
 	if not open or made == nil or mirror.frame.Visible or tab == "Map" then
 		return nil
 	end
-	local size, at = gui.AbsoluteSize, made.soldier
-	if size.X < 1 or size.Y < 1 then
-		-- Shown for the very first time it has no size yet, and the camera got lost.
-		size = workspace.CurrentCamera.ViewportSize
-	end
+	local size, at = extent(), made.soldier
 	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
@@ -1370,12 +1391,18 @@ function InventoryScreen.start()
 			InventoryScreen.open()
 		end
 	end)
+	MapPage.start(function()
+		if open and tab == "Map" then
+			draw()
+		end
+	end)
 	Input.onPressed("map", function()
 		if open and tab == "Map" then
 			InventoryScreen.close()
 		elseif MapPage.chart() then
 			InventoryScreen.open()
 			tab = "Map"
+			MapPage.look()
 			draw()
 		end
 	end)

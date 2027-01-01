@@ -353,6 +353,21 @@ return {
 		assert(Curtain.share(12, nil, 10) == 0, "it waits for ever")
 	end,
 
+	["a slow street says how much of it is there"] = function()
+		local ArriveLayout = harness.shared("Raid/ArriveLayout")
+		local function says(got: number, all: number): string
+			local sheet: any, words = {}, {}
+			ArriveLayout.slow(sheet, 80, 1080, 1, got, all)
+			for _, e in sheet do
+				table.insert(words, e.text or "")
+			end
+			return table.concat(words, "|")
+		end
+		assert(string.find(says(140, 190), "140 of 190", 1, true))
+		assert(string.find(says(190, 190), "Almost there", 1, true))
+		assert(string.find(says(0, 0), "longer than usual", 1, true))
+	end,
+
 	["a night that comes as the menu closes isn't put back to day"] = function()
 		local light: { [string]: any } = { ClockTime = 14, Brightness = 2, FogEnd = 300 }
 		local Air = load("Air", { Lighting = light }, {})

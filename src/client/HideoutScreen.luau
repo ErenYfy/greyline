@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Errand = require(ReplicatedStorage.Shared.Traders.Errand)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutLayout = require(ReplicatedStorage.Shared.Hideout.HideoutLayout)
@@ -14,6 +15,7 @@ local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Net = require(ReplicatedStorage.Shared.Net)
+local PartShop = require(ReplicatedStorage.Shared.Traders.PartShop)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -99,6 +101,39 @@ function HideoutScreen.early()
 	HideoutPlace.early(HomeClient.state)
 end
 
+-- What is missing for the open room and its recipes, and sold. It asks every trader,
+-- so only once until something changes.
+local errandsOf: { any } = {}
+local plans: { [string]: Errand.Plan } = {}
+local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
+	local stash, progress = InventoryClient.stash(), ProgressClient.get()
+	local at = room
+	if state == nil or stash == nil or progress == nil or at == nil then
+		return nil
+	end
+	local level = state.rooms[at]
+	local of = { stash, progress, records, at, level }
+	local same = true
+	for i = 1, 5 do
+		same = same and errandsOf[i] == of[i]
+	end
+	if same then
+		return plans
+	end
+	errandsOf, plans = of, {}
+	local now = math.floor(workspace:GetServerTimeNow())
+	local account: Deals.Account = { stash = stash, traders = records, progress = progress }
+	local shop = PartShop.list(stash, records, progress, now, true)
+	local step = Hideout.next(state, at)
+	if step then
+		plans[`room/{at}`] = Errand.plan(account, step.goods, now, shop)
+	end
+	for _, recipe in Hideout.makes(at) do
+		plans[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now, shop)
+	end
+	return plans
+end
+
 function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	local now = HomeClient.state()
 	if now then
@@ -116,6 +151,7 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		person = InventoryClient.person(),
 		who = who(),
 		picked = picked,
+		errands = errands(now),
 		page = page,
 		room = room,
 		walking = walking,

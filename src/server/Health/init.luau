@@ -145,6 +145,15 @@ local function stopUsing(patient: Patient)
 	end
 end
 
+local levelOf: (player: Player) -> number? = function(_player)
+	return nil
+end
+
+-- Who knows how far a player is, for whoever they kill.
+function Health.setLevel(callback: (player: Player) -> number?)
+	levelOf = callback
+end
+
 -- Only what a player did or got: nobody asks about the others.
 local function remember(patient: Patient, death: Death)
 	local by, root = death.by, patient.humanoid.RootPart
@@ -155,6 +164,7 @@ local function remember(patient: Patient, death: Death)
 	end
 	Story.note(blows, patient.character, by, death.zone or "thorax", {
 		name = if striker then Story.player(striker) else Story.enemy(by:GetAttribute("Enemy")),
+		level = if striker then levelOf(striker) else nil,
 		weapon = death.weapon,
 		from = from.Position,
 		at = root.Position,

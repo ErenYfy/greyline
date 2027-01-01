@@ -4,6 +4,11 @@
 local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Injuries = require("../Health/Injuries")
+local Card = require("../Progress/Card")
+local Deals = require("../Traders/Deals")
+local Outfits = require("../Inventory/Outfits")
+local OutfitShop = require("../Traders/OutfitShop")
+local Refill = require("../Traders/Refill")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
 local Sky = require("../Sky")
@@ -28,7 +33,13 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
-	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
+	queue: {
+		leavesAt: number,
+		players: number,
+		going: boolean,
+		late: boolean,
+		running: boolean?, -- they go after a raid that has left already
+	}?,
 	drifter: Standing.State?, -- once your save is there
 	practice: boolean?, -- nobody else in there, and nothing of it counts
 	late: boolean?, -- the leader picked the other time of day
@@ -52,12 +63,19 @@ export type Screen = {
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
+	knows: boolean?, -- has been in a raid: may go straight to the last step
 	fell: boolean?, -- you died in your last raid
 	touch: boolean?, -- on a phone, which has no buttons for a raid yet
 	early: Early.Step?, -- what a new player does best next
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
+	again: OutfitShop.Plan?, -- what it takes to wear the same as in the last raid
+	went: Outfits.Thing?, -- and that gear
+	card: Card.Card?, -- somebody they look at closer
+	damage: Deals.Damage?, -- guns and armor on them that have suffered
+	fixes: Refill.Fixes?, -- what is missing and can be had
+	refill: Refill.Plan?, -- what it takes to fill their magazines
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
 }
 local Going = {}

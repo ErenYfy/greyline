@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
+local Figure = require("./Figure")
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -60,6 +61,7 @@ local noticeUntil = 0
 
 local grabbed: Vector2? = nil
 local model: GunModel.GunModel? = nil
+local fresh = false -- nothing was changed on it since the page opened
 local shown = "" -- which gun with which parts the model is
 local stage: Folder? = nil
 local blur: DepthOfFieldEffect? = nil -- of what is behind the gun
@@ -270,6 +272,7 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 		local names = Pieces.needs(gun.id, gun)
 		local here = Models.here(names)
 		if not here then
+			fresh = false
 			Models.with(names, function()
 				if shown == now then
 					shown, drawn = "", "" -- drawn on the next frame
@@ -280,7 +283,12 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 		model = made
 		if made then
 			made.root.Parent = folder
-			veil(made.root)
+			-- Your soldier has it in the hands: its pictures are here.
+			local held = if fresh then Figure.held() else nil
+			fresh = false
+			if held == nil or held.uid ~= gun.uid then
+				veil(made.root)
+			end
 		end
 	end
 	local made = model
@@ -303,7 +311,7 @@ function GunsmithScreen.open(uid: string?): string?
 	if #guns == 0 then
 		return "You have no gun to build on"
 	end
-	open = true
+	open, fresh = true, true
 	if blur then
 		blur.Enabled = true
 	end

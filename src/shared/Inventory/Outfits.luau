@@ -102,6 +102,12 @@ function Outfits.of(person: Item): Thing?
 	return if some then thing({ uid = "", id = person.id, parts = worn, grids = person.grids }) else nil
 end
 
+-- Whether there is a gun in somebody's hands or on their belt.
+function Outfits.armed(person: Item): boolean
+	local worn: { [string]: Item } = person.parts or {}
+	return worn.primary ~= nil or worn.secondary ~= nil or worn.holster ~= nil
+end
+
 -- A person who has it all on, to show it. The uids are only good for `marks`.
 function Outfits.make(set: Thing): Item
 	local made = 0

@@ -1,6 +1,7 @@
 --!strict
 -- The handbook: the shelves on the left, everything on the open one in the
 -- middle, and on the right all there is to know about one thing.
+local Collection = require("../Progress/Collection")
 local Facts = require("../Items/Facts")
 local Handbook = require("./Handbook")
 local Hideout = require("../Hideout")
@@ -29,6 +30,7 @@ export type View = {
 	wanted: boolean, -- it is on your own list
 	marked: (Item) -> (boolean, boolean), -- for a quest, for the hideout or your list
 	have: number,
+	brought: Collection.State?, -- out of raids; nil without the collection
 	progress: Quests.Progress?,
 	home: Hideout.State?,
 	lately: Lately.Seen?, -- what players paid for it
@@ -51,14 +53,27 @@ local STAGE, ROW, LINE = 246, 30, 36
 local FITS, LOW = 6, 0.8 -- tiles next to each other of what goes with it
 local SLIM = 16 -- for the bar beside the list
 
+-- How many things stand there, and how many of them they have brought out.
+local function counted(view: View, groups: { Handbook.Group }): string
+	local have, all, things = 0, 0, 0
+	for _, group in groups do
+		things += #group.items
+		if view.brought then
+			local mine, most = Collection.of(view.brought, group.items)
+			have, all = have + mine, all + most
+		end
+	end
+	return if all > 0 then `{have} of {all}` else tostring(things)
+end
+
 local function tree(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local s, px = area.s, area.px
 	local x, y, w = area.x, area.y, px(TREE)
 	for i, shelf in Handbook.shelves() do
 		local open = i == view.shelf
 		Look.choice(sheet, x, y, w, px(SHELF), s, open and view.group == nil, { name = "shelf", arg = i })
-		Page.word(sheet, x + px(20), y, w - px(100), px(SHELF), s, shelf.name, { bold = open })
-		Page.word(sheet, x + w - px(90), y, px(74), px(SHELF), s, tostring(shelf.count), {
+		Page.word(sheet, x + px(20), y, w - px(130), px(SHELF), s, shelf.name, { bold = open })
+		Page.word(sheet, x + w - px(120), y, px(104), px(SHELF), s, counted(view, shelf.groups), {
 			size = Look.small,
 			colour = Look.dim,
 			align = "right",
@@ -82,12 +97,12 @@ local function tree(sheet: Sheet.Sheet, area: Page.Area, view: View)
 					action = { name = "group", arg = if on then nil else j },
 				} :: Sheet.Element
 			)
-			Page.fit(sheet, x + px(34), y, w - px(110), px(GROUP), s, group.name, {
+			Page.fit(sheet, x + px(34), y, w - px(140), px(GROUP), s, group.name, {
 				size = Look.small,
 				bold = on,
 				colour = if on then Look.text else Look.dim,
 			})
-			Page.word(sheet, x + w - px(70), y, px(54), px(GROUP), s, tostring(#group.items), {
+			Page.word(sheet, x + w - px(106), y, px(90), px(GROUP), s, counted(view, { group }), {
 				size = Look.small,
 				colour = Look.dim,
 				align = "right",
@@ -120,8 +135,8 @@ local function things(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box):
 			y += px(BETWEEN)
 		end
 		if y + px(HEAD) > at.y and y < at.y + at.h then
-			Look.words(sheet, at.x, y, inner - px(90), s, group.name, { size = 26, bold = true })
-			Look.words(sheet, at.x + inner - px(90), y + px(4), px(90), s, tostring(#group.items), {
+			Look.words(sheet, at.x, y, inner - px(110), s, group.name, { size = 26, bold = true })
+			Look.words(sheet, at.x + inner - px(110), y + px(4), px(110), s, counted(view, { group }), {
 				size = Look.small,
 				colour = Look.dim,
 				align = "right",
@@ -145,6 +160,7 @@ local function things(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box):
 				sort = LootRoll.sort(def),
 				name = def.short,
 				apart = true,
+				found = view.brought ~= nil and view.brought[def.id] == true,
 				needed = needed,
 				wanted = wanted,
 			})
@@ -374,6 +390,13 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, at: Box): B
 	end
 	if def then
 		table.insert(facts, { name = "In raids", value = Handbook.lies(def) })
+		local xp = Collection.xp(def.id)
+		if view.brought and xp > 0 then
+			table.insert(facts, {
+				name = "Brought out",
+				value = if view.brought[def.id] then "Yes" else `Not yet, +{xp} experience`,
+			})
+		end
 	end
 	-- Two next to each other, or a long one on a line by itself.
 	local half = (w - px(20)) // 2
