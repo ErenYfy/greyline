@@ -485,7 +485,7 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 		p.steps, p.goal, p.velocity, p.stuck = {}, nil, Vector3.zero, false -- as Walker.stop
 		return
 	end
-	if p.goal == nil or (p.goal - goal).Magnitude > 2 then
+	if p.goal == nil or (p.goal - goal).Magnitude > (if p.steps[1] then 2 else 1) then
 		p.goal = goal
 		local path = arena.path(self, p.position, goal)
 		p.stuck = path == nil

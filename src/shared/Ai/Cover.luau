@@ -51,6 +51,8 @@ local TURNS = { 180, 135, -135, 90, -90, 45, -45, 0 } -- degrees off where the g
 local PEEK = 3.6 -- studs to step out sideways where leaning isn't enough
 local SHORT_STEPS = { 1.9, 2.4, 2.9 } -- and before leaning; the shorter, the less of them shows
 local SLACK = 0.4 -- studs they may stop short of that
+local BEST = 8 -- places looked at closely
+local SWAY = 6 -- studs they may move until it is there
 local TOO_CLOSE = 14 -- studs from the threat
 local ALONG = { 4, 8, 12 } -- studs along a wall to its other end
 local ELSEWHERE = 3.5 -- studs from where they expect the next head
@@ -167,6 +169,12 @@ function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot
 	return nil
 end
 
+local function steady(map: Map, try: Try, threat: Vector3): boolean
+	local way = ((threat - try.at) * Vector3.new(1, 0, 1)).Unit:Cross(Vector3.yAxis) * SWAY
+	local head = try.at + (if try.low then Cover.LOW else Cover.EYE)
+	return not map.clear(threat + way, head) and not map.clear(threat - way, head)
+end
+
 -- The best spot within `reach`. `threat` is the eye it must hide from. With
 -- `far`, getting away matters more than being able to shoot back.
 function Cover.find(
@@ -215,10 +223,13 @@ function Cover.find(
 	table.sort(tries, function(a: Try, b: Try): boolean
 		return a.score < b.score
 	end)
-	for i, try in tries do
-		if i > 8 then
-			break
-		end
+	-- First what still hides after they took a step to either side: right at the edge
+	-- it would be off to the next one as soon as it's there.
+	local list: { Try }, edge: { Try } = {}, {}
+	for i = 1, math.min(BEST, #tries) do
+		table.insert(if steady(map, tries[i], threat) then list else edge, tries[i])
+	end
+	for _, try in table.move(edge, 1, #edge, #list + 1, list) do
 		local peek, lean = peekFrom(map, try.at, try.low, threat)
 		if peek then
 			local below = under(map, try.at, threat)

@@ -37,6 +37,7 @@ local WAIT_FROM, WAIT_TO = 4, 7 -- seconds in the dark before the Foreman comes
 local LAMP = 1.5 -- seconds his lamp is on before he does
 local BEFORE, BESIDE = 5, 4 -- studs from him to the guard who shields him
 local SCREEN = 14 -- studs ahead of him where the others look for cover
+local SETTLES = 5 -- seconds
 local COLD = 14 -- seconds without a sign of someone
 local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertaker waits
 local VIGIL = 80 -- seconds
@@ -85,11 +86,13 @@ end
 -- Too far for his gun: out of their sight, and leaves it to the others.
 function Natures.away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	local reach = m.kind.reach or b.reach or math.huge
-	if flat(c.position, b.position) <= reach or w.now - m.hurtAt < HURT and not c.visible or b.healing then
+	local slip = m.slip
+	local off = slip ~= nil and not slip.there and w.now < slip.till -- keeps running, hit or not
+	local hit = w.now - m.hurtAt < HURT and not c.visible and not off
+	if flat(c.position, b.position) <= reach or hit or b.healing then
 		return nil
 	end
 	local eye = c.position + Cover.EYE
-	local slip = m.slip
 	if slip == nil or (c.visible and slip.there) or w.now >= slip.till then
 		local spot = Cover.find(w, b.position, eye, 38, true, w.random(), Squad.taken(m.squad, m))
 		if spot == nil or leashed(m, spot.position) then
@@ -98,6 +101,7 @@ function Natures.away(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 		end
 		slip = { spot = spot.position, till = w.now + 6, there = false }
 		m.slip = slip
+		m.nextCreep = math.max(m.nextCreep, w.now + SETTLES) -- not straight out again
 	end
 	assert(slip, "nowhere to go")
 	local order = plain("wait")
@@ -263,7 +267,7 @@ local function overwatch(w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact
 end
 
 -- In front of the one it guards (`at`), on the side danger comes from.
-local function shield(_: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
+local function shield(m: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
 	if b.healing then
 		return nil
 	end
@@ -274,7 +278,12 @@ local function shield(_: Mind, w: World, b: Body, at: Vector3, from: Vector3, c:
 	local visible = c ~= nil and c.visible
 	-- A little to one side, or he'd stand in the way of both guns.
 	local ahead = at + toward * math.min(BEFORE, distance * 0.5)
-	local own = if (b.position - at):Dot(side) >= 0 then side else -side
+	-- On the side he's on. Only well over on the other one does he stay there.
+	local over = (b.position - at):Dot(side)
+	if m.guards == nil or over * m.guards < -BESIDE then
+		m.guards = if over >= 0 then 1 else -1
+	end
+	local own = side * (m.guards or 1)
 	local spot = w.ground(ahead + own * BESIDE) or w.ground(ahead - own * BESIDE) or w.ground(ahead)
 	local order = plain("shield")
 	order.look = from + REACH
@@ -378,11 +387,12 @@ local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 			m.slip = slip
 		end
 		assert(slip, "nowhere to run")
-		if flat(slip.spot, b.position) > ARRIVE and not b.stuck then
+		if not slip.there and flat(slip.spot, b.position) > ARRIVE and not b.stuck then
 			local order = plain("bound")
 			order.move, order.pace = slip.spot, "run"
 			return order
 		end
+		slip.there = true -- or a step to the side would send it back there
 		Squad.ran(m.squad, m, w.now)
 	else
 		m.slip = nil
@@ -464,6 +474,9 @@ local function creep(m: Mind, w: World, b: Body, c: Memory.Contact, turn: number
 	local distance = flat(c.position, b.position)
 	if w.now < m.nextCreep or w.now - c.seenAt < UNSEEN or b.health < m.kind.nerve then
 		return nil
+	end
+	if m.fight and m.fight.role == "flank" then
+		return nil -- on a longer way round already
 	end
 	m.nextCreep = w.now + between(w, CREEPS[1], CREEPS[2])
 	local toward = (c.position - b.position) * Vector3.new(1, 0, 1)
