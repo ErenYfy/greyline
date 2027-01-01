@@ -7,7 +7,7 @@ local Items = require("../Items")
 
 type Item = Items.Item
 
-export type From = "insurance" | "market" | "drifter" | "stash"
+export type From = "insurance" | "market" | "drifter" | "stash" | "mate"
 
 export type Parcel = {
 	id: string,
@@ -15,6 +15,7 @@ export type Parcel = {
 	at: number, -- Unix time it arrives
 	till: number, -- and is gone again
 	items: { Item },
+	who: string?, -- the mate who sent it
 }
 
 local Parcels = {}
