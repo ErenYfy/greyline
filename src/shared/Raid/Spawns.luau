@@ -5,6 +5,9 @@ local Spawns = {}
 
 Spawns.GAP = 5 -- studs between squad mates
 
+local ROOM = 0.33 -- of the way across the map; whoever is that far away is no neighbour
+local TRIES = 24
+
 -- One place to start: one or more points close together.
 export type Place = { CFrame }
 
@@ -31,38 +34,55 @@ function Spawns.places(points: { { at: CFrame, group: string? } }): { Place }
 	return places
 end
 
--- An index into `places` for each squad. The first is luck; each next one is
--- luck between the two places furthest from everyone else, so that nobody can
--- work out where the others are. Places are shared only when all are taken.
+-- An index into `places` for each squad. Luck, as long as everybody has room
+-- around them; when that can't be, the draw that leaves the most. Places are
+-- shared only when all are taken.
 function Spawns.assign(places: { Place }, squads: number, random: () -> number): { number }
 	assert(#places > 0, "the map has no PlayerSpawn")
-	local chosen: { number } = {}
-	local free: { number } = {}
-	for _ = 1, squads do
-		if #free == 0 then
-			for i = 1, #places do
-				free[i] = i
-			end
+	local wide = 0
+	for _, a in places do
+		for _, b in places do
+			wide = math.max(wide, distance(a, b))
 		end
-		local function room(index: number): number
-			local nearest = math.huge
-			for _, other in chosen do
-				nearest = math.min(nearest, distance(places[index], places[other]))
-			end
-			return nearest
-		end
-		local pool = #free
-		if #chosen > 0 then
-			table.sort(free, function(a: number, b: number): boolean
-				local roomA, roomB = room(a), room(b)
-				return if roomA == roomB then a < b else roomA > roomB
-			end)
-			pool = math.min(2, #free)
-		end
-		local pick = math.min(pool, 1 + math.floor(random() * pool))
-		table.insert(chosen, table.remove(free, pick) :: number)
 	end
-	return chosen
+	local enough = ROOM * wide
+	local best: { number }, most = {}, -1
+	for _ = 1, TRIES do
+		local chosen: { number } = {}
+		local free: { number } = {}
+		local least = math.huge
+		for _ = 1, squads do
+			if #free == 0 then
+				for i = 1, #places do
+					free[i] = i
+				end
+			end
+			-- Two with room are enough to choose from; else the one with the most.
+			local index, room = 1, -1
+			for _ = 1, #free do
+				local i = 1 + math.floor(random() * #free)
+				local nearest = math.huge
+				for _, other in chosen do
+					nearest = math.min(nearest, distance(places[free[i]], places[other]))
+				end
+				if nearest > room then
+					index, room = i, nearest
+				end
+				if room >= enough then
+					break
+				end
+			end
+			least = math.min(least, room)
+			table.insert(chosen, table.remove(free, index) :: number)
+		end
+		if least > most then
+			best, most = chosen, least
+		end
+		if most >= enough then
+			break
+		end
+	end
+	return best
 end
 
 -- Where the nth person at a place stands: on the points first, then in rows of

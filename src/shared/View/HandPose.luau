@@ -313,8 +313,10 @@ local SWINGS: { [string]: { Key } } = {
 	chop = {
 		{ at = 0, hand = Vector3.new(0.75, -1.7, -0.7), turn = Vector3.new(40, 0, 0) },
 		{ at = 0.3, hand = Vector3.new(0.46, 0.06, -0.86), turn = Vector3.new(112, 6, -4) },
-		{ at = 0.42, hand = Vector3.new(0.26, -0.5, -1.62), turn = Vector3.new(38, 16, 0) },
-		{ at = 0.55, hand = Vector3.new(0.1, -0.92, -1.5), turn = Vector3.new(-26, 16, 0) },
+		-- Seen from the side where it lands: straight on, the axe is only a dot behind the fist.
+		{ at = 0.42, hand = Vector3.new(0.42, -0.5, -1.5), turn = Vector3.new(44, 38, 14) },
+		{ at = 0.47, hand = Vector3.new(0.36, -0.56, -1.56), turn = Vector3.new(36, 38, 12) },
+		{ at = 0.58, hand = Vector3.new(0.1, -0.92, -1.5), turn = Vector3.new(-26, 16, 0) },
 		{ at = 0.76, hand = Vector3.new(0.14, -1.2, -1.2), turn = Vector3.new(-34, 14, 0) },
 		{ at = 1, hand = Vector3.new(0.3, -2.1, -0.8), turn = Vector3.new(-30, 10, 0) },
 	},

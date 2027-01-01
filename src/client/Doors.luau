@@ -264,21 +264,49 @@ local function ease(door: Model)
 end
 
 local leg: Sleeves.Sleeves? = nil
+local legIn: Camera? = nil
 local farOff = 0 -- studs from the eyes to the door the leg goes for
+local warm: string? = nil -- what was worn when its pictures were fetched
+local warmTill = 0
+local WARMING = 3 -- seconds
+local kicking = false
+local SPECK = CFrame.new(0.3, -0.5, -0.8) -- from the eyes, at the lower edge of the view
 
 -- The leg in front of the eyes. It hangs on the body, so it doesn't tip with the view.
 local function drawLeg()
 	local heave, camera = Mover.heave(), workspace.CurrentCamera
 	local since = heave and heave.kicked
-	if since == nil or camera == nil then
-		if leg then
-			leg:destroy()
-			leg = nil
+	local character = Players.LocalPlayer.Character
+	local worn = character and character:GetAttribute("Worn")
+	if camera == nil or since == nil and type(worn) ~= "string" then
+		return
+	end
+	if leg and legIn ~= camera then
+		leg:destroy()
+		leg = nil
+	end
+	local sleeves = leg or Sleeves.new(camera)
+	leg, legIn = sleeves, camera
+	if since == nil then
+		if kicking then
+			sleeves:shin(nil, camera.CFrame)
+			kicking = false
+		end
+		if warm ~= worn then
+			warm, warmTill = worn :: string, math.huge
+		end
+		if warmTill > 0 then
+			sleeves:show("Left", nil, camera.CFrame)
+			if os.clock() > warmTill then
+				warmTill = 0
+				sleeves:shin(nil, camera.CFrame)
+			elseif sleeves:warm(camera.CFrame * SPECK) then
+				warmTill = math.min(warmTill, os.clock() + WARMING)
+			end
 		end
 		return
 	end
-	local sleeves = leg or Sleeves.new(camera)
-	leg = sleeves
+	kicking = true
 	local _, yaw = camera.CFrame:ToOrientation()
 	local level = CFrame.new(camera.CFrame.Position) * CFrame.Angles(0, yaw, 0)
 	sleeves:show("Left", nil, level)

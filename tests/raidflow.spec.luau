@@ -199,7 +199,7 @@ return {
 			return player.humanoid.RootPart.Position
 		end
 		assert((at(a2) - at(b2)).Magnitude < 12 and (at(a2) - at(b2)).Magnitude > 4)
-		assert((at(a2) - at(c2)).Magnitude > 900, "another squad next door")
+		assert((at(a2) - at(c2)).Magnitude > 480, "another squad next door")
 		-- Calls reach the squad and nobody else, and only from places you could see.
 		raid.ask(a2, "SquadCall", "enemy", at(a2) + Vector3.new(100, 0, 0))
 		for _, player in { a2, b2 } do
@@ -809,7 +809,7 @@ return {
 			lobby.ask(players[id], "LobbyAsk", "start")
 		end
 		lobby.pass(3)
-		assert(#lobby.trips == Rules.SQUADS, `{#lobby.trips}`)
+		assert(#lobby.trips == 10 // Rules.SQUADS * Rules.SQUADS, `{#lobby.trips}`)
 		assert(lobbyView(lobby, players[10]).queue.players == 2)
 		for id = 1, Rules.SQUADS do
 			lobby.quit(players[id])
