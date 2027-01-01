@@ -300,6 +300,10 @@ export type No =
 -- traders give this much more of the price (tools/career), but only for what was
 -- found in a raid: else buying, swapping and crafting in circles would pay.
 Traders.ALONE = 0.08
+-- The share of that price for what was not found in a raid: bought, or carried out by
+-- somebody who only ran through. Grabbing a few things near the start and leaving
+-- would otherwise pay more than any real raid.
+Traders.BARE = 0.6
 
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.
@@ -322,7 +326,12 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 			return nil, "filled"
 		end
 	end
-	share += if item.found and kind ~= "money" and not Features.quests then Traders.ALONE else 0
+	if kind ~= "money" then
+		share = if not item.found
+			then share * Traders.BARE
+			elseif Features.quests then share
+			else share + Traders.ALONE
+	end
 	return Traders.value(item) * share, nil
 end
 
