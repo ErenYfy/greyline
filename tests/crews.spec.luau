@@ -72,6 +72,46 @@ return {
 		end
 		assert(came >= 4, `came together in {came} of 6 fights`)
 	end,
+	["one miner stays and shoots while the others run"] = function()
+		local rushes, covered = 0, 0
+		for seed = 1, 8 do
+			local a, player, list = group(seed, 3, "uniform_miner")
+			local shots, began = nil, 0
+			for _ = 1, 20 * 45 do
+				a:step()
+				player.health = 1
+				player.position = if a.now > 3 then Vector3.new(0, 0, 5) else player.position
+				local rush, fired = list[1].mind.squad.rush, 0
+				for _, e in list do
+					e.health = 1
+					fired += e.shots
+				end
+				if rush and a.now >= rush.go then
+					if shots == nil then
+						shots, began = fired, a.now
+					elseif a.now - began > 3 then
+						rushes += 1
+						covered += if fired > shots then 1 else 0
+						break
+					end
+				end
+			end
+		end
+		assert(rushes >= 5, `{rushes} rushes`)
+		assert(covered >= rushes * 0.7, `somebody shot in {covered} of {rushes}`)
+	end,
+	["friends keep shooting while one of them creeps closer"] = function()
+		local squad, one, other = Squad.new(), { needs = 0 } :: any, { needs = 0 } :: any
+		one.home, other.home = Vector3.zero, Vector3.zero
+		Squad.join(squad, one)
+		Squad.join(squad, other)
+		assert(not Squad.busy(squad, one, 1), "nobody is out there")
+		other.gives = { spot = Vector3.zero, till = 5, back = false }
+		assert(Squad.busy(squad, one, 1), "left alone on the way")
+		assert(not Squad.busy(squad, one, 6), "still shooting for nobody")
+		other.gives.back = true
+		assert(not Squad.busy(squad, one, 1), "covers somebody who falls back")
+	end,
 	["a miner alone stays where he is"] = function()
 		local a, player, list = group(3, 1, "uniform_miner")
 		for _ = 1, 20 * 40 do

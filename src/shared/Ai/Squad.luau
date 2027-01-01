@@ -32,7 +32,8 @@ export type Squad = {
 	through: any?, -- who does now
 	throughTill: number,
 	roll: any?, -- the Foreman counts his men (Rollcall)
-	rush: { by: any, go: number, stop: number }?, -- they come all at once (Natures)
+	-- They come all at once, and who shoots meanwhile, from where: false once nobody has to (Natures).
+	rush: { by: any, go: number, stop: number, stays: any?, from: Vector3?, shut: number? }?,
 	nextRush: number,
 	sort: number?, -- picks whether all of them are miners (Ai/Kit)
 	tell: any?, -- what they have told each other about somebody (Tells)
@@ -379,8 +380,11 @@ function Squad.busy(squad: Squad, mind: any, now: number): boolean
 		return true
 	end
 	for _, member in squad.members do
-		if member.mind ~= mind and now < member.mind.needs then
-			return true -- loading, or patching itself up
+		local gives = member.mind.gives
+		if member.mind == mind then
+			continue
+		elseif now < member.mind.needs or gives and not gives.back and now < gives.till then
+			return true -- loading, patching itself up, or on the way to the next corner
 		end
 	end
 	return false
@@ -507,6 +511,24 @@ function Squad.beside(squad: Squad, mind: any, at: Vector3, apart: number): Vect
 		end
 	end
 	return nil
+end
+
+-- Whether a friend is between there and where the shots go.
+function Squad.ahead(squad: Squad, mind: any, from: Vector3, way: Vector3): boolean
+	local level = way * Vector3.new(1, 0, 1)
+	if level.Magnitude < 1 then
+		return false
+	end
+	for _, member in squad.members do
+		local offset = (member.position - from) * Vector3.new(1, 0, 1)
+		local along = offset:Dot(level.Unit)
+		if member.mind ~= mind and along > 0 and along < level.Magnitude then
+			if (offset - level.Unit * along).Magnitude < 2 + along * 0.04 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- How close the nearest friend is to a place.
