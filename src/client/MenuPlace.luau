@@ -382,8 +382,9 @@ function MenuPlace.frame(
 	if place.figure then
 		place.figure.side = side or 0
 		place.figure.unarmed = turn ~= nil -- whoever is just being made: it would cover the chin
+		place.figure.faint = alone == true and place == lobby
 		place.figure:frame(os.clock(), turn)
-		place.figure:show(not alone)
+		place.figure:show(not alone or place.figure.faint)
 	end
 	around(place, alone)
 	-- The drifter gets dressed behind your back, so that nobody sees them half done.

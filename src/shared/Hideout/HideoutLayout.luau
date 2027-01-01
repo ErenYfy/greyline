@@ -878,4 +878,13 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 	return sheet
 end
 
+-- The pictures on the tiles, by room.
+function HideoutLayout.likes(): { [string]: string }
+	local list: { [string]: string } = {}
+	for room, tile in TILES do
+		list[room] = tile.like
+	end
+	return list
+end
+
 return HideoutLayout

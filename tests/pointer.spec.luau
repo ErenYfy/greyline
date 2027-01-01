@@ -60,6 +60,7 @@ local function client(width: number, height: number): any
 	end
 	local frame = instances.signal()
 	local services: any = {
+		ContentProvider = {},
 		UserInputService = input,
 		RunService = { RenderStepped = frame },
 		ContextActionService = {
