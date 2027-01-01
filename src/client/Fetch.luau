@@ -104,7 +104,7 @@ function Fetch.signs(): { string }
 		table.insert(list, `trader_{trader.id}`)
 	end
 	for _, trader in Traders.list do -- what stands under them at first
-		local later = PeopleLayout.next(trader.id, 1)
+		local later = PeopleLayout.from(trader.id, 2)
 		table.move(later, 1, math.min(3, #later), #list + 1, list)
 	end
 	for _, signs in { Kinds.icons, HideoutLayout.likes(), Awards.pictures } :: { { [string]: string } } do

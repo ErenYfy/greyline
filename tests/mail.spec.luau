@@ -163,4 +163,19 @@ return {
 		end
 		MailLayout.solve(view(Mail.new(), w, nil, 1920, 1080))
 	end,
+	["a first letter shows what they sell, a new level what came with it"] = function()
+		local state, w = Mail.new(), world()
+		Mail.add(state, { from = "tinker", kind = "hello", at = NOW })
+		Mail.add(state, { from = "tinker", kind = "shelf", at = NOW, count = 2 })
+		local shown = {}
+		for _, e in MailLayout.solve(view(state, w, "tinker", 1920, 1080)).sheet do
+			if e.picture then
+				shown[e.picture] = true
+			end
+		end
+		for level = 1, 3 do -- the third stands beside them, in its own place
+			local goods = harness.shared("Traders/PeopleLayout").from("tinker", level)
+			assert(#goods > 0 and (level == 3 or shown[goods[1]]), `nothing of level {level}`)
+		end
+	end,
 }
