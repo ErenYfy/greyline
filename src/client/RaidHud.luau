@@ -220,9 +220,12 @@ local function remind(): string?
 	local view, character = GunController.view(), player.Character
 	local body = Health.body()
 	local free = gun ~= nil and held ~= nil and held.reload == nil
+	local empty = free and GunState.rounds(held :: any) == 0
+	local loads = empty and GunState.canReload(gun :: any, held :: any)
 	local found = Reminders.pick(reminded, {
 		jammed = free and (held :: GunState.State).wear.jammed ~= nil,
-		empty = free and GunState.rounds(held :: any) == 0 and GunState.canReload(gun :: any, held :: any),
+		empty = loads,
+		packed = empty and not loads and GunController.packed(),
 		wounds = body ~= nil and not body.dead and Reminders.wounded(body) and Health.remedy() ~= nil,
 		lamp = view ~= nil
 			and #view.lamps > 0
