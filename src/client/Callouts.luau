@@ -64,7 +64,7 @@ function Callouts.start()
 	local view = SheetView.new(gui)
 	Input.onPressed("callout", function()
 		if Input.device() == "pad" then
-			local lines: { Rules.Line } = {}
+			local lines = {} :: { Rules.Line }
 			for _, each in Rules.PAGES do
 				table.move(each, 1, #each, #lines + 1, lines)
 			end
