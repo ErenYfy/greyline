@@ -161,11 +161,15 @@ local RINGS: { [string]: true } = {
 	vd54k_tundra = true,
 }
 
+-- Every other notch or bead: with the head all the way back at the stock it was a
+-- twentieth of the screen wide. The coach gun's lever would stand in front of its bead.
+local NOTCH = 0.5
+local FROM_AFAR: { [string]: true } = { ar556_sentry = true, b20_coach = true }
+
 -- Irons are small, so the whole view comes a little closer than with a red dot. Not
 -- on a pistol, held far out, and not on the AR-556 (see above).
 local CLOSER = 0.88
--- More of it where the rear sight is far down the gun (AKs, old rifles). Bringing the
--- gun closer instead would only fill the view with its receiver.
+-- More of it where the rear sight is far down the gun (AKs, old rifles).
 local FAR_SIGHT, CLOSER_YET = 0.6, 0.8 -- studs from the grip to the sight
 
 function GunPose.irons(gun: Guns.Gun): number
@@ -190,6 +194,8 @@ local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
 	end
 	if RINGS[gun.id] and not gun.optic then
 		eyeRelief = math.min(eyeRelief, RING)
+	elseif hold.pull and not gun.optic and not FROM_AFAR[gun.id] then
+		eyeRelief = math.min(eyeRelief, NOTCH)
 	end
 	if hold.pull and gun.sight and Scopes.get(gun.sight, gun.magnified) == nil then
 		eyeRelief = math.min(eyeRelief, math.clamp(eyeRelief * GLASS, GLASS_NEAR, GLASS_FAR))

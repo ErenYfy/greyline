@@ -69,6 +69,7 @@ return {
 		local dotted = table.clone(gun)
 		dotted.optic = true
 		assert(away(dotted) > 0.4, `{away(dotted)}`)
+		assert(away(Guns.get("vk47_bastion")) < 0.51, "its notch is a few pixels from the stock")
 		-- Its aim is approved as it is.
 		assert(away(Guns.get("ar556_sentry")) > 0.4, "the AR-556 came closer")
 	end,
