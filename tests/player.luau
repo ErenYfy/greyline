@@ -202,7 +202,19 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end,
 	}
 
-	-- What the server sends arrives a frame later, as a copy.
+	-- What the server sends arrives a frame later, as a copy. With `me.slow` (seconds
+	-- one way) it takes that long both ways, now and then longer, always in order.
+	local dice = player.UserId * 7919
+	local function random(): number
+		dice = (dice * 16807 + 11) % 2147483647
+		return dice / 2147483647
+	end
+	local sending: { { at: number, name: string, sent: any } } = {}
+	local function takes(): number
+		local slow = me.slow or 0
+		local more = if random() < 0.05 then 2 else random() * 0.3
+		return slow * (1 + more)
+	end
 	local events: { [string]: any } = {}
 	local net: any = {
 		event = function(name: string)
@@ -213,16 +225,34 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 					FireServer = function(_, ...)
 						table.insert(me.asked, name)
 						local sent = copy({ n = select("#", ...), ... })
-						world.ask(player, name, table.unpack(sent, 1, sent.n))
+						if me.slow then
+							local before = sending[#sending]
+							local at = math.max(world.now + takes(), if before then before.at else 0)
+							table.insert(sending, { at = at, name = name, sent = sent })
+						else
+							world.ask(player, name, table.unpack(sent, 1, sent.n))
+						end
 					end,
 				}
 			return events[name]
 		end,
 	}
-	local heard = 0
+	local heard, came = 0, 0 -- up to where the line has brought it
+	local arrives: { [number]: number } = {}
 	local function deliver()
-		while heard < #world.sent do
+		while sending[1] and sending[1].at <= world.now do
+			local one = table.remove(sending, 1) :: any
+			if table.find(world.players, player) then
+				world.ask(player, one.name, table.unpack(one.sent, 1, one.sent.n))
+			end
+		end
+		while came < #world.sent do
+			came += 1
+			arrives[came] = if me.slow then world.now + takes() else 0
+		end
+		while heard < came and arrives[heard + 1] <= world.now do
 			heard += 1
+			arrives[heard] = nil
 			local message = world.sent[heard]
 			if message.to == player and events[message.name] then
 				if string.match(message.name, "No$") then
@@ -276,7 +306,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		GuiService = {},
-		ReplicatedFirst = { GetAttribute = function() end },
+		ReplicatedFirst = {
+			GetAttribute = function(_, name: string)
+				return name == "Ready" -- the loading screen is gone
+			end,
+		},
 		CollectionService = {
 			GetTagged = function(_, tag: string)
 				return if raid then world.tagged(tag) else {}
@@ -583,25 +617,32 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		load(name).start(if name == "Outlook" then load("RaidHud").outlook else nil)
 	end
 
+	me.others = {} -- who plays on the same server with a screen of their own
 	function me.pass(seconds: number)
 		local stop = world.now + seconds
 		while world.now < stop - 1e-9 do
 			world.pass(1 / 60)
-			deliver()
-			for i = #waiting, 1, -1 do
-				if waiting[i].at <= world.now then
-					resume(table.remove(waiting, i).thread)
-				end
+			me.frame()
+			for _, other in me.others do
+				other.frame()
 			end
-			local head = player.Character and player.Character:FindFirstChild("Head")
-			if head and raid and camera.CameraType ~= Enum.CameraType.Scriptable then
-				camera.CFrame = head.CFrame
-			end
-			for _, step in steps do
-				step(1 / 60)
-			end
-			frame.fire(1 / 60)
 		end
+	end
+	function me.frame()
+		deliver()
+		for i = #waiting, 1, -1 do
+			if waiting[i].at <= world.now then
+				resume(table.remove(waiting, i).thread)
+			end
+		end
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		if head and raid and camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CFrame = head.CFrame
+		end
+		for _, step in steps do
+			step(1 / 60)
+		end
+		frame.fire(1 / 60)
 	end
 
 	-- What can be seen now, and where on the screen its page begins. What moves

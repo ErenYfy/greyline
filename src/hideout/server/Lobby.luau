@@ -438,6 +438,11 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	end
 	local why: string?
 	local before = Squads.of(book, player.UserId)
+	if name == "accept" and before and type(arg) == "number" and before == Squads.of(book, arg) then
+		return -- said yes twice, before the first answer was back
+	elseif name == "start" and before and before.raid and Squads.leader(before) == player.UserId then
+		return -- pressed twice as well
+	end
 	local late = before ~= nil and lateOf(before)
 	local practice = before ~= nil and before.practice == true
 	local led = if before then Squads.leader(before) else nil
