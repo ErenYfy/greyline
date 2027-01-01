@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Effects = require(ReplicatedStorage.Shared.Effects.Pictures)
 local GunPicture = require("./GunPicture")
 local Input = require("./Input")
+local Letters = require(ReplicatedStorage.Shared.Menu.Letters)
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Pointer = require("./Pointer")
@@ -43,6 +44,7 @@ local NORMAL = Font.new(Style.font, Enum.FontWeight.Regular)
 local BOLD = Font.new(Style.font, Enum.FontWeight.Bold)
 local LOOK = Font.new(Look.font, Enum.FontWeight.Regular)
 local LOOK_BOLD = Font.new(Look.font, Enum.FontWeight.Bold)
+local BOLDER = 1.04 -- how much wider bold letters are
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local ALIGN = {
 	left = Enum.TextXAlignment.Left,
@@ -234,7 +236,6 @@ local function write(row: Row, element: Sheet.Element, parent: Instance, hover: 
 		label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.BorderSizePixel = 0
-		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.ZIndex = row.box.ZIndex + 1
 		row.label = label
 	end
@@ -251,6 +252,14 @@ local function write(row: Row, element: Sheet.Element, parent: Instance, hover: 
 		then if element.bold then LOOK_BOLD else LOOK
 		elseif element.bold then BOLD
 		else NORMAL
+	-- Small letters come out up to a tenth wider than they should, and a word that was
+	-- made to fit got dots instead of its end. It may stand over by that much.
+	local wide = Letters.width(text, size) * (if element.bold then BOLDER else 1)
+	label.TextTruncate = if element.look
+			and not element.spaced
+			and wide <= element.w - inset * 2 + 1
+		then Enum.TextTruncate.None
+		else Enum.TextTruncate.AtEnd
 	label.TextColor3 = colour((if hover then element.overText else nil) or element.colour or Style.text, 0)
 	label.TextXAlignment = ALIGN[element.align or "left"]
 	label.TextYAlignment = DOWN[element.down or "middle"]

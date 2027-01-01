@@ -179,6 +179,8 @@ local function press(action: Sheet.Action)
 		go("market", action.arg)
 	elseif action.name == "shop" then
 		go("traders", action.arg)
+	elseif action.name == "room" and page == nil then
+		go("hideout", action.arg)
 	elseif action.name == "letter" then
 		go("messages", action.arg)
 	elseif action.name == "quest" then
@@ -246,6 +248,7 @@ local function asked(width: number, height: number): Going.Screen
 		brought = InsuranceScreen.brought(),
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
+		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}
 end
 
@@ -354,6 +357,7 @@ function LobbyScreen.start()
 		end
 		press(action)
 	end)
+	local greeted = false
 	local before: string? = nil -- the page in the last frame
 	RunService.RenderStepped:Connect(function(dt)
 		-- The gear screen hides the mouse for the raid; here it always stays.
@@ -384,6 +388,10 @@ function LobbyScreen.start()
 			end
 		end
 		if view then
+			if not greeted then
+				greeted = true
+				Net.event("TraderAsk"):FireServer("look") -- for what the main menu says comes next
+			end
 			Fetch.start()
 		end
 		if page ~= "hideout" then

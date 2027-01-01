@@ -1,6 +1,7 @@
 --!strict
 -- What is known before a raid (from the server, and what was picked on this
 -- screen), and what follows from it. Raid/GoLayout draws it.
+local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Injuries = require("../Health/Injuries")
 local Rules = require("./Rules")
@@ -49,6 +50,7 @@ export type Screen = {
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
 	fell: boolean?, -- you died in your last raid
+	early: Early.Step?, -- what a new player does best next
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
