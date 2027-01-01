@@ -25,6 +25,40 @@ local WINDOW = 45
 local lit: { [BasePart]: boolean } = {}
 local wanted: { [Model]: number } = {} -- when somebody was last close enough for pictures
 
+-- What burning lamps do to something at the eyes, 0 to 1, and their colour.
+local glow, tone = 0, Color3.new(1, 1, 1)
+local GLOW = 1.5 -- a street lamp a few steps away is all of it
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+
+-- The gun in front of the eyes is only lit from behind it (client/Lamps).
+function Nearby.glow(): (number, Color3)
+	return glow, tone
+end
+
+-- Only the one that gives most, if nothing is in its way.
+local function shine(eye: Vector3, on: { [BasePart]: boolean })
+	local most, best: BasePart?, light: Light? = 0, nil, nil
+	for part in on do
+		local each: any = part:FindFirstChildWhichIsA("Light")
+		local left = if each then math.max(0, 1 - (part.Position - eye).Magnitude / each.Range) else 0
+		local strong = if each then each.Brightness * left * left else 0
+		if strong > most then
+			most, best, light = strong, part, each
+		end
+	end
+	glow = 0
+	if best and light then
+		sight.FilterDescendantsInstances = { best, Players.LocalPlayer.Character :: any }
+		local way = best.Position - eye
+		local hit = workspace:Raycast(eye, way, sight)
+		-- The glass and the post around the bulb don't count.
+		if hit == nil or (hit.Position - best.Position).Magnitude < 2.5 then
+			glow, tone = math.min(1, most * GLOW), light.Color
+		end
+	end
+end
+
 local function lamps(eye: Vector3, level: Rules.Level)
 	local near: { { part: BasePart, away: number } } = {}
 	local dark = workspace:GetAttribute("Dark") == true
@@ -55,6 +89,7 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		end
 	end
 	lit = on
+	shine(eye, on)
 end
 
 -- Daylight that falls into the town's rooms, less towards the evening.

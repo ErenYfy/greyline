@@ -34,6 +34,7 @@ local MOST_DRIPS = 110
 local DRIP = Vector3.new(0.03, 0.55, 0.03)
 
 local LAMPS = 5 -- the nearest ones whose light the rain catches
+local LAMP_CLEAR = 0.55 -- they glow by themselves, so whole ones looked like white bars (Studio, copy 34)
 local OWN = 0.45 -- share of those streaks that fall through the own light
 local OWN_ANGLE = 24 -- degrees from the middle of a gun light to its edge
 local OWN_WIDEST = 32 -- of a lamp on the head
@@ -158,8 +159,8 @@ local function light(one: Glint, camera: CFrame, own: number?)
 	one.floor = if roof then roof.Position.Y else one.low
 	-- As thin to the eye near and far.
 	local away = (one.at - camera.Position).Magnitude
-	local thick = math.clamp(away * 0.0016, 0.01, 0.07)
-	one.part.Size = Vector3.new(thick, math.clamp(away * 0.09, 0.6, 3), thick)
+	local thick = math.clamp(away * 0.0009, 0.008, 0.04)
+	one.part.Size = Vector3.new(thick, math.clamp(away * 0.07, 0.5, 2.2), thick)
 	local lamp = one.lamp
 	one.part.Color = if lamp then lamp.light.Color:Lerp(COLOUR, 0.35) else COLOUR
 end
@@ -199,7 +200,7 @@ local function stepGlints(
 		if one.free then
 			shown = 0
 		elseif one.lamp then
-			shown = Downpour.lit(one.at - one.lamp.lamp.Position)
+			shown = Downpour.lit(one.at - one.lamp.lamp.Position) * LAMP_CLEAR
 		elseif own then
 			shown = Downpour.beamed(one.at - camera.Position, camera.LookVector, own)
 		end
