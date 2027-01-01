@@ -28,6 +28,7 @@ export type Wants = {
 	idle: string?, -- what it does with itself while it waits (Ai/Idle)
 	near: number, -- 1 close by, 0 so far away that small moves can't be seen
 	rig: GunTypes.Rig?, -- of the gun in the hands
+	wall: number?, -- studs from the middle of the body to a wall on the left
 	laid: number?, -- on the way into a bed, 0 to 1
 	bed: CFrame?, -- and where that is (BodyPose.bed)
 }
@@ -65,6 +66,7 @@ export type Reflex = {
 	idles: { [string]: number }, -- how far it is in each of the things it does while waiting
 	laid: number,
 	bed: CFrame?,
+	wall: number,
 }
 
 local Reflex = {}
@@ -105,6 +107,7 @@ local PARTS: { [string]: string } = {
 
 -- Where the left hand goes on a wound, from the middle of the chest. The right
 -- one keeps the gun. An arm that was hit isn't lifted.
+local PALM = 0.38 -- studs from the middle of a hand to what it lies on
 local HOLDS: { [string]: Vector3 } = {
 	thorax = Vector3.new(0.02, -0.12, -1.02),
 	stomach = Vector3.new(-0.12, -0.78, -1),
@@ -203,8 +206,20 @@ function Reflex.new(seed: number, stance: string?): Reflex
 		stroll = 0,
 		kept = { name = "", from = 0, till = 0, side = 1 },
 		count = 0,
-		idles = { lean = 0, talk = 0, gun = 0, road = 0, warm = 0, search = 0, sit = 0, eat = 0, sleep = 0 },
+		idles = {
+			lean = 0,
+			wall = 0,
+			talk = 0,
+			gun = 0,
+			road = 0,
+			warm = 0,
+			search = 0,
+			sit = 0,
+			eat = 0,
+			sleep = 0,
+		},
 		laid = 0,
+		wall = 2,
 	}
 end
 
@@ -379,6 +394,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	local seat = Ease.smooth(math.min(1, r.idles.sit + r.idles.eat + r.idles.sleep))
 	local lean, talk = Ease.smooth(r.idles.lean) * small, Ease.smooth(r.idles.talk) * small
 	local watch = Ease.smooth(r.idles.road) * small
+	local props = Ease.smooth(r.idles.wall)
+	r.wall = if wants.wall then wants.wall else r.wall
 	local warm, digs = Ease.smooth(r.idles.warm) * small, Ease.smooth(r.idles.search) * small
 	-- Two who talk take turns: one waves a hand about, the other one nods.
 	local turn = math.sin(r.now * 0.9 + r.seed * 6.3)
@@ -396,7 +413,8 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		and wants.speed < 12.5
 		and not holds
 		and wants.idle ~= "gun"
-		and not (wants.idle and Reflex.FREE[wants.idle])
+		and wants.idle ~= "wall"
+		and not (wants.idle and Reflex.FREE[wants.idle :: string])
 	r.carry = toward(r.carry, if away and carry and rig and Stance.fits(carry, rig) then 1 else 0, 5)
 	r.stroll = toward(r.stroll, if idle and wants.speed > 1.5 and wants.speed < 12.5 then 1 else 0, 5)
 	r.turned = toward(r.turned, if idle then wants.glance else 0, 1.6)
@@ -441,7 +459,7 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 	end
 	if up then
 		tip = (leftLeg + rightLeg) * 0.1 + belly * 0.12 + chest * 0.05
-		local roll = 0.16 * (leftLeg.Magnitude - rightLeg.Magnitude) + 0.05 * shift
+		local roll = 0.16 * (leftLeg.Magnitude - rightLeg.Magnitude) + 0.05 * shift + 0.05 * props
 		local down = 0.34 * buckle
 			+ 0.3 * duck.Y
 			+ 0.1 * fold.Y
@@ -653,6 +671,11 @@ function Reflex.step(r: Reflex, wants: Wants, solved: BodyPose.Output, dt: numbe
 		if place and hold > 0.001 then
 			move(CFrame.Angles(0, 0, 0.35 * hold), right, false)
 			left = left:Lerp(place, hold)
+		elseif props > 0.001 then
+			-- The palm flat on the wall, as high as the shoulder.
+			local level = solved.look * CFrame.Angles(0, -face, 0)
+			move(CFrame.Angles(0, 0, 0.2 * props), right, false)
+			left = left:Lerp(level * Vector3.new(PALM - r.wall, 0.15, -0.95), props)
 		elseif watch > 0.001 then
 			left = left:Lerp(BROW, watch)
 		elseif speaks > 0.001 then

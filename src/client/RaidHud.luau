@@ -71,6 +71,7 @@ type State = {
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number },
 	called: { string }?,
+	practice: boolean?,
 }
 
 local player = Players.LocalPlayer
@@ -446,6 +447,7 @@ function RaidHud.start()
 			expected = state.expected,
 			place = Grounds.called(workspace:GetAttribute("Chart")),
 			when = when(),
+			practice = state.practice,
 			waited = os.clock() - waitedSince,
 			startsAt = state.startsAt,
 			black = black,

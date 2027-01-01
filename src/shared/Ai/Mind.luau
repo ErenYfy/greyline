@@ -356,6 +356,9 @@ function Mind.sent(m: Mind, w: World, to: Vector3)
 	Memory.hear(m.memory, nil, to, 1, w.now)
 end
 
+-- Somebody struck the hanging rail, and it wasn't one of them.
+Mind.struck = Rollcall.struck
+
 -- Others are at it somewhere. It keeps its eyes open and stays where it is.
 function Mind.listens(m: Mind, now: number)
 	m.wary = math.max(m.wary, now + 20)

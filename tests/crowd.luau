@@ -72,6 +72,7 @@ local ACTIONS = {
 	"merge",
 	"pick",
 	"drop",
+	"give",
 	"load",
 	"unload",
 	"stop",
@@ -674,6 +675,8 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 		ask("move", from.uid, item.uid, to.uid, target, count)
 	elseif roll < 0.6 and from ~= person then
 		ask("pick", from.uid, item.uid)
+	elseif roll < 0.5 then
+		world.ask(player, "InventoryAsk", "give", item.uid)
 	elseif roll < 0.7 then
 		ask("merge", from.uid, item.uid, to.uid, holder.uid)
 	elseif roll < 0.78 then
@@ -818,7 +821,7 @@ local function act(self: any, player: any)
 			world.ask(player, "DoorUse", door, if how == "hand" then nil else how)
 			if how == "kick" and character:GetAttribute("HandsBusy") == "kick" then
 				crowd.note(self, "kicks")
-				if self.random() < 0.05 then
+				if self.quits ~= false and self.random() < 0.05 then
 					player.quitAt = world.now + 0.2
 				end
 			end
@@ -934,6 +937,14 @@ local function act(self: any, player: any)
 				break
 			end
 		end
+	elseif roll < 0.98 then
+		world.ask(
+			player,
+			"MapPencil",
+			self.random() * 400 - 200,
+			self.random() * 400 - 100,
+			pick(self, { "cross", "loot" })
+		)
 	elseif roll < 0.985 then
 		world.ask(player, "Wanted", pick(self, { "bandage", "multitool", "marks" }))
 	elseif roll < 0.99 then

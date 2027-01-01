@@ -407,10 +407,11 @@ local function goal(
 	end
 	local s, px = area.s, area.px
 	local w, h, side = px(GOAL), px(112), px(84)
+	local left = area.x + area.w - w -- over the corner where nothing is built
 	table.insert(
 		sheet,
 		{
-			x = area.x,
+			x = left,
 			y = y,
 			w = w,
 			h = h,
@@ -421,9 +422,9 @@ local function goal(
 			action = { name = "room", arg = next.id },
 		} :: Sheet.Element
 	)
-	local picture = { x = area.x + px(8), y = y + px(14), w = side, h = side, picture = TILES[next.id].like }
+	local picture = { x = left + px(8), y = y + px(14), w = side, h = side, picture = TILES[next.id].like }
 	table.insert(sheet, picture :: Sheet.Element)
-	local x, wide = area.x + side + px(24), w - side - px(36)
+	local x, wide = left + side + px(24), w - side - px(36)
 	local has = #next.lacks == 0
 	Look.words(sheet, x, y + px(8), wide, s, if next.first then "Build this first" else "Build this next", {
 		size = Look.small,
@@ -929,12 +930,10 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		area.bottom = row(sheet, view, state, area) - px(ABOVE)
 		legend(sheet, view, state, area, area.bottom - px(22))
 		marks(sheet, view, state, area)
-		local top = area.y
 		if view.device ~= "touch" then -- a phone has no stick to walk with
 			button(sheet, area, "Walk around", "walk")
-			top += px(70)
 		end
-		goal(sheet, view, state, stash, area, top)
+		goal(sheet, view, state, stash, area, area.y)
 	end
 	local marks = if stash then `{Sheet.number(Deals.has(stash, "marks"))} Marks` else nil
 	Look.top(sheet, width, s, "Hideout", marks, area.x)

@@ -66,6 +66,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 	local tags: { [string]: boolean } = {}
 	local values: { [string]: any } =
 		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
+	if class == "Part" then
+		values.Material = require("@lune/roblox").Enum.Material.Plastic
+	end
 	local self: any = {}
 	local methods: { [string]: any } = {
 		IsA = function(_, other)

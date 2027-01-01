@@ -38,6 +38,7 @@ export type Kind = {
 	root: string, -- in Inventory/Roots
 	open: string, -- what the key does while it's shut
 	search: string?, -- hands going through it, by what it's made of; nil for cloth, like a bag
+	front: boolean?, -- one looks in from the front, and kneels when it's low; nil from above
 	middle: Vector3, -- where one looks and reaches
 	leaves: { [string]: Leaf },
 	first: { { leaf: string, after: number } }, -- what a hand opens first, and when it gets there
@@ -325,6 +326,7 @@ local kinds: { [string]: Kind } = {
 	cabinet = {
 		root = "@cabinet",
 		open = "Open the cabinet",
+		front = true,
 		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.55, 0.2),
 		leaves = {
@@ -376,6 +378,7 @@ local kinds: { [string]: Kind } = {
 	stove = {
 		root = "@stove",
 		open = "Open the oven",
+		front = true,
 		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.5, 0.2),
 		leaves = {
@@ -385,6 +388,7 @@ local kinds: { [string]: Kind } = {
 				hinge = Vector3.new(0, 0.357, 0.289),
 				axis = Vector3.xAxis,
 				turn = 86,
+				back = 0.1, -- down it hides the one under it
 				time = 0.8,
 				sound = "furniture/oven_open",
 				handle = Vector3.new(0, 0.69, 0.35),
@@ -991,6 +995,7 @@ local kinds: { [string]: Kind } = {
 	safe = {
 		root = "@safe",
 		open = "Open the safe",
+		front = true,
 		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.32, 0.15),
 		leaves = {
@@ -1101,6 +1106,7 @@ local kinds: { [string]: Kind } = {
 	jacket = {
 		root = "@jacket",
 		open = "Search the jacket",
+		front = true,
 		middle = Vector3.new(0, 0.42, 0.12),
 		leaves = {
 			Front = {

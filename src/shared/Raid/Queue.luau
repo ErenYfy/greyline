@@ -16,6 +16,7 @@ export type Raid = {
 	leavesAt: number, -- Unix time
 	squads: { Squad },
 	late: boolean?, -- the other time of day, see Sky
+	practice: boolean?, -- one squad and nobody else; nothing in it counts (Saves.rehearse)
 	endsAt: number?, -- once it runs: Unix time
 	over: boolean?, -- its server is gone, or its time was up
 	-- Everybody was gone and its server went down with time left: the soldiers that
@@ -33,6 +34,11 @@ local Queue = {}
 
 function Queue.new(id: string, now: number, late: boolean?): Raid
 	return { id = id, leavesAt = now + Rules.GATHER, squads = {}, late = late }
+end
+
+-- One squad alone against what lives there. It leaves as soon as the record is read.
+function Queue.practice(id: string, now: number, late: boolean?, squad: Squad): Raid
+	return { id = id, leavesAt = now + Rules.PRACTICE, squads = { squad }, late = late, practice = true }
 end
 
 function Queue.players(raid: Raid): number
@@ -100,7 +106,7 @@ end
 
 -- The raid with this squad in it, or nil when they can't get in.
 function Queue.add(raid: Raid, squad: Squad, now: number): Raid?
-	if Queue.locked(raid, now) then
+	if raid.practice or Queue.locked(raid, now) then
 		return nil
 	elseif not squad.drifter and Queue.soldiers(raid) + #squad.ids > Rules.PLAYERS then
 		return nil
@@ -113,7 +119,7 @@ end
 -- gets nobody new behind them.
 function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
 	local players, squads = Queue.soldiers(raid)
-	if raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
+	if raid.practice or raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
 		return nil
 	end
 	-- Their trip failed, and the raid runs without them: they have a place in it.
@@ -126,7 +132,8 @@ function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
 		end
 		return raid
 	elseif
-		(raid.standing or squads) ~= 1
+		raid.practice
+		or (raid.standing or squads) ~= 1
 		or squads >= Rules.SQUADS
 		or players + #squad.ids > Rules.PLAYERS
 	then
@@ -141,7 +148,13 @@ end
 
 -- A drifter run into a raid that is already going on.
 function Queue.drift(raid: Raid, squad: Squad, now: number): Raid?
-	if raid.over or raid.waits or raid.endsAt == nil or raid.endsAt - now < Standing.LEFT then
+	if
+		raid.practice
+		or raid.over
+		or raid.waits
+		or raid.endsAt == nil
+		or raid.endsAt - now < Standing.LEFT
+	then
 		return nil
 	end
 	return with(raid, squad)
@@ -166,7 +179,13 @@ function Queue.remove(raid: Raid, id: number, now: number): Raid?
 	end
 	local squads = table.clone(raid.squads)
 	table.remove(squads, index)
-	return { id = raid.id, leavesAt = raid.leavesAt, squads = squads, late = raid.late }
+	return {
+		id = raid.id,
+		leavesAt = raid.leavesAt,
+		squads = squads,
+		late = raid.late,
+		practice = raid.practice,
+	}
 end
 
 return Queue

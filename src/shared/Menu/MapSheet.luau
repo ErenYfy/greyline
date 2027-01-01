@@ -7,6 +7,7 @@ local Charts = require("../Map/Charts")
 local Features = require("../Features")
 local Look = require("./Look")
 local Paper = require("./Paper")
+local Pencil = require("../Raid/Pencil")
 local Sheet = require("./Sheet")
 local Story = require("../Raid/Story")
 local Style = require("./Style")
@@ -25,6 +26,8 @@ export type Input = {
 	chart: Charts.Chart,
 	ways: { Way },
 	quests: { Quest },
+	pencil: Pencil.Kind?, -- what a click draws. Nil where nobody can draw
+	drawn: { Pencil.Sheet }?, -- what you and the others did
 	night: number?, -- how dark it is outside, 0 to 1: white paper would blind
 }
 
@@ -331,6 +334,91 @@ local function paper(input: Input): Paper.Plot
 	return plot
 end
 
+-- Where a point of the screen is on the map that was drawn last, and how many studs
+-- around it still mean the same mark. Nil beside it.
+function MapSheet.place(x: number, y: number): (number?, number, number)
+	local plot = if last then last.plot else nil
+	if plot == nil or x < plot.left or x > plot.right or y < plot.top or y > plot.bottom then
+		return nil, 0, 0
+	end
+	local from = (last :: any).chart.from
+	return from.x + (x - plot.left) / plot.k, from.z + (y - plot.top) / plot.k, plot.px(20) / plot.k
+end
+
+-- A cross by hand, and what it means.
+local function scrawl(pen: Paper.Plot, mark: Pencil.Mark, name: string?)
+	local px = pen.px
+	local x, y = pen.at(mark.x, mark.z)
+	local colour = if name then Paper.blue else Paper.pencil
+	local arm, thick = px(15), math.max(3, px(5))
+	for _, turn in { 47, -43 } do -- nobody draws it quite straight
+		pen.add({
+			x = math.floor(x - arm + 0.5),
+			y = math.floor(y - thick / 2 + 0.5),
+			w = arm * 2,
+			h = thick,
+			turn = turn,
+			fill = colour,
+			round = thick / 2,
+		})
+	end
+	local kind = Pencil.word(mark.kind)
+	local text = if name and kind then `{kind} ({name})` else kind or name
+	if text == nil then
+		return
+	end
+	local size = 29 * small(pen)
+	local w = Look.width(text, size, pen.s) * 0.85 + px(12)
+	local left = if x + arm + px(4) + w > pen.right then x - arm - px(4) - w else x + arm + px(4)
+	pen.add({
+		x = math.floor(left),
+		y = math.floor(y - size * pen.s * 0.57),
+		w = w,
+		h = math.floor(size * pen.s * 1.14),
+		fill = Paper.paper,
+		fade = 0.12,
+		round = px(4),
+		text = text,
+		look = true,
+		flat = true,
+		size = size * pen.s,
+		bold = true,
+		colour = colour,
+		align = "middle",
+	})
+end
+
+-- What can be drawn.
+local function pencils(
+	sheet: Sheet.Sheet,
+	on: Pencil.Kind,
+	x: number,
+	y: number,
+	w: number,
+	s: number
+): number
+	y = Look.heading(sheet, x, y, w, s, "Your pencil")
+	local gap, h = math.floor(8 * s), math.floor(50 * s)
+	local half = (w - gap) // 2
+	for i, one in Pencil.KINDS do
+		local left = x + (i - 1) % 2 * (half + gap)
+		Look.choice(sheet, left, y, half, h, s, one.id == on, { name = "pencil", arg = one.id })
+		Look.words(sheet, left + math.floor(24 * s), y + math.floor(10 * s), half, s, one.name, {
+			bold = one.id == on,
+			colour = if one.id == on then Look.text else Look.dim,
+		})
+		if i % 2 == 0 then
+			y += h + gap
+		end
+	end
+	local how =
+		"Click on the map to draw it there, and on your mark to rub it out. Your squad sees it on theirs."
+	for _, text in Look.lines(how, w, Look.small, s) do
+		y = Look.words(sheet, x, y, w, s, text, { size = Look.small, colour = Look.dim })
+	end
+	return y
+end
+
 function MapSheet.build(input: Input): Sheet.Sheet
 	local plot = paper(input)
 	local sheet: Sheet.Sheet = table.clone(plot.sheet)
@@ -399,6 +487,25 @@ function MapSheet.build(input: Input): Sheet.Sheet
 		end
 	end
 
+	if input.pencil then
+		-- All of the paper that is a map can be drawn on.
+		table.insert(
+			sheet,
+			{
+				x = plot.left,
+				y = plot.top,
+				w = plot.right - plot.left,
+				h = plot.bottom - plot.top,
+				action = { name = "draw" },
+			} :: Sheet.Element
+		)
+	end
+	for _, one in input.drawn or {} do
+		for _, mark in one.marks do
+			scrawl(pen, mark, one.name)
+		end
+	end
+
 	-- The notes beside it.
 	local notes: Sheet.Sheet = {}
 	local function done(): Sheet.Sheet
@@ -414,6 +521,9 @@ function MapSheet.build(input: Input): Sheet.Sheet
 			colour = if not way.open then Look.dim elseif way.lacks then Look.amber else Look.good,
 			align = "right",
 		}) + px(4)
+	end
+	if input.pencil then
+		ny = pencils(notes, input.pencil, nx, ny + px(26), notesW, s)
 	end
 	if not Features.quests then
 		return done()

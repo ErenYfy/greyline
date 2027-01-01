@@ -36,6 +36,7 @@ export type Result = {
 	mates: number, -- of the squad, still in the raid
 	squad: { Fate.Fate }?, -- what became of the others
 	standing: number?, -- after a drifter run
+	practice: boolean?, -- nothing of it counts
 }
 
 export type Growth = Growth.Growth
@@ -80,6 +81,13 @@ local COUNTS = 1.2 -- seconds the experience takes to fill the bar
 function ResultLayout.pages(result: Result, gained: number?): { Kind }
 	local out, loss = result.outcome == "extracted", result.loss
 	local pages: { Kind } = { "you" }
+	-- What was learned and found is gone again: only how the fights went is left.
+	if result.practice then
+		if #(result.kills or {}) > 0 then
+			table.insert(pages, "kills" :: Kind)
+		end
+		return pages
+	end
 	if out or #(result.kills or {}) > 0 then
 		table.insert(pages, "kills" :: Kind)
 	end
@@ -279,7 +287,11 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	local y = Look.words(sheet, left, top, w, s, view.name or "You", { size = 46, bold = true, fade = fade })
 	y += px(8, s)
 	local standing = result.standing
-	if standing then
+	if result.practice then
+		y = Look.words(sheet, left, y, w, s, "Practice raid", { colour = Look.dim, fade = fade }) + px(24, s)
+		y = fact(sheet, left, y, w, s, "Your gear", "As it was before", fade)
+		y = fact(sheet, left, y, w, s, "Experience", "Doesn't count", fade)
+	elseif standing then
 		y = Look.words(sheet, left, y, w, s, "Drifter run", { colour = Look.dim, fade = fade }) + px(24, s)
 		local words = `{Standing.word(standing)} ({Standing.show(standing)})`
 		y = fact(sheet, left, y, w, s, "The drifters", words, fade)
@@ -303,7 +315,8 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		x = left
 	else
 		if out then
-			table.insert(rows, { "Brought out", `{Sheet.number(result.found)} Marks` })
+			local word = if result.practice then "Found" else "Brought out"
+			table.insert(rows, { word, `{Sheet.number(result.found)} Marks` })
 		elseif death and death.reason ~= "" then
 			table.insert(rows, 1, { "How you died", death.reason })
 		end
@@ -313,7 +326,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	for _, row in rows do
 		y = fact(sheet, x, y, w, s, row[1], row[2], fade)
 	end
-	if result.through then
+	if result.through and not result.practice then
 		local early = `You left in under {Levels.THROUGH // 60} minutes without a real fight. You keep everything, but `
 			.. "you can't sell it on the market, and you learn less."
 		local at = y + px(20, s)

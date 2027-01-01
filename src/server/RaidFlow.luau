@@ -31,6 +31,7 @@ local Meets = require("./Meets")
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
+local RaidLog = require("./RaidLog")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rosters = require("./Rosters")
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
@@ -58,6 +59,7 @@ export type State = {
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number }, -- user ids, yours included
 	called: { string }?, -- what they are called, in the same order
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 }
 
 export type Exit = {
@@ -87,6 +89,7 @@ export type Result = {
 	mates: number, -- of the squad, still in the raid: they can be watched
 	squad: { Fate.Fate }, -- what became of the others so far; news of it come as RaidSquad
 	standing: number?, -- after a drifter run: what the drifters think of you
+	practice: boolean?, -- nothing of it counts
 }
 
 type Runner = {
@@ -240,6 +243,13 @@ local function isReady(player: Player): boolean
 	return Saves.data(player) ~= nil
 end
 
+-- In Studio, where nobody comes from a lobby, an attribute says so.
+local function practising(): boolean
+	return if roster
+		then roster.practice == true
+		else not Travel.possible() and workspace:GetAttribute("TestPractice") == true
+end
+
 local function counts(): (number, number)
 	local here, all = 0, 0
 	for player in runners do
@@ -293,6 +303,7 @@ local function tell(player: Player, runner: Runner)
 		exits = list,
 		squad = squadIds(runner),
 		called = if roster then roster.squads[runner.squad].names else nil,
+		practice = practising(),
 	}
 	Net.event("RaidState"):FireClient(player, state)
 end
@@ -462,6 +473,7 @@ local function finish(
 		mates = #matesOf(player, runner),
 		squad = fatesFor(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
+		practice = practising(),
 	}
 	Net.event("RaidResult"):FireClient(player, result)
 	for _, listener in outListeners do
@@ -473,12 +485,17 @@ end
 -- Before the body is made: after that nothing of it is theirs.
 local function lossOf(player: Player, runner: Runner): Haul.Loss?
 	local person = InventoryServer.person(player)
-	return if person and not runner.drifter then Haul.loss(person, player.UserId) else nil
+	return if person
+			and not runner.drifter
+			and not practising()
+		then Haul.loss(person, player.UserId)
+		else nil
 end
 
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
 	local haul = if person then Haul.of(person) else nil
+	RaidLog.note(player, `gets out, {exit.def.name}`, person)
 	-- Before it is saved. What they found is still theirs, it only counts for less.
 	if person and early(runner, now()) then
 		Inventory.unfind(person)
@@ -583,6 +600,9 @@ function deploy(player: Player, runner: Runner)
 		Health.setBody(character, back.body)
 	elseif character then
 		Drifters.stop(player)
+		if practising() then
+			Saves.rehearse(player)
+		end
 		person, uniform = Saves.enter(player), Uniforms.of(player)
 		Injuries.begin(player, character)
 	end
@@ -591,6 +611,11 @@ function deploy(player: Player, runner: Runner)
 		return
 	end
 	local gear = person :: Items.Item
+	RaidLog.note(
+		player,
+		if back then "is back in the raid" elseif runner.drifter then "goes in as a drifter" else "goes in",
+		gear
+	)
 	if back then
 		runner.back = nil
 		Sleepers.done(player.UserId)
@@ -607,6 +632,7 @@ function deploy(player: Player, runner: Runner)
 	humanoid.Died:Once(function()
 		local position = root.Position
 		local fell = { loss = lossOf(player, runner), at = position }
+		RaidLog.note(player, "dies", InventoryServer.person(player))
 		local body = InventoryServer.die(player, function()
 			if root.Parent then
 				position = root.Position
@@ -664,8 +690,10 @@ local function begin()
 	for _, listener in startListeners do
 		task.spawn(listener)
 	end
-	if roster then
+	if roster and not practising() then
 		task.spawn(Rosters.running, roster.id, os.time() + Rules.LENGTH)
+	end
+	if roster then
 		task.delay(ABSENT, missing)
 	end
 	tellAll()
@@ -787,7 +815,7 @@ end
 -- is left. Only what changed is sent.
 local reported, reporting = "", false
 local function report(time: number)
-	if roster == nil or continued or reporting or time - startedAt > Rules.LATE then
+	if roster == nil or practising() or continued or reporting or time - startedAt > Rules.LATE then
 		return
 	end
 	local squads: { [number]: boolean }, n = {}, 0
@@ -821,6 +849,7 @@ local function runOut()
 			local root = Near.standing(player)
 			local position = if root then root.Position else Vector3.zero
 			local fell = { loss = lossOf(player, runner), at = position }
+			RaidLog.note(player, "is still inside at the end", InventoryServer.person(player))
 			InventoryServer.die(player, function()
 				return position
 			end)
@@ -1105,7 +1134,14 @@ end
 -- save is told that they died, for as long as nobody comes back.
 local function lose(player: Player): boolean
 	local runner, raid = runners[player], roster
-	if not Rules.RETURN or raid == nil or runner == nil or runner.drifter or phase ~= "running" then
+	if
+		not Rules.RETURN
+		or practising()
+		or raid == nil
+		or runner == nil
+		or runner.drifter
+		or phase ~= "running"
+	then
 		return false
 	end
 	local back = runner.back
@@ -1115,10 +1151,12 @@ local function lose(player: Player): boolean
 	unshelter(runner) -- nobody would end it while they are away
 	local before: Runner = table.clone(runner)
 	before.back, before.kills = nil, table.clone(runner.kills)
+	local person = InventoryServer.person(player)
 	local till = os.time() + math.ceil(endsAt - now())
 	if not Sleepers.rest(player, raid.id, till, before, back) then
 		return false
 	end
+	RaidLog.note(player, "lost the connection and can come back", person)
 	runner.state = "in"
 	finish(player, runner, "died", nil, nil, nil, "lost")
 	runners[player], finished[player.UserId] = nil, nil

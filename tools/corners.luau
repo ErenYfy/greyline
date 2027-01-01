@@ -384,6 +384,30 @@ if PART == 5 then
 	end
 end
 
+-- One alone walks into two friends who wait.
+if PART == 6 then
+	print("of 100, the same kit on all three: who comes dies / takes at least one of the two with them")
+	for _, away in { 15, 30, 60 } do
+		for _, way in { WAYS[2], WAYS[#WAYS] } do
+			local line = string.format("  %2d studs %-30s", away, way[1])
+			for _, who in WHO do
+				local dead, took = 0, 0
+				for _ = 1, TRIALS do
+					local a, friend = person(table.unpack(who[2])), person(table.unpack(who[2]))
+					local b = person(table.unpack(who[2]))
+					local how = table.clone(way[2])
+					how.friend = friend
+					fight(a, b, away, how)
+					dead += if b.body.dead then 1 else 0
+					took += if a.body.dead or friend.body.dead then 1 else 0
+				end
+				line ..= string.format("| %s %3.0f /%3.0f ", who[1], dead / TRIALS * 100, took / TRIALS * 100)
+			end
+			print(line)
+		end
+	end
+end
+
 math.randomseed(7)
 if PART == nil or PART == 1 then
 	print(

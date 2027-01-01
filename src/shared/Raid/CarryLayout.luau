@@ -1,6 +1,7 @@
 --!strict
 -- What you go into the raid with, in short, what is missing, and what can still be
 -- done about it: insuring it and treating wounds.
+local Belongings = require("../Economy/Belongings")
 local Going = require("./Going")
 local Injuries = require("../Health/Injuries")
 local Insurance = require("../Economy/Insurance")
@@ -19,7 +20,15 @@ local CarryLayout = {}
 local GAP = 8
 
 -- Something that can still be done before going: a line with a button.
-type Offer = { text: string, note: string, colour: any, button: string, price: number, action: string }
+type Offer = {
+	text: string,
+	note: string,
+	colour: any,
+	button: string,
+	price: number?,
+	action: string,
+	arg: any?,
+}
 local function offer(
 	sheet: Sheet.Sheet,
 	area: Page.Area,
@@ -35,14 +44,15 @@ local function offer(
 	local room = w - button - px(44)
 	Look.words(sheet, x + px(18), y + px(9), room, s, it.text, { bold = true, colour = it.colour })
 	Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
-	local can = screen.money ~= nil and screen.money >= it.price
+	local can = it.price == nil or screen.money ~= nil and screen.money >= it.price
 	local bx, by, high = x + w - button - px(12), y + px(12), h - px(24)
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
-		note = Sheet.number(it.price),
+		note = if it.price then Sheet.number(it.price) else nil,
+		middle = it.price == nil,
 		noteSize = Look.body,
 		noteColour = if can then Look.text else Look.bad,
-		action = if can then { name = it.action, arg = nil } else nil,
+		action = if can then { name = it.action, arg = it.arg } else nil,
 	})
 	return y + h + px(GAP)
 end
@@ -115,6 +125,23 @@ function CarryLayout.draw(
 		end
 	end
 	local offers: { Offer } = {}
+	for _, theirs in screen.theirs or {} do
+		local roots: { Items.Item } = { person }
+		if screen.stash then
+			table.insert(roots, screen.stash)
+		end
+		local things = #Belongings.find(theirs, roots)
+		if things > 0 then
+			table.insert(offers, {
+				text = `{theirs.name}'s gear: {if things == 1 then "1 thing" else `{things} things`}`,
+				note = "You carried it out of the raid",
+				colour = Look.text,
+				button = "Give back",
+				action = "giveBack",
+				arg = theirs.owner,
+			})
+		end
+	end
 	local hurt = screen.injuries
 	local state = if hurt then Injuries.now(hurt.state, screen.now, hurt.speed) else nil
 	local wounds = if state then Injuries.words(state) else {}
@@ -134,7 +161,8 @@ function CarryLayout.draw(
 		open += row.open
 		price += row.price
 	end
-	if open > 0 then
+	-- Nothing is lost on a practice raid.
+	if open > 0 and not Going.practice(view, screen) then
 		table.insert(offers, {
 			text = if open == 1 then "1 thing isn't insured" else `{open} things aren't insured`,
 			note = "What nobody takes comes back",

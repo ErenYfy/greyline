@@ -14,6 +14,7 @@ export type Name =
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
+	| "MapPencil" -- client: x, z and kind, without a kind to rub out, with nothing to see it · server: a list of Raid/Pencil.Sheet
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went, where it landed, whether armor stopped it
@@ -57,8 +58,8 @@ export type Name =
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
-	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
-	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
+	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels, and gear of mates they have, see Economy/Belongings
+	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), collect and a parcel id, or giveBack and the user id of a mate
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id), lately (item id)
@@ -80,6 +81,7 @@ export type Name =
 	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
+	| "TestNote" -- client: a list of { kind, text } for the notes of the private test place, see Shared/Notes
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
@@ -98,6 +100,7 @@ local NAMES: { Name } = {
 	"Climb",
 	"Look",
 	"SquadCall",
+	"MapPencil",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
@@ -141,6 +144,7 @@ local NAMES: { Name } = {
 	"ProgressAsk",
 	"QuestPlace",
 	"QuestTake",
+	"TestNote",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -182,6 +186,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Climb = true,
 	Look = true,
 	SquadCall = true,
+	MapPencil = true,
 	HealthUse = true,
 	HealthCancel = true,
 	GrenadePick = true,
@@ -216,6 +221,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Mail = true,
 	DoorUse = true,
 	MainsThrow = true,
+	TestNote = true,
 	Settings = true,
 	Callout = true,
 	Models = true,

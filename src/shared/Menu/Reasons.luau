@@ -30,6 +30,8 @@ local WHY: { [string]: string } = {
 	worn = "Something is there already",
 	busy = "Your hands are busy",
 	lost = "The connection is slow, that didn't get through",
+	mate = "Nobody of your squad is close enough",
+	theirs = "They have no room for it",
 }
 
 local PLACES: { [string]: string } = {

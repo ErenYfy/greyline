@@ -3,6 +3,7 @@
 -- screen), and what follows from it. Raid/GoLayout draws it.
 local Early = require("../Progress/Early")
 local Items = require("../Items")
+local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
@@ -28,8 +29,15 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
-	queue: { leavesAt: number, players: number, going: boolean, late: boolean, running: boolean? }?,
+	queue: {
+		leavesAt: number,
+		players: number,
+		going: boolean,
+		late: boolean,
+		running: boolean?, -- they go after a raid that has left already
+	}?,
 	drifter: Standing.State?, -- once your save is there
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 	late: boolean?, -- the leader picked the other time of day
 	follow: number?, -- whose lobby you can go to
 }
@@ -48,6 +56,7 @@ export type Screen = {
 	money: number?,
 	xp: number?, -- your experience, once it's loaded
 	person: Items.Item?, -- what you have on
+	stash: Items.Item?,
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
@@ -58,6 +67,7 @@ export type Screen = {
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
+	theirs: { Belongings.Theirs }?, -- gear of squad mates you carried out
 }
 local Going = {}
 
@@ -111,6 +121,11 @@ end
 -- As a drifter: only somebody who isn't in a squad with others.
 function Going.drifts(view: View, screen: Screen): boolean
 	return screen.drifts == true and Going.alone(view) and view.drifter ~= nil
+end
+
+-- A drifter has nothing to lose anyway.
+function Going.practice(view: View, screen: Screen): boolean
+	return view.practice == true and not Going.drifts(view, screen)
 end
 
 function Going.leaving(view: View, now: number): boolean

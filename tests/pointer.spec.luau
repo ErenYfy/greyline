@@ -100,6 +100,7 @@ local function client(width: number, height: number): any
 	world.person, world.stash = person, stash
 	local nothing = function() end
 	local stubs: any = {
+		Beside = { name = nothing },
 		Own = {
 			screen = function()
 				local gui = thing("ScreenGui")
@@ -138,7 +139,7 @@ local function client(width: number, height: number): any
 				return { frame = {}, refresh = nothing, rest = nothing }
 			end,
 		},
-		MapPage = { chart = nothing },
+		MapPage = { chart = nothing, start = nothing, look = nothing },
 		MenuSounds = { play = nothing },
 		ProgressClient = { get = nothing },
 		Tripwires = { set = nothing },

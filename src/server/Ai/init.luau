@@ -14,6 +14,7 @@ local Containers = require("./Containers")
 local DoorPlan = require(ReplicatedStorage.Shared.Map.Doors)
 local Doors = require("./Doors")
 local Drifters = require("./Drifters")
+local Alarm = require("@self/Alarm")
 local Haunts = require("@self/Haunts")
 local Flash = require(ReplicatedStorage.Shared.Grenades.Flash)
 local Grenades = require("./Grenades")
@@ -137,6 +138,16 @@ function Ai.hear(position: Vector3, loudness: number, by: Model?, shot: boolean?
 	noise(position, loudness, maker, if maker then nil else by, shot)
 end
 
+-- Somebody else struck the rail that only the Foreman strikes. The others take it
+-- for him and keep away.
+function Ai.iron(position: Vector3)
+	for _, e in alive do
+		if os.clock() >= e.deafTill then
+			Mind.struck(e.mind, Enemy.world(e), e.root.Position, position)
+		end
+	end
+end
+
 -- Everyone hears it, some are blinded. Nobody knows who threw it.
 local function onBang(kind: string, position: Vector3, by: Model?)
 	local maker = if by then byModel[by] else nil
@@ -187,6 +198,9 @@ local function onShot(by: Model, gun: Guns.Gun, origin: Vector3, direction: Vect
 	local _, _, carries = GunSounds.fired(gun.sounds, loud)
 	Ai.hear(origin, Senses.shot(carries), by, true)
 	local shooter = byModel[by]
+	if shooter == nil then
+		Alarm.mark(by, os.clock())
+	end
 	if shooter and not divided then
 		return
 	end

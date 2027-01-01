@@ -31,11 +31,13 @@ local OUT = Color3.fromRGB(46, 46, 44)
 local GLASS = Vector3.new(1.06, 1.1, 1.06) -- hides the bulb, which is one piece with others
 
 local BY_DAY = 0.3 -- of a way out's green lamp: at full strength it paints whole walls
+local STREET = 0.6 -- of a street lamp: the post office was all yellow at noon (Studio, copy 35)
 local FAINT = 0.55 -- of the glowing mist around lamps is enough in the dark
 
 local lamps = Cells.new(CELL)
 local halos: { BillboardGui } = {}
-local green: { [Light]: number } = {} -- the lamps at the ways out, and how bright they are at night
+-- Lamps that are weaker by day: how bright at night, and what is left of that.
+local weak: { [Light]: { bright: number, day: number } } = {}
 local cut: { [Lamp]: boolean } = {} -- those without power at night
 
 -- A glass of its own goes dark; one that hangs together with others gets a cover.
@@ -104,8 +106,8 @@ local function power()
 	for _, gui in halos do
 		gui.Brightness = if on then 1 else FAINT
 	end
-	for light, bright in green do
-		light.Brightness = bright * (if on then BY_DAY else 1)
+	for light, lamp in weak do
+		light.Brightness = lamp.bright * (if on then lamp.day else 1)
 	end
 	for lamp in cut do
 		show(lamp)
@@ -214,11 +216,12 @@ function TownLamps.start()
 		if halo then
 			table.insert(halos, halo)
 		end
-		if part:GetAttribute("WayOut") then
-			green[light] = light.Brightness
+		local far = light.Range >= 30
+		if part:GetAttribute("WayOut") or far then
+			weak[light] = { bright = light.Brightness, day = if far then STREET else BY_DAY }
 		end
 		-- Street lamps reach far and light only what is under them.
-		part:SetAttribute("Inside", light.Range < 30 or nil)
+		part:SetAttribute("Inside", not far or nil)
 		part:AddTag("MapLamp")
 	end
 	for _, lamp in found do

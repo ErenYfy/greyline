@@ -8,6 +8,7 @@ local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
 local Look = harness.shared("Menu/Look")
 local Packed = harness.shared("Raid/Packed")
+local Rules = harness.shared("Raid/Rules")
 local Sheet = harness.shared("Menu/Sheet")
 local Valley = harness.shared("Map/Valley")
 local ValleySheet = harness.shared("Menu/ValleySheet")
@@ -89,6 +90,36 @@ local function letters(e: any): (number, number, number, number)
 end
 
 return {
+	["a practice raid says on every page that nothing counts"] = function()
+		local told = lobby()
+		told.squad, told.practice = { told.squad[1] }, true
+		local plain = lobby()
+		plain.squad = { plain.squad[1] }
+		local off = said(GoLayout.solve(plain, screen({ step = "where" })))
+		assert(string.find(off, "Practice raid") and string.find(off, `Up to {Rules.PLAYERS}`))
+		local on = GoLayout.solve(told, screen({ step = "where" }))
+		assert(string.find(said(on), "Only you") and acts(on, "practice", false))
+		local last = said(GoLayout.solve(told, screen({ step = "ready" })))
+		assert(string.find(last, "nothing counts") and not string.find(last, "insured"))
+		-- Waiting: who else comes, and since when it goes on.
+		local function waits(more: any): string
+			local queued = lobby()
+			queued.squad, queued.practice = { queued.squad[1] }, more.practice
+			queued.queue =
+				{ leavesAt = 1_798_646_000 + more.left, players = more.players, going = false, late = false }
+			queued.queue.running = more.running
+			return said(GoLayout.solve(queued, screen({ step = "ready" })))
+		end
+		assert(string.find(waits({ left = 20, players = 1 }), "Nobody else yet"))
+		assert(string.find(waits({ left = 20, players = 2 }), `2 of {Rules.PLAYERS}`))
+		assert(string.find(waits({ left = 6, players = 1, practice = true }), "Nobody else comes"))
+		local after = waits({ left = -130, players = 3, running = true })
+		assert(string.find(after, "2:10") and string.find(after, "has begun"))
+		-- A drifter has nothing to lose: no tick, and a real raid.
+		told.drifter = { readyAt = 0, standing = 0 }
+		local drifts = GoLayout.solve(told, screen({ step = "where", drifts = true }))
+		assert(not acts(drifts, "practice") and not string.find(said(drifts), "Practice"))
+	end,
 	["no words lie on others and everything can be clicked"] = function()
 		local alone = lobby()
 		alone.squad = { alone.squad[1] }
