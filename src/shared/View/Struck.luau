@@ -129,7 +129,7 @@ end
 local HEAD, HEAD_DAMP = 17, 0.5
 local BODY, BODY_DAMP = 8.5, 0.72
 local ARMS, ARMS_DAMP = 10, 0.8
-local BRACED = 0.45 -- share of it a gun at the shoulder doesn't do
+local BRACED = 0.6 -- share of it a gun at the shoulder doesn't do
 
 function Struck.new(): Struck
 	return {
@@ -165,8 +165,11 @@ function Struck.hit(self: Struck, hit: Hit, view: number): number
 	-- A hurt arm brings it back slowly.
 	local speed = ARMS / (1 + 2 * feel.limp)
 	self.gun.speed, self.tilt.speed = speed, speed
-	local arms = push(speed, ARMS_DAMP)
 	local drop = Vector3.new(feel.gun.X * side, feel.gun.Y, feel.gun.Z)
+	-- One hit after the other doesn't add up: the gun hangs as far as one leaves it,
+	-- not lower with each. Otherwise whoever is hit first never shoots back.
+	local room = math.clamp(1 - self.gun.position.Magnitude / (drop.Magnitude * strong), 0, 1)
+	local arms = push(speed, ARMS_DAMP) * room
 	self.gun:push(drop * strong * arms)
 	local missing = Vector3.new(snap.X, snap.Y, 0) * (1 - view)
 	local hangs =

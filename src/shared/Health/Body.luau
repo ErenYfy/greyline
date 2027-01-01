@@ -43,6 +43,7 @@ Body.LIGHT_BLEED = 0.4 -- health points per second
 Body.HEAVY_BLEED = 1.2
 Body.ENERGY_USE = 0.03 -- per second; a full raid costs a good half
 Body.WATER_USE = 0.04
+local EMPTY = 5 -- times as fast with a lost stomach
 local STARVING = 0.12 -- health points per second, over the whole body
 local PARCHED = 0.25
 local SPILL = 0.7 -- share of the damage to a lost limb that reaches the rest
@@ -139,8 +140,9 @@ function Body.tick(body: Body, dt: number, needs: Needs?): Cause?
 		end
 	end
 	if needs then
-		body.energy = math.max(0, body.energy - Body.ENERGY_USE * needs.hunger * dt)
-		body.water = math.max(0, body.water - Body.WATER_USE * needs.thirst * dt)
+		local fast = if body.parts.stomach.hp <= 0 then EMPTY else 1
+		body.energy = math.max(0, body.energy - Body.ENERGY_USE * fast * needs.hunger * dt)
+		body.water = math.max(0, body.water - Body.WATER_USE * fast * needs.thirst * dt)
 		if body.water <= 0 then
 			spread(body, PARCHED * dt)
 			if body.dead then
