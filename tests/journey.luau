@@ -294,8 +294,10 @@ end
 
 local function squad(self: any, player: any)
 	local lobby = self.lobby
-	local what =
-		pick(self, { "invite", "accept", "ready", "ready", "start", "start", "drift", "leave", "stop" })
+	local what = pick(
+		self,
+		{ "invite", "accept", "ready", "ready", "start", "start", "drift", "leave", "stop", "follow" }
+	)
 	local arg: any = nil
 	if what == "invite" then
 		arg = 1 + math.floor(self.random() * self.count)
@@ -548,6 +550,8 @@ local function calm(self: any, world: any)
 	elseif text and self.shared.cloud and string.find(text, "ritical state") then
 		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Rosters%]") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Meets%]") then
 		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Travel%]") then
 		return

@@ -92,6 +92,54 @@ local function loose(person: Item, gunItem: Item): { Item }
 	return found
 end
 
+-- Why the reload key does nothing, as far as that helps. Nil when the gun is as full
+-- as it gets, or can be loaded.
+function GunLoad.lacks(person: Item, gunItem: Item): string?
+	local def = Items.get(gunItem.id)
+	if def == nil or def.gun == nil then
+		return nil
+	elseif def.holds then
+		local full = #(gunItem.rounds or {}) >= def.holds.size
+		return if not full
+				and #loose(person, gunItem) == 0
+				and #GunLoad.spares(person, gunItem) == 0
+			then "No rounds in reach for this gun"
+			else nil
+	end
+	local mag = GunLoad.magazine(gunItem)
+	local inside = if mag then #(mag.rounds or {}) else 0
+	local most, far, rounds = 0, false, false
+	for _, spare in GunLoad.spares(person, gunItem) do
+		most = math.max(most, #(spare.rounds or {}))
+	end
+	if most > 0 then
+		return if most <= inside then "Your other magazines aren't fuller" else nil
+	end
+	local taken: { [string]: boolean } = {}
+	for _, one in Items.list do
+		if one.magazine and table.find(one.magazine.fits, gunItem.id) then
+			taken[one.magazine.caliber] = true
+		end
+	end
+	Inventory.walk(person, function(item)
+		local other = Items.get(item.id)
+		local magazine = other and other.magazine
+		if magazine and item ~= mag and table.find(magazine.fits, gunItem.id) then
+			far = far or #(item.rounds or {}) > 0
+		elseif other and other.ammo then
+			rounds = rounds or taken[other.ammo.caliber] == true
+		end
+		return false
+	end)
+	if mag and mag.rounds and Items.get(mag.id) and inside >= (Items.get(mag.id) :: any).magazine.size then
+		return nil
+	end
+	return if far
+		then "The full magazines are in your backpack"
+		elseif rounds then "No loaded magazine left. You have loose rounds"
+		else "No loaded magazine left"
+end
+
 -- Loads a gun the way it's found: `share` of what goes in it.
 function GunLoad.fill(gunItem: Item, ammoId: string, share: number)
 	local def = Items.get(gunItem.id)

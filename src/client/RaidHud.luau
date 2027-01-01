@@ -24,6 +24,7 @@ local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
 local Input = require("./Input")
 local Interact = require("./Interact")
 local InventoryClient = require("./InventoryClient")
+local Said = require("./Said")
 local InventoryScreen = require("./InventoryScreen")
 local MapPage = require("./MapPage")
 local Leaving = require("./Leaving")
@@ -57,6 +58,7 @@ local RaidHud = {}
 
 local SHOW = 8 -- seconds the clock stays up
 local START_SHOW = 15 -- longer when the raid begins
+local LAST = 60 -- seconds before the end from which it is there all the time
 local HURT_SHOW = 5 -- the body stays this long after the last trouble is over
 local FALLING = 0.75 -- seconds you still see yourself go down
 local DYING = 0.8 -- seconds until the end is all there
@@ -94,6 +96,22 @@ local tags: { [Player]: BillboardGui } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
+end
+
+-- The ways out, and for which of them you have what they ask for with you.
+local function known(): { HudLayout.Way }
+	local person = InventoryClient.person()
+	local list: { HudLayout.Way } = {}
+	for _, exit in state.exits do
+		local def = Extracts.get(exit.id)
+		table.insert(list, {
+			id = exit.id,
+			position = exit.position,
+			open = exit.open,
+			has = if def then Extracts.ready(def, person) else nil,
+		})
+	end
+	return list
 end
 
 local function middle(): BasePart?
@@ -287,7 +305,7 @@ local function status(): StatusLayout.Status
 		legs = breath.legs,
 		arms = breath.arms,
 		gun = Hud.gun(),
-		grenade = Grenades.label(),
+		grenade = Grenades.label() or Said.get(),
 		-- Nothing stands under the sight.
 		prompt = if GunController.aimShare() > 0.5 then nil else Interact.text(),
 		hint = if using or state.phase ~= "running" then nil else remind(),
@@ -454,6 +472,9 @@ function RaidHud.start()
 				showFor(SHOW)
 			end
 		end
+		if left <= LAST then
+			showFor(1) -- nobody has to ask any more
+		end
 		before = left
 		local root = middle()
 		arrive(root ~= nil)
@@ -485,7 +506,7 @@ function RaidHud.start()
 			arrived = if arrivedAt and not Input.inMenu() then os.clock() - arrivedAt else nil,
 			outlook = Outlook.share(),
 			endsAt = state.endsAt,
-			exits = state.exits,
+			exits = known(),
 			showing = os.clock() < showUntil and not Input.inMenu(),
 			exit = exit,
 			has = exit ~= nil and carries(),

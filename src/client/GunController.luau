@@ -393,6 +393,9 @@ end
 
 local resetMove: () -> ()
 
+local LACKS = 2.5 -- seconds
+local lacks: string?, lacksAt = nil, -10
+
 local function startReload()
 	local h = held
 	if h == nil or GunController.handsBusy() or next(stowing) ~= nil then
@@ -410,7 +413,16 @@ local function startReload()
 		checkedAt = -10
 		resetMove()
 		tell("GunReload", h.state.wear.jammed ~= nil)
+	elseif h.state.reload == nil then
+		local person, item = InventoryClient.person(), heldItem()
+		lacks = if person and item then GunLoad.lacks(person, item) else nil
+		lacksAt = os.clock()
 	end
+end
+
+-- Why the last press on the reload key did nothing, for a moment.
+function GunController.lacks(): string?
+	return if os.clock() - lacksAt < LACKS then lacks else nil
 end
 
 -- Plays what is due of a move's sounds, each early enough to be heard on time.

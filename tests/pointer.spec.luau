@@ -39,6 +39,7 @@ local function client(width: number, height: number): any
 		LastInputTypeChanged = instances.signal(),
 		WindowFocused = instances.signal(),
 		WindowFocusReleased = instances.signal(),
+		GamepadDisconnected = instances.signal(),
 		mouse = Vector2.new(-1, -1),
 		down = {},
 	}
@@ -63,6 +64,10 @@ local function client(width: number, height: number): any
 		ContentProvider = {},
 		UserInputService = input,
 		RunService = { RenderStepped = frame },
+		Lighting = { ClockTime = 12 },
+		ReplicatedFirst = {
+			GetAttribute = function() end,
+		},
 		ContextActionService = {
 			BindActionAtPriority = function(_, _, act)
 				world.bound = act

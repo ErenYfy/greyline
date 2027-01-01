@@ -70,6 +70,15 @@ local function files(folder: string, list: { string })
 end
 
 return {
+	["every message is there once"] = function()
+		-- Of two with one name a client may find the one the server doesn't use.
+		local seen = {}
+		local list = string.match(fs.readFile("src/shared/Net.luau"), "local NAMES: { Name } = (%b{})")
+		for name in string.gmatch(assert(list, "no list"), '"(%w+)"') do
+			assert(not seen[name], `{name} is there twice`)
+			seen[name] = true
+		end
+	end,
 	["what clients send is on the list, and the servers listen to all of it"] = function()
 		local list = {}
 		files("src/client", list)

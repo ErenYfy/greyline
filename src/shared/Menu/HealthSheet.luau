@@ -580,9 +580,9 @@ local function wrong(sheet: Sheet.Sheet, input: Input, at: Places, body: Body.Bo
 		local best = input.best
 		press = (
 			{
-				text = if best then "Treat the worst" else "Nothing you carry helps now",
+				text = if best then "Treat your wounds" else "Nothing you carry helps now",
 				size = if best then nil else Look.small,
-				note = best,
+				note = best and `First: {best}`,
 				noteColour = Look.ink,
 				main = true,
 				action = if best then { name = "treatBest", arg = nil } else nil,

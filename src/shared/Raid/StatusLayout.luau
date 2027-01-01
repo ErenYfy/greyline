@@ -21,7 +21,7 @@ export type Status = {
 	legs: number, -- breath left, 0 to 100
 	arms: number,
 	gun: { main: string, note: string }?,
-	grenade: { text: string, fade: number }?,
+	grenade: { text: string, fade: number }?, -- or any other short word about what was pressed
 	hint: string?, -- a key that helps now, in the first raids (Raid/Reminders)
 	prompt: string?, -- such as "[F]  Open", with the player's own key
 	using: { name: string, share: number }?, -- share done, 0 to 1

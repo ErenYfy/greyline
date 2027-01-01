@@ -7,6 +7,7 @@
 -- also everything the mouse is pulled over · Alt-click puts it on · twice, or the wheel, for a closer look · Del drops it ·
 -- right click for more · 4 to 9 put what is under the mouse on that key ·
 -- a click on pockets, a rig or a bag nobody went through yet searches them first.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -15,6 +16,7 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
+local Dusk = require("./Dusk")
 local Foresee = require(ReplicatedStorage.Shared.Inventory.Foresee)
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
@@ -35,6 +37,7 @@ local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MenuSounds = require("./MenuSounds")
 local Mirror = require("./Mirror")
 local Needs = require(ReplicatedStorage.Shared.Progress.Needs)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Uses = require(ReplicatedStorage.Shared.Items.Uses)
@@ -42,6 +45,8 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Care = require(ReplicatedStorage.Shared.Health.Care)
+local Said = require("./Said")
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -236,6 +241,9 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 			)
 		end
 		add("Health", hp, most, Look.health)
+		if not home and Body.bleeding(body) then
+			list[1].alarm = "Bleeding"
+		end
 		if not home then
 			add("Water", body.water, 100, Look.water)
 			add("Energy", body.energy, 100, Look.energy)
@@ -277,7 +285,7 @@ end
 
 local function drawTip(lines: { Words })
 	local size, at = gui.AbsoluteSize, Pointer.at()
-	tipView:draw(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines))
+	tipView:draw(Dusk.dim(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines)))
 end
 
 local function drawMenu()
@@ -297,6 +305,7 @@ local function drawMenu()
 			why = now.why,
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(menuSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(menuSheet, at.X, at.Y)
@@ -319,6 +328,7 @@ local function drawSplitter()
 			all = Inventory.count(now.item),
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(splitSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(splitSheet, at.X, at.Y)
@@ -356,6 +366,7 @@ local function drawCloser()
 		solid = table3d:ready(),
 		device = Pointer.kind(),
 	})
+	Dusk.dim(out.sheet)
 	closerOut = out
 	local at = Pointer.at()
 	local _, on = Sheet.at(out.sheet, at.X, at.Y)
@@ -524,6 +535,7 @@ local function draw()
 		health = health,
 		map = if chart and tab == "Map" then MapPage.input(chart, wide, size.Y, scale) else nil,
 		chart = chart ~= nil,
+		night = if cash then 0 else Night.depth(Lighting.ClockTime),
 		width = wide,
 		height = size.Y,
 		money = cash,
@@ -938,11 +950,15 @@ local function press(more: boolean, how: Pointer.Press)
 			Net.event("Injuries"):FireServer(action.arg)
 		elseif action.name == "treatBest" or action.name == "treatZone" then
 			local best = Health.remedy(action.arg)
-			if best then
+			if best and action.arg == nil then
+				Health.treat() -- and then the next wound
+				InventoryScreen.close()
+			elseif best then
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()
 			else
-				say("remedy")
+				local body = Health.body()
+				tell(if body then Care.none(body, action.arg) else Reasons("remedy"))
 			end
 		elseif action.name == "useItem" then
 			Health.use(action.arg)
@@ -1349,6 +1365,7 @@ function InventoryScreen.start()
 			InventoryClient.ask("drop", pack.uid)
 		else
 			dropAsked = os.clock()
+			Said.say("Press it twice to drop your backpack")
 		end
 	end)
 	Interact.onSearch(function(at)
@@ -1360,9 +1377,11 @@ function InventoryScreen.start()
 	end)
 	Habits.onChanged(draw)
 	Health.onChange(draw)
-	InventoryClient.onRefused(function(_, why)
+	InventoryClient.onRefused(function(name, why)
 		if open then
 			say(why)
+		elseif name == "take" or name == "pick" then
+			Said.say(Reasons(if why == "space" then "packed" else why))
 		end
 	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
