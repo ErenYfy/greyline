@@ -12,6 +12,7 @@ export type Raid = {
 	time: number, -- seconds
 	kills: number, -- enemies and players
 	found: number, -- Marks
+	through: boolean?, -- out too early to count as survived (Raid/Kills)
 }
 
 -- Saved with the player.
@@ -19,6 +20,7 @@ export type State = {
 	raids: number,
 	outs: number,
 	missing: number, -- ran out of time
+	through: number?, -- only ran through; not in old saves
 	seconds: number, -- in raids
 	kills: { [string]: number }, -- by who, see Quests.who
 	guns: { [string]: number }?, -- kills with each gun, by item id; not in old saves
@@ -75,7 +77,10 @@ function Record.raid(state: State, raid: Raid)
 	state.raids += 1
 	state.seconds += math.floor(raid.time)
 	state.bestKills = math.max(state.bestKills, raid.kills)
-	if raid.outcome == "extracted" then
+	if raid.outcome == "extracted" and raid.through then
+		-- Neither survived nor lost: the row goes on as it was.
+		state.through = (state.through or 0) + 1
+	elseif raid.outcome == "extracted" then
 		state.outs += 1
 		state.streak += 1
 		state.bestStreak = math.max(state.bestStreak, state.streak)

@@ -35,6 +35,7 @@ local STALLS = {
 	Set.PLACE * CFrame.new(50, -50, 0),
 }
 local FAR = 110 -- studs from which the camera comes too far for the lamps to be ready
+local ROUND = 0.8 -- seconds at each stall while all traders are listed
 local EARLY = 1 -- seconds between two stalls that are set up before somebody asks
 
 type Place = {
@@ -70,6 +71,7 @@ local inside = false
 local rested = 0 -- since when
 local resting = false -- all still in the world, but another part of it is looked at
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
+local visited, visitedAt = 0, 0 -- the stall that is looked at behind the list
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
 
@@ -397,6 +399,28 @@ function MenuPlace.frame(
 		end
 		place.drifter:show(drifter ~= nil or waits)
 	end
+end
+
+-- While all traders are listed nothing of this place can be seen. The camera uses
+-- that to go round their stalls: lamps, clothes and faces are only got ready for
+-- what it looks at. `likely` is who will be opened next, it stays with them.
+function MenuPlace.visit(dt: number, shot: Set.Shot, likely: string?)
+	local time = os.clock()
+	local at = visited
+	for i, one in Traders.list do
+		if one.id == likely then
+			at = i
+		end
+	end
+	if likely == nil and time - visitedAt > ROUND then
+		at = visited % #Traders.list + 1
+	end
+	if at ~= visited then
+		visited, visitedAt = at, time
+	end
+	MenuPlace.stall(Traders.list[math.max(1, visited)].id)
+	cut = true
+	MenuPlace.frame(dt, shot)
 end
 
 return MenuPlace

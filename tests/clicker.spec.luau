@@ -1017,6 +1017,25 @@ return {
 		assert(c.m.client("MenuPlace").lit(), "dark after the hideout")
 	end,
 
+	["every trader stands there in the light once the list of them was read"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "traders")
+		local place, traders = c.m.client("MenuPlace"), c.m.shared("Traders").list
+		c:wait(6)
+		for _, trader in traders do
+			press(c, "trader", trader.id)
+			c:step(1 / 60)
+			c:step(1 / 60)
+			assert(place.lit() and place.clear(), `{trader.id} is in the dark`)
+			press(c, "all")
+		end
+		press(c, "go", "raid")
+		c:step(1 / 60)
+		c:step(1 / 60)
+		assert(place.lit() and place.clear(), "the main menu is dark after them")
+	end,
+
 	["nothing of the main menu shines through the character's pages"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
