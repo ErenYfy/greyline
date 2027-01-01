@@ -437,6 +437,7 @@ for page = 1, 4 do
 			kills = kills,
 			found = 184300,
 			haul = haul,
+			new = { "data_drive", "surgery_kit", "car_battery", "spark_plugs" },
 			backAt = 62,
 			mates = if page == 1 then 1 else 0,
 			squad = { { id = 2, name = "Mika", how = "in" }, { id = 3, name = "Jonas", how = "lost" } },
@@ -984,6 +985,19 @@ local Hideout = harness.shared("Hideout")
 local Handbook = harness.shared("Menu/Handbook")
 local Needs = harness.shared("Progress/Needs")
 local Traders = harness.shared("Traders")
+-- Somebody who has been out about fifty times.
+local brought: { [string]: boolean } = {}
+for i, def in Items.list do
+	local often = harness.shared("Inventory/LootRoll").rarity(def)
+	local every = if often == "common"
+		then 1
+		elseif often == "uncommon" then 3
+		elseif often == "rare" then 9
+		else 40
+	if i * 7 % 10 < 8 and i % every == 0 then
+		brought[def.id] = true
+	end
+end
 for name, id in
 	{
 		handbook = "vk47_bastion",
@@ -1008,6 +1022,7 @@ do
 				return mark(item), false
 			end,
 			have = if id == "copper_wire" then 3 else 0,
+			brought = brought,
 			progress = grown,
 			home = Hideout.new(),
 			lately = if id == "copper_wire"

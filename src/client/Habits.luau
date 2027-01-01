@@ -3,8 +3,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Chooser = require("./Chooser")
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
+local Features = require(ReplicatedStorage.Shared.Features)
 local Health = require("./Health")
 local HomeClient = require("./HomeClient")
 local Input = require("./Input")
@@ -18,6 +20,7 @@ local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 local Habits = {}
 
 local known: Examine.Known = {}
+local brought: Collection.State = {}
 local keys: Quick.Keys = {}
 local wanted: Wanted.List = {}
 local missing: Wanted.Missing = {} -- when this server let us in
@@ -26,6 +29,11 @@ local listeners: { () -> () } = {}
 -- True while it shows as "?".
 function Habits.hidden(item: Items.Item): boolean
 	return Examine.hidden(known, item, InventoryClient.stash() ~= nil)
+end
+
+-- What they have brought out of raids, nil while that isn't in the game.
+function Habits.brought(): Collection.State?
+	return if Features.collection then brought else nil
 end
 
 function Habits.keyOf(id: string): string?
@@ -103,6 +111,15 @@ function Habits.start()
 	Net.event("KnownItems").OnClientEvent:Connect(function(new: Examine.Known)
 		known = new
 		changed()
+	end)
+	Net.event("Brought").OnClientEvent:Connect(function(new: Collection.State)
+		brought = new
+		changed()
+	end)
+	Net.event("RaidResult").OnClientEvent:Connect(function(result: any)
+		for _, id in result.new or {} do
+			brought[id] = true
+		end
 	end)
 	Net.event("QuickKeys").OnClientEvent:Connect(function(new: Quick.Keys)
 		keys = new
