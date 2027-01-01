@@ -73,6 +73,19 @@ local function getOut(world: any, player: any)
 end
 
 return {
+	["free gear is listed once per kind, and never with a price"] = function()
+		local person, stash = Inventory.new("@person", newUid()), Inventory.new("@stash", newUid())
+		Kit.give(person, stash, newUid)
+		local free = Insurance.free(person)
+		assert(#Insurance.rows(person, ME) == 0 and #free > 2)
+		local seen = {}
+		for _, one in free do
+			assert(not seen[one.id] and one.count > 0)
+			seen[one.id] = true
+		end
+		bought(person)
+		assert(#Insurance.free(person) == 0 and #Insurance.rows(person, ME) >= #free)
+	end,
 	["money is taken whole or not at all"] = function()
 		local stash = Inventory.new("@stash", "s")
 		pay(stash, 700000) -- more than one stack

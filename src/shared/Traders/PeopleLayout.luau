@@ -66,12 +66,11 @@ function PeopleLayout.needs(
 	return needs
 end
 
--- What they sell from their next level on, the best of each kind first, and how many
--- things that are.
-function PeopleLayout.next(trader: string, level: number): { string }
+-- What they sell from this level on, the best of each kind first.
+function PeopleLayout.from(trader: string, level: number): { string }
 	local list: { Traders.Offer } = {}
 	for _, offer in Traders.offers(trader) do
-		if offer.level == level + 1 and offer.wants == nil then
+		if offer.level == level and offer.wants == nil then
 			table.insert(list, offer)
 		end
 	end
@@ -198,7 +197,7 @@ function PeopleLayout.solve(view: View): Sheet.Sheet
 			end
 		end
 		-- And what there will be: something to work for.
-		local later = PeopleLayout.next(trader.id, level)
+		local later = PeopleLayout.from(trader.id, level + 1)
 		local high = px(NEXT_HIGH)
 		local at = row - px(34 + 14) - high
 		if #later > 0 and at - px(34) >= y - px(8) then

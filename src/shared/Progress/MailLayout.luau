@@ -8,10 +8,13 @@ local Items = require("../Items")
 local Look = require("../Menu/Look")
 local Mail = require("./Mail")
 local Page = require("../Menu/Page")
+local LootRoll = require("../Inventory/LootRoll")
 local Parcels = require("../Economy/Parcels")
 local People = require("../Traders/People")
+local PeopleLayout = require("../Traders/PeopleLayout")
 local Quests = require("./Quests")
 local Sheet = require("../Menu/Sheet")
+local Traders = require("../Traders")
 
 export type Box = { x: number, y: number, w: number, h: number }
 export type View = {
@@ -40,6 +43,8 @@ local ROW = 92
 local PAD, LINE, TILE = 22, 32, 92
 local BETWEEN = 12
 local SLIM = 18 -- for the bar beside the letters
+local FACE, INSIDE = 64, 16 -- the picture beside a letter, and the edge around all of them
+local GOODS, NEXT = 5, 3 -- pictures of what somebody sells: in a letter, and of their next level
 
 type Sender = { name: string, role: string, line: string, picture: string }
 local OTHERS: { [string]: Sender } = {
@@ -336,6 +341,9 @@ local function letterAt(
 	letter: Mail.Letter
 ): number
 	local s, px = area.s, area.px
+	local side = px(FACE)
+	face(sheet, x, y, side, MailLayout.sender(letter.from).picture)
+	x, w = x + side + px(12), w - side - px(12)
 	local surface = #sheet + 1
 	Look.surface(sheet, x, y, w, 0)
 	if letter.n > view.seen then
@@ -368,6 +376,15 @@ local function letterAt(
 		end
 		for _, each in quest.reward.items or {} do
 			table.insert(things, { id = each.id, count = each.count })
+		end
+	elseif letter.kind == "shelf" or (letter.kind == "hello" and not Features.quests) then
+		-- What they talk about, to look at.
+		local goods: { string } = if traders[letter.from]
+			then PeopleLayout.from(letter.from, letter.count or 1)
+			else {}
+		things = {}
+		for i = 1, math.min(GOODS, #goods) do
+			table.insert(things, { id = goods[i] })
 		end
 	elseif letter.parcel then
 		for _, one in view.parcels do
@@ -482,6 +499,12 @@ local function letterAt(
 					)
 				end
 			end
+		elseif letter.kind == "shelf" then
+			Look.button(sheet, right - wide, y, wide, px(52), s, {
+				text = "See what's new",
+				middle = true,
+				action = { name = "shop", arg = `{letter.from}/` },
+			})
 		elseif letter.kind == "thanks" and quest then
 			Look.words(
 				sheet,
@@ -501,20 +524,69 @@ local function letterAt(
 			})
 		end
 		y += size + px(4)
-	elseif letter.kind == "shelf" then
-		Look.button(sheet, left, y, px(220), px(50), s, {
-			text = "See what's new",
-			middle = true,
-			action = { name = "shop", arg = `{letter.from}/` },
-		})
-		y += px(54)
 	end
 	y += px(12)
 	sheet[surface].h = y - top
 	if letter.n > view.seen then
 		sheet[surface + 1].h = y - top
 	end
-	return y
+	return math.max(y, top + side)
+end
+
+-- What their next level takes and brings, as far as there is room.
+local function ahead(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	view: View,
+	trader: People.Trader,
+	level: number,
+	x: number,
+	y: number,
+	w: number,
+	bottom: number
+)
+	local s, px = area.s, area.px
+	for _, need in PeopleLayout.needs(trader, view.traders[trader.id], view.progress) do
+		if y + px(50) > bottom then
+			return
+		end
+		local met = need.have >= need.need
+		local value = `{Sheet.number(math.floor(need.have))} / {Sheet.number(need.need)}`
+		Look.meter(
+			sheet,
+			x,
+			y,
+			w,
+			s,
+			need.name,
+			if met then "Done" else value,
+			need.have / need.need,
+			if met then Look.good else Look.bone
+		)
+		y += px(50)
+	end
+	local later = PeopleLayout.from(trader.id, level + 1)
+	local small: Look.Words = { size = Look.small, colour = Look.dim }
+	local high = px(76)
+	if #later > 0 and y + px(34) + high <= bottom then
+		Look.words(sheet, x, y, w, s, `From level {level + 1}`, small)
+		local each = (w - px(6) * (NEXT - 1)) // NEXT
+		for i = 1, math.min(NEXT, #later) do
+			local def = assert(Items.get(later[i]))
+			local left = x + (i - 1) * (each + px(6))
+			Look.tile(sheet, left, y + px(34), each, high, s, {
+				picture = def.id,
+				sort = LootRoll.sort(def),
+				name = def.short or def.name,
+			})
+			Look.lookup(sheet, left, y + px(34), each, high, def.id)
+		end
+		y += px(34 + 16) + high
+	end
+	if y + px(28) <= bottom then
+		local _, wait = Traders.restock(trader.id, view.unix)
+		Look.words(sheet, x, y, w, s, `New goods in {Page.time(wait)}`, small)
+	end
 end
 
 local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: string)
@@ -549,10 +621,8 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: strin
 	local h, foot = px(56), area.bottom - px(56)
 	if trader then
 		local progress = view.progress
-		fact(
-			if Features.quests then "Trust level" else "Level",
-			tostring(Deals.level(view.traders[from], progress, from))
-		)
+		local level = Deals.level(view.traders[from], progress, from)
+		fact(if Features.quests then "Trust level" else "Level", tostring(level))
 		if progress and Features.quests then
 			local done, all, running = 0, 0, 0
 			for _, quest in Quests.offered(from :: any) do
@@ -564,6 +634,7 @@ local function card(sheet: Sheet.Sheet, area: Page.Area, view: View, from: strin
 			fact("Quests done", `{done} of {all}`)
 			fact("Quests running", tostring(running))
 		end
+		ahead(sheet, area, view, trader, level, x, y + px(10), w, foot - px(20))
 		local half = if Features.quests then (w - px(10)) // 2 else w
 		Look.button(sheet, x, foot, half, h, s, {
 			text = "Trade",
@@ -600,6 +671,12 @@ function MailLayout.solve(view: View): Out
 		Look.words(sheet, area.x, area.y, area.w, s, "Nobody has written to you yet", { colour = Look.dim })
 	else
 		people(sheet, area, view, order, from)
+		-- One place for all they wrote, also while that is little.
+		local edge = px(INSIDE)
+		Sheet.box(sheet, x, list.y, w, list.h, Look.panel, 0.45)
+		sheet[#sheet].line = Look.line
+		x, w = x + edge, w - edge * 2
+		list = { x = x, y = list.y + edge, w = w, h = list.h - edge * 2 }
 		card(sheet, area, view, from)
 		-- Worked out from the top, and then moved so that the newest is at the bottom.
 		local letters: Sheet.Sheet, y = {}, 0

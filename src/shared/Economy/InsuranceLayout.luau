@@ -44,7 +44,7 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local x, w = area.x, px(LEFT)
 	local person, stash = view.person :: Items.Item, view.stash :: Items.Item
 	local money = Money.has(stash)
-	local rows = Insurance.rows(person, view.me)
+	local rows, free = Insurance.rows(person, view.me), Insurance.free(person)
 	local y = Look.heading(sheet, x, area.y, w, s, "What you carry")
 	local foot = area.bottom - px(FOOT)
 	-- What is ticked, and everything that could be.
@@ -84,12 +84,30 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	local h = px(ROW)
 	local most = math.max(1, (foot - px(8) - y) // h)
 	h = (foot - px(8) - y) // most
-	local pages = math.max(1, math.ceil(#rows / most))
+	local pages = math.max(1, math.ceil((#rows + #free) / most))
 	local page = math.clamp(view.page, 1, pages)
 	for i = 1, most do
 		local top = y + (i - 1) * h
 		Page.row(sheet, x, top, w, h, i % 2 == 1)
-		local each = rows[(page - 1) * most + i]
+		local at = (page - 1) * most + i
+		local each, given = rows[at], free[at - #rows]
+		if given then
+			Page.thing(sheet, area, x + px(62), top + px(4), px(96), h - px(8) - 1, given.id, nil, given.look)
+			Sheet.box(sheet, x + px(62), top + px(4), px(96), h - px(8) - 1, Look.panel, 0.55)
+			local name = Items.name(given.id)
+			local text = if given.count > 1 then `{given.count} × {name}` else name
+			Page.fit(sheet, x + px(174), top, px(330), h, s, text, { colour = Look.dim })
+			Page.word(
+				sheet,
+				x + px(510),
+				top,
+				px(314),
+				h,
+				s,
+				"Free gear",
+				{ colour = Look.dim, align = "right" }
+			)
+		end
 		if each == nil then
 			continue
 		end
@@ -135,21 +153,12 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 			}
 		)
 	end
-	if #rows == 0 then
+	if #rows + #free == 0 then
 		local top = y + (most // 2 - 1) * h
-		Page.word(
-			sheet,
-			x,
-			top,
-			w,
-			h,
-			s,
-			"Nothing yet. What you buy or find can be insured, free gear can't.",
-			{
-				colour = Look.dim,
-				align = "middle",
-			}
-		)
+		Page.word(sheet, x, top, w, h, s, "You carry nothing that can be insured", {
+			colour = Look.dim,
+			align = "middle",
+		})
 	end
 
 	-- The sum, the button and what it means.
@@ -176,8 +185,9 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		action = if can then { name = "insure", arg = if #ids < open then ids else nil } else nil,
 	})
 	local hours = Insurance.TAKES // 3600
-	local note =
-		`If you die and nobody carries it out, it comes back after {hours} hours. It stays insured until you lose it.`
+	local note = if #rows == 0 and #free > 0
+		then "Free gear can't be insured. What you buy or find can."
+		else `If you die and nobody carries it out, it comes back after {hours} hours. It stays insured until you lose it.`
 	for i, line in Look.lines(note, w, Look.small, s) do
 		Look.words(sheet, x, foot + px(134) + (i - 1) * px(28), w, s, line, {
 			size = Look.small,

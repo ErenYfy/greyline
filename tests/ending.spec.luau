@@ -172,6 +172,18 @@ return {
 		result.standing = 0.4
 		assert(not EndLayout.ready(result, 5, true) and EndLayout.ready(result, 7, true))
 	end,
+	["a kill shows what it was done with"] = function()
+		for _, list in
+			{ harness.shared("Guns").list, harness.shared("Melee").list, harness.shared("Grenades").list }
+		do
+			assert(#list > 0)
+			for _, one in list do
+				local id = ResultLayout.picture(one.name)
+				assert(harness.shared("Items").get(id), `no picture of {one.name}`)
+			end
+		end
+		assert(ResultLayout.picture(nil) == "" and ResultLayout.picture("A fall") == "")
+	end,
 	["what the experience is made of adds up"] = function()
 		local list: { any } = {}
 		for i = 1, 3 do
