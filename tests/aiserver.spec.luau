@@ -349,11 +349,12 @@ return {
 		local uid = model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
 		world.ask(player, "InventoryAsk", "look", uid)
 		-- A friend of the dead one may come and shoot, so look only as long as it takes.
-		local gun: any = nil
+		local gun: any, all: any = nil, nil
 		for _ = 1, 20 do
 			world.pass(0.05)
 			for _, message in world.sent do
 				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
+				all = seen or all
 				gun = gun or (seen and (seen.parts.primary or seen.parts.secondary or seen.parts.holster))
 			end
 			if gun then
@@ -372,6 +373,20 @@ return {
 		assert(mine and mine.uid == gun.uid, "took it")
 		world.pass(0.4)
 		assert(model:FindFirstChild("HeldGun") == nil, "it is there twice")
+		-- What it wears goes the same way.
+		local off = 0
+		for _, slot in { "helmet", "face", "armor", "rig", "backpack" } do
+			local thing = all.parts[slot]
+			if thing and table.find(string.split(model:GetAttribute("Worn"), ","), thing.id) then
+				person.parts[slot] = nil
+				world.ask(player, "InventoryAsk", "pick", uid, thing.uid)
+				world.pass(0.4)
+				off += 1
+				local left = string.split(model:GetAttribute("Worn"), ",")
+				assert(not table.find(left, thing.id), `{thing.id} stayed on`)
+			end
+		end
+		assert(off > 0, "nothing could be taken off")
 	end,
 	["armor on the dead is as battered as the shots left it"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
