@@ -37,8 +37,12 @@ local KERB = 1.5 -- studs up or down that are still the same floor
 local AHEAD_BY = 5 -- studs ahead of their place they stop, and behind it they walk on
 local WAITS = 18 -- studs from their place at which they go there even if that is back
 local TRIES = 4
+local DETOUR = 60 -- studs more
 local STOREY = 3 -- a stud up or down is as far as this many along the floor
 local OPEN, LOOKS = 10, 5 -- studs that should be free where they look, and how often they try
+local BACK, LEAVES = 2, 22 -- times as far is a place behind them, and studs from their leader at which they give theirs up
+local HERE, NEAR, APART = 12, 18, 5 -- studs of a way that staying is worth, as long as it's this near to their leader and far from the others
+local PASSES, GONE = 4, 32 -- studs they are nearer to where the leader goes, and how far that one may get meanwhile
 local HOMESICK = 90 -- studs from home at which it goes back after a search
 
 -- Where to point the gun while someone or something is behind a corner. Asks the
@@ -311,6 +315,20 @@ local function room(w: World, place: Vector3, on: Vector3, walked: boolean): Vec
 	return if fits then beside else w.ground(on) or (if walked then on else nil)
 end
 
+-- Whoever leads sets off and comes their way: they let them pass, then go along.
+local function passes(m: Mind, b: Body, leader: Mind, at: Vector3): boolean
+	local to, place = leader.patrolTo, m.beside
+	if to == nil or flat(at, b.position) > GONE then
+		return false
+	end
+	local ahead = flat(at, to) - flat(b.position, to)
+	if m.lets then
+		return ahead > 0
+	end
+	-- Or they are going along already, and that one has turned round.
+	return ahead > PASSES and (place == nil or flat(place, to) > flat(b.position, to))
+end
+
 -- Walks beside whoever leads, as long as that one walks.
 local function along(
 	m: Mind,
@@ -339,6 +357,7 @@ local function along(
 	if old == nil then
 		return false
 	end
+	m.post = nil -- on the way: where they stood before is behind them
 	order.state, order.move = "follow", old
 	order.pace = if behind > 14 then "jog" else "walk"
 	if order.pace == "walk" then
@@ -348,19 +367,47 @@ local function along(
 	return true
 end
 
+-- Of a few places round `around` the one that is least of a way for them, and
+-- rather one ahead than back where they just came from.
+local function handy(m: Mind, w: World, b: Body, around: Vector3): Rooms.Post?
+	local facing = Squad.facing(m.squad, m)
+	local best: Rooms.Post?, least = nil, math.huge
+	local taken = Squad.posts(m.squad, m)
+	if flat(b.position, around) < NEAR and w.clear(around + Cover.CHEST, b.position + Cover.CHEST) then
+		local alone = flat(b.position, around) > APART
+		for _, post in taken do
+			alone = alone and flat(post.at, b.position) > APART
+		end
+		if alone then
+			-- Right where they are is good enough, if it's any way to somewhere better.
+			local look = b.position + open(w, b.position, LOOKS) + Cover.CHEST
+			local here: Rooms.Post = { at = b.position, look = look, till = 0 }
+			best, least = here, HERE
+		end
+	end
+	for _ = 1, TRIES do
+		local post = Rooms.post(w, around, taken)
+		if post == nil then
+			break
+		end
+		local way = (post.at - b.position) * Vector3.new(1, 0, 1)
+		local far = way.Magnitude + math.abs(post.at.Y - b.position.Y) * STOREY
+		far *= if facing and facing:Dot(way) < 0 then BACK else 1
+		-- Behind a wall: it may be a long way round.
+		far += if w.clear(around + Cover.CHEST, post.at + Cover.CHEST) then 0 else DETOUR
+		if far < least then
+			best, least = post, far
+		end
+	end
+	return best
+end
+
 -- Stands somewhere sensible while nothing is going on, and looks round now and
 -- then. `near` keeps them in the same room. Nil when there is nowhere to stand.
 local function standing(m: Mind, w: World, b: Body, around: Vector3, near: boolean): Order?
 	local post = m.post
 	if post == nil or w.now >= post.till or (b.stuck and flat(b.position, post.at) > 2) then
-		post = Rooms.post(w, around, Squad.posts(m.squad, m))
-		for _ = 1, if near then TRIES else 0 do
-			if post and w.clear(around + Cover.CHEST, post.at + Cover.CHEST) then
-				break
-			end
-			-- Behind a wall: it may be a long way round.
-			post = Rooms.post(w, around, Squad.posts(m.squad, m))
-		end
+		post = if near then handy(m, w, b, around) else Rooms.post(w, around, Squad.posts(m.squad, m))
 		m.post = post
 		if post == nil then
 			return nil
@@ -447,7 +494,21 @@ local function calm(m: Mind, w: World, b: Body): Order
 				return order
 			end
 		end
-		m.post = nil
+		m.lets = at ~= nil and passes(m, b, leader, at)
+		if at and m.lets then
+			m.beside = nil
+			if m.post and w.now < m.post.till and flat(m.post.at, b.position) <= 2 then
+				return standing(m, w, b, at, true) or order
+			end
+			m.post = nil
+			order.state = "follow"
+			lookAround(m, w, b, order)
+			return order
+		end
+		-- Only a step or two further: the place they picked is still a good one.
+		if m.post and (at == nil or flat(m.post.at, at) > LEAVES) then
+			m.post = nil
+		end
 		local place, on, facing = Squad.place(m.squad, m)
 		if place then
 			local distance = flat(b.position, place)

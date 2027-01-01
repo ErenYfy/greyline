@@ -666,6 +666,17 @@ return {
 			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
 		end
 	end,
+	["in the black night nobody without a light is seen from far off"] = function()
+		local Senses = harness.shared("Ai/Senses")
+		local function sees(eyes: any, far: number, light: number): boolean
+			local seen = { position = Vector3.new(0, 0, -far), speed = 16, crouched = false, light = light }
+			return Senses.notice(eyes, Vector3.zero, -Vector3.zAxis, seen) > 0
+		end
+		for id, kind in Kinds.all do
+			assert(not sees(kind.eyes, 55, 0.02), `{id} sees somebody who is dark from 55 studs`)
+			assert(sees(kind.eyes, 100, 0.75), `{id} misses somebody with a lamp at 100 studs`)
+		end
+	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
 			leftShoulder = Vector3.new(-1, 0.56, 0),
@@ -684,6 +695,19 @@ return {
 					assert(far <= body.arm, `{gun.id} {how}: {far} studs away`)
 				end
 			end
+			-- Squatting, the gun lies level over the knees and not with its muzzle in the ground.
+			for _, squat in { 0.5, 1 } do
+				local frame = CarryPose.gun(gun.rig, body, 0, "low", false, nil, squat)
+				local left = frame * CarryPose.support(gun.rig, body, frame, "low")
+				local right = frame * CarryPose.trigger(gun.rig, "low")
+				local far =
+					math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
+				assert(far <= body.arm, `{gun.id} squatting: {far} studs away`)
+			end
+			local stands = CarryPose.gun(gun.rig, body, 0, "low")
+			local squats = CarryPose.gun(gun.rig, body, 0, "low", false, nil, 1)
+			local muzzle = Vector3.new(0, 0, gun.rig.min.Z)
+			assert((squats * muzzle).Y > (stands * muzzle).Y + 0.5, `{gun.id}: muzzle in the ground`)
 			-- Chest and gun together point exactly where the soldier looks.
 			for _, pitch in { -0.6, 0, 0.6 } do
 				local frame = CarryPose.waist(pitch, 0, false, CarryPose.turned(gun.rig, 1))

@@ -152,8 +152,9 @@ return {
 		end
 		-- Revolvers and old shotguns have no bolt that jams.
 		local kind = harness.shared("Ai/Kinds").get("drifter")
-		local looks, guns = kind.looks, kind.guns
+		local looks, guns, grenades = kind.looks, kind.guns, kind.grenades
 		kind.looks, kind.guns = nil, { "vk47_bastion", "ar556_sentry" }
+		kind.grenades = { 0, 0 } -- one of those would end it: only shots do nothing here
 		local cleared, shot = {}, 0
 		local ok, problem = pcall(function()
 			local wall = block("Wall", Vector3.new(148, 0, -20), Vector3.new(152, 20, 20))
@@ -187,7 +188,7 @@ return {
 				end
 			end
 		end)
-		Wear.chance, kind.looks, kind.guns = chance, looks, guns
+		Wear.chance, kind.looks, kind.guns, kind.grenades = chance, looks, guns, grenades
 		assert(ok, problem)
 		local kinds, total = 0, 0
 		for _, count in cleared do
@@ -277,6 +278,38 @@ return {
 		assert(tried(Vector3.new(5, 0, 0)), "beyond the wall")
 		assert(tried(Vector3.new(0, 4, 1)), "on the ledge above")
 		assert(not tried(Vector3.new(1.5, 0, 1)), "as good as there")
+	end,
+	["a goal that moves on a bit doesn't turn them round"] = function()
+		local world = start({})
+		boot(world)
+		local root: any = { Position = Vector3.zero, AssemblyLinearVelocity = Vector3.new(8, 0, 0) }
+		local first, further = Vector3.new(30, 0, 0), Vector3.new(40, 0, 6)
+		local round = { Vector3.new(0, 0, 0), Vector3.new(0, 0, 9), further }
+		world.path = function(_, to)
+			return if to == first then { Vector3.new(10, 0, 0), Vector3.new(20, 0, 0), first } else round
+		end
+		local Walker = world.load("Ai/Walker")
+		local sent: any = nil
+		local humanoid = {
+			MoveTo = function(_, to: any)
+				sent = to
+			end,
+		}
+		local walker = Walker.new(humanoid :: any, root)
+		Walker.step(walker, first, 0)
+		root.Position = Vector3.new(8, 0, 0)
+		Walker.step(walker, first, 0.2)
+		Walker.step(walker, further, 0.4) -- the best way there leads round the other side
+		assert(sent.X > 8, `turned back to {sent}`)
+		-- On the last bit of it the rest is asked for.
+		world.path = function()
+			return { further }
+		end
+		root.Position = Vector3.new(19, 0, 0)
+		Walker.step(walker, further, 0.6)
+		Walker.step(walker, further, 0.8)
+		assert(sent == further, `ends at {sent}`)
+		assert(not walker.stuck, "stuck")
 	end,
 	["getting over a wall is heard on the server, by how fast the body rose"] = function()
 		local Climb = harness.shared("Climb")
