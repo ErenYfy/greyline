@@ -425,7 +425,9 @@ return {
 			end
 		end
 		view.phase, view.result = "waiting", nil
-		view.keys = function(text: string): string
+		local Look = harness.shared("Menu/Look")
+		local usual = Look.named
+		Look.named = function(text: string): string
 			return Keys.show({ interact = "CapsLock" }, text)
 		end
 		local own = false
@@ -437,6 +439,15 @@ return {
 		for _, line in HudLayout.KEYS do
 			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
 		end
+		-- What they stand in front of, and the gear's own line.
+		view.phase, view.result, view.status.prompt = "running", nil, "[F]  Open"
+		view.status.using = nil
+		own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+		end
+		assert(own, "another key than theirs stands at a door")
+		Look.named = usual
 		view.phase, view.result = "running", result
 		view.status.prompt, view.name = nil, "Somebody else"
 		local function told(): string

@@ -777,6 +777,22 @@ return {
 		assert(not says("longer than usual"))
 	end,
 
+	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local Settings, Speed = m.client("Settings"), m.client("Speed")
+		assert(Speed.level() == 2, "a weak one would stutter first")
+		local saved = m.shared("Settings")
+			.clean({ found = 1, mouse = 0.5, fov = 80, keys = { interact = "X", check = "F" } })
+		m.hear("Settings", saved)
+		assert(Speed.level() == 1 and Settings.get().mouse == 0.5)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("game"))
+		local now = Settings.get()
+		assert(now.mouse == 1 and now.fov == 80 and now.keys.interact == "X" and now.found == 1)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("keys"))
+		assert(next(Settings.get().keys) == nil and Settings.get().fov == 80)
+	end,
+
 	["no menu opens under the end of a raid"] = function()
 		local m = clicker.raid(1920, 1080)
 		wait(m, 1)

@@ -5,6 +5,8 @@ local Keys = require("./Keys")
 export type Settings = {
 	mouse: number, -- 1 is as Roblox has it
 	aim: number, -- on top of that, while aiming
+	scope: number, -- the same through a scope, and through a strong one
+	far: number,
 	all: number, -- loudness, 0 to 1
 	world: number,
 	menu: number,
@@ -20,6 +22,7 @@ export type Settings = {
 	shadows: number,
 	effects: number,
 	distance: number,
+	found: number, -- what the last raid ran well at, 1 to 3; 0 is not known yet
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
 }
@@ -52,7 +55,25 @@ Settings.MOUSE = {
 	{
 		id = "aim",
 		name = "While aiming",
-		hint = "On top of that, with the gun up",
+		hint = "Iron sights and red dots",
+		from = 0.1,
+		to = 2,
+		step = 0.1,
+		usual = 1,
+	},
+	{
+		id = "scope",
+		name = "Through a scope",
+		hint = "From 2 times closer",
+		from = 0.1,
+		to = 2,
+		step = 0.1,
+		usual = 1,
+	},
+	{
+		id = "far",
+		name = "Through a strong scope",
+		hint = "From 6 times closer",
 		from = 0.1,
 		to = 2,
 		step = 0.1,
@@ -160,6 +181,7 @@ Settings.RATE = {
 	},
 } :: { Switch }
 
+local SCOPE, STRONG = 1.9, 5.9 -- times closer
 local LEVELS = { "Like the rest", "Low", "Medium", "High" }
 
 -- How much is drawn (shared/Speed).
@@ -196,6 +218,7 @@ function Settings.clean(raw: unknown): Settings
 	local new: any = {
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
+		found = if table.find({ 1, 2, 3 }, from.found) then from.found else 0,
 	}
 	for _, list in { Settings.SWITCHES, Settings.SCREEN, Settings.RATE } do
 		for _, switch in list do
@@ -216,9 +239,11 @@ function Settings.clean(raw: unknown): Settings
 end
 
 -- What the mouse does right now: `zoom` is how much narrower the view is, `aim`
--- how far the gun is up, 0 to 1.
-function Settings.look(settings: Settings, zoom: number, aim: number): number
-	return settings.mouse * zoom * (1 + (settings.aim - 1) * aim)
+-- how far the gun is up, 0 to 1, and `times` how much closer its sight shows things.
+function Settings.look(settings: Settings, zoom: number, aim: number, times: number?): number
+	local power = times or 1
+	local own = if power > STRONG then settings.far elseif power > SCOPE then settings.scope else settings.aim
+	return settings.mouse * zoom * (1 + (own - 1) * aim)
 end
 
 return Settings

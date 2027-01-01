@@ -134,12 +134,22 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 	local full = Vector2.new(width, height)
 	local input: any = { mouse = Vector2.new(-1, -1), down = {}, MouseIconEnabled = true }
 	for _, name in
-		{ "InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased" }
+		{
+			"InputBegan",
+			"InputChanged",
+			"InputEnded",
+			"LastInputTypeChanged",
+			"WindowFocused",
+			"WindowFocusReleased",
+		}
 	do
 		input[name] = signal()
 	end
 	input.GetLastInputType = function()
 		return Enum.UserInputType.MouseMovement
+	end
+	input.GetStringForKeyCode = function()
+		return ""
 	end
 	input.GetMouseLocation = function()
 		return input.mouse
@@ -264,6 +274,8 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		Debris = { AddItem = function() end },
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
+		GuiService = {},
+		ReplicatedFirst = { GetAttribute = function() end },
 		CollectionService = {
 			GetTagged = function(_, tag: string)
 				return if raid then world.tagged(tag) else {}
@@ -386,6 +398,8 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				return { pictures = 3 }
 			end,
 			set = nothing,
+			begin = nothing,
+			onChange = nothing,
 			frames = no,
 			level = function()
 				return 3

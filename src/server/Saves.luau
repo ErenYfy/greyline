@@ -297,13 +297,14 @@ local function wake(player: Player, data: Data): Items.Item?
 	end
 	resting[player.UserId] = nil
 	local all, stamp = data :: any, data.stamp
+	local settings = data.settings -- they may have changed some meanwhile
 	for key in all do
 		all[key] = nil
 	end
 	for key, value in rest.data :: any do
 		all[key] = value
 	end
-	data.stamp = stamp
+	data.stamp, data.settings = stamp, settings
 	for _, callback in woken do
 		callback(player)
 	end

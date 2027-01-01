@@ -264,7 +264,7 @@ local function remind(): string?
 		unknown = arrivedAt ~= nil and os.clock() - arrivedAt > START_SHOW and os.clock() > showUntil,
 	})
 	hint = found and found.id
-	return if found then Input.show(found.text) else nil
+	return found and found.text
 end
 
 local function status(): StatusLayout.Status
@@ -471,7 +471,6 @@ function RaidHud.start()
 		sheet = HudLayout.solve({
 			width = size.X,
 			height = size.Y,
-			keys = Input.show,
 			now = now(),
 			phase = state.phase,
 			here = state.here,

@@ -816,6 +816,9 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			GetLastInputType = function()
 				return self.last
 			end,
+			GetStringForKeyCode = function(_, key)
+				return self.printed and self.printed[key.Name] or ""
+			end,
 			GetFocusedTextBox = function()
 				return self.typing
 			end,

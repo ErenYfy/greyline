@@ -31,7 +31,9 @@ return {
 		sound(custom)
 		custom = Keys.set(custom, "interact", "F")
 		assert(next(custom) == nil, "back to normal is no change at all")
-		for _, key in { "W", "Space", "Escape", "Slash", "Four", "nonsense" } do
+		for _, key in
+			{ "W", "Space", "Escape", "Slash", "BackSlash", "Four", "Up", "Left", "Delete", "nonsense" }
+		do
 			assert(Keys.set({}, "interact", key) == nil, key)
 		end
 		assert(Keys.set({}, "dance", "F") == nil)
@@ -58,6 +60,35 @@ return {
 		local custom = Keys.set({}, "melee", "LeftControl")
 		assert(Keys.all(custom).LeftControl == "melee" and Keys.all(custom).C == "crouch")
 	end,
+	["keys are called what is printed on them"] = function()
+		local function keyboard(own: { [string]: string })
+			Keys.read(function(key)
+				return own[key] or if #key == 1 then string.lower(key) else ""
+			end)
+		end
+		keyboard({ Y = "z", Z = "y", Semicolon = "ö", Minus = "ß", Comma = "," }) -- German
+		assert(Keys.name("Z") == "Y" and Keys.name("Y") == "Z" and Keys.name("Semicolon") == "Ö")
+		assert(Keys.name("Tab") == "Tab" and Keys.name("One") == "1" and Keys.name("Minus") == "ß")
+		assert(Keys.show({ interact = "Y" }, "[F]  Open") == "[Z]  Open")
+		assert(Keys.show({}, "[Z]  Lie down") == "[Y]  Lie down", "also with no key changed")
+		keyboard({ I = "ı", Quote = "i", Comma = "ö", LeftBracket = "ğ" }) -- Turkish
+		assert(Keys.name("I") == "I" and Keys.name("Quote") == "İ")
+		assert(Keys.name("Comma") == "Ö" and Keys.name("LeftBracket") == "Ğ")
+		keyboard({ W = "z", A = "q", Q = "a", Z = "w" }) -- French
+		assert(Keys.show({}, "[#W #A #S #D]") == "[Z Q S D]" and Keys.plain("#R") == "R")
+		assert(Keys.plain("Ctrl + click") == "Ctrl + click")
+		Keys.read(function()
+			return ""
+		end)
+		assert(Keys.name("Z") == "Z")
+	end,
+	["the settings say what moved, and Ctrl as long as it crouches"] = function()
+		local custom, moved = Keys.set({}, "interact", "R")
+		assert(moved == "Reload" and select(2, Keys.set({}, "interact", "CapsLock")) == nil)
+		assert(Keys.names(custom, "reload") == "F" and Keys.names({}, "crouch") == "C, Ctrl")
+		assert(Keys.names(assert(Keys.set({}, "melee", "LeftControl")), "crouch") == "C")
+		assert(Keys.names(assert(Keys.set({}, "crouch", "LeftControl")), "crouch") == "Ctrl")
+	end,
 	["lines on screen name the player's own key"] = function()
 		assert(Keys.show({}, "[F]  Open") == "[F]  Open")
 		local custom = { interact = "I", sprint = "CapsLock" }
@@ -81,6 +112,12 @@ return {
 	["mouse speed counts everywhere, the aiming one only with the gun up"] = function()
 		local s = Settings.clean({ mouse = 2, aim = 0.5 })
 		assert(near(Settings.look(s, 1, 0), 2) and near(Settings.look(s, 0.6, 1), 0.6))
+		-- A speed of its own for irons and dots, scopes, and strong ones.
+		s = Settings.clean({ aim = 0.5, scope = 0.7, far = 0.3 })
+		for times, speed in { [1] = 0.5, [1.5] = 0.5, [2] = 0.7, [4] = 0.7, [6] = 0.3, [25] = 0.3 } do
+			assert(near(Settings.look(s, 1, 1, times), speed), times)
+			assert(near(Settings.look(s, 1, 0, times), 1), "only with the gun up")
+		end
 	end,
 	["every value on the settings page can be clicked, on small screens too"] = function()
 		for _, size in { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 } } do

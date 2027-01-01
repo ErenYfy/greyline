@@ -29,7 +29,6 @@ export type View = {
 	room: string?, -- its panel is open
 	walking: boolean?,
 	device: string?, -- "mouse", "touch" or "pad"
-	use: string?, -- the key for that, "[F]"; prompts look it up themselves
 	near: string?, -- the room you can use from where you walk
 	offer: string?, -- what the key does on the range
 	armed: boolean?, -- with a gun in the hands
@@ -784,14 +783,14 @@ local function walkKeys(view: View): { Look.Key }
 	end
 	return if view.armed
 		then {
-			{ key = "R", text = "Reload" },
-			{ key = "B", text = "Fire mode" },
-			{ key = "3", text = "Put it down" },
+			{ key = "[R]", text = "Reload" },
+			{ key = "[B]", text = "Fire mode" },
+			{ key = "[3]", text = "Put it down" },
 			{ key = "Backspace", text = "Look from above" },
 		}
 		else {
-			{ key = "W A S D", text = "Walk" },
-			{ key = "Shift", text = "Run" },
+			{ key = "[#W #A #S #D]", text = "Walk" },
+			{ key = "[Shift]", text = "Run" },
 			{ key = "Backspace", text = "Look from above" },
 		}
 end
@@ -813,7 +812,6 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		s = s,
 		px = px,
 	}
-	local use = view.use or "[F]"
 	local keys: { Look.Key } = {}
 	if state == nil or stash == nil then
 		Sheet.box(sheet, 0, 0, width, height, Look.back)
@@ -824,7 +822,7 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		if view.walking then
 			button(sheet, area, "Walk on", "walk")
 			if view.device == "mouse" or view.device == nil then
-				keys = { { key = string.match(use, "%[(.-)%]") or "F", text = "Walk on" } }
+				keys = { { key = "[F]", text = "Walk on" } }
 			end
 		else
 			button(sheet, area, "From above", "above")
@@ -844,7 +842,7 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 		local list = walkKeys(view)
 		local wide = 0
 		for _, key in list do
-			wide += Look.width(key.key .. key.text, Look.small, s) + px(52)
+			wide += Look.width(Look.named(key.key) .. key.text, Look.small, s) + px(52)
 		end
 		local high = px(Look.NAV)
 		Look.shade(sheet, width - wide - px(Look.EDGE), height - high, wide, high - px(8), "right")

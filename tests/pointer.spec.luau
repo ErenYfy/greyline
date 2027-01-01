@@ -37,12 +37,16 @@ local function client(width: number, height: number): any
 		InputChanged = instances.signal(),
 		InputEnded = instances.signal(),
 		LastInputTypeChanged = instances.signal(),
+		WindowFocused = instances.signal(),
 		WindowFocusReleased = instances.signal(),
 		mouse = Vector2.new(-1, -1),
 		down = {},
 	}
 	input.GetLastInputType = function()
 		return Enum.UserInputType.MouseMovement
+	end
+	input.GetStringForKeyCode = function()
+		return ""
 	end
 	input.GetMouseLocation = function()
 		return input.mouse
@@ -558,7 +562,9 @@ return {
 		tap(right)
 		assert(Input.held("leanRight") and not Input.held("leanLeft"))
 		tap(run)
-		assert(not Input.held("aim") and not Input.held("leanRight"))
+		assert(Input.held("aim") and not Input.held("leanRight"), "the run key holds the breath now")
+		tap(aim)
+		assert(not Input.held("aim"))
 		tap(aim)
 		Input.latch("aim", false)
 		assert(not Input.held("aim"), "it stays after switching back")

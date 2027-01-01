@@ -58,7 +58,7 @@ local KEYS: { [string]: { Look.Key } } = {
 	},
 }
 KEYS.mouse = {
-	{ key = "R", text = "Turn" },
+	{ key = "[#R]", text = "Turn" },
 	{ key = "Ctrl", text = "Quick move, or pull over many" },
 	{ key = "Alt", text = "Equip" },
 	{ key = "Shift", text = "Split" },
@@ -66,7 +66,7 @@ KEYS.mouse = {
 }
 local DRAG: Look.Key = { key = "Drag", text = "Medicine onto a part of the body" }
 local CLOSE: { [string]: Look.Key? } = {
-	mouse = { key = "Tab", text = "Close" },
+	mouse = { key = "[Tab]", text = "Close" },
 	pad = { key = "B", text = "Close" },
 }
 

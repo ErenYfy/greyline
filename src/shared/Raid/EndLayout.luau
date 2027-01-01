@@ -15,7 +15,6 @@ export type Growth = ResultLayout.Growth
 export type View = {
 	width: number,
 	height: number,
-	keys: ((text: string) -> string)?,
 	now: number,
 	result: Result?,
 	since: number?, -- seconds since the result; without it everything is there
@@ -174,9 +173,8 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	end
 	local x = px(EDGE, s)
 	for _, key in keys do
-		local shown = if view.keys then view.keys(key[1]) else key[1]
-		local w = Look.promptWidth(shown, s)
-		Look.prompt(sheet, x + w / 2, y, s, shown, nil, true, { name = key[2] })
+		local w = Look.promptWidth(key[1], s)
+		Look.prompt(sheet, x + w / 2, y, s, key[1], nil, true, { name = key[2] })
 		x += w + px(56, s)
 	end
 	local left = ResultLayout.left(result.backAt - view.now)

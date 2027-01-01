@@ -80,6 +80,7 @@ type Held = {
 	state: GunState.State,
 	model: GunModel.GunModel,
 	arms: Sleeves.Sleeves,
+	times: number, -- how much closer the sight shows things, turned all the way up
 	glass: SightGlass.SightGlass?,
 	ports: CFrame,
 	sight: Sight,
@@ -243,6 +244,7 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 		model = model,
 		lamps = lamps,
 		arms = Sleeves.new(view),
+		times = bare.aimZoom / gun.aimZoom,
 		glass = SightGlass.new(gun, bare.aimZoom / gun.aimZoom, model),
 		ports = CFrame.new(gun.rig.points.Port),
 	}
@@ -716,7 +718,7 @@ function GunController.step(dt: number)
 	local wide = if h.gun.magnifies then h.gun.magnifies.most / h.sight.shown else 1
 	local seen = 1 + (h.gun.aimZoom * wide - 1) * shown
 	camera.FieldOfView = field * seen * kick.zoom
-	Settings.look(seen, shown)
+	Settings.look(seen, shown, h.times / wide)
 
 	local pose = GunPose.solve(h.gun, {
 		aim = aim,

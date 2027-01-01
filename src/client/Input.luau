@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 
 export type Device = "mouse" | "touch" | "pad"
 
@@ -100,9 +101,10 @@ local pressed: { [Action]: { () -> () } } = {}
 -- Those a player presses once instead of holding them down.
 local latching: { [Action]: boolean } = {}
 local latched: { [Action]: boolean } = {}
--- What lets go of them again: running does, and leaning to the other side.
+-- What lets go of them again: lying down does, and leaning to the other side. The
+-- run key doesn't end aiming, because it holds the breath then.
 local ENDS: { [Action]: { Action } } = {
-	sprint = { "aim", "leanLeft", "leanRight" },
+	sprint = { "leanLeft", "leanRight" },
 	aim = { "sprint" }, -- running on would hold the breath
 	crouch = { "sprint" },
 	prone = { "sprint", "leanLeft", "leanRight" },
@@ -218,7 +220,17 @@ function Input.onPressed(action: Action, callback: () -> ())
 	table.insert(pressed[action], callback)
 end
 
+-- What is printed on the keys of this keyboard, which can change while one plays.
+local function read()
+	Keys.read(function(key)
+		return UserInputService:GetStringForKeyCode((Enum.KeyCode :: any)[key])
+	end)
+end
+
 function Input.start()
+	read()
+	UserInputService.WindowFocused:Connect(read)
+	Look.named = Input.show
 	device = deviceOf(UserInputService:GetLastInputType()) or device
 	UserInputService.LastInputTypeChanged:Connect(function(kind)
 		device = deviceOf(kind) or device
@@ -253,6 +265,9 @@ function Input.start()
 		local action = actionOf(input)
 		if action then
 			held[action] = nil
+		end
+		if action == "aim" and not latching.aim then
+			latched.sprint = nil -- it held the breath, and isn't to run off now
 		end
 	end)
 	-- Alt-tabbing never sends the key's release.

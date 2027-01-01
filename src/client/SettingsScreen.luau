@@ -64,8 +64,13 @@ local function ask(id: string)
 				return false
 			end
 		end
-		local new = Keys.set(Settings.get().keys, id, key)
+		local new, moved = Keys.set(Settings.get().keys, id, key)
 		if new then
+			if moved then
+				say(
+					`{(string.gsub(moved, " %(.*$", ""))} is on {Keys.name(Keys.of(Settings.get().keys, id))} now`
+				)
+			end
 			Settings.change("keys", new)
 			-- Let go a moment later, or the same click also counts for the page.
 			task.defer(stopWaiting)
@@ -129,7 +134,7 @@ function SettingsScreen.click(action: Sheet.Action)
 	elseif action.name == "key" then
 		ask(action.arg)
 	elseif action.name == "reset" then
-		Settings.reset()
+		Settings.reset(SettingsLayout.on(tab))
 	end
 end
 

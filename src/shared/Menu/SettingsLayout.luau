@@ -31,6 +31,21 @@ SettingsLayout.TABS = {
 	{ id = "keys", name = "Controls" },
 } :: { { id: Tab, name: string } }
 
+-- What of Settings stands on a tab.
+function SettingsLayout.on(tab: Tab): { string }
+	local lists: { { any } } = if tab == "game"
+		then { Settings.MOUSE, Settings.VOLUME, Settings.SCREEN, Settings.SWITCHES }
+		elseif tab == "graphics" then { Settings.VIEW, Settings.RATE, Settings.DRAWN }
+		else { { { id = "keys" } } }
+	local ids = {}
+	for _, list in lists do
+		for _, each in list do
+			table.insert(ids, each.id)
+		end
+	end
+	return ids
+end
+
 local BAR, NUMBER = 440, 96 -- what is at a row's right end, and the number there
 local CHOICE = 520 -- the same for one of more than two
 local ROW = 98
@@ -203,9 +218,13 @@ end
 
 local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, y: number, w: number)
 	local s, px = area.s, area.px
-	local most = 0
+	local most, count, columns = 0, 0, 0
 	for _, group in Keys.GROUPS do
-		local count = 0
+		if group.under then
+			count += 1 -- its heading
+		else
+			count, columns = 0, columns + 1
+		end
 		for _, action in Keys.ACTIONS do
 			count += if action.group == group.id then 1 else 0
 		end
@@ -215,12 +234,18 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 		most = math.max(most, count)
 	end
 	local gap, button = px(GAP), px(170)
-	local columnW = (w - gap * (#Keys.GROUPS - 1)) // #Keys.GROUPS
+	local columnW = (w - gap * (columns - 1)) // columns
 	local top = y + px(48)
 	local step = math.min((area.bottom - px(76) - top) // most, px(58))
-	for g, group in Keys.GROUPS do
-		local left, at = x + (g - 1) * (columnW + gap), top
-		Look.heading(sheet, left, y, columnW, s, group.name)
+	local left, at = x - columnW - gap, top
+	for _, group in Keys.GROUPS do
+		if group.under then
+			Look.heading(sheet, left, at + step - px(48), columnW, s, group.name)
+			at += step
+		else
+			left, at = left + columnW + gap, top
+			Look.heading(sheet, left, y, columnW, s, group.name)
+		end
 		for _, action in Keys.ACTIONS do
 			if action.group ~= group.id then
 				continue
@@ -232,7 +257,7 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 				colour = if on then Look.amber else Look.text,
 			})
 			Look.button(sheet, left + columnW - button, at, button, step - px(6), s, {
-				text = if on then "Press a key" else Keys.name(Keys.of(view.settings.keys, action.id)),
+				text = if on then "Press a key" else Keys.names(view.settings.keys, action.id),
 				main = on,
 				quiet = not on and not changed, -- a bright one is one you changed
 				middle = true,
@@ -246,7 +271,7 @@ local function keys(sheet: Sheet.Sheet, view: View, area: Page.Area, x: number, 
 			end
 			Look.surface(sheet, left, at, columnW, step - px(6))
 			Page.word(sheet, left + px(14), at, columnW - button - px(22), step - px(6), s, other.name)
-			Page.word(sheet, left + columnW - button, at, button, step - px(6), s, other.key, {
+			Page.word(sheet, left + columnW - button, at, button, step - px(6), s, Keys.plain(other.key), {
 				colour = Look.dim,
 				align = "middle",
 			})
@@ -283,7 +308,7 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 	local h, wide = px(56), px(300)
 	local foot = area.bottom - h
 	Look.button(sheet, x, foot, wide, h, s, {
-		text = "Reset everything",
+		text = "Reset this page",
 		middle = true,
 		quiet = true,
 		action = { name = "reset", arg = nil },

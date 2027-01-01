@@ -121,7 +121,6 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		walking = walking,
 		near = near,
 		device = Input.device(),
-		use = Input.show("[F]"),
 		offer = if near == "bench" then HideoutRange.offer() else nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,

@@ -17,7 +17,6 @@ local Style = require("../Menu/Style")
 export type View = {
 	width: number,
 	height: number,
-	keys: ((text: string) -> string)?, -- puts the player's own keys into "[F]  Open"
 	now: number,
 	phase: "waiting" | "running" | "over",
 	here: number,
@@ -114,7 +113,7 @@ local function bar(sheet: Sheet.Sheet, x: number, y: number, w: number, s: numbe
 end
 
 local function prompt(sheet: Sheet.Sheet, view: View, y: number, s: number, text: string, colour: any?)
-	Look.prompt(sheet, view.width / 2, y, s, if view.keys then view.keys(text) else text, colour)
+	Look.prompt(sheet, view.width / 2, y, s, text, colour)
 end
 
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
@@ -160,8 +159,7 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	)
 	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
 	for i, line in lines do
-		local shown = if view.keys then view.keys(line) else line
-		local key, does = string.match(shown, "^%[(.-)%]%s*(.*)$")
+		local key, does = string.match(Look.named(line), "^%[(.-)%]%s+(.*)$")
 		local keyW = px(150, s)
 		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
 		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
@@ -364,7 +362,6 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 		y += px(12, s)
 	end
 	if text ~= "" then
-		text = if view.keys then view.keys(text) else text
 		Look.prompt(sheet, view.width / 2, y + px(4, s), s, text, colour, true)
 		y += px(4 + Look.PROMPT, s)
 	end
@@ -385,9 +382,8 @@ local function watching(sheet: Sheet.Sheet, view: View, s: number)
 	})
 	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
 	for i, key in { { "[R]  Next squad mate", "watch" }, { "[F]  Main menu", "next" } } do
-		local text = key[1]
 		local x = middle + px(if i == 1 then -170 else 170, s)
-		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true, { name = key[2] })
+		Look.prompt(sheet, x, y, s, key[1], nil, true, { name = key[2] })
 	end
 end
 
