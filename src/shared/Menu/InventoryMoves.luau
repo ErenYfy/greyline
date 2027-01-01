@@ -6,6 +6,7 @@ local Grenades = require("../Grenades")
 local Inventory = require("../Inventory")
 local InventoryLayout = require("./InventoryLayout")
 local Items = require("../Items")
+local Labels = require("../Inventory/Labels")
 local Market = require("../Economy/Market")
 local Sheet = require("./Sheet")
 local Traders = require("../Traders")
@@ -329,6 +330,26 @@ local function dealer(item: Item): (Traders.Trader?, number)
 	return best, most
 end
 
+-- The words that can stand on a case, as a menu of their own.
+function InventoryMoves.labels(from: string, item: Item): { Choice }
+	local list: { Choice } = {}
+	for i, word in Labels.WORDS do
+		table.insert(list, {
+			label = word,
+			ask = { name = "label", args = { from, item.uid, i }, item = item },
+			group = 1,
+		})
+	end
+	if item.label then
+		table.insert(list, {
+			label = "No label",
+			ask = { name = "label", args = { from, item.uid, 0 }, item = item },
+			group = 2,
+		})
+	end
+	return list
+end
+
 -- The right-click menu.
 function InventoryMoves.choices(
 	roots: { [string]: Item },
@@ -495,6 +516,12 @@ function InventoryMoves.choices(
 		end
 	end
 	if home then
+		if Labels.takes(item) then
+			add(if item.label then "Change label" else "Label", "labels", { from, item.uid }) -- opens InventoryMoves.labels
+		end
+		if item.locked or Labels.locks(item) then
+			add(if item.locked then "Unlock" else "Lock", "label", { from, item.uid, not item.locked })
+		end
 		add("Look it up", "go", { "handbook", item.id })
 		if def.gun and Gunsmith.moddable(item.id) then
 			add("Change parts", "go", { "guns", item.uid })

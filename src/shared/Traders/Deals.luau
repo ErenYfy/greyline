@@ -78,7 +78,13 @@ end
 
 -- Whether it can be handed over in a swap: whole, empty and really yours.
 local function swappable(item: Item): boolean
-	if item.issued or Traders.condition(item) < 1 or #(item.rounds or {}) > 0 or next(item.parts or {}) then
+	if
+		item.issued
+		or item.locked
+		or Traders.condition(item) < 1
+		or #(item.rounds or {}) > 0
+		or next(item.parts or {})
+	then
 		return false
 	end
 	for _, grid in item.grids or {} do

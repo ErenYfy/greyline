@@ -387,6 +387,8 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 			gun = if tile.hidden then nil else Shown.of(tile.item),
 			sort = tile.sort,
 			name = tile.name,
+			label = tile.label,
+			locked = tile.locked,
 			note = tile.note,
 			turned = tile.turned,
 			found = tile.found,
