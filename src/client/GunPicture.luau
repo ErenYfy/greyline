@@ -19,6 +19,7 @@ local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local GunPicture = {}
 
+GunPicture.CLEAR = 0.99 -- what is all the way clear isn't drawn
 local FIELD = 4 -- degrees: from so far away that nothing gets smaller with distance
 local EDGE = 1.03 -- how much more than the gun is seen, like the still pictures
 local FULL = 230 -- pixels high; smaller ones are made from the light models
@@ -26,6 +27,8 @@ local SPARE = 24 -- pictures nobody shows now, kept for when they come back
 local BUILDS = 2 -- new ones in one frame
 local HAIR = 0.002 -- studs, away from the camera
 local AGAIN = 2 -- seconds
+local SETTLE = 0.3 -- seconds a new one is only drawn as good as clear: its surfaces come later
+local GONE = 1 -- seconds after which one that was put away counts as new
 local FRAME = 0.008 -- seconds, less than one frame takes
 
 export type Shot = {
@@ -42,6 +45,8 @@ export type Shot = {
 	nudged: boolean,
 	seen: boolean, -- when it was last looked at
 	drawnAt: number,
+	since: number?, -- when it was shown first, since it was last put away for long
+	gaveAt: number,
 }
 
 local shown: { Shot } = {}
@@ -49,6 +54,7 @@ local turn = 0 -- whose turn it is of them
 local waking: RBXScriptConnection? = nil
 local free: { Shot } = {} -- the one put away last is at the end
 local line: { Shot } = {} -- their models are here, they wait to be built
+local settling: { Shot } = {}
 local whole: { [string]: boolean } = {} -- the guns whose surfaces were fetched once
 local counted, built = 0, 0
 local connection: RBXScriptConnection? = nil
@@ -164,6 +170,8 @@ local function make(text: string, light: boolean): Shot
 		nudged = false,
 		seen = false,
 		drawnAt = 0,
+		since = nil,
+		gaveAt = 0,
 	}
 	local function here()
 		if shot.dead then
@@ -187,6 +195,15 @@ local function make(text: string, light: boolean): Shot
 end
 
 local function wake()
+	for i = #settling, 1, -1 do
+		local shot = settling[i]
+		if os.clock() - (shot.since or 0) >= SETTLE then
+			table.remove(settling, i)
+			if shot.told then
+				shot.told()
+			end
+		end
+	end
 	turn = if turn >= #shown then 1 else turn + 1
 	local shot = shown[turn]
 	local at = shot and shot.at
@@ -225,14 +242,31 @@ end
 function GunPicture.take(text: string, w: number, h: number, turned: boolean?): Shot
 	for i = #free, 1, -1 do
 		if GunPicture.suits(free[i], text, w, h, turned) then
-			return show(table.remove(free, i) :: Shot)
+			local shot = table.remove(free, i) :: Shot
+			if os.clock() - shot.gaveAt > GONE then
+				shot.since = nil
+			end
+			return show(shot)
 		end
 	end
 	return show(make(text, isLight(w, h, turned)))
 end
 
+-- Whether it can stand there alone. Until then what it stands for stays, and this one
+-- is drawn on top with GunPicture.CLEAR: `told` runs again when that is over.
+function GunPicture.settled(shot: Shot): boolean
+	if not shot.ready then
+		return false
+	elseif shot.since == nil then
+		shot.since = os.clock()
+		table.insert(settling, shot)
+	end
+	return os.clock() - (shot.since :: number) >= SETTLE
+end
+
 function GunPicture.give(shot: Shot)
 	shot.told = nil
+	shot.gaveAt = os.clock()
 	shot.frame.Parent = nil
 	local at = table.find(shown, shot)
 	if at then

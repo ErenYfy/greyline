@@ -1,6 +1,7 @@
 --!strict
 -- One item that can be turned and looked at from close by, with everything that
 -- is fitted to it. It is there as soon as its models are (client/Models).
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -28,6 +29,10 @@ local TURN = 0.45 -- degrees for one pixel
 local LIMIT = 85
 local FOLLOW = 14 -- how fast it comes after the hand
 local NEAR, FAR = 0.45, 1.25
+-- Its surfaces come once it is drawn. Until then it is as good as clear, and its picture
+-- stands there instead.
+local CLEAR = 0.99
+local SETTLE, LATE = 0.3, 3 -- seconds after all was fetched; and at most
 
 function Turntable.new(parent: Instance): Turntable
 	local frame = Instance.new("ViewportFrame")
@@ -52,6 +57,8 @@ function Turntable.new(parent: Instance): Turntable
 		toYaw = 0,
 		toPitch = 0,
 		close = 1,
+		builtAt = 0,
+		cameAt = nil,
 	}
 	return (setmetatable(self, Turntable) :: any) :: Turntable
 end
@@ -112,7 +119,13 @@ local function build(self: any, item: Items.Item)
 	end
 	self.middle, self.size = (low + high) / 2, high - low
 	model.Parent = self.frame
-	self.model = model
+	self.model, self.builtAt, self.cameAt = model, os.clock(), nil
+	task.spawn(function()
+		ContentProvider:PreloadAsync(model:GetDescendants())
+		if self.model == model then
+			self.cameAt = os.clock()
+		end
+	end)
 end
 
 -- Nil puts it away. May be called every frame.
@@ -140,8 +153,10 @@ function Turntable.show(self: any, item: Items.Item?)
 	end
 end
 
+-- Whether all of it can be seen.
 function Turntable.ready(self: any): boolean
-	return self.model ~= nil
+	local now = os.clock()
+	return self.model ~= nil and (now - (self.cameAt or now) > SETTLE or now - self.builtAt > LATE)
 end
 
 function Turntable.place(self: any, x: number, y: number, w: number, h: number)
@@ -178,6 +193,7 @@ function Turntable.follow(self: any, dt: number)
 	if self.model == nil then
 		return
 	end
+	self.frame.ImageTransparency = if self:ready() then 0 else CLEAR
 	local share = 1 - math.exp(-FOLLOW * dt)
 	self.yaw += (self.toYaw - self.yaw) * share
 	self.pitch += (self.toPitch - self.pitch) * share
