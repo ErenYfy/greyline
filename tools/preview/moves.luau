@@ -13,6 +13,7 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local harness = require("../../tests/harness")
+local typical = require("./typical")
 local dress = require("./sleeves")
 local Build = harness.shared("Gunsmith/Build")
 local Blow = harness.shared("View/Blow")
@@ -48,11 +49,23 @@ Fit.factory(item, function()
 	made += 1
 	return `own{made}`
 end)
+local typicalSeed = tonumber(string.match(process.args[6] or "", "^typical(%d+)$"))
+if typicalSeed then
+	typical(item, typicalSeed, function()
+		made += 1
+		return `own{made}`
+	end)
+end
 for _, pair in string.split(process.args[6] or "", "+") do
-	local slot, part = string.match(pair, "^(%w+)=(.*)$")
+	local slot, part = string.match(pair, "^([%w/]+)=(.*)$")
 	if slot then
 		made += 1
-		item.parts[slot] = if part == "" then nil else { uid = `own{made}`, id = part }
+		local on, last = item, slot -- `slide/dot` is the place on the part in `slide`
+		for name in string.gmatch(slot, "(%w+)/") do
+			on, last = assert(on.parts[name], name), string.match(slot, "%w+$") :: string
+			on.parts = on.parts or {}
+		end
+		on.parts[last] = if part == "" then nil else { uid = `own{made}`, id = part }
 	end
 end
 local layout = Build.layout(item)

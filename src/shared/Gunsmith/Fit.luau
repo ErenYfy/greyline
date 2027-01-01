@@ -258,9 +258,17 @@ function Fit.spots(gun: Item): { Spot }
 	return spots
 end
 
--- Not a small sight beside or on top of the one that's looked through first.
+-- Not a small sight beside or on top of the one that's looked through first. A dot on
+-- a pistol's slide or its plate has nothing under it: that one is looked through.
 function Fit.main(spot: Spot): boolean
-	return string.find(spot.path, "offset", 1, true) == nil and string.find(spot.path, "/dot", 1, true) == nil
+	if string.find(spot.path, "offset", 1, true) then
+		return false
+	elseif spot.slot.name ~= "dot" then
+		return string.find(spot.path, "/dot", 1, true) == nil
+	end
+	local under = Parts.get(spot.holder.id)
+	local beside = spot.holder.parts and spot.holder.parts.optic
+	return beside == nil and not (under and under.kind == "optic")
 end
 
 function Fit.spot(gun: Item, holder: string, slot: string): Spot?

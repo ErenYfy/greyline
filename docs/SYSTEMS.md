@@ -384,7 +384,7 @@ it is dropped, lies on a body or stands on the market.
 The right side with no place chosen: your parts that fit, "To buy" (`GunsmithLayout.offers`: up to four for each
 place, free places first; first for somebody who owns no part that fits) or saved builds.
 
-Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`, Guns whose own irons are modelled folded (`FOLDED` in `Gunsmith/Build`) get a standing pair while nothing else is there to aim with: looks and line of sight only, no item and no numbers. A gun just picked up stays out of sight until its meshes can be drawn (`client/Ahead.whole`, 1.5 s at most).
+Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`, Guns whose own irons are modelled folded (`FOLDED` in `Gunsmith/Build`) get a standing pair while nothing else is there to aim with: looks and line of sight only, no item and no numbers. Where a front sight is fitted alone and the gun's own rear one is too low for it, it gets the rear half that is as high (`Build` `BEHIND`). Front sights that aren't in use, irons at the side and lights on top that stand in front of the eye fade with the sights up (`View/InTheWay`, `client/SightLine`); empty mounts and suppressors stay in the way on purpose. A dot on a pistol's slide or plate is the sight one aims through (`Fit.main`). A gun just picked up stays out of sight until its meshes can be drawn (`client/Ahead.whole`, 1.5 s at most).
 asked for over `GunBuilds` (server/Builds). They hold kinds of parts, never items, and
 leave the magazine alone. `Traders/PartShop` says which trader sells a part.
 

@@ -5,7 +5,8 @@
         [--sounds <guns/parts>] [--uniform <item id>] [--sleeves <sleeves pack>] [--behind <picture>]
         [--art <part id>=<its folder>,...]
 
-A gun can get parts: `bg50_colossus:aim:optic=optic_8x_long`. Name their folders with --art.
+A gun can get parts: `bg50_colossus:aim:optic=optic_8x_long`. Name their folders with --art
+(or a JSON file with them). `:typical3` is a build a player might make, another one for each number.
 
 Runs moves.luau for the frames, or uses.luau for anything but a gun (lune must be on the PATH) and draws them with
 three.js in Chromium (set THREE to a folder with three installed). Writes
@@ -183,7 +184,7 @@ def main():
             del args[at : at + 2]
     folder, out = args[:2]
     jobs = [
-        (folder, os.path.abspath(out), *job.split(":", 1), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"], options["--uniform"], options["--behind"], options["--sleeves"], dict(pair.split("=") for pair in options["--art"].split(",") if pair))
+        (folder, os.path.abspath(out), *job.split(":", 1), int(options["--fps"]), options["--size"], int(options["--every"]), options["--sounds"], options["--uniform"], options["--behind"], options["--sleeves"], json.load(open(options["--art"])) if options["--art"].endswith(".json") else dict(pair.split("=") for pair in options["--art"].split(",") if pair))
         for job in args[2:]
     ]
     with ThreadPoolExecutor(2) as pool:
