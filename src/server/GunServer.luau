@@ -563,7 +563,7 @@ end
 -- Where it comes out of what it hit and goes on slower, if it does.
 local function pierce(flight: Flight, result: RaycastResult, direction: Vector3): boolean
 	local round, bullet = flight.ammo.ammo, flight.bullet
-	if round == nil or flight.through >= Pierce.MOST or someone(result.Instance) then
+	if round == nil or flight.through >= Pierce.MOST then
 		return false
 	end
 	local speed = math.clamp(bullet.velocity.Magnitude / (flight.gun.muzzleSpeed * round.speed), 0, 1)
@@ -598,10 +598,12 @@ local function fly(flight: Flight, dt: number): boolean
 				direction = move.Unit,
 				speed = flight.bullet.velocity.Magnitude,
 			}
+			-- Asked first: whoever dies of it may be gone right after.
+			local body = someone(result.Instance)
 			for _, listener in listeners do
 				task.spawn(listener, hit)
 			end
-			if not pierce(flight, result, move.Unit) then
+			if body or not pierce(flight, result, move.Unit) then
 				return false
 			end
 		end
