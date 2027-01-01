@@ -396,6 +396,14 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		end
 		crowd.note(self, "raids that went on")
 	end
+	-- The supply crate has its own things in it.
+	local loot = world.load("Loot")
+	local put = loot.put
+	function loot.put(root: any, at: any)
+		self.entered += amount(root)
+		crowd.note(self, "supply crates landed")
+		put(root, at)
+	end
 	-- What is hidden for a quest is gone for good.
 	local quests = harness.shared("Progress/Quests")
 	local place = quests.place
@@ -493,7 +501,7 @@ function crowd.new(count: number, seed: number, together: any?, plain: boolean?)
 		end
 	end)
 	world.load("GunServer").onShot(function(by)
-		if by.Parent and by:GetAttribute("Enemy") == nil then
+		if by:GetAttribute("Enemy") == nil then -- also of somebody who is gone already
 			self.shots += 1
 		end
 	end)
@@ -719,6 +727,12 @@ local function goal(self: any, player: any): any
 		if at then
 			return at
 		end
+	end
+	local boxes = self.world.tagged("SupplyCrate")
+	if #boxes > 0 and self.random() < 0.25 then
+		local angle = self.random() * math.pi * 2
+		local beside = Vector3.new(math.cos(angle) * 6, 0, math.sin(angle) * 6)
+		return boxes[#boxes].Position * FLAT + beside + Vector3.new(0, 3, 0)
 	end
 	if self.random() < self.leave then
 		return pick(self, {
