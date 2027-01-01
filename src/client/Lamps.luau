@@ -31,6 +31,9 @@ local MANY = 12 -- lamps of others at once
 local LASER_REACH = 900
 local WARM = Color3.fromRGB(255, 244, 226)
 local USUAL = 5.6 -- how bright a light on a gun is, wide and narrow together
+-- How far a light reaches in studs. Only the bright middle of the own one goes further:
+-- what has no shadow would shine on behind the next wall.
+local REACH, HEAD_REACH = 60, 90
 local HOT_SPOT = 22 -- degrees, the bright middle of the ones on a head
 local BEZEL = 0.05 -- studs in front of the own lens, or the rim around it shades the light
 local SHADED = 60 -- studs to somebody else's light that still throws shadows
@@ -104,7 +107,7 @@ local function spot(holder: Part, angle: number): SpotLight
 	local light = Instance.new("SpotLight")
 	light.Face = Enum.NormalId.Front
 	light.Angle = angle
-	light.Range = 60 -- the most Roblox allows
+	light.Range = REACH
 	light.Color = WARM
 	light.Shadows = false
 	light.Parent = holder
@@ -369,6 +372,7 @@ local function draw(d: Drawn)
 	beam.wide.Angle, beam.narrow.Angle = bright.angle, if head then HOT_SPOT else look.hot
 	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * share, bright.narrow * share
 	beam.wide.Color, beam.narrow.Color = colour, colour
+	beam.narrow.Range = if not own or work then REACH elseif head then HEAD_REACH else GunLamps.reach(look)
 	if own then
 		return
 	end

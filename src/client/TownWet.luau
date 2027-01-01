@@ -20,12 +20,49 @@ local FILMED = { cobble = true, slabs = true }
 local FILM_COLOUR = Color3.fromRGB(34, 38, 43)
 local FILM = 0.48 -- how much of the stone it covers when soaked
 local SHINE = 0.16 -- of the sky in it
+-- When the map brings pictures of wet stone (WetStone, a look for each surface), the
+-- film wears those: dry-looking tops are gone, water stands in the joints.
+local WET_STONE = 0.9
 local HIGHER = 0.015 -- studs over the stones
 local NEAR = 110 -- studs up to which there is a film
 local OPEN = 0.5 -- share of a piece without a roof over it, or it stays dry
+-- Pools that only come with rain. The map brings them unseen (RainPools); they
+-- fill once the ground is soaked and are the last to dry.
+local FILLS = 0.35 -- wetness at which the first water stands
+local WATER = Color3.fromRGB(118, 118, 118) -- darker than its picture
 local SKY = Vector3.new(0, 120, 0)
 
 type Stone = { part: BasePart, dry: Color3, filmed: boolean, open: boolean?, film: BasePart? }
+
+type Pool = { part: BasePart, look: SurfaceAppearance? }
+
+-- They wear what the puddles that are always there wear.
+local function fill(list: { Pool }, wet: number, street: Instance)
+	local water = math.clamp((wet - FILLS) / (1 - FILLS), 0, 1)
+	for _, pool in list do
+		local part = pool.part
+		if water == 0 then
+			part.Parent = nil
+			continue
+		end
+		if pool.look == nil then
+			for _, other in street:GetChildren() do
+				local look = other:GetAttribute("Leaf") == part:GetAttribute("Leaf")
+					and other:FindFirstChildWhichIsA("SurfaceAppearance")
+				if look then
+					local own = look:Clone()
+					own.Color = WATER
+					own.Parent = part
+					pool.look = own
+					break
+				end
+			end
+		end
+		-- Without its picture a pool would be a plain grey plate.
+		part.Transparency = if pool.look then 1 - water else 1
+		part.Parent = street
+	end
+end
 
 local function wets(look: string): boolean
 	for _, name in OUTSIDE do
@@ -90,8 +127,18 @@ local function lay(stone: Stone, wet: number, eye: Vector3, folder: Instance)
 		stone.film = film
 	end
 	local shown = film :: BasePart
-	shown.Transparency = 1 - FILM * wet
-	shown.Reflectance = SHINE * wet
+	local pictured = shown:FindFirstChildWhichIsA("SurfaceAppearance") ~= nil
+	if not pictured then -- the pictures can come later than the rain
+		local looks = ReplicatedStorage:FindFirstChild("WetStone")
+		local look = looks and looks:FindFirstChild(stone.part:GetAttribute("Look") :: string)
+		if look then
+			shown.Color = Color3.new(1, 1, 1)
+			look:Clone().Parent = shown
+			pictured = true
+		end
+	end
+	shown.Transparency = 1 - (if pictured then WET_STONE else FILM) * wet
+	shown.Reflectance = if pictured then 0 else SHINE * wet
 	if shown.Parent == nil then
 		shown.Parent = folder
 	end
@@ -117,7 +164,16 @@ function TownWet.start()
 	folder.Parent = workspace
 	task.spawn(function()
 		local stones: { Stone } = {}
-		for _, part in (workspace:WaitForChild("Street", math.huge) :: Instance):GetChildren() do
+		local street = workspace:WaitForChild("Street", math.huge) :: Instance
+		local pools: { Pool } = {}
+		local brought = ReplicatedStorage:FindFirstChild("RainPools")
+		for _, part in if brought then brought:GetChildren() else {} do
+			if part:IsA("BasePart") then
+				local pool: Pool = { part = part, look = nil }
+				table.insert(pools, pool)
+			end
+		end
+		for _, part in street:GetChildren() do
 			local look = part:GetAttribute("Look")
 			if part:IsA("BasePart") and type(look) == "string" and wets(look) then
 				table.insert(stones, { part = part, dry = part.Color, filmed = FILMED[look] == true })
@@ -141,6 +197,7 @@ function TownWet.start()
 				end
 			end
 			WetLights.wet = soaked
+			fill(pools, soaked, street)
 			local camera = workspace.CurrentCamera
 			if camera then
 				for _, stone in stones do
