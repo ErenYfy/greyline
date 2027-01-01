@@ -5,6 +5,10 @@ local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
+local Deals = require("../Traders/Deals")
+local Outfits = require("../Inventory/Outfits")
+local OutfitShop = require("../Traders/OutfitShop")
+local Refill = require("../Traders/Refill")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
 local Sky = require("../Sky")
@@ -66,6 +70,11 @@ export type Screen = {
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
+	again: OutfitShop.Plan?, -- what it takes to wear the same as in the last raid
+	went: Outfits.Thing?, -- and that gear
+	damage: Deals.Damage?, -- guns and armor on them that have suffered
+	fixes: Refill.Fixes?, -- what is missing and can be had
+	refill: Refill.Plan?, -- what it takes to fill their magazines
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
 	theirs: { Belongings.Theirs }?, -- gear of squad mates you carried out
 }
