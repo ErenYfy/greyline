@@ -202,13 +202,13 @@ Settings.DRAWN = {
 		hint = "By itself: less when the game gets slow",
 		options = { "By itself", "Low", "Medium", "High" },
 	},
-	{ id = "grass", name = "Grass", hint = "How far around you it grows", options = LEVELS },
-	{ id = "shadows", name = "Shadows", hint = "Of lamps, and of what people wear", options = LEVELS },
+	-- No line for the grass: only the old map grows its own. In the town it is the same for everybody.
+	{ id = "shadows", name = "Shadows", hint = "Of lamps, people and small things", options = LEVELS },
 	{ id = "effects", name = "Effects", hint = "Smoke, sparks, rain, bullet holes", options = LEVELS },
 	{
 		id = "distance",
 		name = "Far away",
-		hint = "Trees, lamps and people in the distance",
+		hint = "Trees, lamps, people and small things",
 		options = LEVELS,
 	},
 } :: { Choice }
@@ -228,6 +228,7 @@ function Settings.clean(raw: unknown): Settings
 	local new: any = {
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
+		grass = 0,
 		found = if table.find({ 1, 2, 3 }, from.found) then from.found else 0,
 	}
 	for _, list in { Settings.SWITCHES, Settings.SCREEN, Settings.RATE } do

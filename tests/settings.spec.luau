@@ -129,8 +129,8 @@ return {
 		local new =
 			Settings.clean({ mouse = 99, aim = 0.34, keys = { fire = "W", aim = "R", reload = 7 }, x = 1 })
 		assert(new.mouse == 3 and near(new.aim, 0.3) and next(new.keys) == nil and (new :: any).x == nil)
-		assert(Settings.clean({ detail = 2, grass = 7, shadows = 1.5 }).detail == 2)
-		assert(Settings.clean({ grass = 7 }).grass == 0 and Settings.clean({ shadows = 1.5 }).shadows == 0)
+		assert(Settings.clean({ detail = 2, effects = 7, shadows = 1.5 }).detail == 2)
+		assert(Settings.clean({ effects = 7 }).effects == 0 and Settings.clean({ shadows = 1.5 }).shadows == 0)
 		assert(next(Settings.clean({ keys = { "a", fire = {} } }).keys) == nil)
 	end,
 	["mouse speed counts everywhere, the aiming one only with the gun up"] = function()
@@ -178,7 +178,7 @@ return {
 				end
 			end
 			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 36)
-			assert(seen.detail == 4 and seen.grass == 4 and seen.speedShown == 2)
+			assert(seen.detail == 4 and seen.shadows == 4 and seen.grass == nil and seen.speedShown == 2)
 		end
 	end,
 	["a bar can be dragged, past its ends too"] = function()
