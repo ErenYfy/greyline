@@ -6,6 +6,7 @@ local Drills = require("./Drills")
 local Feel = require("./Feel")
 local Figures = require("./Figures")
 local Loading = require("./Loading")
+local Manners = require("./Manners")
 local Types = require("./Types")
 
 local Make = {}
@@ -183,6 +184,7 @@ function Make.gun(
 	local feel = Feel.of(kind)
 	local works: Drills.Works = drill.works or (if figures.action == "self" then "gas" else "hand")
 	local action = Feel.action(works)
+	local own: Manners.Manner = Manners[id] or {}
 	local reach = (rig.points.Trigger.Z - rig.points.Muzzle.Z) / STUDS
 	return {
 		id = id,
@@ -206,24 +208,24 @@ function Make.gun(
 		drag = ROUNDS[caliber].drag,
 		spread = places(figures.moa * 0.0175, 4),
 		weight = figures.weight + feel.belt,
-		aimTime = places(0.14 + 0.028 * (figures.weight + feel.belt) + REACH * reach, 3),
+		aimTime = places((0.14 + 0.028 * (figures.weight + feel.belt) + REACH * reach) * (own.aim or 1), 3),
 		aimZoom = if pistol then 0.88 else 0.82,
 		recoil = {
-			climb = places(0.6 * push ^ 1.15 * feel.climb * action.climb, 3),
-			side = places(0.24 * push ^ 1.15 * feel.side * action.side, 3),
+			climb = places(0.6 * push ^ 1.15 * feel.climb * action.climb * (own.climb or 1), 3),
+			side = places(0.24 * push ^ 1.15 * feel.side * action.side * (own.side or 1), 3),
 			settle = if pistol or push > 1.8 then 0.9 else 0.8,
-			kick = places(soft(0.1 * push ^ 0.7 * feel.kick * action.kick, 0.2, 0.3), 4),
-			tilt = places(soft(1.9 * push ^ 0.8 * feel.tilt * action.tilt, 10, 19), 2),
+			kick = places(soft(0.1 * push ^ 0.7 * feel.kick * action.kick * (own.kick or 1), 0.2, 0.3), 4),
+			tilt = places(soft(1.9 * push ^ 0.8 * feel.tilt * action.tilt * (own.tilt or 1), 10, 19), 2),
 			aimed = if pistol then 0.8 else 0.62,
-			pace = places(feel.pace * action.pace, 3),
-			home = feel.home,
+			pace = places(feel.pace * action.pace * (own.pace or 1), 3),
+			home = feel.home * (own.home or 1),
 			rattle = action.rattle,
 			grain = grain(id),
 		},
 		heatUp = places(HEAT * charge(caliber) / figures.weight, 4),
 		reliability = reload.reliability,
 		reloadTime = Loading.times(reload.times, reload.rack, {
-			well = Loading.well(rig, pistol, string.find(drill.reload, "^rock") ~= nil),
+			well = Loading.well(rig, pistol, string.find(drill.reload, "^rock") ~= nil) * (own.load or 1),
 			belt = feed == "belt",
 			itself = figures.action == "self",
 			inside = inside(figures) ~= nil,

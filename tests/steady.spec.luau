@@ -2,6 +2,7 @@
 -- How still a gun is held, what that costs, and how guns of one kind differ.
 local harness = require("./harness")
 local Guns = harness.shared("Guns")
+local Manners = harness.shared("Guns/Manners")
 local Stamina = harness.shared("Stamina")
 local Steady = harness.shared("Guns/Steady")
 
@@ -66,7 +67,10 @@ return {
 	end,
 	["guns of one kind and weight still differ by how they work"] = function()
 		local straight, long = Guns.get("dw556_lancer").recoil, Guns.get("tg55_alder").recoil
-		assert(long.side > straight.side * 1.05 and long.rattle > straight.rattle * 1.2)
+		-- Without what each of the two has of its own.
+		local side = long.side / (Manners.tg55_alder.side or 1)
+		local other = straight.side / (Manners.dw556_lancer.side or 1)
+		assert(side > other * 1.05 and long.rattle > straight.rattle * 1.2)
 		local grains = {}
 		for _, gun in Guns.list do
 			grains[gun.recoil.grain] = true
