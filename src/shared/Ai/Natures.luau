@@ -39,7 +39,7 @@ local LAMP = 1.5 -- seconds his lamp is on before he does
 local BEFORE, BESIDE = 5, 4 -- studs from him to the guard who shields him
 local SCREEN = 14 -- studs ahead of him where the others look for cover
 local SETTLES = 5 -- seconds
-local SPARES = 3 -- times the pauses while one of them goes round
+local SPARES, LATER = 3, 20 -- times the pauses while one of them goes round, and seconds since they knew where
 local COLD = 14 -- seconds without a sign of someone
 local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertaker waits
 local VIGIL = 80 -- seconds
@@ -282,10 +282,15 @@ local function overwatch(m: Mind, w: World, b: Body, f: Thoughts.Fight, c: Memor
 	local order = plain("overwatch")
 	order.crouch, order.look = true, c.position + REACH
 	order.reload = b.rounds < b.magSize * 0.4 and b.spares
-	if w.now >= f.nextBlind and w.now - c.knownAt < 8 and b.rounds > b.magSize * 0.4 then
+	local busy = Around.busy(m)
+	if
+		w.now >= f.nextBlind
+		and w.now - c.knownAt < (if busy then LATER else 8)
+		and b.rounds > b.magSize * 0.4
+	then
 		order.target, order.blind = c, true
 		if w.now > f.nextBlind + 0.8 then
-			f.nextBlind = w.now + between(w, 1.5, 3.5) * (if Around.busy(m) then SPARES else 1)
+			f.nextBlind = w.now + between(w, 1.5, 3.5) * (if busy then SPARES else 1)
 		end
 	end
 	return order

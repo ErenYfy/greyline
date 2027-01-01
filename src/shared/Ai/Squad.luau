@@ -355,7 +355,7 @@ end
 
 -- One at a time, and only if somebody stays behind to keep them busy.
 function Squad.mayFlank(squad: Squad, mind: any, now: number): boolean
-	if #squad.members < 2 or now < squad.nextFlank then
+	if #squad.members < 2 or now < squad.nextFlank or squad.round then
 		return false
 	end
 	return squad.flanker == nil or squad.flanker == mind
