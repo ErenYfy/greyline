@@ -540,6 +540,15 @@ function crowd.join(self: any, id: number)
 	player.thinkAt = self.world.now + self.random() * ACT
 	player.blind = self.random() < 0.1 -- never says that they see the raid
 	self.players[id] = player
+	crowd.age(self.world, player)
+end
+
+-- Two of three know the town. To newcomers alone no boss ever comes.
+function crowd.age(world: any, player: any)
+	local data = world.load("Saves").data(player)
+	if data and player.UserId % 3 ~= 0 then
+		data.progress.record.raids = math.max(data.progress.record.raids, 9)
+	end
 end
 
 function crowd.quit(self: any, id: number)

@@ -6,8 +6,8 @@ local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
-local Newcomer = harness.shared("Raid/Newcomer")
 local Bosses = harness.shared("Ai/Bosses")
+local Newcomer = harness.shared("Raid/Newcomer")
 local Here = harness.shared("Map/Here")
 local Iron = harness.shared("Map/Iron")
 local Kinds = harness.shared("Ai/Kinds")
@@ -374,10 +374,8 @@ return {
 			chance[party.id] = party.chance
 			party.chance = if party.id == "foreman" then 1 else 0
 		end
-		local is = Newcomer.is -- they never meet a boss
-		Newcomer.is = function()
-			return false
-		end
+		local new = Newcomer.RAIDS
+		Newcomer.RAIDS = 0 -- he doesn't come to people's first raids
 		local world = field.new({}, 5)
 		field.marker(
 			world,
@@ -406,7 +404,7 @@ return {
 		for _, party in list do
 			party.chance = chance[party.id]
 		end
-		Newcomer.is = is
+		Newcomer.RAIDS = new
 		local at = world.last(player, "IronStruck")
 		assert(at and (at[1] - Vector3.new(320, 0, 0)).Magnitude < 5, `struck at {at and at[1]}`)
 		assert(swung, "nobody saw him swing")

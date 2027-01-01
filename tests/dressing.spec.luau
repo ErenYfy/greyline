@@ -16,8 +16,8 @@ local function piece(name: string, size: any): any
 	local mesh = instances.new("MeshPart", name)
 	mesh.Size, mesh.CFrame, mesh.TextureID = size, CFrame.new(), ""
 	mesh.Transparency, mesh.LocalTransparencyModifier, mesh.CastShadow = 0, 0, true
+	mesh.ApplyMesh = function() end
 	instances.new("SurfaceAppearance", "Look", mesh)
-	mesh.ApplyMesh = function() end -- the light shape, for people further away
 	mesh.Clone = function()
 		return piece(name, size)
 	end
@@ -121,7 +121,7 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 				delay = function(_, act, ...)
 					act(...)
 				end,
-				spawn = function() end, -- only waits for pictures
+				spawn = function() end, -- new gear is there after the longest wait, see delay
 			},
 			workspace = {
 				CurrentCamera = camera,

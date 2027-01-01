@@ -361,9 +361,9 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	end
 	local mine: Queue.Squad =
 		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
-	local raid: Queue.Raid? = nil
 	local others = missed[player.UserId]
 	missed[player.UserId] = nil
+	local raid: Queue.Raid? = nil
 	if drifter then
 		raid = Rosters.drift(mine)
 	elseif squad.practice then
@@ -647,6 +647,7 @@ local function leave(player: Player)
 		task.spawn(Rosters.leave, raid, id)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
+	missed[id] = nil
 	if squad and not toRaid then
 		local who = names[id] or "?"
 		tellSquad(
@@ -666,7 +667,7 @@ local function leave(player: Player)
 			task.spawn(Meets.forget, id)
 		end
 	end
-	written[id], missed[id] = nil, nil
+	written[id] = nil
 	if squad and trip and trip.going then
 		settle(squad)
 	end
