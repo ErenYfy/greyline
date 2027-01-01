@@ -19,13 +19,15 @@ CarryPose.TURN = 20 -- degrees the chest is turned away from where the gun point
 -- Carried, not aimed: in front of the belly in both hands, the muzzle to the left
 -- and a bit down. The arms' ends are as wide as the arms, so the gun lies on the
 -- outer edge of both, or they would hide it. The elbows stay low.
-local LOW_WAY, LOW_UP = Vector3.new(-1, -0.27, -0.32).Unit, Vector3.new(-0.2, 1, -0.14)
-local LOW = CFrame.fromMatrix(
-	Vector3.zero,
-	LOW_WAY:Cross(LOW_UP).Unit,
-	LOW_WAY:Cross(LOW_UP):Cross(LOW_WAY).Unit,
-	-LOW_WAY
-)
+local function across(way: Vector3): CFrame
+	way = way.Unit
+	local right = way:Cross(Vector3.new(-0.2, 1, -0.14))
+	return CFrame.fromMatrix(Vector3.zero, right.Unit, right:Cross(way).Unit, -way)
+end
+local LOW = across(Vector3.new(-1, -0.27, -0.32))
+-- Squatting, the knees are where the gun was and the ground is close: over them it
+-- goes, and level.
+local SQUAT, SQUAT_UP = across(Vector3.new(-1, 0.16, -0.5)), Vector3.new(0.02, 0.5, -0.12)
 local LOW_GRIP = Vector3.new(-0.48, -1.02, -1.12) -- the pistol grip, from the right shoulder joint
 local LOW_HAND, LOW_UNDER = Vector3.new(-0.24, -0.3, 0.12), Vector3.new(-0.15, -0.35, 0)
 local SHORT_LOW = CFrame.Angles(math.rad(-38), 0, 0) -- a pistol, muzzle to the ground
@@ -140,8 +142,10 @@ function CarryPose.gun(
 	body: Body,
 	pitch: number,
 	how: "aimed" | "low" | "run" | "reload",
-	prone: boolean?
+	prone: boolean?,
+	squat: number? -- 0 to 1, how far down they are
 ): CFrame
+	local down = squat or 0
 	if prone then
 		-- Low doesn't exist down here: the gun rests in front.
 		local up = lying(pitch)
@@ -159,7 +163,7 @@ function CarryPose.gun(
 	local up = raised(pitch) * (if how == "low" or how == "run" then 0.4 else 1)
 	local turn = CFrame.Angles(0, math.rad(CarryPose.TURN), 0) * CFrame.Angles(up, 0, 0)
 	if how == "low" and not short(rig) then
-		turn *= LOW
+		turn *= LOW:Lerp(SQUAT, down)
 	elseif how == "run" then
 		turn *= RUN
 	elseif how == "reload" then
@@ -175,13 +179,14 @@ function CarryPose.gun(
 			-- Down in front of the belly, both arms nearly straight. Held across like a long
 			-- gun it would vanish behind the hands.
 			out = turn * Vector3.new(-0.85, -body.arm * 0.62, -body.arm * 0.6)
-			turn *= SHORT_LOW
+			turn *= SHORT_LOW:Lerp(CFrame.identity, down * 0.6)
+			out += SQUAT_UP * down * 0.7
 		end
 		local gun = CFrame.new(body.rightShoulder + out) * turn * CFrame.new(-rig.points.PistolGrip)
 		return if how == "reload" then near(rig, body, gun, how) else gun
 	end
 	if how == "low" then
-		local grip = CFrame.new(body.rightShoulder + LOW_GRIP) * turn
+		local grip = CFrame.new(body.rightShoulder + LOW_GRIP + SQUAT_UP * down) * turn
 		return near(rig, body, grip * CFrame.new(-rig.points.PistolGrip), how)
 	end
 	local off = if how == "run" then RUN_BUTT elseif how == "reload" then RELOAD_BUTT else Vector3.zero

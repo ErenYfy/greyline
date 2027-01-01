@@ -479,7 +479,7 @@ local function solve(input: Input, prone: boolean): Output
 		local rig, body = gun.rig, BodyPose.BODY
 		local low = if prone then 0 else Ease.smooth(input.low or 0)
 		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
-		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
+		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone, crouch), low)
 		if run > 0 then
 			at = between(gun, at, CarryPose.gun(rig, body, pitch, "run", prone), run)
 			-- Both arms pump with the shoulders.
