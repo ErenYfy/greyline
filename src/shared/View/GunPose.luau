@@ -20,6 +20,7 @@ export type Input = {
 	checked: number?, -- how far along that look is, 0..1
 	looks: Reloads.Kind?, -- at the port of a jammed gun instead
 	away: number?, -- 0 in the hands, 1 put away
+	aside: number?, -- 1 sunk out of the way, both hands on it, while they look into something
 	reload: { kind: Guns.ReloadKind, progress: number }?,
 	cycle: number?, -- working the bolt or pump after a shot, 0..1
 	sway: CFrame?, -- looking around, walking and breathing
@@ -75,6 +76,7 @@ local function knob(rig: Guns.Rig): Vector3
 end
 
 -- A gun with its handle far ahead comes closer to the other hand for a reload.
+local SUNK = 0.45 -- of the way to being put away
 local ARM = 2.08 -- studs
 
 local function withinReach(rig: Guns.Rig, hold: Holds.Hold, gun: CFrame): CFrame
@@ -583,6 +585,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	if input.at and timeline == nil then
 		pose = input.at
 	end
+	pose = blend(rig, pose, pointedHold(rig, hold, hold.away), SUNK * Ease.smooth(input.aside or 0))
 	local away = Ease.smooth(input.away or 0)
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.away), away)
 	if input.sway then
