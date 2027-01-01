@@ -102,12 +102,10 @@ end
 local function progress(state: Hideout.State, id: string, now: number): number?
 	local work, job = state.work[id], state.jobs[id]
 	local step = Hideout.next(state, id)
-	local recipe = if job then Hideout.recipe(job.recipe) else nil
 	if work and step then
 		return 1 - (work - now) / math.max(1, step.time)
 	elseif job then
-		local took = job.took or (if recipe then recipe.time else 1)
-		return 1 - (job.ready - now) / math.max(1, took)
+		return Hideout.share(state, job, now)
 	end
 	return nil
 end
@@ -878,6 +876,15 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 	end
 	Look.nav(sheet, width, height, s, "hideout", view.notes)
 	return sheet
+end
+
+-- The pictures on the tiles, by room.
+function HideoutLayout.likes(): { [string]: string }
+	local list: { [string]: string } = {}
+	for room, tile in TILES do
+		list[room] = tile.like
+	end
+	return list
 end
 
 return HideoutLayout

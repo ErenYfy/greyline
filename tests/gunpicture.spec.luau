@@ -99,6 +99,11 @@ local function start(): any
 				return world.now
 			end,
 		},
+		task = {
+			spawn = function(run)
+				run()
+			end,
+		},
 		Instance = {
 			new = function(class)
 				if class == "ViewportFrame" then
@@ -109,7 +114,10 @@ local function start(): any
 		},
 		game = {
 			GetService = function(_, service)
-				return if service == "RunService" then { Heartbeat = beat } else { Shared = path("") }
+				return if service == "RunService"
+					then { Heartbeat = beat }
+					elseif service == "ContentProvider" then { PreloadAsync = function() end }
+					else { Shared = path("") }
 			end,
 		},
 		require = function(what: any)

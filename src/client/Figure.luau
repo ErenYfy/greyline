@@ -27,6 +27,7 @@ export type Figure = {
 	side: number, -- studs beside its place
 	back: number, -- and behind it
 	unarmed: boolean, -- the gun is put away
+	faint: boolean, -- as good as not there. Out of the world it would lose its pictures
 	frame: (self: Figure, seconds: number, turn: number?) -> (), -- as often as it should move; degrees to their left
 	changed: (self: Figure) -> boolean, -- it would look different now, apart from breathing
 	show: (self: Figure, on: boolean) -> (),
@@ -91,6 +92,8 @@ function Figure.new(parent: Instance, trader: string?, patient: boolean?): Figur
 		side = 0,
 		back = 0,
 		unarmed = false,
+		faint = false,
+		shades = {} :: { [BasePart]: boolean }, -- which of them throw shadows when it isn't
 		model = nil :: Model?,
 		from = nil :: Model?, -- what it was copied from, and what that had on
 		gear = nil :: Instance?,
@@ -278,6 +281,28 @@ local function patience(self: any, gear: Instance?)
 	end
 end
 
+-- Nobody is seen, but all of it is still drawn.
+local function fade(self: any)
+	local model: Model? = self.model
+	if self.faint and model then
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				if self.shades[part] == nil then
+					self.shades[part] = part.CastShadow
+					part.CastShadow = false
+				end
+				part.LocalTransparencyModifier = CLEAR
+			end
+		end
+	elseif next(self.shades) then
+		for part, shadow in self.shades do
+			part.CastShadow = shadow
+			part.LocalTransparencyModifier = if self.patient then CLEAR else 0
+		end
+		self.shades = {}
+	end
+end
+
 function Figure.whole(self: any): boolean
 	return self.model ~= nil and not self.patient
 end
@@ -326,6 +351,7 @@ function Figure.frame(self: any, seconds: number, turn: number?)
 			piece.part.LocalTransparencyModifier = if self.unarmed then 1 else 0
 		end
 	end
+	fade(self)
 	local gun = pose.gun
 	if gun then
 		for _, piece in self.pieces do

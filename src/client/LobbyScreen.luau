@@ -354,6 +354,7 @@ function LobbyScreen.start()
 		end
 		press(action)
 	end)
+	local before: string? = nil -- the page in the last frame
 	RunService.RenderStepped:Connect(function(dt)
 		-- The gear screen hides the mouse for the raid; here it always stays.
 		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse" and not HideoutScreen.free()
@@ -407,6 +408,13 @@ function LobbyScreen.start()
 			elseif quests then QuestScreen.keeper()
 			else nil
 		MenuPlace.stall(keeper)
+		-- One only flies between the main menu and the steps before a raid. On a page the
+		-- soldier would come in from behind its lists.
+		local at = if gear then "gear" else page
+		if at ~= before then
+			before = at
+			MenuPlace.cut()
+		end
 		local stands = if page then PAGES[page].soldier else nil
 		local beside: Set.Shot?, alone: boolean? = nil, nil
 		if stands then

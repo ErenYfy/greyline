@@ -67,7 +67,7 @@ local ACROSS = 10 -- cells of their goods next to each other; a wide screen has 
 local BIGGER, LITTLE = 84, 2 -- their cells when a thing fills fewer than this many of them
 local GOODS = { x = 36, y = 294 }
 local PORTRAIT = 136
-local TABS = { x = 190, all = 64, w = 262 } -- the traders, in the strip at the top
+local TABS = { x = 190, all = 64, w = 284 } -- the traders, in the strip at the top
 local DEAL = { x = 680, w = 564 }
 local STASH = { x = 1284, y = 120 }
 local STASHED = 10 -- cells of your stash next to each other

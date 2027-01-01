@@ -5,14 +5,19 @@
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Awards = require(ReplicatedStorage.Shared.Progress.Awards)
 local Features = require(ReplicatedStorage.Shared.Features)
+local Guns = require(ReplicatedStorage.Shared.Guns)
+local HideoutLayout = require(ReplicatedStorage.Shared.Hideout.HideoutLayout)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Models = require("./Models")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rooms = require(ReplicatedStorage.Shared.Hideout.Rooms)
 local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Uniforms = require(ReplicatedStorage.Shared.Wear.Uniforms)
 local Warm = require("./Warm")
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
@@ -87,13 +92,50 @@ function Fetch.open(): { string }
 	return list
 end
 
+-- The faces and signs of all other pages, in the order they are likely opened.
+function Fetch.signs(): { string }
+	local list: { string } = {}
+	for _, trader in Traders.list do
+		table.insert(list, `trader_{trader.id}`)
+	end
+	for _, signs in { Kinds.icons, HideoutLayout.likes(), Awards.pictures } :: { { [string]: string } } do
+		for _, id in signs do
+			table.insert(list, id)
+		end
+	end
+	for _, uniform in Uniforms.list do
+		if not uniform.enemy then
+			table.insert(list, uniform.id)
+		end
+	end
+	for _, gun in Guns.list do
+		table.insert(list, gun.id) -- the handbook
+	end
+	return list
+end
+
+-- The guns on the first shelf of each trader, as they are drawn there.
+function Fetch.guns(): { string }
+	local list: { string } = {}
+	for _, id in Fetch.open() do
+		local def = Items.get(id)
+		local text = if def and def.gun then Shown.new(id) else nil
+		if text then
+			table.insert(list, text)
+		end
+	end
+	return list
+end
+
 -- Once is enough, it goes on by itself.
 function Fetch.start()
 	if started then
 		return
 	end
 	started = true
+	Warm.keep(Fetch.signs())
 	Warm.keep(Fetch.open())
+	Warm.guns(Fetch.guns())
 	task.spawn(function()
 		local lot: { any } = {}
 		local function get()

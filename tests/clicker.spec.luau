@@ -1017,6 +1017,27 @@ return {
 		assert(c.m.client("MenuPlace").lit(), "dark after the hideout")
 	end,
 
+	["the soldier stays dressed while the map is picked"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(4)
+		local function worst(): (number, number)
+			local figure = c.m.workspace.MenuPlace:FindFirstChild("Figure")
+			assert(figure, "taken out of the world, its surfaces go with it")
+			local least, most = 1, 0
+			for _, part in figure:GetChildren() do
+				least = math.min(least, part.LocalTransparencyModifier)
+				most = math.max(most, part.LocalTransparencyModifier)
+			end
+			return least, most
+		end
+		c.m.client("MenuPlace").frame(0.1, c.m.shared("Menu/Set").MENU, true)
+		assert(worst() > 0.9, "seen behind the map")
+		c:step(1 / 60)
+		local _, most = worst()
+		assert(most == 0, "still clear")
+	end,
+
 	["every trader stands there in the light once the list of them was read"] = function()
 		local c = lobby(1920, 1080)
 		press(c, "back")
