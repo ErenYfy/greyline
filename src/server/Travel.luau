@@ -1,21 +1,45 @@
 --!strict
 -- Moves players between the lobby and a raid, and tries again when Roblox
--- doesn't manage at once. What travels along is only the raid's id; everything
--- else is in the saves and in Rosters.
+-- doesn't manage at once. What travels along is only the raid's id, or why the
+-- raid sent them back; everything else is in the saves and in Rosters.
 local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
+local Net = require(ReplicatedStorage.Shared.Net)
 local Places = require(ReplicatedStorage.Shared.Raid.Places)
 
 local Travel = {}
 
 local TRIES = 5
 local WAIT = 2 -- seconds before the second try; longer each time
+local LOST = 30 -- seconds after which a trip nobody hears of any more has failed
+local LOOK = 5 -- seconds between looks for those
 
-type Trip = { place: number, raid: string?, server: string?, tries: number }
+-- Why a raid sent somebody back. Clients can write into what travels along, so
+-- it is only the name of one of these.
+local WHY = {
+	lists = "The raid couldn't be reached. Your gear is safe",
+	late = "The raid had already started without you. Your gear is safe",
+	slow = "Your gear took too long to load, so the raid went on without you. It is safe",
+	over = "That raid is over",
+}
+export type Why = "lists" | "late" | "slow" | "over"
+
+-- One line for somebody who has to wait, ready to show.
+export type News = { text: string, try: number?, of: number? }
+
+type Trip = {
+	place: number,
+	raid: string?,
+	server: string?,
+	why: Why?,
+	tries: number,
+	at: number, -- when this try began
+	failed: boolean, -- it is known already; Roblox can say so twice
+}
 
 local trips: { [Player]: Trip } = {}
 local failed: { (player: Player) -> () } = {}
@@ -65,20 +89,30 @@ end
 
 local go: (players: { Player }) -> ()
 
+-- One line on the screen of somebody who waits, nil to take it away.
+function Travel.tell(player: Player, news: News?)
+	if player.Parent then
+		Net.event("TravelNews"):FireClient(player, news)
+	end
+end
+
 local function again(player: Player)
 	local trip = trips[player]
-	if trip == nil then
+	if trip == nil or trip.failed then
 		return
 	end
+	trip.failed = true
 	trip.tries += 1
 	if trip.tries > TRIES then
 		trips[player] = nil
+		Travel.tell(player, nil)
 		for _, listener in failed do
 			task.spawn(listener, player)
 		end
 		return
 	end
 	trip.server = nil -- it may be full or gone; any lobby will do
+	Travel.tell(player, { text = "Roblox couldn't move you. Trying again", try = trip.tries, of = TRIES })
 	task.delay(WAIT * (trip.tries - 1), function()
 		if player.Parent and trips[player] == trip then
 			go({ player })
@@ -90,11 +124,17 @@ end
 function go(players: { Player })
 	local trip = trips[players[1]]
 	local options = Instance.new("TeleportOptions")
+	for _, player in players do
+		trips[player].at, trips[player].failed = os.clock(), false
+	end
 	if trip.raid then
 		options.ReservedServerId = trip.raid
 		options:SetTeleportData({ raid = trip.raid })
 	elseif trip.server then
 		options.ServerInstanceId = trip.server
+	end
+	if trip.why then
+		options:SetTeleportData({ why = trip.why })
 	end
 	local ok, problem = pcall(function()
 		TeleportService:TeleportAsync(trip.place, players, options)
@@ -107,11 +147,19 @@ function go(players: { Player })
 	end
 end
 
-local function send(players: { Player }, place: number, raid: string?, server: string?)
+local function send(players: { Player }, place: number, raid: string?, server: string?, why: Why?)
 	local ready: { Player } = {}
 	for _, player in players do
 		if player.Parent and trips[player] == nil then
-			trips[player] = { place = place, raid = raid, server = server, tries = 1 }
+			trips[player] = {
+				place = place,
+				raid = raid,
+				server = server,
+				why = why,
+				tries = 1,
+				at = os.clock(),
+				failed = false,
+			}
 			table.insert(ready, player)
 		end
 	end
@@ -126,9 +174,17 @@ function Travel.toRaid(players: { Player }, raid: string)
 end
 
 -- `server` is the lobby they came from, so that squads meet again.
-function Travel.toLobby(player: Player, server: string?)
+-- `why` is for whoever is sent back without having been in the raid.
+function Travel.toLobby(player: Player, server: string?, why: Why?)
 	assert(places, "there is no lobby place")
-	send({ player }, places.lobby, nil, if server ~= "" then server else nil)
+	send({ player }, places.lobby, nil, if server ~= "" then server else nil, why)
+end
+
+-- What to tell somebody who was sent back here, if anything.
+function Travel.reason(player: Player): string?
+	local data: any = player:GetJoinData().TeleportData
+	local why = if type(data) == "table" then data.why else nil
+	return if type(why) == "string" then (WHY :: { [string]: string })[why] else nil
 end
 
 -- The raid someone says they belong to. Rosters knows whether that's true.
@@ -140,11 +196,26 @@ end
 
 function Travel.start()
 	TeleportService.TeleportInitFailed:Connect(
-		function(player: Player, _: Enum.TeleportResult, problem: string)
+		function(player: Player, result: Enum.TeleportResult, problem: string)
 			warn(`[Travel] {problem}`)
-			again(player)
+			-- An earlier try is still going on. If nothing comes of it, LOST is next.
+			if result ~= Enum.TeleportResult.IsTeleporting then
+				again(player)
+			end
 		end
 	)
+	-- Sometimes Roblox takes a trip and never says another word about it.
+	task.spawn(function()
+		while true do
+			task.wait(LOOK)
+			for player, trip in table.clone(trips) do
+				if not trip.failed and os.clock() - trip.at >= LOST then
+					warn("[Travel] nothing came of a trip")
+					again(player)
+				end
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		trips[player] = nil
 	end)

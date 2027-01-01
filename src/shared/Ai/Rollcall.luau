@@ -223,7 +223,7 @@ local function again(m: Mind, w: World, roll: Roll): Order
 end
 
 -- Who of them has the shortest way to the iron, or nobody.
-local function runner(m: Mind, w: World, bell: Bell): any?
+local function runner(m: Mind, _: World, bell: Bell): any?
 	local iron = bell.iron
 	if iron == nil then
 		return nil

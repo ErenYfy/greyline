@@ -671,6 +671,12 @@ local function share(def: Types.Def, heap: Heap): number
 end
 
 local byHeap: { [Heap]: { Types.Def } }? = nil
+local doors: { [string]: boolean }? = nil -- LootRoll.keys
+
+-- False for a key to a door that this map doesn't have.
+function LootRoll.fits(def: Types.Def): boolean
+	return def.key == nil or doors == nil or doors[def.id] == true
+end
 
 local function sorted(): { [Heap]: { Types.Def } }
 	if byHeap then
@@ -678,7 +684,7 @@ local function sorted(): { [Heap]: { Types.Def } }
 	end
 	local made: { [Heap]: { Types.Def } } = {}
 	for _, def in Items.list do
-		if def.price > 0 and not def.trophy and There.is(def) then
+		if def.price > 0 and not def.trophy and There.is(def) and LootRoll.fits(def) then
 			local heap = LootRoll.heap(def)
 			made[heap] = made[heap] or {}
 			table.insert(made[heap], def)
@@ -695,6 +701,13 @@ local ANY: Room = { w = 100, h = 100 }
 local TURN = 0.13 -- things lie up to this far from straight (client/Lying)
 local madeFor: string? = nil -- what the map and the quests were when this was worked out
 local chosen: { [Place]: { [string]: { Choice } } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Which keys fit something on this map, by id: no others are found on it. nil is
+-- all of them.
+function LootRoll.keys(fit: { [string]: boolean }?)
+	doors, byHeap = fit, nil
+	table.clear(chosen)
+end
 
 -- Everything that can turn up in one go, always in the same order, so one seed
 -- always gives the same loot. What is too big for the room isn't looked for there.

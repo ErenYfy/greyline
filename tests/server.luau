@@ -37,6 +37,7 @@ type Shared = {
 	boards: { [string]: { [string]: number } }, -- the ordered stores, by name
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
+	counts: { [string]: number }, -- how often each save was opened
 	sessions: { [string]: any }, -- who has whose save open
 	places: { lobby: number, raid: number }?, -- published, so people can travel
 	now: number?, -- the clock of the next server
@@ -44,7 +45,16 @@ type Shared = {
 }
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, market = {}, boards = {}, messages = {}, handlers = {}, sessions = {} }
+	return {
+		saved = {},
+		memory = {},
+		market = {},
+		boards = {},
+		messages = {},
+		handlers = {},
+		sessions = {},
+		counts = {},
+	}
 end
 
 -- The names of all messages, from the real file.
@@ -221,7 +231,9 @@ function Server.new(together: Shared?): any
 	function teleport.TeleportAsync(_, place, players, options)
 		assert(not world.stuck, "teleport failed")
 		for _, player in players do
-			table.insert(world.trips, { player = player, place = place, options = options })
+			if not world.silent then
+				table.insert(world.trips, { player = player, place = place, options = options })
+			end
 		end
 	end
 	world.teleport = teleport
@@ -229,6 +241,7 @@ function Server.new(together: Shared?): any
 	function memory.UpdateAsync(_, key, change, expires)
 		assert(not world.noMemory and expires, "memory store failed")
 		local new = change(shares.memory[key])
+		assert(new == nil or #serde.encode("json", new) < 32_000, "too big for the memory store")
 		if new ~= nil then
 			shares.memory[key] = new
 		end
@@ -253,6 +266,7 @@ function Server.new(together: Shared?): any
 	end
 
 	local profileStore: any = { IsClosing = false }
+	local counts = shares.counts
 	function profileStore.New(_: string, template: any)
 		return {
 			-- Straight to whoever is there, or kept until they come.
@@ -288,6 +302,8 @@ function Server.new(together: Shared?): any
 					end
 					shares.handlers[key] = handler
 				end
+				counts[key] = (counts[key] or 0) + 1
+				profile.SessionLoadCount = counts[key]
 				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
@@ -305,6 +321,7 @@ function Server.new(together: Shared?): any
 						wire.check(profile.Data, "save", true)
 						shares.sessions[key], shares.handlers[key] = nil, nil
 						profile.OnSessionEnd.fire()
+						profile.OnAfterSave.fire(profile.Data)
 					end
 				end
 				shares.sessions[key] = profile
@@ -374,6 +391,12 @@ function Server.new(together: Shared?): any
 			GenerateGUID = function()
 				uids += 1
 				return `{world.job}_{uids}`
+			end,
+			JSONEncode = function(_, value: any)
+				return serde.encode("json", value)
+			end,
+			JSONDecode = function(_, text: string)
+				return serde.decode("json", text)
 			end,
 		},
 		PhysicsService = {

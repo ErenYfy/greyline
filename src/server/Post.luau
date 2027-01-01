@@ -15,6 +15,8 @@ export type Note =
 
 local Post = {}
 
+local REMEMBERED = 30 -- parcels from others
+
 local sold: { (player: Player, offer: string) -> () } = {}
 
 function Post.send(player: Player)
@@ -59,11 +61,14 @@ function Post.start()
 				data.taken = taken
 			end
 		elseif message.kind == "parcel" then
-			-- The same note can only arrive twice after a crash.
-			for _, parcel in data.parcels do
-				if parcel.id == message.parcel.id then
-					return
-				end
+			-- The same note can arrive twice after a crash, also when the parcel was
+			-- collected already.
+			if table.find(data.notes, message.parcel.id) then
+				return
+			end
+			table.insert(data.notes, message.parcel.id)
+			if #data.notes > REMEMBERED then
+				table.remove(data.notes, 1)
 			end
 			table.insert(data.parcels, message.parcel)
 		elseif message.kind == "sold" then

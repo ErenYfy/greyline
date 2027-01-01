@@ -100,7 +100,7 @@ return {
 		ask("HideoutAsk", "unhang", "gone_trophy")
 		ask("HideoutAsk", "collect", "runner")
 		assert(data.hideout.jobs.runner == nil and #data.hideout.shown == 0)
-		assert(#data.offers == 0 and #data.deals == 0 and #data.lost == 2)
+		assert(#data.offers == 0 and #data.deals == 0 and #data.unknown == 2)
 		screens.all(arena.random(1), data, 1, world.last(player, "LobbyState")[1], game.market, 1_800_000_100)
 		world.quit(player)
 		assert(world.join(1).kicked == nil)
@@ -172,8 +172,8 @@ return {
 			world.quit(player)
 		end
 		data = game.saved.player_1
-		assert(#data.lost == 2, `{#data.lost} lost`)
-		assert(data.lost[1].uid == "bag" and data.lost[2].uid == "magazine")
+		assert(#data.unknown == 2, `{#data.unknown} put aside`)
+		assert(data.unknown[1].uid == "bag" and data.unknown[2].uid == "magazine")
 		assert(#data.parcels == 1 and data.parcels[1].from == "stash", "not one parcel")
 		local items = data.parcels[1].items
 		assert(#items == 2 and items[1].id == "tea_tin" and items[2].id == "ar556_sentry")

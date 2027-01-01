@@ -379,6 +379,7 @@ return {
 		lobby.ask(a, "LobbyAsk", "start")
 		lobby.pass(63)
 		assert(#lobby.trips == 1)
+		lobby.quit(a)
 		local raid = raidServer(game, lobby.now)
 		local a2 = raid.join(1, nil, lobby.trips[1].options.data)
 		raid.pass(5 * 60)
@@ -705,6 +706,9 @@ return {
 		local liar = raid.join(7, nil, { raid = { "r1" } })
 		raid.pass(1)
 		assert(#raid.trips == 3 and not (stranger.Character or direct.Character or liar.Character))
+		raid.quit(stranger)
+		raid.quit(direct)
+		raid.quit(liar)
 		local player = raid.join(1, nil, { raid = "r1" })
 		raid.pass(Rules.ARRIVE + 1) -- the other one never comes
 		assert(player.Character)
@@ -807,6 +811,9 @@ return {
 		lobby.pass(3)
 		assert(#lobby.trips == Rules.SQUADS, `{#lobby.trips}`)
 		assert(lobbyView(lobby, players[10]).queue.players == 2)
+		for id = 1, Rules.SQUADS do
+			lobby.quit(players[id])
+		end
 		lobby.pass(Rules.GATHER)
 		assert(#lobby.trips == 10)
 		assert(lobby.trips[9].options.ReservedServerId ~= lobby.trips[1].options.ReservedServerId)

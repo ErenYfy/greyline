@@ -196,15 +196,29 @@ function Rosters.leave(raid: string, id: number): boolean
 	return done
 end
 
-function Rosters.read(raid: string): Queue.Raid?
+-- Nil when there is none, or when the lists couldn't be reached: then the second
+-- one is false.
+function Rosters.read(raid: string): (Queue.Raid?, boolean)
 	local ok, result = pcall(function()
 		return store():GetAsync(raid)
 	end)
 	if not ok then
 		warn(`[Rosters] read: {result}`)
-		return nil
+		return nil, false
 	end
-	return result
+	return result, true
+end
+
+-- The same for somebody who depends on the answer: asks again until there is one.
+function Rosters.find(raid: string): (Queue.Raid?, boolean)
+	for try = 1, TRIES do
+		local found, ok = Rosters.read(raid)
+		if ok or try == TRIES then
+			return found, ok
+		end
+		task.wait(try)
+	end
+	return nil, false
 end
 
 return Rosters

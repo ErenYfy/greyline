@@ -104,13 +104,13 @@ What it looks like comes with the map: a model tagged `MainsBoard` with the piec
 
 ## The army train
 
-In half of the raids a train rolls into the station between minute 11 and 24, waits four minutes and leaves with everyone on board. `Raid/Train` decides when, once at the start of the raid, and says where it is at any moment, so server and clients agree without messages. The list of ways out names it in every raid and never says whether it comes. The server puts the time it stops on the way out's part (`Comes`) 45 seconds before, when its horn is heard, and the time it leaves (`Leaves`) 20 seconds before, when it whistles: a cheat learns nothing that others don't hear. While it stands everyone is told, and enemies keep hearing it. Whoever is inside the part when it leaves is out (`RaidFlow`), and whoever is in its way while it moves dies.
+In half of the raids a train rolls into the station between minute 10 and 18, waits four minutes and leaves with everyone on board. `Raid/Train` decides when, once at the start of the raid, and says where it is at any moment, so server and clients agree without messages. The list of ways out names it in every raid and never says whether it comes. The server puts the time it stops on the way out's part (`Comes`) 45 seconds before, when its horn is heard, and the time it leaves (`Leaves`) 20 seconds before, when it whistles: a cheat learns nothing that others don't hear. While it stands everyone is told, and enemies keep hearing it. Whoever is inside the part when it leaves is out (`RaidFlow`), and whoever is in its way while it moves dies.
 
 The model comes with the map, tagged `ArmyTrain`, standing where it will stop: its invisible blocks in a folder `Solid`, and one model for each piece that moves (listed on top of `client/Train`). A map without the model has no such way out. `server/Train` takes it out of the world until it is needed. Each client moves its own copy.
 
 ## The supply crate
 
-`shared/Raid/Supply` says when it comes (6 to 13 minutes into the raid, sometimes a second one), finds open, level ground and works out the way down. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke next to it and enemies who heard it. `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
+`shared/Raid/Supply` says when it comes (down 5 to 9 minutes into the raid and at least two before the army train, sometimes a second one after that has left), finds open, level ground and works out the way down. The new town is built too close together for that, so it has its own landing places with the words for them (`SupplySpot` in `Map/Marks`), and each is used once before any comes again. `server/Supply` tells everyone where it falls, and after landing there is a solid box to search (`LootRoll` place "supply"), red smoke and a burning flare next to it and enemies who heard it (less far in the town, `supplyTown`, or all of them would leave their posts). `client/Supply` draws `supply_crate`, `supply_chute` and, once somebody looked in, `supply_crate_open`. Sounds: `raid/supply_plane`, `raid/supply_land`.
 
 ## From the lobby into a raid and back
 
@@ -124,6 +124,14 @@ Whoever loses the connection in the middle of a raid can come back until its tim
 When the last player goes, Roblox closes the server and its memory is gone. So the save keeps a copy of what takes the death back (`Saves.Keep`), and the server writes down as its last act which soldiers still stood (`Rosters.close`, `waits` in `Raid/Queue`). Only those can go back. The next server of that raid claims it (`Rosters.claim`, one server at a time) and goes on with it until the old end: same place, same wounds, same things, but nothing left to find, no crate, no bosses. Each soldier gets that once per raid, so pulling the plug is never a way to more loot. A server that crashes writes nothing, and one that quits with somebody still in it writes that the raid is over, so then nobody can go back: others may have their things.
 
  Drifters can't come back. `tests/returning.spec` plays all of it, and `tests/journey` pulls the plug at random and counts every item.
+
+On a bad day of Roblox's (`tests/baddays.spec` has one test for each):
+
+- **Storage is down.** What a raid decided goes through `save` in `Saves`, which sends it again until it is stored. `Saves.settle` keeps people on the raid server until then, because the last one to leave takes the server with them. Nobody starts a raid with a save that can't be stored (`Lobby.start`).
+- **The server closes meanwhile.** A last save that isn't stored after 8 seconds is also put into the memory stores (`server/Spare`), and only the very next session takes it from there.
+- **A raid's server closes or crashes.** Everybody has what they went in with (`Data.raid` stays set, so the lobby can say so). Whoever got out before with something of theirs keeps it: `handOver` in `Saves` takes it out of the other save.
+- **A trip fails**, or Roblox never says another word about it: `Travel` tries five times. Whoever the raid sends back takes the reason along (`Travel.Why`). One line for people who wait goes out with `Travel.tell`.
+- **Another version.** Things this server doesn't know wait in `Data.unknown` until a server does. Raise `VERSION` in `Saves` when a save changes so that older servers would break it. A save that can't be repaired is closed untouched.
 
 Places on the map: a `PlayerSpawn` part lies on the ground and faces where people should look (attribute `Group` joins several into one place). An `Extract` part is the zone to stand in; its attribute `Id` is one from `Raid/Extracts`, which says what it asks for. One with `together` opens only while everyone of a squad who is still alive stands there, two at least, and lets them all out at once.
 
@@ -248,7 +256,7 @@ There is no stock list. `Traders/People` says which kinds of item each trader se
 
 A trader's next level takes three things at once (`Traders.level`): the player's own level, trust, which only quests give, and what was traded with them (`traded` in the record: bought, sold and swapped). So nobody buys their way to the best guns.
 
-What lies where is in `Inventory/LootRoll`: a place has sorts (`LootRoll.heap`, finer than the sort on a tile) and single things by id in `also`. How rare something is follows from its price among its own sort (`LootRoll.rarity`: common, uncommon, rare, very rare); nothing too big for a drawer is looked for there. `lune run tools/loot` prints what each container and a raid through a street is worth, and in how many raids each thing turns up; add `weapon=2` or `bin=9` to try another number of them.
+What lies where is in `Inventory/LootRoll`: a place has sorts (`LootRoll.heap`, finer than the sort on a tile) and single things by id in `also`. How rare something is follows from its price among its own sort (`LootRoll.rarity`: common, uncommon, rare, very rare); nothing too big for a drawer is looked for there. `lune run tools/loot` prints what each container and a raid through a street is worth, and in how many raids each thing turns up; add `weapon=2` or `bin=9` to try another number of them. In the new town only keys that fit one of its doors or ways out are found (`LootRoll.keys`, set by `server/Loot` from the map), in furniture and in pockets.
 
 The Tinker repairs guns and armor for Marks (`Traders.repair`). Prices, loot, quests and trust are held together by `tests/economy.spec`: when it fails after a new item, look at the price first.
 

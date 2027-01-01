@@ -7,6 +7,7 @@ local Bosses = harness.shared("Ai/Bosses")
 local Extracts = harness.shared("Raid/Extracts")
 local Here = harness.shared("Map/Here")
 local Marks = harness.shared("Map/Marks")
+local Supply = harness.shared("Raid/Supply")
 local Waves = harness.shared("Ai/Waves")
 local Zones = harness.shared("Progress/Zones")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -119,6 +120,70 @@ return {
 		assert(#tagged(world, "PlayerSpawn") == 8 and #tagged(world, "EnemySpawn") > 40)
 		assert(Marks.where(Vector3.new(16, 1, -32)) == "Railway station")
 		assert(Marks.where(Vector3.new(0, 900, 0)) == nil)
+		on(nil)
+	end,
+	["the supply crate has its places, and lands on each before one comes again"] = function()
+		local world = town()
+		local spots = tagged(world, "SupplySpot")
+		assert(#spots == 13, #spots)
+		for _, spot in spots do
+			for _, mark in Marks.now() do
+				local way = mark.tag == "Extract" and mark.attributes.Id ~= "army_train"
+				local free = if way then 42 elseif mark.tag == "PlayerSpawn" then 30 else 0
+				assert((mark.at - spot.Position).Magnitude >= free, `{spot:GetAttribute("Name")}, {mark.tag}`)
+			end
+		end
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		world.pass(1)
+		local seen: { [string]: boolean } = {}
+		for _ = 1, #spots do
+			local land = world.load("Supply").drop()
+			local words = world.last(player, "ProgressNews")[1]
+			assert(land and not seen[words], words)
+			seen[words] = true
+			local named = false
+			for _, spot in spots do
+				named = named
+					or spot.Position == land
+						and words == `A supply crate is coming down {spot:GetAttribute("Name")}`
+			end
+			assert(named, words)
+		end
+		assert(world.load("Supply").drop(), "and then from the start")
+		-- A flare burns beside it, for those who come at night.
+		world.pass(Supply.FALL + 1)
+		local lit = 0
+		for _, part in tagged(world, "Lit") do
+			lit += if part:GetAttribute("Kind") == "light_flare" then 1 else 0
+		end
+		assert(lit == #spots + 1, lit)
+		on(nil)
+	end,
+	["a key found in the new town fits something there"] = function()
+		local world = town(function(world)
+			local point = instances.new("Part", "Door", world.workspace)
+			point:AddTag("DoorPoint")
+			point:SetAttribute("Key", "key_n9_workroom")
+		end)
+		local rolls = harness.shared("Inventory/LootRoll")
+		local function keys(): { [string]: boolean }
+			local found: { [string]: boolean } = {}
+			for _, place in rolls.places do
+				for id in rolls.chances(place) do
+					if string.sub(id, 1, 4) == "key_" then
+						found[id] = true
+					end
+				end
+			end
+			return found
+		end
+		local here, count = keys(), 0
+		for _ in here do
+			count += 1
+		end
+		assert(here.key_n9_workroom and here.key_freight_gate and count == 2, count)
+		rolls.keys(nil)
+		assert(keys().key_factory_lab)
 		on(nil)
 	end,
 	["the old town gets none of it"] = function()

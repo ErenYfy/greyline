@@ -47,6 +47,7 @@ Senses.LOUDNESS = {
 	lamp = 45,
 	bottle = 60,
 	supply = 420, -- the crate as it lands
+	supplyTown = 180, -- in the new town, or nobody in it stays where they are
 	frag = 900,
 	flash = 650,
 	smoke = 55,

@@ -7,6 +7,7 @@ local Server = require("./server")
 local Ground = harness.shared("Map/Ground")
 local Rules = harness.shared("Raid/Supply")
 local Raid = harness.shared("Raid/Rules")
+local Train = harness.shared("Raid/Train")
 local Vector3 = harness.Vector3
 
 local function dice(seed: number): () -> number
@@ -23,10 +24,24 @@ return {
 			local times = Rules.times(dice(seed * 7919))
 			two += #times - 1
 			for _, at in times do
-				assert(at >= 300 and at + Rules.FALL < Raid.LENGTH - 8 * 60, `after {at} s`)
+				assert(at + Rules.FALL >= 300 and at + Rules.FALL < Raid.LENGTH - 8 * 60, `after {at} s`)
 			end
 		end
 		assert(two > 60 and two < 160, `{two} of 300 raids had two`)
+	end,
+	["it never comes together with the army train"] = function()
+		for seed = 1, 300 do
+			local random = dice(seed * 7919)
+			local plan = Train.plan(0, random)
+			if plan then
+				local times = Rules.times(random, plan.stands, plan.leaves)
+				assert(times[1] + Rules.FALL <= plan.stands - 120, times[1])
+				local again = times[2]
+				if again then
+					assert(again > plan.leaves + 60 and again + Rules.FALL < Raid.LENGTH - 8 * 60, again)
+				end
+			end
+		end
 	end,
 	["it lands on open, level ground only"] = function()
 		local found = 0

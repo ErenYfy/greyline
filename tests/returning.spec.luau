@@ -374,7 +374,7 @@ return {
 		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
 		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
 		t.raid.pass(9)
-		assert(times(t, gun.uid) == 2, "with B, and in the save A came with")
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
 		t.raid.quit(t.b)
 		t.raid.quit(t.a)
 		down(t)
