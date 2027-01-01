@@ -603,6 +603,15 @@ return {
 		world.pass(1)
 		assert(string.find(model:GetAttribute("Voice"), "^flee") and model:GetAttribute("Act") == nil)
 	end,
+	["whoever dies falls, whatever held them until then"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		local model = enemies(world)[1]
+		model.PrimaryPart.Anchored = true
+		wound(world, model, player.Character, 4)
+		assert(not world.load("Health").alive(model), "should be dead")
+		assert(not model.PrimaryPart.Anchored, "dead, and still held by the hips")
+	end,
 	["they patch themselves up"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
 		world.pass(5)
