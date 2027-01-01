@@ -272,6 +272,7 @@ local death = {
 	tale = {
 		name = "Halvorsen",
 		weapon = "Varnhold VK-47 Bastion",
+		level = 12,
 		metres = 42,
 		from = "Behind you, north-east, from above",
 		you = { head = 1, thorax = 2, leftArm = 1 },

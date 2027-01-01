@@ -78,6 +78,7 @@ return {
 		local told = world.last(victim, "HealthDied")
 		local tale = told[4]
 		assert(told[1] == "shot" and tale.name == "Player2" and tale.weapon == death.weapon)
+		assert(tale.level == 1, "how far whoever shot them is")
 		assert(tale.metres == 8 and string.find(tale.from, "south"), `{tale.metres} {tale.from}`)
 		assert(tale.you.thorax >= 1 and next(tale.them) == nil and tale.others == 0)
 		assert(inventory.person(victim) == nil and world.last(victim, "InventoryRoot")[1] == uid)

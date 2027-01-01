@@ -228,7 +228,16 @@ local function killer(
 	fade: number
 )
 	y = Look.words(sheet, x, y, w, s, "How you died", { size = 46, bold = true, fade = fade }) + px(8, s)
-	y = fact(sheet, x, y, w, s, "Killed by", tale.name, fade)
+	y = fact(
+		sheet,
+		x,
+		y,
+		w,
+		s,
+		"Killed by",
+		if tale.level then `{tale.name}, level {tale.level}` else tale.name,
+		fade
+	)
 	y = fact(sheet, x, y, w, s, "Weapon", tale.weapon or "Bare hands", fade)
 	y = fact(sheet, x, y, w, s, "Distance", ResultLayout.metres(tale.metres), fade)
 	if zone then

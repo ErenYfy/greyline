@@ -29,6 +29,7 @@ local Marks = require("./Marks")
 local Meets = require("./Meets")
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rosters = require("./Rosters")
@@ -1058,6 +1059,10 @@ function RaidFlow.start()
 		if phase == "waiting" then
 			tellAll()
 		end
+	end)
+	Health.setLevel(function(player)
+		local data = Saves.data(player)
+		return if data and not Drifters.is(player) then Quests.level(data.progress) else nil
 	end)
 	Health.onDeath(function(character, death)
 		if death.sleeper then
