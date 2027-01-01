@@ -84,6 +84,7 @@ export type Data = {
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
+	aside: Items.Item?, -- while in a raid: was in things of theirs that somebody else got out with
 	raid: boolean?, -- went into a raid with this gear, and nobody has said how it ended
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 	unknown: { Items.Item }, -- this version of the game doesn't have them, maybe a newer one does
@@ -208,7 +209,8 @@ local function welcome(data: Data, loose: { Items.Item })
 	end
 end
 
-local function prepare(player: Player, data: Data)
+-- `back` when they are in a raid again: then what they carry is the same things.
+local function prepare(player: Player, data: Data, back: boolean)
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
 	if data.person == nil then
@@ -219,6 +221,10 @@ local function prepare(player: Player, data: Data)
 	data.person, data.stash = person, stash
 	local loose = Inventory.repair(person)
 	welcome(data, loose)
+	if data.aside and not back then
+		table.move(everything(data.aside), 1, #everything(data.aside), #loose + 1, loose)
+		data.aside = nil
+	end
 	for _, item in Inventory.repair(stash) do
 		table.insert(loose, item)
 	end
@@ -420,9 +426,9 @@ local function watchLast(player: Player, profile: any)
 end
 
 -- Runs with everything in the save as it was if it goes wrong.
-local function repaired(player: Player, data: Data): boolean
+local function repaired(player: Player, data: Data, back: boolean): boolean
 	local before = deepCopy(data)
-	local ok, problem = pcall(prepare, player, data)
+	local ok, problem = pcall(prepare, player, data, back)
 	if not ok then
 		warn(`[Saves] {player.UserId}: {problem}`)
 		table.clear(data :: any)
@@ -536,7 +542,7 @@ local function join(player: Player)
 		return
 	end
 	local person = wake(player, profile.Data)
-	if not repaired(player, profile.Data) then
+	if not repaired(player, profile.Data, person ~= nil) then
 		player:Kick("Something in your save can't be read. Nothing was changed, please tell us about it")
 		profile:EndSession()
 		return
@@ -702,7 +708,7 @@ function Saves.settle(player: Player)
 end
 
 local function settle(player: Player, data: Data, out: { Items.Item }, alive: boolean)
-	data.raid = nil
+	data.raid, data.aside = nil, nil
 	for _, callback in settled do
 		-- Nothing that goes wrong there may keep them from getting their things.
 		local ok, problem = pcall(callback, player, data, out, alive)
@@ -712,8 +718,9 @@ local function settle(player: Player, data: Data, out: { Items.Item }, alive: bo
 	end
 end
 
--- Takes that many of a kind out of somebody's save, loose ones first.
-local function lessen(person: Items.Item, id: string, count: number)
+-- Takes that many of a kind out of somebody's save, loose ones first. Returns
+-- how many it didn't find.
+local function lessen(person: Items.Item, id: string, count: number): number
 	local empty: { string } = {}
 	Inventory.walk(person, function(item)
 		if item.id == id and count > 0 then
@@ -743,6 +750,38 @@ local function lessen(person: Items.Item, id: string, count: number)
 		end
 		return false
 	end)
+	return count
+end
+
+-- Everyone else who is in the raid with their save in it: what it says they have
+-- and what they carry. Also whoever lost the connection and may come back.
+type Inside = { data: Data, person: Items.Item, carries: Items.Item, save: () -> () }
+local function others(player: Player): { Inside }
+	local list: { Inside } = {}
+	for other, carries in raids do
+		local data = if other ~= player and not borrowed[other] then Saves.data(other) else nil
+		if data and data.person then
+			table.insert(list, {
+				data = data,
+				person = data.person,
+				carries = carries,
+				save = function()
+					save(other)
+				end,
+			})
+		end
+	end
+	for _, rest in resting do
+		if rest.data.person then
+			table.insert(list, {
+				data = rest.data,
+				person = rest.data.person,
+				carries = rest.person,
+				save = function() end, -- it is saved when they are back
+			})
+		end
+	end
+	return list
 end
 
 -- The same as handOver for what has no name of its own, like Marks and rounds: as
@@ -753,23 +792,22 @@ local function handOverStacks(player: Player, out: { Items.Item })
 	for id, count in brought[player] or {} do
 		more[id] = (more[id] or 0) - count
 	end
-	for other, carries in raids do
-		local data = if other ~= player and not borrowed[other] then Saves.data(other) else nil
-		local person = data and data.person
-		if person == nil then
-			continue
-		end
-		local now, changed = amounts({ carries }), false
-		for id, count in amounts({ person }) do
+	for _, other in others(player) do
+		local aside = other.data.aside
+		local now, changed = amounts({ other.carries }), false
+		for id, count in amounts({ other.person, aside } :: { Items.Item }) do
 			local take = math.min(more[id] or 0, count - (now[id] or 0))
 			if take > 0 then
 				more[id] -= take
 				changed = true
-				lessen(person, id, take)
+				local left = lessen(other.person, id, take)
+				if aside and left > 0 then
+					lessen(aside, id, left)
+				end
 			end
 		end
 		if changed then
-			save(other)
+			other.save()
 		end
 	end
 end
@@ -784,37 +822,29 @@ local function handOver(player: Player, out: { Items.Item })
 			return false
 		end)
 	end
-	for other in raids do
-		local data = if other ~= player and not borrowed[other] then Saves.data(other) else nil
-		local person, stash = data and data.person, data and data.stash
-		if data == nil or person == nil or stash == nil then
-			continue
-		end
+	for _, other in others(player) do
+		local data, person = other.data, other.person
 		local gone: { string } = {}
-		Inventory.walk(person, function(item)
-			if has[item.uid] then
-				table.insert(gone, item.uid)
-			end
-			return false
-		end)
-		for _, uid in gone do
-			local item = Inventory.remove(person, uid)
-			-- What was in it and isn't out there stays theirs.
-			local inside = if item then everything(item) else {}
-			while #inside > 0 do
-				local one = table.remove(inside) :: Items.Item
-				if has[one.uid] then
-					table.move(everything(one), 1, #everything(one), #inside + 1, inside)
-				else
-					local over = Inventory.add(stash, one)
-					if over then
-						table.insert(data.parcels, Parcels.new("stash", { over }, os.time(), Saves.newUid()))
-					end
+		for _, root in { person, data.aside } :: { Items.Item } do
+			Inventory.walk(root, function(item)
+				if has[item.uid] then
+					table.insert(gone, item.uid)
 				end
+				return false
+			end)
+		end
+		for _, uid in gone do
+			local item = Inventory.remove(person, uid) or (data.aside and Inventory.remove(data.aside, uid))
+			-- What was in it and isn't out there stays theirs. Not in the stash: they
+			-- still carry it in the raid, and may lose it or hand it over as well.
+			for _, one in if item then everything(item) else {} do
+				local aside = data.aside or Inventory.new("@person", Saves.newUid())
+				data.aside = aside
+				table.insert((aside.grids :: any)[1], { item = one, x = 0, y = 0, turned = false })
 			end
 		end
 		if #gone > 0 then
-			save(other)
+			other.save()
 		end
 	end
 	handOverStacks(player, out)
@@ -849,7 +879,7 @@ function Saves.enter(player: Player): Items.Item?
 	Inventory.unfind(person)
 	raids[player], borrowed[player] = person, nil
 	brought[player] = amounts({ person })
-	data.taken, data.raid = nil, true
+	data.taken, data.raid, data.aside = nil, true, nil
 	for _, callback in entered do
 		callback(player, person)
 	end

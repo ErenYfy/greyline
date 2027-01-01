@@ -1116,6 +1116,7 @@ function crowd.check(self: any)
 	local saved: { [string]: boolean } = {}
 	local home: { [string]: string } = {}
 	for key, data in world.saved do
+		assert(inside[key] or not data.aside, `{key} isn't in the raid and has things set aside`)
 		crowd.storable(data, key)
 		local once: { [string]: boolean } = {}
 		for _, root in { data.person, data.stash, table.unpack(data.lost) } do
