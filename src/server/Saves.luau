@@ -397,7 +397,7 @@ local function wake(player: Player, data: Data): Items.Item?
 	for key, value in rest.data :: any do
 		all[key] = value
 	end
-	data.stamp, data.settings, data.watch = stamp, settings, watch -- cheating counts there too
+	data.stamp, data.settings = stamp, settings
 	for _, callback in woken do
 		callback(player)
 	end
