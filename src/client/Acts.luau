@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
 local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
 local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
+local Cues = require(ReplicatedStorage.Shared.Cues)
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local ClimbPose = require(ReplicatedStorage.Shared.View.ClimbPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
@@ -49,7 +50,6 @@ local TREATS = Senses.carries(Senses.LOUDNESS.treat)
 local SEARCH = Senses.carries(Senses.LOUDNESS.search)
 local MOVES = Senses.carries(Senses.LOUDNESS.gear)
 local RUMMAGE, RUMMAGES = 0.4, 1.7 -- volume of hands in a bag, and seconds from one time to the next
-local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how far
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
 local WALL, WALLS = 2.8, 0.4 -- studs a hand finds a wall in, and seconds between two looks for it
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
@@ -59,7 +59,7 @@ local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
 local SIGNALS: { [string]: "wave" | "radio" | "point" } =
-	{ charge = "wave", go = "wave", here = "wave", call = "radio", there = "point" }
+	{ charge = "wave", go = "wave", lost = "wave", here = "wave", call = "radio", there = "point" }
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -98,6 +98,7 @@ type Actor = {
 	rummage: number, -- counts the times they began or stopped searching
 	wall: number?, -- studs to the one a hand lies on
 	walledAt: number, -- when that was looked up
+	toldAt: number, -- when it last told the others that it sees somebody
 	connections: { RBXScriptConnection },
 }
 
@@ -197,6 +198,31 @@ local function reloadTime(a: Actor): number?
 	return if type(seconds) == "number" then seconds else nil
 end
 
+-- What the friends of an enemy hear is heard by everybody.
+local function tells(a: Actor, word: string)
+	local now = os.clock()
+	local sees = word == "contact" or word == "there"
+	local known = sees and now - a.toldAt < Cues.AGAIN
+	if sees then
+		a.toldAt = now
+	elseif word == "clear" then
+		a.toldAt = -math.huge
+	end
+	if known then
+		return
+	end
+	local held = gunOf(a)
+	for _, cue in Cues.words[word] or {} do
+		task.delay(cue.after, function()
+			if actors[a.character] ~= a then
+				return
+			end
+			local takes = Cues.takes(cue, if held then held.gun.sounds else nil)
+			Sfx.at(takes, a.chest.Position, cue.volume, cue.reach, false, nil, cue.pitch)
+		end)
+	end
+end
+
 local function reloads(a: Actor)
 	local kind = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?
 	local now = os.clock()
@@ -210,6 +236,22 @@ local function reloads(a: Actor)
 	end
 	local gun = held.gun
 	local length = reloadTime(a) or gun.reloadTime[kind] or 1
+	local drops = Cues.DROPS[kind]
+	if drops then
+		task.delay(drops * length, function()
+			if a.reloadAt == now and actors[a.character] == a then
+				Sfx.at(
+					Sounds.takes("loot/metal"),
+					a.root.Position - Vector3.new(0, 2.8, 0),
+					0.6,
+					LOADING,
+					false,
+					nil,
+					0.9
+				)
+			end
+		end)
+	end
 	local function round()
 		-- Not when it was cut short, or they fell.
 		if a.reloadAt ~= now or actors[a.character] ~= a then
@@ -579,6 +621,7 @@ local function add(character: Model): boolean
 		rummage = 0,
 		wall = nil,
 		walledAt = 0,
+		toldAt = -math.huge,
 		connections = {},
 	}
 	a.motion.seed = seed
@@ -610,9 +653,7 @@ local function add(character: Model): boolean
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")
 		local word = if type(words) == "string" then string.split(words, " ")[1] else ""
-		if word == "here" then
-			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, false, nil, 1.25) -- on the gun
-		end
+		tells(a, word)
 		local said = SIGNALS[word]
 		if said then
 			a.signal, a.signalAt = said, os.clock()

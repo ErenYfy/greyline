@@ -118,12 +118,12 @@ def boxes(path):
     return out
 
 
-def read(folder, item):
+def read(folder, item, lite=False):
     """{mesh name: {part, tri (n,3,3), uv (n,3,2), normal (n,3,3)}} and rig.json"""
     rig = json.load(open(f"{folder}/{item}/rig.json"))
     turn = np.array([-1.0, 1.0, -1.0])
     meshes = {}
-    for name, mesh, _ in geometry(f"{folder}/{item}/{item}.fbx"):
+    for name, mesh, _ in geometry(f"{folder}/{item}/{item}{'_lite' if lite else ''}.fbx"):
         points, index, uv, normal = corners(mesh)
         points = points * turn
         info = rig["meshes"][name]
@@ -165,9 +165,9 @@ def _clip(rows, limit, sign):
     return np.concatenate(kept)
 
 
-def pieces(folder, item):
+def pieces(folder, item, lite=False):
     """What gets imported: like read(), with rigs and packs cut in three."""
-    meshes, rig = read(folder, item)
+    meshes, rig = read(folder, item, lite)
     if kind_of(item) not in CUT_KINDS:
         return meshes, rig
     out = {}
