@@ -15,7 +15,8 @@ local Town = require(ReplicatedStorage.Shared.Sky.Town)
 type Lamp = {
 	part: BasePart,
 	twin: BasePart?, -- the faint glow around it
-	cover: BasePart?, -- hides the bulb while it's off
+	bulb: BasePart?, -- its glass, when that is a piece of its own
+	cover: BasePart?, -- hides the bulb while it's off, when it isn't
 	on: boolean?,
 	fed: boolean, -- the mains are back for this one
 }
@@ -35,8 +36,21 @@ local lamps = Cells.new(CELL)
 local halos: { BillboardGui } = {}
 local cut: { [Lamp]: boolean } = {} -- those without power at night
 
+-- A glass of its own goes dark; one that hangs together with others gets a cover.
+local function glow(lamp: Lamp, on: boolean)
+	local bulb = lamp.bulb
+	if bulb == nil then
+		return
+	end
+	if bulb:GetAttribute("Burning") == nil then
+		bulb:SetAttribute("Burning", bulb.Color)
+	end
+	bulb.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	bulb.Color = if on then bulb:GetAttribute("Burning") :: Color3 else OUT
+end
+
 local function cover(lamp: Lamp)
-	if lamp.cover then
+	if lamp.cover or lamp.bulb then
 		return
 	end
 	local part = Instance.new("Part")
@@ -74,6 +88,7 @@ local function show(lamp: Lamp)
 	if lamp.twin then
 		switch(lamp.twin, on)
 	end
+	glow(lamp, on)
 	if not on then
 		cover(lamp)
 	elseif lamp.cover then
@@ -134,6 +149,7 @@ local function douse(lamp: Lamp, blow: Vector3)
 	if lamp.twin then
 		dark(lamp.twin)
 	end
+	glow(lamp, false)
 	cover(lamp)
 	Breakables.burst("lamp", CFrame.new(at), Vector3.one * 0.5, blow)
 end
@@ -172,6 +188,7 @@ function TownLamps.start()
 		return
 	end
 	local glows: { BasePart } = {}
+	local street = workspace:FindFirstChild("Street")
 	local found: { Lamp } = {}
 	for _, part in folder:GetChildren() do
 		local light: any = part:FindFirstChildWhichIsA("Light")
@@ -184,7 +201,9 @@ function TownLamps.start()
 		elseif part:GetAttribute("Plain") then
 			table.insert(glows, part)
 		else
-			table.insert(found, { part = part, fed = false })
+			local name = part:GetAttribute("Bulb")
+			local bulb = if street and type(name) == "string" then street:FindFirstChild(name) else nil
+			table.insert(found, { part = part, bulb = bulb :: BasePart?, fed = false })
 		end
 		local halo = part:FindFirstChildWhichIsA("BillboardGui")
 		if halo then

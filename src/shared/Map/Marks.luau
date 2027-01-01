@@ -84,6 +84,18 @@ list[#list].walk = {
 	Vector3.new(-5.6, -12.5, 449),
 	Vector3.new(-4, -12.9, 462),
 }
+-- The hatch in the smuggler's shed behind Number 9. The free way out of the south,
+-- as far as one can get there from every start: at least 140 studs on foot.
+way(TOWN, "smugglers_tunnel", -61, -10.6, 337, Vector3.new(9, 10, 11))
+-- Down the steps, along the tunnel and around its corner into the dark.
+list[#list].walk = {
+	Vector3.new(-59.8, -10.6, 338.5),
+	Vector3.new(-59.8, -10.6, 337),
+	Vector3.new(-59.8, -18.6, 330),
+	Vector3.new(-59.8, -18.6, 326),
+	Vector3.new(-64, -18.6, 324),
+	Vector3.new(-95, -18.6, 324),
+}
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
 
 -- Up the hill from the mist, in the lane beside the houses. Made with the map

@@ -34,7 +34,7 @@ local MARGIN = 34 -- of the paper around what is drawn
 local SIDE = 206 -- of the paper too, for its title and what the signs mean
 local SQUARE = 40 -- studs, a letter and a number each
 
-local HATCH = 15 -- between the lines of a house that is locked up
+local HATCH = 20 -- between the lines of a house that is locked up
 local LOBES = 5 -- round shapes that make a wood, besides its middle
 local OUTSIDE: Colour = { 122, 112, 92 }
 local LIT: Colour = { 164, 153, 130 } -- the ground of a hatched house
@@ -96,8 +96,8 @@ local function closed(plot: Paper.Plot, x: number, y0: number, y1: number)
 end
 
 local function ring(plot: Paper.Plot, x: number, y: number, size: number, colour: Colour)
-	for i = 0, 2 do -- the pen went round more than once
-		local across = size - i * 2
+	for i = 0, 1 do -- the pen went round more than once
+		local across = size - i * 3
 		plot.add({
 			x = math.floor(x - across / 2 + i % 2),
 			y = math.floor(y - across / 2),
@@ -333,6 +333,7 @@ function MapSheet.build(input: Input): Sheet.Sheet
 	end
 
 	-- By hand: a ring with the name for a way out, a number for a quest.
+	local names: { Sheet.Element } = {}
 	for _, way in input.ways do
 		local wx, wy = at(way.x, way.z)
 		local size, colour = px(58) * small(plot), if way.open then Paper.pen else Paper.ink
@@ -348,6 +349,12 @@ function MapSheet.build(input: Input): Sheet.Sheet
 			tx = wx - size / 2 - px(7) - text
 		end
 		local ty = math.min(wy - px(4), plot.bottom - px(40))
+		-- Under another name rather than over it.
+		for _, other in names do
+			if tx < other.x + other.w and other.x < tx + text and math.abs(ty - other.y) < other.h then
+				ty = other.y + other.h + px(3)
+			end
+		end
 		pen.add({
 			x = math.floor(tx),
 			y = math.floor(ty),
@@ -365,6 +372,7 @@ function MapSheet.build(input: Input): Sheet.Sheet
 			colour = colour,
 			align = "middle",
 		})
+		table.insert(names, sheet[#sheet])
 	end
 	local put: { { x: number, y: number } } = {}
 	for i, quest in input.quests do
