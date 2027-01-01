@@ -13,6 +13,8 @@ local HideoutAlive = {}
 -- A fire drawn in Blender; its own paler orange shows as yellow in Studio.
 local EMBER = Color3.fromRGB(255, 96, 24)
 local COAL = Color3.fromRGB(190, 44, 8) -- and when it is low
+-- Lanterns are paler than drawn: Studio turns a white wall quite orange by them.
+local PALE, WHITE = 0.35, Color3.new(1, 1, 1)
 local UNLIT = Color3.new(0.1, 0.1, 0.1)
 
 type Lamp = { light: Light, full: number, seed: number, delay: number }
@@ -66,7 +68,11 @@ function HideoutAlive.lamp(light: Light, full: number, fire: boolean, room: Vect
 		{ light = light, full = full, seed = seedOf(at), delay = Alive.delay(far) }
 	)
 	light.Brightness = full
-	if not fire then
+	if fire then
+		local own = (light:GetAttribute("Own") or light.Color) :: Color3
+		light:SetAttribute("Own", own)
+		light.Color = own:Lerp(WHITE, PALE)
+	else
 		rooms[room] = Alive.delay(far)
 	end
 end

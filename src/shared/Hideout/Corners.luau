@@ -33,6 +33,26 @@ local function skin(room: Room, surface: string, colour: Colour, low: number, hi
 	end
 end
 
+-- One of the small scenes of Cellar.camp: turned to the room, with what lies there
+-- while the game has no model of it.
+local function camp(
+	room: Room,
+	id: string,
+	x: number,
+	deep: number,
+	turn: number?,
+	old: { { any } }?,
+	scale: number?
+)
+	local px, pz = Spots.at(room.spot, x, deep)
+	local layer = Draw.layer(room, pz)
+	layer:prop(`cellar_thing_camp_{id}`, px, room.spot.y, pz, (turn or 0) + room.spot.turn, scale).camp = true
+	for _, each in old or {} do
+		local ox, oz = Spots.at(room.spot, each[2], each[3])
+		layer:prop(each[1], ox, room.spot.y, oz, each[4] + room.spot.turn, each[5]).camp = false
+	end
+end
+
 -- Two colours and a line between them.
 local function coat(room: Room, below: Colour, above: Colour, line: Colour, sides: boolean?)
 	skin(room, "paint", below, 0, 4.4, sides)
@@ -229,8 +249,7 @@ levels.vents = {
 -- Stove -----------------------------------------------------------------------
 
 bare.heat = function(room: Room)
-	put(room, "junk_heap", 1.4, 4, 60, 0, 0.7)
-	Draw.plan(room, -1, 2, 3.4, 2.6)
+	camp(room, "ashes", 0.4, 3.4, 0, { { "junk_heap", 1.4, 4, 60, 0.7 } }, 0.9)
 end
 
 levels.heat = {
@@ -271,7 +290,9 @@ bare.rest = function(room: Room) -- a camp between what others left behind
 	fire:prop("lantern", -8.4, 2.82, 20.4, 20)
 	fire:light(-8.4, 4.6, 20.4, 22, 1, FIRE)
 	s:prop("carton_pile", -19, 0, 24, 24)
-	s:prop("rubble", 0, 0, 26, 80)
+	s:prop("luggage", -12.6, 0, 26.6, 170, 0.9)
+	s:prop("stool", -4.6, 0, 18.6, 30)
+	s:prop("rubble", 1.4, 0, 27.4, 80, 0.8)
 end
 
 levels.rest = {
@@ -314,7 +335,8 @@ levels.rest = {
 -- Kitchen and still ---------------------------------------------------------------
 
 bare.kitchen = function(room: Room)
-	room.part.main:prop("junk_heap", 15, 0, 26, 160, 1.1)
+	-- Against the south wall, the spot's own axes: see Spots.
+	camp(room, "pantry", -2.4, 6.6, 0, { { "junk_heap", -3.8, 5, -20, 1.1 } })
 	room.part.main:prop("tyre_stack", 6.4, 0, 27.8, 0)
 end
 
@@ -322,10 +344,9 @@ levels.kitchen = {
 	function(room: Room)
 		local s = room.part.main
 		s:prop("ice_chest", 15.4, 0, 28.4, 180)
-		s:prop("wood_crate", 11, 0, 28.2, 6)
-		s:prop("campfire", 9, 0, 24.6, 0, 0.6)
-		room.part.fire:light(9, 2, 24.6, 14, 0.9, FIRE)
-		s:prop("carton_pile", 6.8, 0, 28.8, 190)
+		camp(room, "cooking", 1, 7.2, 0, { { "wood_crate", 0.2, 7.2, 186 }, { "carton_pile", 4.4, 7.8, 10 } })
+		s:prop("campfire", 6.4, 0, 24.6, 0, 0.6)
+		room.part.fire:light(6.4, 2, 24.6, 14, 0.9, FIRE)
 		s:prop("stool", 11.8, 0, 23.6, 80)
 	end,
 	function(room: Room)
@@ -363,9 +384,7 @@ levels.still = {
 -- Bookshelf and map table ---------------------------------------------------------
 
 bare.library = function(room: Room)
-	put(room, "carton_pile", 4, 3, 170, 0, 0.8)
-	Draw.plan(room, -1, 2.8, 6, 2)
-	put(room, "plank_loose", 0, 1.6, 80, 0, 0.6)
+	camp(room, "reading", 0.6, 3, 0, { { "carton_pile", 4, 3, 170, 0.8 } })
 end
 
 levels.library = {
@@ -382,17 +401,16 @@ local function chart(room: Room, x: number) -- the town, on the front of the dec
 end
 
 bare.intel = function(room: Room)
-	put(room, "junk_heap", -4, 2.4, 30)
+	camp(room, "sweeping", -3, 3, 0, { { "junk_heap", -4, 2.4, 30 } })
 	put(room, "pallet", 4, 3, 8)
 end
 
 levels.intel = {
 	function(room: Room)
-		put(room, "desk", 0, 3.4)
-		put(room, "stool", 0.4, 1, 30)
+		camp(room, "planning", 0, 3, 0, { { "desk", 0, 3.4, 0 }, { "stool", 0.4, 1, 30 } })
 		chart(room, 19)
-		put(room, "carton_pile", -5, 4, 10)
-		lantern(room, 2.2, 3.7, 3.35)
+		put(room, "wood_crate", -5.4, 4, 10)
+		lantern(room, -5.4, 4, 2.82)
 	end,
 	function(room: Room)
 		put(room, "plan_table", 0, 3.4)
@@ -628,8 +646,7 @@ levels.wall = {
 -- Washroom ------------------------------------------------------------------------
 
 bare.washroom = function(room: Room)
-	put(room, "junk_heap", -5.4, 8.6, 30)
-	Draw.plan(room, 1, 5.4, 6, 4)
+	camp(room, "washing", -2.6, 8.4, 8, { { "junk_heap", -5.4, 8.6, 30 } })
 	put(room, "toilet", 4.6, 9.2, 24)
 	stain(room, "dirt", 0, 6, 14, 10)
 	Draw.onWall(room, "leak", "hall", -2, 10.95, 6, 7, 7)
@@ -681,7 +698,7 @@ levels.washroom = {
 -- Air scrubber and hatch --------------------------------------------------------------
 
 bare.filter = function(room: Room)
-	put(room, "junk_heap", 4, 8, 200)
+	camp(room, "drips", 3.4, 7.4, 0, { { "junk_heap", 4, 8, 200 } })
 	Draw.plan(room, -1.4, 6, 5, 4)
 	put(room, "oil_drum", -4.2, 8, 20)
 	stain(room, "dirt", 0, 5, 12, 10)
@@ -725,9 +742,9 @@ levels.hatch = {
 -- In the tunnel ---------------------------------------------------------------------------
 
 bare.gym = function(room: Room)
-	put(room, "junk_heap", 5.4, 9.6, 100, 0, 1.2)
-	Draw.plan(room, -1.6, 6.4, 7, 5)
+	camp(room, "lifting", 1.6, 7.4, 6, { { "junk_heap", 5.4, 9.6, 100, 1.2 } })
 	put(room, "pallet", -4.6, 9.6, 5)
+	lantern(room, -4.6, 9.4, 0.62)
 	stain(room, "dirt", 0, 6, 15, 11)
 end
 
@@ -750,8 +767,8 @@ levels.gym = {
 }
 
 bare.trophies = function(room: Room)
-	put(room, "carton_pile", -1, 4.6, 8)
-	put(room, "rubble", 2, 3.4, 60, 0, 0.8)
+	camp(room, "keepsakes", -0.8, 5.2, 0, { { "carton_pile", -1, 4.6, 8 } })
+	put(room, "rubble", 2.8, 3, 60, 0, 0.8)
 end
 
 local function boards(count: number): (room: Room) -> ()
@@ -773,7 +790,8 @@ levels.trophies = { boards(1), boards(2), boards(3) }
 
 bare.guns = function(room: Room)
 	put(room, "wood_crate", -4, 5.6, 20)
-	put(room, "junk_heap", 2.4, 5, 70)
+	lantern(room, -4, 5.6, 2.82)
+	camp(room, "cleaning", 1.4, 6, -4, { { "junk_heap", 2.4, 5, 70 } })
 	stain(room, "dirt", 0, 4, 13, 8)
 end
 
@@ -800,8 +818,8 @@ end
 levels.guns = { racks(1), racks(2), racks(3) }
 
 bare.gear = function(room: Room)
-	put(room, "carton_pile", 2, 5.4, 160)
-	put(room, "pallet", -2.6, 4.6, 80)
+	camp(room, "clothes", 1.8, 5.2, 0, { { "carton_pile", 2, 5.4, 160 } })
+	put(room, "pallet", -3.8, 4.6, 80)
 end
 
 local function stands(count: number): (room: Room) -> ()
