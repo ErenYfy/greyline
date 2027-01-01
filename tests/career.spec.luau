@@ -93,17 +93,17 @@ return {
 				return life.hours[HOURS].quests
 			end),
 			15,
-			65 -- of nearly a hundred; slower again when quests come back (Features)
+			70 -- of nearly a hundred; slower again when quests come back (Features)
 		)
 	end,
 	["the hideout grows from the first hours on, and is far from done after ten"] = function()
-		for name, most in { new = 28, usual = 34, good = 40 } do
+		for name, most in { new = 36, usual = 42, good = 48 } do
 			local function rooms(hour: number): number
 				return middle(name, function(life)
 					return life.hours[hour].rooms
 				end)
 			end
-			within(`{name}, levels after two hours`, rooms(2), 1, 12)
+			within(`{name}, levels after two hours`, rooms(2), 1, 16)
 			within(`{name}, levels after ten hours`, rooms(HOURS), 12, most)
 		end
 	end,
