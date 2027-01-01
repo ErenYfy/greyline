@@ -24,6 +24,11 @@ return {
 		assert(Newcomer.is(after(out, out, died, "missing", died)))
 		assert(not Newcomer.is(after(out, died, died, died, out)), "the streak is over")
 	end,
+	["a squad goes among newcomers only while all of it is new"] = function()
+		local new, third, old = after(), after("died", "died"), after("died", "died", "died")
+		assert(Newcomer.among({ new }) and Newcomer.among({ new, third }))
+		assert(not Newcomer.among({ new, old }) and not Newcomer.among({}))
+	end,
 	["they start nearest to a way out, and everybody else still has a place of the same draw"] = function()
 		local far = { 300, 80, 200, 120, 90 }
 		local function starts(draws: { { number } }, ...: boolean): { number }
