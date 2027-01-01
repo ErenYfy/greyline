@@ -261,6 +261,26 @@ function arena.world(self: any, p: any): any
 			local at = Vector3.new(near.X, 0, near.Z)
 			return if arena.free(self, at.X, at.Z) then at else nil
 		end,
+		others = if self.mixed
+			then nil
+			else function(near, reach)
+				local list = {}
+				for _, other in self.people do
+					local goal = other.order and other.order.move
+					if
+						other ~= p
+						and other.side == p.side
+						and other.alive
+						and (
+							(other.position - near).Magnitude < reach
+							or (goal and (goal - near).Magnitude < reach)
+						)
+					then
+						table.insert(list, { at = other.position, goal = goal })
+					end
+				end
+				return list
+			end,
 		patrol = function()
 			return Routes.next(p.route, p.position, self.random)
 		end,
@@ -445,7 +465,7 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 		return
 	end
 	if goal == nil then
-		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
+		p.steps, p.goal, p.velocity, p.stuck = {}, nil, Vector3.zero, false -- as Walker.stop
 		return
 	end
 	if p.goal == nil or (p.goal - goal).Magnitude > 2 then

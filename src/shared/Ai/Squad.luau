@@ -31,6 +31,7 @@ export type Squad = {
 	through: any?, -- who does now
 	throughTill: number,
 	roll: any?, -- the Foreman counts his men (Rollcall)
+	tell: any?, -- what they have told each other about somebody (Tells)
 }
 
 local Squad = {}
@@ -75,6 +76,7 @@ function Squad.new(radio: boolean?): Squad
 		camps = false,
 		strips = false,
 		roll = nil,
+		tell = nil,
 	}
 end
 
