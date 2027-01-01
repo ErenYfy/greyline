@@ -1,6 +1,7 @@
 --!strict
 -- Everybody somebody killed in a raid, as it is told when they are out, and what
 -- the raid was worth in experience, point by point.
+local Collection = require("../Progress/Collection")
 local Features = require("../Features")
 local Levels = require("../Progress/Levels")
 local Sheet = require("../Menu/Sheet")
@@ -41,7 +42,7 @@ end
 
 -- What `gained` is made of. What isn't from kills or from getting out is one line.
 -- Without `time` they didn't get out.
-function Kills.gains(list: { Kill }, time: number?, found: number, gained: number): { Gain }
+function Kills.gains(list: { Kill }, time: number?, found: number, gained: number, new: { string }?): { Gain }
 	local kills, heads, bodies = 0, 0, 0
 	for _, kill in list do
 		local head = if kill.zone == "head" and kill.xp > 0 then Levels.head() else 0
@@ -56,6 +57,7 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 	local through = time ~= nil and Kills.through(list, time)
 	local out = if time then Levels.out(through, 0) else 0
 	local loot = if time then Levels.out(through, found) - out else 0
+	local first = Collection.worth(new or {})
 	local rows: { Gain } = {}
 	local function add(text: string, note: string, xp: number)
 		if xp > 0 then
@@ -64,12 +66,13 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 	end
 	add("Survived", if through then "Run through" else "", out)
 	add("Kills", tostring(bodies), kills)
-	add("Hits to the head", tostring(heads), heads * Levels.head())
+	add("Headshots", tostring(heads), heads * Levels.head())
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)
+	add("First of their kind", tostring(#(new or {})), first)
 	add(
 		if Features.quests then "Quests and bonuses" else "Bonuses",
 		"",
-		gained - kills - heads * Levels.head() - out - loot
+		gained - kills - heads * Levels.head() - out - loot - first
 	)
 	return rows
 end

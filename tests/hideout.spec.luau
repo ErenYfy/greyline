@@ -8,6 +8,7 @@ local arena = require("./arena")
 local Gifts = harness.shared("Hideout/Gifts")
 local Skills = harness.shared("Progress/Skills")
 local Deals = harness.shared("Traders/Deals")
+local Errand = harness.shared("Traders/Errand")
 local Hideout = harness.shared("Hideout")
 local HideoutLayout = harness.shared("Hideout/HideoutLayout")
 local Inventory = harness.shared("Inventory")
@@ -633,6 +634,22 @@ return {
 		local saved = world.saved.player_1
 		assert(world.last(player, "HideoutState")[1].rooms == saved.hideout.rooms)
 		assert(saved.person.parts.secure.id == "secure_box_s" and saved.person.parts.secure.issued)
+		-- What is missing for it is bought with one click.
+		local poor = Deals.has(saved.stash, "marks")
+		world.ask(player, "HideoutAsk", "errand", "room/workbench")
+		local paid = poor - Deals.has(saved.stash, "marks")
+		local plan = Errand.plan(
+			{ stash = saved.stash, traders = saved.traders, progress = saved.progress },
+			Hideout.next(saved.hideout, "workbench").goods,
+			os.time()
+		)
+		assert(paid > 0 and plan.sold == 0, `{paid} {plan.sold} of {plan.missing}`)
+		for _, bad in { "room/", "make/nothing", "room/medical/x", "x" } do
+			world.pass(0.5)
+			world.ask(player, "HideoutAsk", "errand", bad)
+		end
+		assert(poor - Deals.has(saved.stash, "marks") == paid)
+		world.pass(1)
 		for _, id in { "duct_tape", "cable_ties", "cable_ties" } do
 			Deals.receive(saved.stash, id, 1, uid)
 		end
@@ -655,6 +672,62 @@ return {
 			end
 		end
 		assert(Deals.has(saved.stash, "marks") == marks - 15000)
+	end,
+	["everything that is finished is taken out at once, and only that"] = function()
+		local world = Server.new()
+		world.boot({}, "hideout")
+		local player = world.join(1)
+		world.pass(0.5)
+		local saved = world.saved.player_1
+		local home = saved.hideout
+		home.rooms = { generator = 1, workbench = 1, medical = 1, water = 1, light = 1 }
+		home.made.water = 2
+		for _, recipe in { "fmj", "bandages" } do
+			for _, need in Hideout.recipe(recipe).needs do
+				assert(Deals.receive(saved.stash, need.id, need.count, uid))
+			end
+			world.ask(player, "HideoutAsk", "make", recipe)
+		end
+		assert(home.jobs.workbench and home.jobs.medical)
+		world.pass(0.5)
+		local water = Hideout.room("water").makes.id
+		local had = Deals.has(saved.stash, water)
+		world.ask(player, "HideoutAsk", "all", "")
+		assert(Deals.has(saved.stash, water) == had + 2, "no water")
+		assert(home.jobs.workbench and home.jobs.medical, "not finished yet")
+		world.pass(40000)
+		home.work.light = 1 -- built, that one is opened by itself
+		world.ask(player, "HideoutAsk", "all", "")
+		assert(home.jobs.workbench == nil and home.jobs.medical == nil)
+		assert(home.work.light and #Hideout.finished(home, 0) == 0)
+	end,
+	["what is missing costs what it says, or nothing is bought"] = function()
+		local progress = { xp = 30000, skills = {}, quests = {}, done = {} }
+		local places = 0
+		for _, room in Hideout.list do
+			for _, step in room.steps do
+				for _, marks in { 400000, 100 } do
+					local account =
+						{ stash = stashWith({ marks = marks }), traders = {}, progress = progress }
+					local plan = Errand.plan(account, step.goods, NOW)
+					local why = Errand.go(account, step.goods, NOW, uid)
+					local paid = marks - Deals.has(account.stash, "marks")
+					local left = Errand.plan(account, step.goods, NOW)
+					if why then
+						assert(paid == 0 and left.sold == plan.sold, `{room.id}: {why}`)
+						assert(plan.sold == 0 or marks == 100, `{room.id}: {why}`)
+					else
+						assert(paid == plan.price and left.sold == 0, `{room.id}: {paid}`)
+						assert(left.missing == plan.missing - plan.sold, room.id)
+					end
+					for id, where in plan.where do
+						places += 1
+						assert(where ~= "" and Deals.has(account.stash, id) == 0)
+					end
+				end
+			end
+		end
+		assert(places > 20)
 	end,
 	["the secure container stays, and nobody gets a second one"] = function()
 		local world = Server.new()

@@ -430,7 +430,7 @@ function RaidHud.start()
 		-- Who reads for too long is sent home without a click.
 		leaving = leaving or (result ~= nil and Watching.name() == nil and now() >= result.backAt)
 		Leaving.set(leaving)
-		local black, shut = Curtain.now()
+		local black, shut, got, all = Curtain.now()
 		Input.setOver((result ~= nil or Health.death() ~= nil) and Watching.name() == nil)
 		local size = gui.AbsoluteSize
 		local progress = ProgressClient.get()
@@ -452,6 +452,8 @@ function RaidHud.start()
 			startsAt = state.startsAt,
 			black = black,
 			shut = shut,
+			got = got,
+			all = all,
 			mates = if state.phase == "waiting" then mates() else {},
 			arrived = if arrivedAt and not Input.inMenu() then os.clock() - arrivedAt else nil,
 			outlook = Outlook.share(),

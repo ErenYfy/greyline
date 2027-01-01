@@ -461,6 +461,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			practise = nothing,
 			current = nothing,
 			view = nothing,
+			slung = nothing,
 		},
 	}
 
@@ -676,6 +677,8 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end
 		return all
 	end
+
+	me.visible = visible
 
 	-- Everything with something behind it, with the middle of it on the screen.
 	function me.buttons(): { any }

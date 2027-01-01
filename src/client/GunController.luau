@@ -201,6 +201,12 @@ function GunController.view(): { gun: Guns.Gun, frame: CFrame, lamps: { GunLamps
 	return { gun = h.gun, frame = gunFrame, lamps = h.lamps, aimed = aim > 0.9 }
 end
 
+-- The lamps of a gun that hangs on its sling while the hands do something else.
+function GunController.slung(): { GunLamps.Lamp }?
+	local h = held
+	return if h and stowed > 0.5 then h.lamps else nil
+end
+
 -- The item in the hands, with its parts.
 local function heldItem(): Items.Item?
 	if practice then

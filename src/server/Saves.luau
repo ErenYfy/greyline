@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -74,6 +75,7 @@ export type Data = {
 	hideout: Hideout.State,
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
+	brought: Collection.State, -- kinds they have brought out of raids
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
@@ -117,6 +119,7 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	injuries = Injuries.new(),
 	known = {},
+	brought = {},
 	keys = {},
 	drawn = {},
 	wanted = {},
@@ -393,7 +396,7 @@ local function wake(player: Player, data: Data): Items.Item?
 		rest = { id = away.id, data = keep.data, person = keep.person }
 	end
 	resting[player.UserId] = nil
-	local all, stamp = data :: any, data.stamp
+	local all, stamp, watch = data :: any, data.stamp, data.watch
 	local settings = data.settings -- they may have changed some meanwhile
 	for key in all do
 		all[key] = nil
@@ -401,7 +404,7 @@ local function wake(player: Player, data: Data): Items.Item?
 	for key, value in rest.data :: any do
 		all[key] = value
 	end
-	data.stamp, data.settings = stamp, settings
+	data.stamp, data.settings, data.watch = stamp, settings, watch
 	for _, callback in woken do
 		callback(player)
 	end
@@ -513,7 +516,7 @@ local function join(player: Player)
 		task.wait(try)
 	end
 	if profile == nil then
-		player:Kick("Your gear couldn't be loaded. Please join again.")
+		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
 	if told then
@@ -526,7 +529,7 @@ local function join(player: Player)
 		profile:Save() -- it can't be fetched from there a second time
 	end
 	if not profile:IsActive() then
-		player:Kick("You joined from somewhere else.")
+		player:Kick("You joined from somewhere else")
 		return
 	end
 	if (profile.Data.version or 0) > VERSION then
@@ -549,7 +552,7 @@ local function join(player: Player)
 			profile:EndSession() -- the way back stays open
 			return
 		elseif not profile:IsActive() then
-			player:Kick("You joined from somewhere else.")
+			player:Kick("You joined from somewhere else")
 			return
 		end
 		data.away = nil
@@ -579,7 +582,7 @@ local function join(player: Player)
 			profiles[player], stored[player] = nil, nil
 			raids[player], borrowed[player] = nil, nil
 			if not ProfileStore.IsClosing then
-				player:Kick("You joined from somewhere else.")
+				player:Kick("You joined from somewhere else")
 			elseif inRaid then
 				player:Kick("This server went down. You have everything you went in with. Join again")
 			else
@@ -679,10 +682,11 @@ function Saves.rest(
 		return nil, nil
 	end
 	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
+	-- From here on `person` is the body: with a tag, and without what the dead keep.
 	local body = Saves.die(player)
 	away.keep = {
 		data = deepCopy(rest.data),
-		person = Inventory.copy(person),
+		person = Inventory.copy(rest.person),
 		at = place.at,
 		body = deepCopy(place.body),
 		runner = deepCopy(place.runner),

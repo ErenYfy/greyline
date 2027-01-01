@@ -21,6 +21,7 @@ export type View = {
 	waiting: string?, -- the action whose new key is asked for
 	notice: string?,
 	raid: boolean?, -- open over a raid, where there are no other pages
+	quit: { practice: boolean?, sure: boolean? }?, -- the raid can be given up; whether that was clicked once
 	marks: number?,
 	notes: { [string]: string }?,
 }
@@ -338,7 +339,7 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 			sheet,
 			x + wide,
 			foot,
-			w - 2 * wide,
+			w - (if view.quit then 3 else 2) * wide,
 			h,
 			s,
 			if view.pad
@@ -349,6 +350,19 @@ function SettingsLayout.solve(view: View): Sheet.Sheet
 				align = "middle",
 			}
 		)
+	end
+	local quit = view.quit
+	if quit then
+		local words = if quit.practice then "End the practice" else "Give up the raid"
+		Look.button(sheet, x + w - wide * 2 - px(12), foot, wide, h, s, {
+			text = if not quit.sure
+				then words
+				elseif quit.practice then "Sure? Nothing is lost"
+				else "Sure? You lose it all",
+			middle = true,
+			quiet = not quit.sure,
+			action = { name = "quit", arg = nil },
+		})
 	end
 	Look.button(sheet, x + w - wide, foot, wide, h, s, {
 		text = if view.raid then "Back to the raid" else "How it works",

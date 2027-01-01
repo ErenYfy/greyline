@@ -22,6 +22,7 @@ local Zones = require("../Health/Zones")
 
 export type Result = {
 	outcome: "extracted" | "died" | "missing",
+	gaveUp: boolean?,
 	exit: string?,
 	time: number,
 	players: number,
@@ -30,6 +31,7 @@ export type Result = {
 	found: number,
 	through: boolean?, -- only ran through (Progress/Levels)
 	haul: { Haul.Find },
+	new: { string }?, -- kinds among it they never brought out before (Progress/Collection)
 	loss: Haul.Loss?, -- what dying cost
 	place: string?, -- where that was
 	backAt: number,
@@ -76,6 +78,11 @@ local NEXT = 60 -- room between two groups of them
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
 local COUNTS = 1.2 -- seconds the experience takes to fill the bar
+
+-- For whoever wasn't out when the raid ended, or didn't want to go on.
+function ResultLayout.missing(result: Result): string
+	return if result.gaveUp and result.practice then "PRACTICE OVER" else "MISSING"
+end
 
 -- `gained` is the experience: a death that brought none has no page about it.
 function ResultLayout.pages(result: Result, gained: number?): { Kind }
@@ -286,7 +293,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		result.exit or result.place or "",
 		if out
 			then (if result.through then "RUN THROUGH" else "SURVIVED")
-			elseif result.outcome == "missing" then "MISSING"
+			elseif result.outcome == "missing" then ResultLayout.missing(result)
 			elseif tale then "KILLED"
 			else "DIED",
 		fade
@@ -528,7 +535,7 @@ end
 
 local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local time = if result.outcome == "extracted" then result.time else nil
-	local gains = Kills.gains(result.kills or {}, time, result.found, view.gained)
+	local gains = Kills.gains(result.kills or {}, time, result.found, view.gained, result.new)
 	local sum, rows: { { string } } = 0, {}
 	for _, gain in gains do
 		sum += gain.xp
@@ -563,7 +570,8 @@ local function thing(
 	size: number,
 	s: number,
 	find: Haul.Find,
-	fade: number
+	fade: number,
+	new: boolean?
 )
 	local def, strip = Items.get(find.id), px(WORTH, s)
 	Look.tile(sheet, x, y, size, size, s, {
@@ -587,6 +595,17 @@ local function thing(
 			line = Look.line,
 		} :: any
 	)
+	if new then
+		local w, h = Look.width("New", Look.small, s) + px(12, s), px(24, s)
+		local box = { x = x + 1, y = y + size - h, w = w, h = h, fill = Look.back, fade = 0.2 + 0.8 * fade }
+		table.insert(sheet, box :: any)
+		Look.words(sheet, x + px(6, s), y + size - h, w, s, "New", {
+			size = Look.small,
+			colour = Look.amber,
+			bold = true,
+			fade = fade,
+		})
+	end
 	local free = find.worth == 0
 	local under = y + size + math.floor((strip - Look.body * s * 1.2) / 2)
 	Look.words(sheet, x, under, size, s, if free then "Free" else Sheet.number(find.worth), {
@@ -603,8 +622,11 @@ local function more(sheet: Sheet.Sheet, x: number, y: number, size: number, s: n
 end
 
 local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
-	local all = result.haul
+	local all, new = result.haul, result.new or {}
 	local small = "Found and brought out"
+	if #new > 0 then
+		small ..= if #new == 1 then ", one thing for the first time" else `, {#new} things for the first time`
+	end
 	if #all == 0 then
 		title(sheet, view, s, small, "NOTHING", 0)
 		local words = "Nothing new this time, but you're alive and so is your gear"
@@ -641,7 +663,16 @@ local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 			more(sheet, x, y, tile, s, #all - most)
 			break
 		end
-		thing(sheet, x, y, tile, s, all[i], if i == count then 1 - last else 0)
+		thing(
+			sheet,
+			x,
+			y,
+			tile,
+			s,
+			all[i],
+			if i == count then 1 - last else 0,
+			table.find(new, all[i].id) ~= nil
+		)
 	end
 end
 

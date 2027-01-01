@@ -27,7 +27,7 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "gauze_clotweave",
-		name = "Clotweave haemostatic gauze",
+		name = "Clotweave hemostatic gauze",
 		short = "Gauze",
 		size = { w = 1, h = 1 },
 		weight = 0.06,
@@ -71,7 +71,7 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "splint_alu",
-		name = "Aluminium ladder splint",
+		name = "Aluminum ladder splint",
 		short = "Alu splint",
 		size = { w = 1, h = 1 },
 		weight = 0.2,

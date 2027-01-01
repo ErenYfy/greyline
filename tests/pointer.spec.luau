@@ -111,6 +111,7 @@ local function client(width: number, height: number): any
 		},
 		Health = { body = nothing, onChange = nothing },
 		Habits = {
+			brought = nothing,
 			hidden = nothing,
 			keyOf = nothing,
 			onChanged = nothing,

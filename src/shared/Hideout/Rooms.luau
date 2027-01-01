@@ -140,7 +140,7 @@ Rooms.list = {
 	{
 		id = "workbench",
 		name = "Workbench",
-		about = "Ammunition, grenades and tools, made from what you find. Repairs of guns get cheaper.",
+		about = "Ammo, grenades and tools, made from what you find. Repairs of guns get cheaper.",
 		helps = { fix_guns = { 1, 0.95, 0.9 } },
 		steps = {
 			{
@@ -640,8 +640,8 @@ Rooms.list = {
 	},
 	{
 		id = "wall",
-		name = "Tunnel",
-		about = "Somebody walled it up from this side. There is a draught between the bricks.",
+		name = "Blocked tunnel",
+		about = "Somebody walled it up from this side. There is a draft between the bricks.",
 		helps = { fuel = { 0.97, 0.93, 0.88, 0.8 } },
 		steps = {
 			{

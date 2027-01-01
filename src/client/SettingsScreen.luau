@@ -24,6 +24,7 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local SettingsScreen = {}
 
 local NOTICE = 4 -- seconds
+local SURE = 5 -- seconds for the second click
 
 local waiting: string? = nil
 local tab: SettingsLayout.Tab = "game"
@@ -31,6 +32,8 @@ local notice: string? = nil
 local noticeUntil = 0
 local drawn: Sheet.Sheet = {} -- the page as it was last shown
 local mouse = Vector2.zero -- and where the mouse was on it
+local quit: { practice: boolean?, sure: boolean? }? = nil -- while one can give up
+local sureUntil = 0
 local dragged: string? = nil -- the bar the mouse holds
 
 local function stopWaiting()
@@ -99,6 +102,9 @@ local function solve(
 	end
 	local stash = InventoryClient.stash()
 	mouse = at
+	if quit then
+		quit.sure = os.clock() < sureUntil
+	end
 	drawn = SettingsLayout.solve({
 		width = width,
 		height = height,
@@ -110,6 +116,7 @@ local function solve(
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,
+		quit = if raid then quit else nil,
 		marks = if stash then Money.has(stash) else nil,
 		notes = notes,
 	})
@@ -135,6 +142,13 @@ function SettingsScreen.click(action: Sheet.Action)
 		tab = action.arg
 	elseif action.name == "key" then
 		ask(action.arg)
+	elseif action.name == "quit" then
+		if os.clock() < sureUntil then
+			sureUntil = 0
+			Net.event("RaidLeave"):FireServer("give up")
+		else
+			sureUntil = os.clock() + SURE
+		end
 	elseif action.name == "reset" then
 		Settings.reset(SettingsLayout.on(tab))
 	end
@@ -166,6 +180,7 @@ function SettingsScreen.start()
 			return
 		end
 		stopWaiting()
+		sureUntil = 0
 		gui.Enabled = open
 		UserInputService.MouseIconEnabled = open and Pointer.kind() == "mouse"
 		Input.setMenu(open, "settings")
@@ -176,6 +191,9 @@ function SettingsScreen.start()
 		elseif not Input.inMenu() and not Input.over() then
 			show(true)
 		end
+	end)
+	Net.event("RaidState").OnClientEvent:Connect(function(state: any)
+		quit = if state.phase == "running" then { practice = state.practice == true, sure = false } else nil
 	end)
 	for _, over in { "HealthDied", "RaidResult" } :: { Net.Name } do
 		Net.event(over).OnClientEvent:Connect(function()

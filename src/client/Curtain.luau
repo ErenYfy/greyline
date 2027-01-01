@@ -21,6 +21,7 @@ local SETTLE = 0.8 -- seconds between here and drawn
 local MOST = 10 -- who waits longer gets it as it is
 local BUSY = 25 -- the same while Workspace says `Loading`
 local FADE = 1.1
+local AT_ONCE = 24 -- things asked for together
 local BODY = 20 -- and without a body: then something went wrong, and the page says so
 
 local player = Players.LocalPlayer
@@ -28,6 +29,8 @@ local shutting: (() -> ())? = nil
 local black = 0
 local asked = math.huge -- when it was all asked for, while others were waited for
 local since = 0 -- when it closed
+local got, all = 0, 0 -- of the things that have to be there; 0 of 0 until they are asked for
+local counting: any = nil -- the latest asking
 
 -- One of each look and shape, the nearest first.
 local function around(at: Vector3): ({ Instance }, { Instance })
@@ -67,15 +70,40 @@ local function around(at: Vector3): ({ Instance }, { Instance })
 	return close, later
 end
 
+-- Waits for what stands close, and counts it: several are fetched at a time.
+local function fetch(close: { Instance })
+	got, all = 0, #close
+	local mine = { got = 0, next = 1 }
+	counting = mine
+	local function work()
+		while mine.next <= #close do
+			local thing = close[mine.next]
+			mine.next += 1
+			ContentProvider:PreloadAsync({ thing })
+			mine.got += 1
+			if counting == mine then
+				got = mine.got
+			end
+		end
+	end
+	for _ = 1, AT_ONCE do
+		task.spawn(work)
+	end
+	while mine.got < #close do
+		task.wait(0.05)
+	end
+end
+
 -- How much of the view is black.
 function Curtain.share(since: number, hereSince: number?, longest: number): number
 	local opens = if hereSince then math.max(LEAST, hereSince + SETTLE) else math.huge
 	return 1 - math.clamp((since - math.min(opens, longest)) / FADE, 0, 1)
 end
 
--- How much of it there is now, 1 for all black, and for how many seconds already.
-function Curtain.now(): (number, number)
-	return black, if black > 0 then os.clock() - since else 0
+-- How much of it there is now, 1 for all black, and for how many seconds
+-- already. Then how many things of the street are here, and of how many.
+function Curtain.now(): (number, number, number, number)
+	return black, if black > 0 then os.clock() - since else 0, got, all
 end
 
 -- The raid begins, and the body comes in a moment: nothing of the empty map is seen.
@@ -113,6 +141,7 @@ function Curtain.start()
 			since = os.clock()
 		end
 		from, here, black = os.clock(), nil, 1
+		got, all, counting = 0, 0, nil
 		frame.BackgroundTransparency = 0
 		gui.Enabled = true
 		Input.setShut(true)
@@ -135,15 +164,15 @@ function Curtain.start()
 				else nil
 			if at then
 				local close, later = around(at)
-				ContentProvider:PreloadAsync(close)
-				local all = false
+				fetch(close)
+				local done = false
 				task.spawn(function()
 					ContentProvider:PreloadAsync(later)
-					all = true
+					done = true
 				end)
 				-- What had the whole countdown to come and isn't there won't come now.
 				local patient = PATIENT - math.max(0, from - asked)
-				while not all and os.clock() - from < patient do
+				while not done and os.clock() - from < patient do
 					task.wait(0.1)
 				end
 			end

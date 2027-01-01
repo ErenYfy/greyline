@@ -160,7 +160,13 @@ local function missing(sheet: Sheet.Sheet, view: View, s: number)
 	local since = view.since or math.huge
 	local dark = if since < EndLayout.LOST then smooth(since / EndLayout.LOST) else 1 - (view.open or 0)
 	local shown = smooth((since - EndLayout.LOST * 0.6) / 0.5)
-	scene(sheet, view, s, "MISSING", "You didn't get out in time", {}, dark, shown)
+	local result = view.result :: Result
+	local title = ResultLayout.missing(result)
+	local why = if not result.gaveUp
+		then "You didn't get out in time"
+		elseif result.practice then "Nothing is lost"
+		else "You gave up"
+	scene(sheet, view, s, title, why, {}, dark, shown)
 end
 
 -- What to press: on to the pages, and the squad beside it.

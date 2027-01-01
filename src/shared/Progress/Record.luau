@@ -24,6 +24,7 @@ export type State = {
 	seconds: number, -- in raids
 	kills: { [string]: number }, -- by who, see Quests.who
 	guns: { [string]: number }?, -- kills with each gun, by item id; not in old saves
+	kinds: number?, -- of things brought out, see Progress/Collection; not in old saves
 	heads: number,
 	streak: number, -- raids survived in a row, up to now
 	runs: number, -- as a drifter

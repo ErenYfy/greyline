@@ -59,7 +59,7 @@ Looks.beards = {
 	{ id = "none", name = "None" },
 	{ id = "shadow", name = "Unshaven" },
 	{ id = "stubble", name = "Stubble" },
-	{ id = "moustache", name = "Moustache" },
+	{ id = "moustache", name = "Mustache" },
 	{ id = "handlebar", name = "Handlebar" },
 	{ id = "horseshoe", name = "Horseshoe" },
 	{ id = "goatee", name = "Goatee" },

@@ -6,4 +6,7 @@ return {
 	-- shows one, and what they opened at a trader opens with the level alone. Quests a
 	-- player already has stay in the save.
 	quests = false,
+	-- A tick in the handbook and some experience for the first of each kind brought out
+	-- of a raid (Progress/Collection). What is ticked stays in the save.
+	collection = true,
 }

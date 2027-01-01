@@ -291,7 +291,7 @@ return {
 		lobby.ask(a, "LobbyAsk", "practice", 1)
 		assert(not lobbyView(lobby, a).practice)
 		lobby.ask(a, "LobbyAsk", "practice", true)
-		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practise")
+		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practice")
 		assert(lobbyView(lobby, b).practice and not lobbyView(lobby, b).squad[2].ready)
 		lobby.pass(1)
 		lobby.ask(b, "LobbyAsk", "ready", true)
@@ -327,10 +327,9 @@ return {
 		a2.humanoid.Health = 0
 		local dead = result(raid, a2)
 		assert(dead.outcome == "died" and dead.practice and dead.loss == nil)
-		stand(raid, b2, EXITS.rail_tunnel)
-		raid.pass(8)
+		raid.ask(b2, "RaidLeave", "give up")
 		local out = result(raid, b2)
-		assert(out.outcome == "extracted" and out.practice)
+		assert(out.outcome == "missing" and out.practice and out.gaveUp and out.loss == nil)
 		raid.pass(Rules.RESULT + 1)
 		raid.quit(a2)
 		raid.quit(b2)
@@ -777,6 +776,21 @@ return {
 		world.pass(5)
 		assert(result(world, player).outcome == "died" and inventory.person(player) == nil)
 	end,
+	["giving up loses what one carries, and lies there for others"] = function()
+		local world, player, inventory = studio()
+		local gun = inventory.person(player).parts.primary.uid
+		world.pass(20)
+		for _, bad in { false, 1, true, "up", {} } :: { any } do
+			world.ask(player, "RaidLeave", bad)
+		end
+		assert(result(world, player) == nil and player.Character, "a word was enough")
+		world.ask(player, "RaidLeave", "give up")
+		local over = result(world, player)
+		assert(over.outcome == "missing" and over.gaveUp and #over.loss.gone > 0)
+		assert(player.Character == nil and not Inventory.contains(world.saved.player_1.person, gun))
+		world.ask(player, "RaidLeave", "give up") -- twice changes nothing
+		assert(result(world, player) == over)
+	end,
 	["when the time is up everything is lost"] = function()
 		local world, player, inventory = studio()
 		local gun = inventory.person(player).parts.primary.uid
@@ -979,6 +993,31 @@ return {
 		assert(view.queue == nil and #view.squad == 1)
 		lobby.pass(Rules.GATHER * 2)
 		assert(#lobby.trips == 0)
+	end,
+	["what the lists didn't take while they were down is told again"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.ask(b, "LobbyAsk", "start")
+		lobby.pass(Rules.GATHER + 3)
+		local ticket = lobby.trips[1].options.data
+		lobby.quit(a)
+		lobby.quit(b)
+		local raid = raidServer(game, lobby.now)
+		local a2, b2 = raid.join(1, nil, ticket), raid.join(2, nil, ticket)
+		raid.pass(20)
+		local record = game.memory[ticket.raid]
+		assert(raid.last(b2, "RaidState")[1].phase == "running" and record.standing == 2)
+		raid.noMemory = true
+		a2.humanoid.Health = 0
+		raid.pass(5)
+		assert(record.standing == 2)
+		raid.noMemory = false
+		raid.pass(10)
+		record = game.memory[ticket.raid]
+		assert(record.standing == 1 and table.find(record.out, 1), "whoever died could be sent in again")
 	end,
 	["whoever comes a little later goes after a squad that is alone"] = function()
 		local game = Server.shared()

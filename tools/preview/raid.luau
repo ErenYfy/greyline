@@ -205,6 +205,7 @@ hud("hud-arrived", {
 	now = 1_798_646_000,
 	endsAt = 1_798_648_096,
 }, "#000 url(street.png) center/cover")
+hud("hud-slow", { black = 1, shut = 4, got = 140, all = 190 }, "#000")
 hud("hud-early", { exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4, early = true } })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
@@ -436,6 +437,7 @@ for page = 1, 4 do
 			kills = kills,
 			found = 184300,
 			haul = haul,
+			new = { "data_drive", "surgery_kit", "car_battery", "spark_plugs" },
 			backAt = 62,
 			mates = if page == 1 then 1 else 0,
 			squad = { { id = 2, name = "Mika", how = "in" }, { id = 3, name = "Jonas", how = "lost" } },
@@ -983,6 +985,19 @@ local Hideout = harness.shared("Hideout")
 local Handbook = harness.shared("Menu/Handbook")
 local Needs = harness.shared("Progress/Needs")
 local Traders = harness.shared("Traders")
+-- Somebody who has been out about fifty times.
+local brought: { [string]: boolean } = {}
+for i, def in Items.list do
+	local often = harness.shared("Inventory/LootRoll").rarity(def)
+	local every = if often == "common"
+		then 1
+		elseif often == "uncommon" then 3
+		elseif often == "rare" then 9
+		else 40
+	if i * 7 % 10 < 8 and i % every == 0 then
+		brought[def.id] = true
+	end
+end
 for name, id in
 	{
 		handbook = "vk47_bastion",
@@ -1007,6 +1022,7 @@ do
 				return mark(item), false
 			end,
 			have = if id == "copper_wire" then 3 else 0,
+			brought = brought,
 			progress = grown,
 			home = Hideout.new(),
 			lately = if id == "copper_wire"
@@ -1167,6 +1183,24 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	for key, value in more do
 		view[key] = value
 	end
+	if more.room then
+		-- What the traders sell of what is missing, as the game's page asks it.
+		local Errand = harness.shared("Traders/Errand")
+		local home = harness.shared("Hideout")
+		local account =
+			{ stash = stash, traders = {}, progress = { xp = 30000, skills = {}, quests = {}, done = {} } }
+		local now = os.time()
+		view.errands = {}
+		local step = home.next(view.state, more.room)
+		if step then
+			view.errands[`room/{more.room}`] = Errand.plan(account, step.goods, now)
+		end
+		for _, recipe in home.recipes do
+			if recipe.room == more.room then
+				view.errands[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now)
+			end
+		end
+	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
 -- Where the game's camera of Hideout/Place sees them from above.
@@ -1180,6 +1214,13 @@ for _, spot in Place.spots do
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
+-- Rooms with some of their things missing: what traders sell of them, and who.
+for room, level in { workbench = 1, kitchen = 0, light = 1 } do
+	local early = table.clone(rooms)
+	early.rooms = table.clone(rooms.rooms)
+	early.rooms[room], early.jobs = if level > 0 then level else nil, {}
+	hideout(`hideout-buy-{room}`, "workbench", { room = room, state = early })
+end
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end
@@ -1201,6 +1242,20 @@ for _, tab in SettingsLayout.TABS do
 			marks = 184500,
 		}),
 		"#000 url(back-empty.png) center/100% 100%"
+	)
+end
+for i, quit in { {}, { sure = true }, { practice = true } } do
+	save(
+		`settings-raid-{i}`,
+		SettingsLayout.solve({
+			width = width,
+			height = height,
+			settings = settings,
+			tab = if i == 3 then "keys" else "game",
+			raid = true,
+			quit = quit :: any,
+		}),
+		GAME
 	)
 end
 -- A German keyboard, and somebody who swapped two keys.
