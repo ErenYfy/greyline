@@ -598,29 +598,37 @@ local function buried(room: Room)
 	)
 end
 
--- The bricks somebody closed it with. `gone` is the share that is out already.
+-- The bricks somebody closed it with. `gone` is how far they are out already: a hole with a
+-- ragged edge, a little above the middle, that grows.
+local COURSE = 0.5 -- studs a row is high
 local function bricks(room: Room, gone: number)
 	local s, w = room.part.main, HALL.x
-	local COLS, ROWS = 5, 8
-	for row = 0, ROWS - 1 do
-		local from: number? = nil
-		for col = 0, COLS do
-			-- Out from the middle, higher up first, with a ragged edge.
-			local off = math.abs(col - 2) * 0.13 + math.abs(row - 5) * 0.09 + ((col * 7 + row * 5) % 4) * 0.05
-			local there = col < COLS and (off >= gone or row < 3 and gone < 0.9)
-			if there and from == nil then
-				from = col
-			elseif not there and from then
-				local shade = (row * 3 + from) % 3 * 6
+	local wide = BREACH.to - BREACH.from
+	for row = 0, math.ceil(BREACH.high / COURSE) - 1 do
+		local low = row * COURSE
+		local top = math.min(low + COURSE, BREACH.high)
+		local shade = (row * 5) % 3 * 6
+		local function course(from: number, to: number)
+			if to - from > 0.1 then
 				s:box(
 					"brick",
 					{ 150 + shade, 96 + shade, 76 + shade },
-					{ w + 0.15, row, BREACH.from + from },
-					{ w + 0.85, row + 1, BREACH.from + col }
+					{ w + 0.15, low, BREACH.from + from },
+					{ w + 0.85, top, BREACH.from + to }
 				)
-				from = nil
 			end
 		end
+		local across = 1 - ((low + COURSE / 2 - 4.5) / (1 + 3.6 * gone)) ^ 2
+		if gone >= 0.9 then
+			continue
+		elseif gone == 0 or across <= 0 then
+			course(0, wide)
+			continue
+		end
+		local half = (0.5 + 2.7 * gone) * math.sqrt(across)
+		-- Whole and half bricks stick out of the edge, never the same on both sides.
+		course(0, math.max(0, wide / 2 - half - 0.3 + (row * 7 % 4) * 0.2))
+		course(math.min(wide, wide / 2 + half + 0.3 - (row * 5 % 3) * 0.3), wide)
 	end
 	if gone < 0.9 then -- dark behind it, and nobody gets through
 		s:box(
