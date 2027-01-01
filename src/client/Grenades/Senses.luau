@@ -25,7 +25,7 @@ local FIRST, FURTHER = 1.7, 1.33 -- studs, and times that for each next one
 -- How much each hides in the thick of it. Little close by, or nothing of the drifting
 -- puffs is left and one looks at a flat wall.
 local VEILS = { 0.1, 0.15, 0.2, 0.28, 0.38, 0.48, 0.58, 0.7 }
-local NEAR, NEARER = Color3.fromRGB(120, 126, 118), 0.35 -- the light comes from outside: less of it close by
+local NEAR, NEARER = 0.6, 0.35 -- the light comes from outside: less of it close by
 local DOWN = 0.82 -- of the light for whoever looks at the ground in there, up it is all there
 
 local daze = Daze.new()
@@ -49,6 +49,16 @@ local function drift(camera: Camera, thick: number, colour: Color3)
 		wisp.Enabled = thick > 0.05
 		wisp.Rate = puff.count * thick
 		wisp.Color = Pool.colours(puff, colour)
+		-- They thin out towards the edge, and whoever is out takes none along: seen from
+		-- there, the dark ones hung in the cloud as a black patch (Studio, copy 42).
+		local points = {}
+		for k, key in puff.clear do
+			points[k] = NumberSequenceKeypoint.new(key[1], 1 - (1 - key[2]) * thick)
+		end
+		wisp.Transparency = NumberSequence.new(points)
+		if thick <= 0 then
+			wisp:Clear()
+		end
 		mouths[i].CFrame = camera.CFrame * CFrame.new(0, 0, -WISPS[i].at)
 	end
 end
@@ -97,6 +107,7 @@ function Senses.smoke(clouds: { { position: Vector3, radius: number, colour: Col
 	covered = most
 	local up = camera.CFrame.LookVector.Y * 0.5 + 0.5
 	colour = Color3.new():Lerp(colour, DOWN + (1 - DOWN) * up)
+	local near = Color3.new():Lerp(colour, NEAR)
 	drift(camera, most, colour)
 	local away = FIRST
 	local tall = math.tan(math.rad(camera.FieldOfView / 2)) * 2.6
@@ -111,7 +122,7 @@ function Senses.smoke(clouds: { { position: Vector3, radius: number, colour: Col
 			* CFrame.Angles(0.12 * (i % 3 - 1), 0.1 * (i % 2), i)
 		local side = away * tall * 2
 		veil.Size = Vector3.new(side, side, 0.02)
-		veil.Color = colour:Lerp(NEAR, NEARER * (1 - (i - 1) / (#VEILS - 1)))
+		veil.Color = colour:Lerp(near, NEARER * (1 - (i - 1) / (#VEILS - 1)))
 		veil.Transparency = 1 - VEILS[i] * most
 		if veil.Parent == nil then
 			veil.Parent = camera
