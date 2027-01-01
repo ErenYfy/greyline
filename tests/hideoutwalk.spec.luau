@@ -528,4 +528,17 @@ return {
 		end
 		assert(not world.there and burning(true) == lamps, "they left it in the dark")
 	end,
+	["whoever looks at a station from some way off gets its name, not the neighbour's"] = function()
+		for _, spot in Place.spots do
+			if Place.size(spot) and spot.y == 0 then
+				local _, deep = Place.size(spot)
+				local bx, bz = Place.at(spot, 0, deep)
+				for _, back in { -8, -5, -2, 1 } do
+					local x, z = Place.at(spot, 0, back)
+					local near = Walk.near(x, z, math.atan2(bx - x, bz - z))
+					assert(near == spot.id, `{spot.id} from {back} off is {near}`)
+				end
+			end
+		end
+	end,
 }
