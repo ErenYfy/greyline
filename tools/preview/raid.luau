@@ -577,6 +577,35 @@ go("go-missing", lobby, {
 })
 two.queue = { leavesAt = screen.now + 37, players = 6, going = false, late = false }
 go("go-waiting", two, { step = "ready" })
+do -- two friends: before the raid, and home again in different lobbies
+	local pair: any, mine =
+		table.clone(two), { id = 1, name = "ErenYfy", level = 6, ready = false, away = false }
+	local mika = { id = 2, name = "Mika", level = 9, ready = false, away = false }
+	pair.queue, pair.squad = nil, { mine, mika }
+	local BACK = "#000 url(back-go-ready.png) center/100% 100%"
+	local function pairs2(name: string, back: string, more: { [string]: any })
+		local shown = table.clone(screen)
+		for key, value in more do
+			shown[key] = value
+		end
+		save(name, LobbyLayout.solve(pair, shown), back)
+	end
+	pairs2("two-waits", MAIN, { notice = "Mika is in your squad now", news = true })
+	pairs2("two-leader", BACK, { step = "ready", notice = "Mika isn't ready any more", news = true })
+	pair.leader, pair.squad = 2, { mika, mine }
+	pairs2("two-member", MAIN, {})
+	pair.squad = { mika, mine, { id = 3, name = "Jonas", level = 4, ready = true, away = false } }
+	pairs2("two-member-ready", BACK, { step = "ready" })
+	local gone: any = { id = 2, name = "Mika", level = 9, ready = false, away = true, elsewhere = true }
+	pair.leader, pair.follow, pair.squad = 1, 2, { gone, mine }
+	pairs2("two-apart", MAIN, {})
+	pairs2("two-apart-ready", BACK, { step = "ready" })
+	save(
+		"two-news",
+		LobbyLayout.invite(pair, width, height, false, "Mika is ready. You can start", true),
+		"#000 url(../ptr/traders-buy.png) center/100% 100%"
+	)
+end
 
 local progress: any = {
 	skills = {

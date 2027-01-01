@@ -17,6 +17,7 @@ export type Member = {
 	soldier: string?,
 	ready: boolean,
 	away: boolean,
+	elsewhere: boolean?, -- away, but in another lobby and not in a raid
 	level: number?,
 }
 
@@ -26,10 +27,11 @@ export type View = {
 	leader: number?,
 	squad: { Member },
 	invites: { Person }, -- squads that want you
-	others: { { id: number, name: string, asked: boolean, level: number? } }, -- people here to invite
+	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
 	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
 	drifter: Standing.State?, -- once your save is there
 	late: boolean?, -- the leader picked the other time of day
+	follow: number?, -- whose lobby you can go to
 }
 
 export type Step = "who" | "where" | "ready"
@@ -74,6 +76,36 @@ end
 
 function Going.alone(view: View): boolean
 	return #view.squad <= 1
+end
+
+-- Your squad in one line, and whether it waits for you. Nil when you are alone.
+function Going.squad(view: View): (string?, boolean)
+	local waits: { string } = {}
+	local away: Member? = nil
+	local mine = false
+	for _, member in view.squad do
+		if member.away then
+			away = away or member
+		elseif member.id ~= view.leader and not member.ready then
+			mine = mine or member.id == view.me
+			table.insert(waits, member.soldier or member.name)
+		end
+	end
+	if #view.squad < 2 then
+		return nil, false
+	elseif mine then
+		return "Your squad waits for you", true
+	elseif away then
+		local who = away.soldier or away.name
+		return if away.elsewhere then `{who} is in another lobby` else `{who} is still in a raid`, false
+	elseif #waits == 1 then
+		return `{waits[1]} isn't ready yet`, false
+	elseif #waits > 1 then
+		return `{#waits} of your squad aren't ready yet`, false
+	elseif view.leader == view.me then
+		return "Your squad is ready", false
+	end
+	return "Your leader can start", false
 end
 
 -- As a drifter: only somebody who isn't in a squad with others.

@@ -52,10 +52,14 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 		action = { name = "step", arg = Going.back(view, screen) },
 	})
 	local wide = px(RIGHT)
-	if screen.notice then
-		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, screen.notice, {
+	local said = screen.notice
+	if said == nil and view.queue == nil then
+		said = Going.squad(view) -- why it can't start yet, or that it can
+	end
+	if said then
+		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, said, {
 			size = Look.head,
-			colour = if screen.news then Look.text else Look.bad,
+			colour = if screen.notice == nil then Look.dim elseif screen.news then Look.text else Look.bad,
 		})
 	end
 	Look.button(sheet, area.x + area.w - wide, top, wide, high, s, {

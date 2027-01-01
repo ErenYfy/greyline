@@ -247,6 +247,15 @@ function Server.new(together: Shared?): any
 		end
 		return new
 	end
+	function memory.SetAsync(_, key, value, expires)
+		assert(not world.noMemory and expires, "memory store failed")
+		wire.check(value, "memory", true)
+		shares.memory[key] = deepCopy(value)
+	end
+	function memory.RemoveAsync(_, key)
+		assert(not world.noMemory, "memory store failed")
+		shares.memory[key] = nil
+	end
 	function memory.GetAsync(_, key)
 		assert(not world.noMemory, "memory store failed")
 		return shares.memory[key]
@@ -747,7 +756,7 @@ function Server.new(together: Shared?): any
 			return player.ping or 0
 		end
 		player.GetJoinData = function()
-			return { TeleportData = ticket }
+			return { TeleportData = ticket, ReferredByPlayerId = (world.referred or {})[id] }
 		end
 		local attributes: { [string]: any } = {}
 		player.GetAttribute = function(_, name: string)
