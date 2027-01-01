@@ -277,8 +277,17 @@ return {
 			count(world, "PointLight", throws) + count(world, "SpotLight", throws) == 2,
 			"only the nearest"
 		)
+		local function grey(): number
+			return world.lighting.Ambient.G
+		end
+		local bright = grey()
 		state.power.on = false
 		world.place.frame(0.02, state, "walk", nil, true)
+		assert(grey() <= bright and grey() > bright * 0.95, "it gets dark at once")
+		for _ = 1, 100 do
+			world.place.frame(0.02, state, "walk", nil, true)
+		end
+		assert(grey() < bright * 0.9 and grey() > bright * 0.5, `{grey()} after {bright}`)
 		assert(lights() > 2 and lights() < all / 2, `{lights()} of {all} still burn`)
 		local neon = count(world, "Part", function(part)
 			return part.Name == "glow" and part.Material == Enum.Material.Neon
