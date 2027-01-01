@@ -94,6 +94,12 @@ function Lamps.look(id: unknown): Look
 	return if type(id) == "string" then looks[id] or USUAL else USUAL
 end
 
+-- Studs its bright spot reaches: a narrow strong one much further than a bulb.
+-- 120 is the most Roblox allows.
+function Lamps.reach(look: Look): number
+	return math.clamp(60 + 25 * (look.narrow - 2.4) * 22 / look.hot, 60, 120)
+end
+
 function Lamps.laser(id: unknown): Laser
 	return if type(id) == "string" then lasers[id] or PLAIN else PLAIN
 end
