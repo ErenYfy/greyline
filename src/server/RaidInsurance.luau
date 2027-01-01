@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Home = require("./Home")
 local Insurance = require(ReplicatedStorage.Shared.Economy.Insurance)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Post = require("./Post")
@@ -32,6 +33,16 @@ function RaidInsurance.start()
 				task.spawn(Post.note, owner, { kind = "taken", uids = uids })
 			end
 		end
+		-- What they lost in an earlier life and fetched themselves doesn't come back too.
+		local own: { [string]: boolean } = {}
+		for _, item in out do
+			Inventory.walk(item, function(inner)
+				own[inner.uid] = true
+				return false
+			end)
+		end
+		Parcels.without(data.parcels, own)
+		Parcels.tidy(data.parcels, os.time())
 		if #before == 0 then
 			return
 		end
