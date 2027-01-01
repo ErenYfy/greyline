@@ -75,9 +75,9 @@ export type Sort = {
 }
 
 career.sorts = {
-	new = { out = 0.38, kills = 1.3, players = 0.1, heads = 0.15, quick = 1.5, insures = false },
-	usual = { out = 0.52, kills = 2.4, players = 0.35, heads = 0.25, quick = 2, insures = true },
-	good = { out = 0.68, kills = 4, players = 0.9, heads = 0.4, quick = 2.5, insures = true },
+	new = { out = 0.34, kills = 9, players = 0.3, heads = 0.15, quick = 2.9, insures = false, minutes = 11 },
+	usual = { out = 0.36, kills = 12, players = 0.7, heads = 0.25, quick = 3.1, insures = true, minutes = 11 },
+	good = { out = 0.47, kills = 15, players = 1.2, heads = 0.4, quick = 3.3, insures = true, minutes = 11 },
 } :: { [string]: Sort }
 
 -- What one hour of play looks like from outside.
