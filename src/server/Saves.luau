@@ -24,6 +24,7 @@ local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -204,6 +205,8 @@ local function prepare(player: Player, data: Data)
 		for _, item in Kit.give(person, stash, Saves.newUid) do
 			table.insert(loose, item)
 		end
+	elseif Newcomer.is(data.progress.record) then
+		Kit.dress(person, stash, Saves.newUid)
 	end
 	-- What was in something that is gone from the game is still there.
 	local i = 1
