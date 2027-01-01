@@ -723,7 +723,7 @@ record.raids, record.outs, record.seconds, record.heads, record.runs = 84, 47, 9
 record.bestStreak, record.bestFound, record.bestKills, record.farthest = 7, 412600, 11, 41
 record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1312, kills = 5, found = 184300 },
-	{ outcome = "extracted", exit = "Bus Stop", time = 1544, kills = 3, found = 96200 },
+	{ outcome = "extracted", exit = "Gate", time = 212, kills = 0, found = 21200, through = true },
 	{ outcome = "died", time = 402, kills = 1, found = 0 },
 	{ outcome = "extracted", exit = "Bus Stop", time = 1090, kills = 2, found = 71800 },
 	{ outcome = "died", time = 866, kills = 4, found = 0 },
@@ -733,7 +733,7 @@ record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1203, kills = 2, found = 58400 },
 	{ outcome = "extracted", exit = "Bus Stop", time = 1466, kills = 4, found = 127500 },
 }
-record.missing = 4
+record.missing, record.through = 4, 2
 record.guns = {
 	ar556_sentry = 71,
 	vk47_bastion = 38,
