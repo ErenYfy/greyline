@@ -12,11 +12,16 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local WORN = { "uniform_field_wood", "armor_beat2", "helmet_anvil" }
 
+local changed: { boolean } = {} -- pieces that got another shape, and whether something stood in for them
+local lightly = false -- whether this copy has the light models
+
 local function piece(name: string, size: any): any
 	local mesh = instances.new("MeshPart", name)
 	mesh.Size, mesh.CFrame, mesh.TextureID = size, CFrame.new(), ""
 	mesh.Transparency, mesh.LocalTransparencyModifier, mesh.CastShadow = 0, 0, true
-	mesh.ApplyMesh = function() end
+	mesh.ApplyMesh = function(me)
+		table.insert(changed, me:FindFirstChild("Cover") ~= nil)
+	end
 	instances.new("SurfaceAppearance", "Look", mesh)
 	mesh.Clone = function()
 		return piece(name, size)
@@ -53,6 +58,7 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 				return players
 			end,
 		},
+		ContentProvider = { PreloadAsync = function() end },
 		TweenService = {
 			Create = function(_, weld, _, goals)
 				return {
@@ -84,12 +90,16 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 		},
 		["./Own"] = { ray = function() end },
 		["./Models"] = {
-			with = function() end, -- no light models in this copy
+			with = function(_, act)
+				if lightly then
+					act()
+				end
+			end,
 			here = function()
 				return true
 			end,
 			missing = function(name)
-				return name == "Wear/head_nobody" or string.find(name, "WearLite/") ~= nil
+				return name == "Wear/head_nobody" or not lightly and string.find(name, "WearLite/") ~= nil
 			end,
 			find = function(_, id)
 				table.insert(found, id)
@@ -188,6 +198,22 @@ local function pictures(body: any): (number, number)
 end
 
 return {
+	["whoever gets the light models, or the full ones again, is dressed all the while"] = function()
+		lightly, changed = true, {}
+		local body = soldier(300)
+		local camera, pass = screen({ body })
+		pass(3)
+		local far = #changed
+		assert(far > 0, "never got the light ones")
+		camera.CFrame = CFrame.new(0, 3, -295)
+		pass(3)
+		lightly = false
+		assert(#changed == 2 * far, `{#changed - far} of {far} are full again`)
+		assert(not table.find(changed, false), "gone for a moment")
+		for _, mesh in body:FindFirstChild("Gear"):GetChildren() do
+			assert(mesh:FindFirstChild("Cover") == nil, "the copy stays")
+		end
+	end,
 	["a burning lamp close by lights the own gun, one far off or behind a wall doesn't"] = function()
 		local function glow(away: number, wall: any?): number
 			local lamp = instances.new("Part", "Lamp")
