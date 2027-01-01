@@ -192,7 +192,7 @@ return {
 			lobby.ask(who[1], "LobbyAsk", "stop")
 			lobby.pass(1)
 			lobby.ask(who[1], "LobbyAsk", "start", late)
-			lobby.pass(65)
+			lobby.pass(Rules.GATHER + 10)
 			local raids = {}
 			for _, trip in lobby.trips do
 				raids[trip.player.UserId] = trip.options.data.raid

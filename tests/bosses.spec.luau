@@ -5,6 +5,7 @@ local arena = require("./arena")
 local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
+local Newcomer = harness.shared("Raid/Newcomer")
 local Bosses = harness.shared("Ai/Bosses")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
@@ -164,7 +165,12 @@ local function certain(play: () -> ())
 		party.chance = 1
 	end
 	Bosses.LOOKOUT = 1
+	local is = Newcomer.is -- they never meet a boss
+	Newcomer.is = function()
+		return false
+	end
 	local ok, problem = pcall(play)
+	Newcomer.is = is
 	for i, party in Bosses.list do
 		party.chance = chances[i]
 	end
