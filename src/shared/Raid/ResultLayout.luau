@@ -69,7 +69,8 @@ local ResultLayout = {}
 local EDGE, SIDE = 84, 470 -- the columns beside your soldier
 local HEAD = 250 -- where a list begins
 local FOOT = 150 -- what the button takes
-local ROW = 54
+local ROW, TALL = 54, 76 -- a line of a list, and one with pictures while there is room
+local SEEN = 150 -- how wide such a picture is
 local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
 local SMALL, LARGE, WIDE = 136, 200, 8 -- tiles of what is lost, and how many of them beside each other
@@ -372,7 +373,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 	end
 end
 
-type Column = { name: string, w: number, right: boolean? }
+type Column = { name: string, w: number, right: boolean?, pictures: { string }? } -- "" for none
 
 -- A list with a line of names on top. Cells of a row that begin with a dash are dim.
 local function list(
@@ -380,7 +381,8 @@ local function list(
 	view: View,
 	s: number,
 	columns: { Column },
-	rows: { { string } }
+	rows: { { string } },
+	high: number?
 ): number
 	local whole = 0
 	for _, column in columns do
@@ -388,18 +390,32 @@ local function list(
 	end
 	-- Closer together on a narrow screen.
 	local wide = s * math.min(1, (view.width - px(40, s)) / (whole * s))
-	local left, line = math.floor((view.width - whole * wide) / 2), px(ROW, s)
+	local left, line = math.floor((view.width - whole * wide) / 2), px(high or ROW, s)
 	local y = px(HEAD, s)
 	local pad = px(18, s)
-	local function put(cells: { string }, at: number, head: boolean)
+	local function put(cells: { string }, at: number, head: boolean, row: number?)
 		local x = left
 		for i, column in columns do
 			local size = if head then Look.small else Look.body
+			local seen = if column.pictures and not head then px(SEEN, wide) else 0
+			local picture = if column.pictures and row then column.pictures[row] else ""
+			if picture ~= "" then
+				table.insert(
+					sheet,
+					{
+						x = x + pad,
+						y = at + px(3, s),
+						w = seen - px(12, s),
+						h = line - px(6, s),
+						picture = picture,
+					} :: Sheet.Element
+				)
+			end
 			Look.words(
 				sheet,
-				x + pad,
+				x + pad + seen,
 				at + math.floor((line - size * s * 1.2) / 2),
-				px(column.w, wide) - pad * 2,
+				px(column.w, wide) - pad * 2 - seen,
 				s,
 				cells[i],
 				{
@@ -423,10 +439,20 @@ local function list(
 		if i % 2 == 1 then
 			Sheet.box(sheet, left, y, px(whole, wide), line, Look.cell, 0.45)
 		end
-		put(cells, y, false)
+		put(cells, y, false, i)
 		y += line
 	end
 	return y
+end
+
+local named: { [string]: string } = {}
+for _, def in Items.list do
+	named[def.name] = named[def.name] or def.id
+end
+
+-- The picture of what somebody was killed with. Nothing for what isn't an item.
+function ResultLayout.picture(weapon: string?): string
+	return if weapon then named[weapon] or "" else ""
 end
 
 local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
@@ -439,11 +465,14 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 		end
 	end
 	title(sheet, view, s, table.concat(who, ", "), "KILLS", 0)
-	local room = math.floor((view.height - px(HEAD + FOOT + 30, s)) / px(ROW, s)) - 1
+	local space = view.height - px(HEAD + FOOT + 30, s)
+	local high = if space // px(TALL, s) - 1 >= #all then TALL else ROW
+	local room = space // px(high, s) - 1
 	local most = if #all > room then room - 1 else #all
-	local rows: { { string } } = {}
+	local rows: { { string } }, pictures: { string } = {}, {}
 	for i = 1, most do
 		local kill = all[i]
+		table.insert(pictures, ResultLayout.picture(kill.weapon))
 		local cells: { string } = {
 			tostring(i),
 			Sheet.clock(math.floor(kill.at)),
@@ -459,11 +488,11 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 		{ name = "#", w = 80 },
 		{ name = "Time", w = 120 },
 		{ name = "Name", w = 340 },
-		{ name = "Weapon", w = 420 },
+		{ name = "Weapon", w = 540, pictures = pictures },
 		{ name = "Hit", w = 180 },
 		{ name = "Distance", w = 150, right = true },
 		{ name = "Experience", w = 190, right = true },
-	}, rows)
+	}, rows, high)
 	if most < #all then
 		Look.words(sheet, 0, y + px(14, s), view.width, s, `and {#all - most} more`, {
 			colour = Look.dim,

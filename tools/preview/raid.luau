@@ -239,7 +239,7 @@ for i, kill in
 		{ "A drifter", "drifter", 655, "stomach", 12, "Brannoch K-45P Thorn" },
 		{ "Lena", "player", 902, "thorax", 47, "Vostrel AR-556 Sentry" },
 		{ "The Foreman", "foreman", 1120, "head", 22, "Vostrel AR-556 Sentry" },
-		{ "A guard", "guard", 1141, nil, nil, "Frag grenade" },
+		{ "A guard", "guard", 1141, nil, nil, "Fragmentation grenade" },
 	} :: { any }
 do
 	table.insert(kills, {

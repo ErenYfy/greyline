@@ -39,10 +39,10 @@ function Insurance.price(id: string): number
 end
 
 -- Things in the secure container and the special slots don't count, they come home anyway. Neither
--- does the free start gear. `whole` is what a thing is fitted to, or the thing itself.
-local function each(person: Item, visit: (item: Item, whole: Item) -> ())
+-- does the free start gear, unless it's asked for with `free`. `whole` is what a thing is fitted to, or the thing itself.
+local function each(person: Item, visit: (item: Item, whole: Item) -> (), free: boolean?)
 	local function look(item: Item, whole: Item)
-		if not item.issued and Insurance.covers(item.id) then
+		if (item.issued == true) == (free == true) and Insurance.covers(item.id) then
 			visit(item, whole)
 		end
 		for _, part in item.parts or {} do
@@ -96,6 +96,23 @@ function Insurance.rows(person: Item, owner: number): { Row }
 		return if a.worth == b.worth then a.id < b.id else a.worth > b.worth
 	end)
 	return rows
+end
+
+-- What is carried of the free gear, each kind once: nobody insures that.
+function Insurance.free(person: Item): { { id: string, look: string?, count: number } }
+	local list: { { id: string, look: string?, count: number } } = {}
+	local byId: { [string]: { id: string, look: string?, count: number } } = {}
+	each(person, function(item, whole)
+		if item ~= whole then
+			return
+		elseif byId[item.id] then
+			byId[item.id].count += 1
+			return
+		end
+		byId[item.id] = { id = item.id, look = Shown.of(item), count = 1 }
+		table.insert(list, byId[item.id])
+	end, true)
+	return list
 end
 
 -- The things that would be insured: these lines of the list, or everything without any.
