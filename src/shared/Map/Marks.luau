@@ -247,7 +247,10 @@ drifters(TOWN, "Number 9", 0.5, -24, 2.8, 348)
 drifters(TOWN, "Number 9", 0.5, -24, 13.8, 360)
 walk(TOWN, "Number 9", -48, -10.6, 372)
 walk(TOWN, "Number 9", -60, -10.8, 348)
-walk(TOWN, "Number 9", -24, -10.3, 384)
+walk(TOWN, "Number 9", -36.3, -11, 381) -- the hole in the yard fence, a quiet way to the back door
+-- The army's old radio, beyond the tracks. Mostly nobody is there.
+drifters(TOWN, "Listening post", 0.3, 103.5, -1, -107.8)
+walk(TOWN, "Listening post", 91, -1.1, -94.5)
 -- Allotments
 drifters(TOWN, "Allotments", 0.3, 150.5, 0.3, -26.5)
 drifters(TOWN, "Allotments", 0.3, 180.5, -1.7, -10.5)
@@ -293,7 +296,7 @@ end
 drop(TOWN, "on Station Square", 15, -0.38, 39)
 drop(TOWN, "in front of the Goods Yard", 78, -0.1, 33)
 drop(TOWN, "at the Coal Man's Hut", -42, 0, -16.5)
-drop(TOWN, "at the Hut across the Line", 99, -1.06, -112.5)
+drop(TOWN, "at the Hut across the Line", 129, -1.31, -113)
 drop(TOWN, "in the Allotments", 150, -0.05, -9)
 drop(TOWN, "at the lower end of the Allotments", 235.5, -14.93, -40.5)
 drop(TOWN, "on Upper Street", 16.5, -1.7, 84)

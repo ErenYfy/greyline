@@ -94,6 +94,16 @@ return {
 		end
 		on(nil)
 	end,
+	["every area says how many may be there"] = function()
+		on(TOWN)
+		-- One without a line counts as a test range, with room for 16. Bosses' parties
+		-- have a size of their own.
+		for _, mark in Marks.now() do
+			local zone = mark.tag == "EnemySpawn" and mark.attributes.Kind == nil and mark.attributes.Zone
+			assert(not zone or Waves.areas[zone], `{zone} has no line in Waves.areas`)
+		end
+		on(nil)
+	end,
 	["nobody starts at a way out that is free"] = function()
 		on(TOWN)
 		for _, start in Marks.now() do
