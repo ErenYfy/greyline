@@ -274,6 +274,17 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		Debris = { AddItem = function() end },
 		SoundService = {},
+		TweenService = {
+			Create = function(_, what: any, _, goal: { [string]: any })
+				return {
+					Play = function()
+						for name, value in goal do
+							what[name] = value
+						end
+					end,
+				}
+			end,
+		},
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		GuiService = {},
@@ -533,6 +544,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		Enum = Enum,
+		TweenInfo = {
+			new = function()
+				return {}
+			end,
+		},
 		UDim = roblox.UDim,
 		UDim2 = UDim2,
 		Color3 = roblox.Color3,
