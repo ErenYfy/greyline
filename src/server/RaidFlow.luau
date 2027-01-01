@@ -108,6 +108,7 @@ type Runner = {
 	shelter: { character: Model, from: Vector3, till: number }?, -- until they see the raid
 	watching: Player?, -- the mate whose eyes they look through
 	back: Sleepers.Sleeper?, -- their soldier was waiting for them; until they stand again
+	queued: boolean?, -- their turn to go in comes in a moment
 }
 
 type Zone = { id: string, at: CFrame, size: Vector3, door: Vector3 }
@@ -652,9 +653,21 @@ local function begin()
 		task.delay(ABSENT, missing)
 	end
 	tellAll()
-	for player, runner in table.clone(runners) do
+	-- One after the other: a full server made in one frame holds up everybody.
+	local queue = {}
+	for player, runner in runners do
 		if runner.state == "waiting" and isReady(player) then
-			task.spawn(deploy, player, runner)
+			runner.queued = true
+			table.insert(queue, { player = player, runner = runner })
+		end
+	end
+	for i, one in queue do
+		if i > 1 then
+			task.wait()
+		end
+		one.runner.queued = nil
+		if runners[one.player] == one.runner and one.runner.state == "waiting" and phase == "running" then
+			task.spawn(deploy, one.player, one.runner)
 		end
 	end
 end
@@ -843,7 +856,7 @@ local function step()
 				elseif isReady(player) then "late"
 				else "slow"
 			goBack(player, runner, why)
-		elseif runner.state == "waiting" and not missed and isReady(player) then
+		elseif runner.state == "waiting" and not missed and isReady(player) and not runner.queued then
 			task.spawn(deploy, player, runner)
 		end
 		stepWatch(player, runner)
