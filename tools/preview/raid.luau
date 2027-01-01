@@ -639,8 +639,20 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+local solo = table.clone(two)
+solo.squad, solo.invites = { two.squad[1] }, {}
+for name, step in { ["go-ready-friends"] = "ready", ["lobby-friends"] = "" } do
+	go(name, solo, {
+		step = if step ~= "" then step else nil,
+		friends = {
+			{ id = 11, name = "Tariq", raid = false },
+			{ id = 12, name = "mika_2011", raid = true },
+		},
+	})
+end
 go("go-ready-card", two, {
 	step = "ready",
+	stranger = 2,
 	card = {
 		id = 2,
 		name = "mika_2011",

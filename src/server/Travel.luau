@@ -16,7 +16,7 @@ local Travel = {}
 local TRIES = 5
 local WAIT = 2 -- seconds before the second try; longer each time
 
-type Trip = { place: number, raid: string?, server: string?, tries: number }
+type Trip = { place: number, raid: string?, server: string?, visit: number?, tries: number }
 
 local trips: { [Player]: Trip } = {}
 local failed: { (player: Player) -> () } = {}
@@ -72,7 +72,7 @@ local function again(player: Player)
 		return
 	end
 	trip.tries += 1
-	if trip.tries > TRIES then
+	if trip.tries > TRIES or trip.visit then
 		trips[player] = nil
 		for _, listener in failed do
 			task.spawn(listener, player)
@@ -96,6 +96,9 @@ function go(players: { Player })
 		options:SetTeleportData({ raid = trip.raid })
 	elseif trip.server then
 		options.ServerInstanceId = trip.server
+		if trip.visit then
+			options:SetTeleportData({ visit = trip.visit })
+		end
 	end
 	local ok, problem = pcall(function()
 		TeleportService:TeleportAsync(trip.place, players, options)
@@ -138,6 +141,38 @@ end
 function Travel.toServer(player: Player, server: string)
 	assert(places, "there is no lobby place")
 	send({ player }, places.lobby, nil, server)
+end
+
+-- Into the lobby where this friend is now. Only there makes sense, so it isn't tried
+-- again elsewhere. Says why it can't be done. Yields.
+function Travel.toFriend(player: Player, friend: number): string?
+	assert(places, "there is no lobby place")
+	local ok, here, _, place, server = pcall(function()
+		return TeleportService:GetPlayerPlaceInstanceAsync(friend)
+	end)
+	if not ok or type(server) ~= "string" or server == "" then
+		return "They aren't playing any more"
+	elseif here or server == game.JobId then
+		return "They are here already"
+	elseif place ~= places.lobby then
+		return "They are in a raid now"
+	elseif player.Parent and trips[player] == nil then
+		trips[player] = { place = places.lobby, server = server, visit = friend, tries = 1 }
+		go({ player })
+	end
+	return nil
+end
+
+-- The friend someone says they came for.
+function Travel.visits(player: Player): number?
+	local data: any = player:GetJoinData().TeleportData
+	local friend = if type(data) == "table" then data.visit else nil
+	return if type(friend) == "number" and friend % 1 == 0 then friend else nil
+end
+
+-- The place the raids are in, once there is one.
+function Travel.raids(): number?
+	return places and places.raid
 end
 
 -- The raid someone says they belong to. Rosters knows whether that's true.

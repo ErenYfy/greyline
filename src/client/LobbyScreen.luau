@@ -7,11 +7,13 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SocialService = game:GetService("SocialService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local CreateScreen = require("./CreateScreen")
 local Features = require(ReplicatedStorage.Shared.Features)
 local Fetch = require("./Fetch")
+local Friends = require(ReplicatedStorage.Shared.Raid.Friends)
 local Going = require(ReplicatedStorage.Shared.Raid.Going)
 local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunsmithScreen = require("./GunsmithScreen")
@@ -40,6 +42,7 @@ local Pointer = require("./Pointer")
 local Card = require(ReplicatedStorage.Shared.Progress.Card)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local HomeClient = require("./HomeClient")
+local Online = require("./Friends")
 local OutfitShop = require(ReplicatedStorage.Shared.Traders.OutfitShop)
 local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local ProgressClient = require("./ProgressClient")
@@ -74,6 +77,7 @@ local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
 local card: Card.Card? = nil -- somebody they look at closer
+local stranger: number? = nil -- them, if they aren't a friend on Roblox yet
 local queued = false -- the squad waited for a raid already
 local turned = -SLIP -- when the button for going in last turned into its opposite
 local joining: { to: number, at: number }? = nil -- whose squad you said yes to
@@ -261,6 +265,14 @@ local function press(action: Sheet.Action)
 				notice, noticeUntil, news = "Roblox can't ask anyone right now", os.clock() + NOTICE, false
 			end
 		end)
+	elseif action.name == "befriend" then
+		local them = Players:GetPlayerByUserId(action.arg)
+		stranger = nil
+		if them then
+			pcall(function()
+				StarterGui:SetCore("PromptSendFriendRequest", them) -- Roblox asks if they are sure
+			end)
+		end
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
 	elseif action.name == "fill" then
@@ -326,6 +338,20 @@ local function damage(): Deals.Damage?
 		else nil
 end
 
+-- Who of their friends plays, for the main menu and the last page before a raid.
+local function friends(): { Friends.Friend }?
+	if view == nil or page or not (step == nil or step == "ready") then
+		return nil
+	end
+	local here: { [number]: boolean } = {}
+	for _, list in { view.squad, view.others } :: { { { id: number } } } do
+		for _, one in list do
+			here[one.id] = true
+		end
+	end
+	return Online.list(view.raids, here)
+end
+
 -- What the main menu and the pages before a raid have to know.
 local function asked(width: number, height: number): Going.Screen
 	if early then
@@ -363,8 +389,10 @@ local function asked(width: number, height: number): Going.Screen
 		again = if step == "ready" then again() else nil,
 		went = SetsScreen.went(),
 		card = card,
+		stranger = stranger,
 		damage = if step == "ready" then damage() else nil,
 		touch = Pointer.kind() == "touch",
+		friends = friends(),
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}
 end
@@ -426,7 +454,10 @@ function LobbyScreen.start()
 		end
 	end)
 	Net.event("PersonCard").OnClientEvent:Connect(function(new: Card.Card)
-		card = if step == "ready" then new else nil
+		card, stranger = if step == "ready" then new else nil, nil
+		if card and new.id ~= Players.LocalPlayer.UserId and not Online.knows(new.id) and card == new then
+			stranger = new.id
+		end
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }

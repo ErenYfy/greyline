@@ -731,6 +731,12 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 
 	tree = new("DataModel")
 	self.game = tree
+	-- Gives something functions that the real one has and this one doesn't.
+	function self.methods(thing: any, list: { [string]: any })
+		for name, method in list do
+			rawget(thing, MOCK).values[name] = method
+		end
+	end
 	local services: { [string]: any } = {}
 	local function service(name: string): any
 		if services[name] == nil then

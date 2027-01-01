@@ -150,6 +150,7 @@ local function view(player: Player): View?
 		late = lateOf(squad),
 		practice = squad.practice == true,
 		follow = toFollow(squad, me),
+		raids = Travel.raids(),
 	}
 end
 
@@ -395,6 +396,44 @@ local function follow(player: Player): string?
 	return nil
 end
 
+local function friends(player: Player, id: number): boolean
+	local ok, are = pcall(function()
+		return player:IsFriendsWithAsync(id)
+	end)
+	return ok and are == true
+end
+
+-- To a friend in another lobby, for somebody who has no squad here. Yields.
+local function visit(player: Player, id: number)
+	local me = player.UserId
+	local function alone(): boolean
+		local squad = Squads.of(book, me)
+		return squad ~= nil and #squad.members < 2 and squad.raid == nil
+	end
+	local why: string?
+	if not alone() then
+		why = "Leave your squad first"
+	elseif not Travel.possible() then
+		why = "Raids open when the game is published"
+	else
+		leaving[me] = true -- nobody asks them meanwhile, and they can't start
+		tellAll()
+		if not friends(player, id) then
+			why = "You can only go to friends"
+		else
+			say(player, "On the way to your friend", true)
+			why = Travel.toFriend(player, id)
+		end
+		if why then
+			leaving[me] = nil
+		end
+	end
+	if why and player.Parent then
+		say(player, why)
+		tellAll()
+	end
+end
+
 -- One argument each: a user id, or true and false. Checked before it gets here.
 local withPlayer: { [string]: (player: Player, id: number) -> string? } = {
 	invite = function(player, id)
@@ -433,6 +472,12 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 			local soldier = if type(called) == "string" then called else nil
 			Net.event("PersonCard")
 				:FireClient(player, Card.of(who.UserId, who.DisplayName, soldier, data.progress))
+		end
+		return
+	end
+	if name == "visit" then
+		if Validate.integer(arg, 1, 2 ^ 53) then
+			visit(player, arg :: number)
 		end
 		return
 	end
@@ -592,6 +637,16 @@ local function join(player: Player)
 		end
 	elseif type(came) == "number" and came ~= 0 then
 		askIn(player, came, "is here")
+	else
+		local friend = Travel.visits(player)
+		if friend then
+			task.spawn(function()
+				if friends(player, friend) and player.Parent then
+					askIn(player, friend, "came to you")
+					tellAll()
+				end
+			end)
+		end
 	end
 	tellAll()
 end

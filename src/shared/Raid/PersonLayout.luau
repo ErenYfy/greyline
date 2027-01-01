@@ -11,7 +11,14 @@ local PersonLayout = {}
 
 local WIDTH, HIGH, ROW = 430, 78, 8
 
-function PersonLayout.draw(sheet: Sheet.Sheet, s: number, x: number, y: number, card: Card.Card)
+function PersonLayout.draw(
+	sheet: Sheet.Sheet,
+	s: number,
+	x: number,
+	y: number,
+	card: Card.Card,
+	stranger: boolean? -- not a friend on Roblox yet
+)
 	local function px(value: number): number
 		return math.floor(value * s + 0.5)
 	end
@@ -32,7 +39,8 @@ function PersonLayout.draw(sheet: Sheet.Sheet, s: number, x: number, y: number, 
 	local gun = if card.gun then Items.get(card.gun) else nil
 	local rows = #facts // 2
 	local top = px(104)
-	local h = top + rows * px(HIGH + ROW) + (if gun then px(126) else px(10))
+	local foot = top + rows * px(HIGH + ROW) + (if gun then px(126) else px(10))
+	local h = foot + (if stranger then px(66) else 0)
 	-- It covers what is behind it, and a click on it closes it.
 	table.insert(
 		sheet,
@@ -112,6 +120,13 @@ function PersonLayout.draw(sheet: Sheet.Sheet, s: number, x: number, y: number, 
 				pad = 0.04,
 			} :: Sheet.Element
 		)
+	end
+	if stranger then
+		Look.button(sheet, x + pad, y + foot - px(4), inside, px(54), s, {
+			text = "Add as a friend",
+			middle = true,
+			action = { name = "befriend", arg = card.id },
+		})
 	end
 end
 

@@ -223,6 +223,11 @@ function Server.new(together: Shared?): any
 			table.insert(world.trips, { player = player, place = place, options = options })
 		end
 	end
+	-- Who is in another server of the game: world.playing[id] = { place, job }.
+	function teleport.GetPlayerPlaceInstanceAsync(_, id: number)
+		local at = assert((world.playing or {})[id], "offline")
+		return false, nil, at[1], at[2]
+	end
 	world.teleport = teleport
 	local memory: any = {}
 	function memory.UpdateAsync(_, key, change, expires)
@@ -741,6 +746,9 @@ function Server.new(together: Shared?): any
 			attributes[name] = value
 		end
 		player.RequestStreamAroundAsync = function() end
+		player.IsFriendsWithAsync = function(_, other: number)
+			return world.friends ~= nil and world.friends[`{id} {other}`] == true
+		end
 		player.Kick = function(_, why)
 			player.kicked = why
 		end
