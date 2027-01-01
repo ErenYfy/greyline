@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
+local Beside = require("./Beside")
 local Containers = require("./Containers")
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
@@ -795,7 +796,8 @@ local function openMenu(tile: InventoryLayout.Tile)
 		tile.item,
 		tile.hidden,
 		away,
-		Habits.wants(tile.item.id)
+		Habits.wants(tile.item.id),
+		Beside.name()
 	)
 	local why: { string? } = {}
 	for i, choice in list do

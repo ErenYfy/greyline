@@ -21,7 +21,7 @@ local sold: { (player: Player, offer: string) -> () } = {}
 function Post.send(player: Player)
 	local data = Saves.data(player)
 	if data then
-		Net.event("ParcelState"):FireClient(player, data.parcels)
+		Net.event("ParcelState"):FireClient(player, data.parcels, data.theirs)
 	end
 end
 

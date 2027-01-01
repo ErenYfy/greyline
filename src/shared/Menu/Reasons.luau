@@ -27,6 +27,8 @@ local WHY: { [string]: string } = {
 	bench = "Only at the workbench in the hideout",
 	worn = "Something is there already",
 	busy = "Your hands are busy",
+	mate = "Nobody of your squad is close enough",
+	theirs = "They have no room for it",
 }
 
 local PLACES: { [string]: string } = {
