@@ -45,7 +45,7 @@ local LOOT_MOST = 800
 
 -- Quests are three quarters of what a player learns. While there are none, a raid
 -- gives that much more, so the first levels come as fast (tools/career).
-local ALONE = 3.3
+local ALONE = 2.3
 
 local function alone(xp: number): number
 	return if Features.quests then xp else math.floor(xp * ALONE / 10 + 0.5) * 10

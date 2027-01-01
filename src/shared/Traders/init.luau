@@ -303,7 +303,7 @@ Traders.ALONE = 0.08
 -- The share of that price for what was not found in a raid: bought, or carried out by
 -- somebody who only ran through. Grabbing a few things near the start and leaving
 -- would otherwise pay more than any real raid.
-Traders.BARE = 0.6
+Traders.BARE = 0.7
 
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.

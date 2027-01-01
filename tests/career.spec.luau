@@ -76,7 +76,8 @@ return {
 		end
 	end,
 	["nobody is stuck, and nobody is through after ten hours"] = function()
-		for name, bounds in { new = { 11, 20 }, usual = { 14, 24 }, good = { 16, 27 } } do
+		-- With what was measured in raids (sorts) people fight more than first thought.
+		for name, bounds in { new = { 11, 22 }, usual = { 14, 25 }, good = { 16, 28 } } do
 			within(
 				`{name}, level`,
 				middle(name, function(life)
@@ -122,7 +123,7 @@ return {
 					return life.hours[2].quests
 				end),
 				3,
-				18
+				20
 			)
 		end
 	end,
