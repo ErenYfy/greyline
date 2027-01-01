@@ -859,6 +859,53 @@ return {
 		world.pass(5)
 		assert(result(world, player).outcome == "died" and inventory.person(player) == nil)
 	end,
+	["whatever one does at the very moment of getting out, the gun is in one place"] = function()
+		local ways = {
+			quits = function() end,
+			["gives up"] = function(world, player)
+				world.ask(player, "RaidLeave", "give up")
+			end,
+			dies = function(_, player)
+				if player.Character then
+					player.humanoid.Health = 0
+				end
+			end,
+			drops = function(world, player, gun)
+				world.ask(player, "InventoryAsk", "drop", gun)
+			end,
+		}
+		local kept, lost = 0, 0
+		for name, act in ways do
+			for _, late in { -0.05, 0, 0.05, 0.3 } do
+				local world, player, inventory = studio()
+				local root: { any } = {}
+				local open, close = inventory.open, inventory.close
+				function inventory.open(item: any, ...: any)
+					root[item.uid] = item
+					return open(item, ...)
+				end
+				function inventory.close(uid: string)
+					root[uid] = nil
+					return close(uid)
+				end
+				local gun = inventory.person(player).parts.primary.uid
+				stand(world, player, EXITS.rail_tunnel)
+				world.pass(0.5)
+				local out = world.last(player, "RaidExit")[1].leaveAt
+				world.pass(out + late - world.workspace:GetServerTimeNow())
+				act(world, player, gun)
+				world.quit(player)
+				world.pass(1)
+				local places = if Inventory.contains(world.saved.player_1.person, gun) then 1 else 0
+				kept, lost = kept + places, lost + 1 - places
+				for _, item in root do
+					places += if Inventory.contains(item, gun) then 1 else 0
+				end
+				assert(places == 1, `{name} {late}: in {places} places`)
+			end
+		end
+		assert(kept > 0 and lost > 0, `{kept} got out, {lost} did not`)
+	end,
 	["giving up loses what one carries, and lies there for others"] = function()
 		local world, player, inventory = studio()
 		local gun = inventory.person(player).parts.primary.uid
