@@ -6,6 +6,7 @@ local Record = {}
 
 export type Outcome = "extracted" | "died" | "missing"
 
+export type Thing = { id: string, look: string? } -- `look`: what a gun has on it (Gunsmith/Written)
 export type Raid = {
 	outcome: Outcome,
 	exit: string?, -- name of the way out
@@ -13,6 +14,7 @@ export type Raid = {
 	kills: number, -- enemies and players
 	found: number, -- Marks
 	through: boolean?, -- out too early to count as survived (Raid/Kills)
+	things: { Thing }?, -- the best they brought, only of the newest raid (Hideout/Homecoming)
 }
 
 -- Saved with the player.
@@ -89,6 +91,9 @@ function Record.raid(state: State, raid: Raid)
 	else
 		state.streak = 0
 		state.missing += if raid.outcome == "missing" then 1 else 0
+	end
+	if state.last[1] then
+		state.last[1].things = nil
 	end
 	table.insert(state.last, 1, raid)
 	state.last[Record.LAST + 1] = nil

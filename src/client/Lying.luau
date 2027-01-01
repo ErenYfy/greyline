@@ -240,10 +240,11 @@ end
 
 -- The item as it lies, for somewhere else than the map: its pivot is the middle
 -- of its underside. `use` gets it once it is here, not at all without a model.
-function Lying.model(id: string, look: string?, use: (model: Model, size: Vector3) -> ())
+-- `upright`: put down standing, as a backpack against a wall.
+function Lying.model(id: string, look: string?, use: (model: Model, size: Vector3) -> (), upright: boolean?)
 	pieces(id, look, function(bits, stands)
 		if #bits > 0 then
-			use(assemble(id, bits, stands, function()
+			use(assemble(id, bits, stands or upright == true, function()
 				return CFrame.identity
 			end))
 		end

@@ -117,10 +117,15 @@ return {
 		local progress = progressOf(world, 1)
 		progress.quests.qm_return = { counts = { 0 } }
 		progress.xp = Levels.start(2) - 1
+		local found = Inventory.new("bh9_cicada", "brought")
+		found.found = true
+		assert(Inventory.stow(world.load("InventoryServer").person(player), found) == nil)
 		stand(world, player, EXIT)
 		world.pass(9)
 		assert(world.last(player, "RaidResult")[1].outcome == "extracted")
 		assert(progress.quests.qm_return.counts[1] == 1)
+		local things = progress.record.last[1].things
+		assert(things and things[1].id == "bh9_cicada", "what they brought lies in the hideout")
 		local said = {}
 		for _, message in world.sent do
 			if message.name == "ProgressNews" then

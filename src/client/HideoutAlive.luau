@@ -14,7 +14,7 @@ local HideoutAlive = {}
 local EMBER = Color3.fromRGB(255, 96, 24)
 local COAL = Color3.fromRGB(190, 44, 8) -- and when it is low
 -- Lanterns are paler than drawn: Studio turns a white wall quite orange by them.
-local PALE, WHITE = 0.35, Color3.new(1, 1, 1)
+local PALE, WHITE = 0.5, Color3.new(1, 1, 1)
 local UNLIT = Color3.new(0.1, 0.1, 0.1)
 
 type Lamp = { light: Light, full: number, seed: number, delay: number }
