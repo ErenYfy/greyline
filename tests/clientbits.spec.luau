@@ -34,7 +34,9 @@ local function load(
 		workspace = { CurrentCamera = { CFrame = CFrame.new() } },
 		game = {
 			GetService = function(_, service)
-				return services[service]
+				return if service == "ContentProvider"
+					then { PreloadAsync = function() end }
+					else services[service]
 			end,
 		},
 		require = function(what: any)
@@ -220,6 +222,17 @@ return {
 		environment.Vector2 = roblox.Vector2
 		environment.UDim2 = roblox.UDim2
 		environment.Color3 = roblox.Color3
+		local now = 100
+		environment.os = {
+			clock = function()
+				return now
+			end,
+		}
+		environment.task = {
+			spawn = function(act: () -> ())
+				act()
+			end,
+		}
 		environment.Instance = {
 			new = function(class: string): any
 				local made: any = { AbsoluteSize = size }
@@ -236,7 +249,14 @@ return {
 		shown:follow(1 / 60) -- not there yet
 		assert(not shown:ready() and window.Visible == false and given)
 		given()
-		assert(shown:ready() and window.Visible)
+		shown:follow(1 / 60)
+		assert(
+			not shown:ready() and window.Visible and window.ImageTransparency > 0.9,
+			"without its surfaces"
+		)
+		now += 0.5
+		shown:follow(1 / 60)
+		assert(shown:ready() and window.ImageTransparency == 0)
 		for _, by in { { 0, 0 }, { 100, 0 }, { 100, 90 }, { 0, -400 }, { 300, 100 } } do
 			shown:turn(roblox.Vector2.new(by[1], by[2]))
 			for _ = 1, 120 do

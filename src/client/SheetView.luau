@@ -91,13 +91,15 @@ local function gunOn(row: Row, element: Sheet.Element)
 	row.gun = new
 	local function show()
 		GunPicture.fit(new, w, h, element.turned)
+		-- It only gets its surfaces while it is drawn. Without them the cell was empty.
+		local there = GunPicture.settled(new) or (new.ready and row.image == nil)
 		new.frame.Visible = new.ready
+		new.frame.ImageTransparency = if there then element.fade or 0 else GunPicture.CLEAR
 		if row.image then
-			row.image.Visible = not new.ready
+			row.image.Visible = not there
 		end
 	end
 	new.told = show
-	new.frame.ImageTransparency = element.fade or 0
 	new.frame.Position = UDim2.fromScale(0.5, 0.5)
 	new.frame.Parent = row.box
 	show()

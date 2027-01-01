@@ -145,6 +145,11 @@ local function start(): any
 			act()
 		end
 	end
+	function world.frames(count: number)
+		for _ = 1, count do
+			world.frame()
+		end
+	end
 	function world.frame()
 		world.now += 0.016
 		beat.fire(0.016)
@@ -176,7 +181,7 @@ local function seen(world: any, row: number): { [string]: boolean }?
 	local box = world.page.children[row]
 	local frame = box:FindFirstChildOfClass("ViewportFrame")
 	local image = box:FindFirstChildOfClass("ImageLabel")
-	if frame == nil or not frame.Visible then
+	if frame == nil or not frame.Visible or frame.ImageTransparency > 0.9 then
 		assert(image == nil or image.Visible, "a gun with no picture at all")
 		return nil
 	end
@@ -246,6 +251,10 @@ return {
 		assert(seen(world, 1) == nil, "a gun without models")
 		world.come()
 		world.frame()
+		assert(seen(world, 1) == nil, "its surfaces can't be there yet, the cell is empty")
+		local frame = world.page.children[1]:FindFirstChildOfClass("ViewportFrame")
+		assert(frame.Visible and frame.ImageTransparency < 1, "nobody draws it, so they never come")
+		world.frames(20)
 		local names = seen(world, 1)
 		assert(names and names.Receiver and names.Barrel, "the real gun didn't come")
 		assert(not names.Magazine, "a bare gun has a magazine")
@@ -265,12 +274,11 @@ return {
 		world.view:draw(sheet(guns))
 		local first = 0
 		for i = 1, 12 do
-			first += if seen(world, i) then 1 else 0
+			local frame = world.page.children[i]:FindFirstChildOfClass("ViewportFrame")
+			first += if frame.Visible then 1 else 0
 		end
 		assert(first > 0 and first < 12, `{first} guns were built in one frame`)
-		for _ = 1, 12 do
-			world.frame()
-		end
+		world.frames(40)
 		for i = 1, 12 do
 			assert(seen(world, i), `gun {i} never came`)
 		end
@@ -325,7 +333,7 @@ return {
 			end
 			return least, all
 		end
-		moves(12)
+		moves(40)
 		local _, open = moves(60)
 		assert(open == 0, `{open} drawn in a second for nothing`)
 		screen.Enabled = false
