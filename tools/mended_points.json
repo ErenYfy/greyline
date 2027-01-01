@@ -1,4 +1,5 @@
 {
+	"b20_coach": { "RearAperture": [0.0560, 0, 0.01849] },
 	"b300_crest": { "RearAperture": [0.012, 0, 0.03] },
 	"bg50_colossus": { "RearAperture": [-0.001, 0, 0.0535], "FrontPost": [0.509, 0, 0.0513] },
 	"dg556_falke": { "Mount_muzzle": [0.2854, 0, 0] },

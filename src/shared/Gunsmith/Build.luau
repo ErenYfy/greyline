@@ -340,6 +340,7 @@ function Build.layout(gun: Item): Layout
 		fronted = fronted or (spot.part ~= nil and spot.part.kind == "frontsight")
 	end
 	local hidden: { string } = {}
+	local moved: { [string]: Vector3 } = {}
 	local fitted: { [string]: Fitted } = {} -- by the item's uid
 	for _, spot in Fit.spots(gun) do
 		local meshes = data.art[if spot.part then spot.part.id else spot.slot.name]
@@ -359,6 +360,9 @@ function Build.layout(gun: Item): Layout
 		end
 		for _, mesh in part.hide or {} do
 			table.insert(hidden, mesh)
+		end
+		for mesh, by in part.moves or {} do
+			moved[mesh] = by
 		end
 		local host = fitted[spot.holder.uid]
 		for _, mesh in spot.slot.instead or {} do
@@ -423,6 +427,9 @@ function Build.layout(gun: Item): Layout
 	end
 	for _, mesh in hidden do
 		layout.own[mesh] = false
+	end
+	for mesh, by in moved do
+		layout.own[mesh] = CFrame.new(by)
 	end
 	return layout
 end

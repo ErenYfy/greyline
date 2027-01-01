@@ -236,7 +236,7 @@ return {
 		assert(Vision.daylight(12) == 1 and Vision.daylight(0) == 0 and Vision.daylight(23) == 0)
 		local tube, heat = Vision.devices.hp_nvg_d31, Vision.devices.hp_thermal_mono
 		local night, day = Vision.look(tube, 0), Vision.look(tube, 1)
-		assert(night.exposure > 2 and day.contrast < night.contrast and day.brightness > night.brightness)
+		assert(night.exposure > 2 and day.exposure < night.exposure and day.contrast < night.contrast)
 		assert(Vision.look(heat, 0).exposure > 0 and Vision.look(heat, 1).exposure == 0)
 		assert(Vision.heat(nil) == 1 and Vision.heat(60) < 1 and Vision.heat(1000) == 0)
 	end,

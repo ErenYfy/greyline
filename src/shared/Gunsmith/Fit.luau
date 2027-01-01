@@ -105,6 +105,7 @@ end
 -- Back to front, how sights line up on one rail.
 local ROW = { "magnifier", "optic", "offset", "clipon", "frontsight" }
 local OVERHANG = 0.04 -- studs a foot can stick out over the end of a rail
+local CLEAR = 0.07 -- between a scope's glass and what stands in front of it
 local PAIR_FOOT = 0.05 -- half of what one folding sight takes up
 
 type Row = { [string]: { shift: number, crowded: boolean, stretch: number } }
@@ -157,7 +158,7 @@ local function lineUp(slots: { Slot }, fitted: { [string]: Item }): Row
 		end
 		if name == "clipon" or name == "frontsight" then
 			-- As tall as a scope's tube, so it can't stand under the front of one.
-			foot = { (part.reach or foot)[1] + overhang(fitted.optic), foot[2] }
+			foot = { (part.reach or foot)[1] + overhang(fitted.optic) + CLEAR, foot[2] }
 		end
 		table.insert(on, { name = name, z = z, foot = foot })
 	end
