@@ -659,6 +659,9 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 		if self.roots and from ~= person then
 			rummage.ask(self, player, from, item.uid, ...)
 		else
+			if self.roots then
+				rummage.puts(player, item)
+			end
 			world.ask(player, "InventoryAsk", ...)
 		end
 	end

@@ -1272,7 +1272,7 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 				heard += 1
 				if message.to == me and self.online ~= false then
 					local args = away(message.args)
-					self.hear(message.name, table.unpack(args, 1, #message.args))
+					self.hear(message.name, table.unpack(args, 1, table.maxn(message.args)))
 				end
 			end
 		else
