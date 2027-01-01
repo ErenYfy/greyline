@@ -536,4 +536,54 @@ return {
 		frame.fire(1)
 		assert(hidden(lid), "behind the mist")
 	end,
+	["the town is fetched in the hideout, but only once the menu is there and nobody else waits"] = function()
+		local folder = instances.new("Folder", "TownFiles")
+		local text = instances.new("StringValue", "1", folder)
+		text.Value = "m11\np12\nm13"
+		local got: { string }, ready, waited = {}, false, 0
+		local content = { RequestQueueSize = 30 }
+		function content.PreloadAsync(_, lot: { any })
+			assert(ready, "before the menu was there")
+			assert(content.RequestQueueSize <= 8, "the pages wait for pictures")
+			for _, thing in lot do
+				table.insert(got, thing.MeshId or thing.Texture)
+			end
+		end
+		local ahead = load("TownAhead", {}, { ["./Own"] = {} }, {
+			Instance = { new = instances.new },
+			Enum = { MeshType = { FileMesh = 1 } },
+			task = {
+				spawn = function(act: () -> ())
+					act()
+				end,
+				wait = function()
+					waited += 1
+					ready = waited > 5
+					content.RequestQueueSize = if waited > 12 then 0 else 30
+				end,
+			},
+			game = {
+				GetService = function(_, name: string): any
+					return ({
+						ContentProvider = content,
+						ReplicatedFirst = {
+							GetAttribute = function()
+								return ready
+							end,
+							SetAttribute = function() end,
+						},
+						ReplicatedStorage = {
+							Shared = { TownFiles = { path = "TownFiles" } },
+							FindFirstChild = function()
+								return folder
+							end,
+						},
+					} :: any)[name]
+				end,
+			},
+		})
+		ahead.start()
+		local row = table.concat(got, " ")
+		assert(row == "rbxassetid://11 rbxassetid://12 rbxassetid://13", row)
+	end,
 }

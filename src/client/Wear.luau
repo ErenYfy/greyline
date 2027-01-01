@@ -14,6 +14,7 @@ local Check = require(ReplicatedStorage.Shared.Wear.Check)
 local Cloth = require(ReplicatedStorage.Shared.Wear.Cloth)
 local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
+local Light = require(ReplicatedStorage.Shared.Wear.Light)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Vision = require(ReplicatedStorage.Shared.Wear.Vision)
@@ -48,6 +49,8 @@ type Dressed = {
 	turns: { [string]: CFrame },
 	looks: { { mesh: MeshPart, look: SurfaceAppearance, far: Color3 } },
 	plain: boolean, -- in plain colours, its pictures not in memory
+	meshes: { { mesh: MeshPart, item: string, name: string } }, -- what has a light model as well
+	light: boolean, -- and wears it
 }
 local dressed: { [Model]: Dressed } = {}
 -- By character: dress it again soon. Someone who walks out of sight and back
@@ -97,6 +100,52 @@ local function paint(now: Dressed, plain: boolean)
 			piece.look.Parent = nil
 		else
 			piece.look.Parent = piece.mesh
+		end
+	end
+end
+
+-- The light model of this item, or nothing while it is on its way.
+local lights: { [string]: Meshes } = {}
+local function lightOf(id: string): Meshes?
+	if lights[id] == nil then
+		lights[id] = {}
+		Models.with({ `WearLite/{id}` }, function()
+			local source = Models.find("WearLite", id)
+			if source == nil then
+				return -- this copy doesn't have it: they keep the full one
+			end
+			ContentProvider:PreloadAsync({ source }) -- or the gear would be gone for a moment
+			for _, mesh in source:GetDescendants() do
+				if mesh:IsA("MeshPart") then
+					lights[id][mesh.Name] = mesh
+				end
+			end
+		end)
+	end
+	return if next(lights[id]) then lights[id] else nil
+end
+
+-- Puts the light models on somebody, or the full ones. The pictures stay.
+function Wear.light(character: Model, light: boolean)
+	local now = dressed[character]
+	if now == nil or now.light == light then
+		return
+	end
+	local from: { [string]: Meshes } = {}
+	for _, piece in now.meshes do
+		local meshes = if light then lightOf(piece.item) else load(piece.item)
+		if meshes == nil then
+			return -- again in a moment: all of it, or the coat would fit badly to itself
+		end
+		from[piece.item] = meshes
+	end
+	now.light = light
+	for _, piece in now.meshes do
+		local source = from[piece.item][piece.name]
+		if source then
+			local size = piece.mesh.Size
+			piece.mesh:ApplyMesh(source)
+			piece.mesh.Size = size
 		end
 	end
 end
@@ -229,7 +278,8 @@ local function dress(character: Model)
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
 	local placed = Fit.solve(ids, pose(character))
-	local now: Dressed = { worn = text, welds = {}, turns = {}, looks = {}, plain = false }
+	local now: Dressed =
+		{ worn = text, welds = {}, turns = {}, looks = {}, plain = false, meshes = {}, light = false }
 	for _, piece in placed do
 		local body = character:FindFirstChild(piece.body)
 		local source = load(piece.item)[piece.name]
@@ -244,6 +294,9 @@ local function dress(character: Model)
 		end
 		local mesh = source:Clone()
 		mesh.Size = piece.size
+		if Light[piece.item] then
+			table.insert(now.meshes, { mesh = mesh, item = piece.item, name = piece.name })
+		end
 		mesh.Anchored = false
 		mesh.Massless = true
 		mesh.CanCollide = false
