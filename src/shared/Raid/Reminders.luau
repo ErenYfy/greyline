@@ -8,6 +8,7 @@ local Record = require("../Progress/Record")
 export type Facts = {
 	jammed: boolean,
 	empty: boolean, -- nothing left in the gun, but something to load it with
+	packed: boolean, -- nothing left in it, and what would load it is all in the backpack
 	wounds: boolean, -- worth stopping for, and they carry something that helps
 	lamp: boolean, -- it's dark, and the lamp on their gun is off
 	unknown: boolean, -- the clock and the ways out were there, and are gone again
@@ -47,6 +48,14 @@ Reminders.LIST = {
 		stays = 10,
 		now = function(facts)
 			return facts.empty
+		end,
+	},
+	{
+		id = "packed",
+		text = "[Tab]  Take your ammo out of the backpack",
+		stays = 20,
+		now = function(facts)
+			return facts.packed
 		end,
 	},
 	{

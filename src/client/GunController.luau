@@ -445,6 +445,12 @@ local function startReload()
 	end
 end
 
+-- Whether what this gun could be loaded with is all in the backpack.
+function GunController.packed(): boolean
+	local person, item = InventoryClient.person(), heldItem()
+	return person ~= nil and item ~= nil and GunLoad.packed(person, item)
+end
+
 -- Why the last press on the reload key did nothing, for a moment.
 function GunController.lacks(): string?
 	return if os.clock() - lacksAt < LACKS then lacks else nil
