@@ -16,6 +16,7 @@ local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local KickPose = harness.shared("View/KickPose")
 local Kickback = harness.shared("View/Kickback")
+local Laden = harness.shared("View/Laden")
 local ReachPose = harness.shared("View/ReachPose")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -84,7 +85,7 @@ local function draw(name: string)
 			dt,
 			1,
 			legs.mover.tread(),
-			heft
+			heft * Laden.trails(legs.attributes.LoadShare or 0)
 		),
 		kick = Kickback.step(kickback, dt).gun,
 	})
@@ -144,9 +145,14 @@ function First.film(seconds: number, name: string)
 		for _ = 1, FINE do
 			local dt = 1 / FPS / FINE
 			legs.step(dt, aim)
-			local slower = Ailing.slower(legs.attributes.BadArm or 0)
+			local load = legs.attributes.LoadShare or 0
+			local slower = Ailing.slower(legs.attributes.BadArm or 0) * Laden.raises(load)
 			aim = Ease.approach(aim, if wantsAim then 1 else 0, dt / gun.aimTime / slower)
-			sprint = Ease.approach(sprint, if legs.mover.sprinting() then 1 else 0, dt / (0.22 * heft ^ 0.7))
+			sprint = Ease.approach(
+				sprint,
+				if legs.mover.sprinting() then 1 else 0,
+				dt / (0.22 * (heft * Laden.trails(load)) ^ 0.7)
+			)
 		end
 		draw(name)
 	end

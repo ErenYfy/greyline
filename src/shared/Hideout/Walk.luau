@@ -36,6 +36,8 @@ local PIT = 3 -- one looks down into the water room from the steps before it
 local EAST = 48 -- the wall the rooms behind the hall begin at, nothing is used through it
 local LOOK = math.rad(10) -- stations this close together in the view: the nearer one
 
+local BESIDE = math.rad(70) -- with its front this close it may be at the edge of the view, not behind
+
 local function solid(
 	x: number,
 	z: number,
@@ -234,7 +236,7 @@ function Walk.near(x: number, z: number, way: number?): string?
 			local bad = math.max(0, -into)
 			if way then
 				local off, far = aside(spot, x, z, way)
-				if -into >= Walk.CLICK and off >= LOOK then
+				if off >= (if -into >= Walk.CLICK then LOOK elseif into < 0 then BESIDE else math.huge) then
 					continue
 				end
 				bad = math.floor(off / LOOK) * 100 + far

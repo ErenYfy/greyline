@@ -141,6 +141,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			"LastInputTypeChanged",
 			"WindowFocused",
 			"WindowFocusReleased",
+			"TextBoxFocusReleased",
 			"GamepadDisconnected",
 		}
 	do

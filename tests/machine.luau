@@ -84,6 +84,7 @@ local EVENTS = {
 	"StateChanged",
 	"TouchEnabledChanged",
 	"WindowFocusReleased",
+	"TextBoxFocusReleased",
 	"GamepadDisconnected",
 	"WindowFocused",
 	"Seated",

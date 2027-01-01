@@ -254,6 +254,7 @@ function Look.button(
 		align = if button.middle then "middle" else "left",
 		inset = inset,
 		action = button.action,
+		main = main or nil,
 	})
 	if button.note then
 		add(sheet, {
@@ -332,11 +333,14 @@ export type Slot = {
 	label: string, -- what goes here
 	picture: string?, -- the item in it
 	gun: string?, -- its parts, from Inventory/Shown
+	shape: boolean?, -- not known yet: only its dark outline
 	name: string?,
 	note: string?,
 	key: string?, -- the quick key it is on
 	like: string?, -- while it is empty: the outline of this item, and the name below
 }
+
+local UNKNOWN = 0.25 -- how much of the cell comes through the outline of something not known yet
 
 function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: number, s: number, slot: Slot)
 	local full = slot.name ~= nil
@@ -360,6 +364,8 @@ function Look.slot(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 			h = h - px(25, s) - top,
 			picture = slot.picture,
 			gun = slot.gun,
+			shape = slot.shape,
+			fade = if slot.shape then UNKNOWN else nil,
 			pad = if top > 0 then 0.02 elseif w > h * 2.4 then 0.08 else 0.12,
 		})
 	end
@@ -412,6 +418,7 @@ end
 export type Tile = {
 	picture: string?, -- item id
 	gun: string?, -- its parts, from Inventory/Shown
+	shape: boolean?, -- not known yet: only the dark outline of the picture
 	sort: LootRoll.Sort,
 	name: string,
 	label: string?, -- what its owner wrote on it: stands there instead of the name
@@ -432,7 +439,7 @@ export type Tile = {
 -- a space in the middle, and smaller letters for one long word. Smaller ones are
 -- whole numbers, the game rounds the rest up and then a letter is missing. On a
 -- small screen no name goes under LEAST if two lines or the last bit of room help.
-local LEAST = 11
+local LEAST = 12
 function Look.name(text: string, room: number, size: number, least: number?): ({ string }, number)
 	size = math.max(size, math.floor(size + 0.5))
 	local whole = Letters.width(text, size)
@@ -481,10 +488,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	local name = tile.label or tile.name
 	-- A big one has the room for two full lines. In one cell with a number at its
 	-- foot the second line is half behind the number, so there one line goes on longer.
-	local size = (if small then 17 else 19) * s
+	local size = math.max(LEAST + 1, (if small then 17 else 19) * s)
 	local least = if tile.apart and not small
 		then math.floor(size * 0.9)
-		elseif tile.note and h < 70 * s then LEAST - 1
+		elseif h < 70 * s then LEAST - 2
 		else nil
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), size, least)
 	local top = 0
@@ -498,9 +505,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 		y = y + top,
 		w = w,
 		h = h - top,
-		fade = tile.fade,
+		fade = if tile.shape then math.max(UNKNOWN, tile.fade or 0) else tile.fade,
 		picture = tile.picture,
 		gun = tile.gun,
+		shape = tile.shape,
 		pad = if top > 0 then 0.04 else 0.14,
 		turned = tile.turned,
 	})
@@ -580,7 +588,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	if tile.found then
 		-- A tick, from two short lines.
 		local box, thick = px(20, s), math.max(2, px(3, s))
-		local ty = y + h - box
+		-- Over the number where both don't fit, or its first digit is gone.
+		local noted = tile.note ~= nil and tile.note ~= ""
+		local tight = noted and Look.width(tile.note :: string, 21, s) + px(7, s) + box > w
+		local ty = y + h - box - (if tight then px(22, s) else 0)
 		add(sheet, { x = x, y = ty, w = box, h = box, fill = Look.back, fade = tile.fade or 0.2 })
 		for _, leg in
 			{

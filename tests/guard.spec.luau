@@ -101,6 +101,50 @@ return {
 			assert(used[name], `no client sends {name}`)
 		end
 	end,
+	["who falls through a gap in the map stands on its edge again, unhurt"] = function()
+		local world, player = start()
+		local wide, deep = 8, false
+		world.wall = function(from: any, move: any)
+			local over = math.abs(from.X) < wide
+			local level = if over then (if deep then -60 else nil) else 0
+			if move.Y >= 0 or level == nil or from.Y < level or from.Y + move.Y > level then
+				return nil
+			end
+			return { Instance = wall, Position = Vector3.new(from.X, level, from.Z), Normal = Vector3.yAxis }
+		end
+		local function fall(): any
+			local y, speed = 3, 0
+			instances.move(player.Character, CFrame.new(20, 3, 0))
+			world.load("Characters").moved(player, at(player))
+			world.pass(0.5)
+			for x = 19, 7, -1 do
+				instances.move(player.Character, CFrame.new(x, 3, 0))
+				world.pass(0.1)
+			end
+			local lowest = 3
+			for _ = 1, 24 do
+				speed += 196.2 * 0.05
+				y = at(player).Y - speed * 0.05
+				if at(player).X > 7.5 or deep and y < -57 then
+					break
+				end
+				instances.move(player.Character, CFrame.new(7, y, 0))
+				world.pass(0.05)
+				lowest = math.min(lowest, y)
+			end
+			world.pass(1)
+			return lowest
+		end
+		assert(fall() < -35)
+		harness.near(at(player).Y, 3, 0.1)
+		assert(at(player).X >= 8 and at(player).X < 10, `at {at(player)}`)
+		assert(world.load("Health").condition(player.Character).health == 1, "hurt")
+		assert(count(world, player, "air") + count(world, player, "speed") == 0, "no cheat")
+		-- A deep shaft with a floor is a fall like any other.
+		deep = true
+		fall()
+		assert(at(player).Y < -40, "a real fall ends where it ends")
+	end,
 	["a message only the server sends gets them removed"] = function()
 		local world, player = start()
 		world.ask(player, "HealthState", {})

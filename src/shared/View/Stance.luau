@@ -43,9 +43,9 @@ local HANG: Carry = {
 }
 -- Over the right shoulder, the way they carried their tools to work.
 local SHOULDER: Carry = {
-	way = Vector3.new(0.14, 0.92, 0.36),
-	up = Vector3.new(0, -0.36, 0.92),
-	grip = Vector3.new(1.05, -0.85, -1.4),
+	way = Vector3.new(0.1, 0.73, 0.67),
+	up = Vector3.new(0, -0.67, 0.73),
+	grip = Vector3.new(1.17, -0.26, -1.8),
 	hand = Vector3.new(0.05, 0.72, 0.15),
 	left = Vector3.new(-1.18, -1.38, -0.62),
 }

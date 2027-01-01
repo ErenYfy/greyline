@@ -104,7 +104,7 @@ type Worn = { way: Vector3, light: HeadLight.Light, hitAt: number, goneAt: numbe
 local beams: { Lit } = {}
 local worn: { [Model]: Worn } = {}
 local folder = Instance.new("Folder")
-folder.Name = "Lamps"
+folder.Name = "GunLamps"
 
 local function bare(size: Vector3): Part
 	local part = Instance.new("Part")

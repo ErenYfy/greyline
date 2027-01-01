@@ -216,6 +216,24 @@ return {
 		local none = open:world(open:add({ side = "a", at = Vector3.zero }))
 		assert(Cover.find(none, Vector3.zero, Vector3.new(0, 4.6, -80), 38, false, 0, nil) == nil)
 	end,
+	["a pole or a thin tree is no cover"] = function()
+		local threat = Vector3.new(0, 4.6, -70)
+		local function behind(wide: number): any
+			local a = arena.new({ box(0, -10, wide, wide) }, 1, 260)
+			return a:world(a:add({ side = "a", at = Vector3.zero }))
+		end
+		local function hides(wide: number, x: number): boolean
+			local spot: any = { position = Vector3.new(x, 0, -5), low = false, peek = Vector3.zero }
+			return Cover.shields(behind(wide), spot, threat)
+		end
+		assert(not hides(0.44, 0), "a signpost")
+		assert(not hides(1.2, 0) and not hides(1.2, 0.5), "a lamp post")
+		assert(hides(4, 0) and hides(4, 1.7), "not even a shed will do")
+		for turn = 0, 0.9, 0.1 do
+			local spot = Cover.find(behind(0.44), Vector3.new(0, 0, -2), threat, 38, false, turn, nil)
+			assert(spot == nil, "runs to a signpost")
+		end
+	end,
 	["from low cover some stay down and lean round its end"] = function()
 		local a = arena.new({ box(0, -10, 6, 1.5, 3.6) }, 1, 260)
 		local map = a:world(a:add({ side = "a", at = Vector3.zero }))
@@ -371,6 +389,33 @@ return {
 			assert(seen[point.X], `never went to {point.X}`)
 		end
 		assert(Routes.next(Routes.new({}), Vector3.zero, random) == nil)
+	end,
+	["a round leads onward, not back where they came from"] = function()
+		-- A ring of eight: whoever walks along it has somewhere ahead every time.
+		local points = {}
+		for i = 1, 8 do
+			local angle = i / 8 * 2 * math.pi
+			points[i] = Vector3.new(math.cos(angle) * 60, 0, math.sin(angle) * 60)
+		end
+		local back, legs = 0, 0
+		for seed = 1, 10 do
+			local route, random = Routes.new(points), arena.random(seed)
+			local at, came = points[1], nil :: any
+			for _ = 1, 12 do
+				local to = Routes.next(route, at, random, came)
+				local way = (to - at).Unit
+				if came then
+					legs += 1
+					back += if way:Dot(came) < -0.5 then 1 else 0
+				end
+				at, came = to, way
+			end
+		end
+		assert(back < legs * 0.15, `{back} of {legs} times straight back`)
+		-- With nowhere else to go, back it is.
+		local route = Routes.new({ Vector3.zero, Vector3.new(0, 0, 50) })
+		local to = Routes.next(route, Vector3.new(0, 0, 50), arena.random(1), Vector3.zAxis)
+		assert(to and to.Z == 0, "stays in the dead end for ever")
 	end,
 	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)

@@ -146,6 +146,7 @@ function Idle.step(m: Mind, w: World, b: Body): Pause?
 	local pause = m.pause
 	if w.now - m.idleAt > 2 then
 		m.nextPause = w.now + between(w, NEXT_FROM, NEXT_TO) * 0.5 -- has a look round first
+		pause = nil -- has been somewhere else since: that wall is behind them
 	end
 	m.idleAt = w.now
 	if pause and w.now >= pause.till then

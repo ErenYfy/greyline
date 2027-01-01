@@ -303,7 +303,9 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 	Sheet.box(sheet, 0, hole.y, hole.x, hole.h, Look.back)
 	Sheet.box(sheet, beside, hole.y, view.width - beside, hole.h, Look.back)
 	Sheet.box(sheet, 0, under, view.width, view.height - under, Look.back)
+	-- Their picture, the same as on every other page. Without it they are seen for real.
 	add({ x = hole.x, y = hole.y, w = hole.w, h = hole.h, line = Look.line })
+	add({ x = hole.x, y = hole.y, w = hole.w, h = hole.h, picture = `trader_{trader.id}` })
 
 	local function tile(
 		x: number,

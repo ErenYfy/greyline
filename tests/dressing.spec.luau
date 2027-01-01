@@ -12,17 +12,25 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local WORN = { "uniform_field_wood", "armor_beat2", "helmet_anvil" }
 
-local changed: { boolean } = {} -- pieces that got another shape, and whether something stood in for them
+local waiting: { any }? = nil -- what comes later, when a test wants to see the time before
 local lightly = false -- whether this copy has the light models
 
 local function piece(name: string, size: any): any
 	local mesh = instances.new("MeshPart", name)
 	mesh.Size, mesh.CFrame, mesh.TextureID = size, CFrame.new(), ""
 	mesh.Transparency, mesh.LocalTransparencyModifier, mesh.CastShadow = 0, 0, true
-	mesh.ApplyMesh = function(me)
-		table.insert(changed, me:FindFirstChild("Cover") ~= nil)
+	mesh.ApplyMesh = function()
+		error("the whole game stands still for this one")
 	end
-	instances.new("SurfaceAppearance", "Look", mesh)
+	mesh.ClearAllChildren = function(me)
+		for _, thing in me:GetChildren() do
+			thing:Destroy()
+		end
+	end
+	local look = instances.new("SurfaceAppearance", "Look", mesh)
+	look.Clone = function()
+		return instances.new("SurfaceAppearance", "Look")
+	end
 	mesh.Clone = function()
 		return piece(name, size)
 	end
@@ -133,7 +141,11 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 					act()
 				end,
 				delay = function(_, act, ...)
-					act(...)
+					if waiting then
+						table.insert(waiting, table.pack(act, ...))
+					else
+						act(...)
+					end
 				end,
 				spawn = function() end, -- new gear is there after the longest wait, see delay
 			},
@@ -199,20 +211,67 @@ end
 
 return {
 	["whoever gets the light models, or the full ones again, is dressed all the while"] = function()
-		lightly, changed = true, {}
+		lightly = true
 		local body = soldier(300)
 		local camera, pass = screen({ body })
+		waiting = {}
+		local function later()
+			local now = waiting :: { any }
+			waiting = {}
+			for _, one in now do
+				one[1](table.unpack(one, 2, one.n))
+			end
+		end
+		local gear = body:FindFirstChild("Gear")
+		local full = {}
+		for _, mesh in gear:GetChildren() do
+			full[mesh] = true
+		end
+		-- By name, how many full and light ones are seen.
+		local function seen(): { [string]: { full: number, light: number } }
+			local all = {}
+			for _, mesh in gear:GetChildren() do
+				all[mesh.Name] = all[mesh.Name] or { full = 0, light = 0 }
+				local kind = if full[mesh] then "full" else "light"
+				all[mesh.Name][kind] += if mesh.Transparency == 0 then 1 else 0
+			end
+			return all
+		end
+		local function check(light: boolean)
+			for name, one in seen() do
+				assert(one.full + one.light > 0, `{name} is gone for a moment`)
+			end
+			later()
+			local some = 0
+			for name, one in seen() do
+				assert(one.full + one.light == 1, `{name} is there {one.full + one.light} times`)
+				some += one.light
+			end
+			assert((some > 0) == light, `{some} are light`)
+		end
 		pass(3)
-		local far = #changed
-		assert(far > 0, "never got the light ones")
+		check(true)
+		local count = #gear:GetChildren()
 		camera.CFrame = CFrame.new(0, 3, -295)
 		pass(3)
-		lightly = false
-		assert(#changed == 2 * far, `{#changed - far} of {far} are full again`)
-		assert(not table.find(changed, false), "gone for a moment")
-		for _, mesh in body:FindFirstChild("Gear"):GetChildren() do
-			assert(mesh:FindFirstChild("Cover") == nil, "the copy stays")
+		check(false)
+		camera.CFrame = CFrame.new()
+		pass(30)
+		check(true)
+		assert(#gear:GetChildren() == count, "new ones each time")
+		-- What comes off takes its light one along.
+		body:SetAttribute("Worn", table.concat({ WORN[1], WORN[2] }, ","))
+		later()
+		assert(body:FindFirstChild("Gear") == gear and #gear:GetChildren() < count)
+		check(true)
+		local fulls = {}
+		for _, mesh in gear:GetChildren() do
+			fulls[mesh.Name] = fulls[mesh.Name] or full[mesh] or false
 		end
+		for name, there in fulls do
+			assert(there, `the light {name} was left behind`)
+		end
+		lightly, waiting = false, nil
 	end,
 	["a burning lamp close by lights the own gun, one far off or behind a wall doesn't"] = function()
 		local function glow(away: number, wall: any?): number

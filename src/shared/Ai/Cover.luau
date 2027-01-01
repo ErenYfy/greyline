@@ -55,6 +55,7 @@ local BEST = 8 -- places looked at closely
 local SWAY = 6 -- studs they may move until it is there
 local TOO_CLOSE = 14 -- studs from the threat
 local ALONG = { 4, 8, 12 } -- studs along a wall to its other end
+local SHOULDER = 0.8 -- studs from the middle of the head; what hides less than that is no cover
 local ELSEWHERE = 3.5 -- studs from where they expect the next head
 
 -- Whether others fill this place already: a small room takes two.
@@ -80,8 +81,24 @@ function Cover.full(map: Map, at: Vector3, there: boolean?): boolean
 	return many >= 2
 end
 
+-- Whether what hides this head is only a pole or a thin tree. At the edge of a wall
+-- one shoulder may stick out, as long as the wall goes on behind the other.
+local function thin(map: Map, head: Vector3, threat: Vector3): boolean
+	local toward = (threat - head) * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 0.01 then
+		return false
+	end
+	local side = toward.Unit:Cross(Vector3.yAxis) * SHOULDER
+	local right, left = map.clear(threat, head + side), map.clear(threat, head - side)
+	if right == left then
+		return right
+	end
+	return map.clear(threat, head + side * (if right then -2 else 2))
+end
+
 function Cover.shields(map: Map, spot: Spot, threat: Vector3): boolean
-	return not map.clear(threat, spot.position + (if spot.low then Cover.LOW else Cover.EYE))
+	local head = spot.position + (if spot.low then Cover.LOW else Cover.EYE)
+	return not map.clear(threat, head) and not thin(map, head, threat)
 end
 
 -- Whether they can be shot at from there. Some places only hide.
@@ -160,6 +177,9 @@ function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot
 				continue
 			end
 			local low = map.clear(threat, at + Cover.EYE)
+			if thin(map, at + (if low then Cover.LOW else Cover.EYE), threat) then
+				continue
+			end
 			local peek, lean = peekFrom(map, at, low, threat)
 			if peek and (peek - spot.peek).Magnitude > ELSEWHERE then
 				return { position = at, low = low, peek = peek, lean = lean, under = under(map, at, threat) }
@@ -212,6 +232,9 @@ function Cover.find(
 				continue
 			end
 			local low = map.clear(threat, ground + Cover.EYE)
+			if thin(map, ground + (if low then Cover.LOW else Cover.EYE), threat) then
+				continue
+			end
 			-- Running at the threat is worse than running a bit further.
 			local score = radius + math.max(0, fromThreat - distance) * 0.8
 			if far then

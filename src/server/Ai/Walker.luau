@@ -45,6 +45,7 @@ local DOORS = 0.15 -- seconds between looks for a door in the way
 local FALL = 7 -- studs down from one point of a path to the next; stairs go down 5
 -- A new way that begins with a step back is only taken when it saves something.
 local BACK, WORTH = -0.3, 15 -- how far back that is, and studs
+local SETS, TURNED = 5, -0.5 -- studs that show which way a path goes, and how far back that may be
 local AT_ONCE = 4 -- paths worked out at the same time
 -- Finding out that there is no way takes the longest, and somebody on top of a
 -- truck moves all the time. So they ask less often each time it failed.
@@ -112,6 +113,36 @@ local function path(from: Vector3, goal: Vector3, jump: boolean): { PathWaypoint
 	})
 	local ok = pcall(found.ComputeAsync, found, from, goal)
 	return if ok and found.Status == Enum.PathStatus.Success then found:GetWaypoints() else nil
+end
+
+-- Which way one sets off on it.
+function Walker.sets(points: { PathWaypoint }): Vector3?
+	local way = Vector3.zero
+	for i = 2, #points do
+		way = (points[i].Position - points[1].Position) * LEVEL
+		if way.Magnitude > SETS then
+			break
+		end
+	end
+	return if way.Magnitude > 0.5 then way.Unit else nil
+end
+
+-- The first of `goals` whose way doesn't begin back where they came from, or nil.
+-- Yields: call it when there is time.
+function Walker.leads(from: Vector3, came: Vector3, goals: { Vector3 }): number?
+	for i, goal in goals do
+		while busy >= AT_ONCE do
+			task.wait(0.1)
+		end
+		busy += 1
+		local points = path(from, goal, true)
+		busy -= 1
+		local way = if points and not Walker.falls(points) then Walker.sets(points) else nil
+		if way and way:Dot(came) > TURNED then
+			return i
+		end
+	end
+	return nil
 end
 
 local function length(points: { PathWaypoint }, from: Vector3, first: number): number

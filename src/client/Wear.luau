@@ -47,6 +47,9 @@ local SWING = TweenInfo.new(Vision.SWING, Enum.EasingStyle.Quad, Enum.EasingDire
 
 type Meshes = { [string]: MeshPart }
 
+-- A piece and its light one, and how far one sees through it. Only one of them is seen.
+type Both = { mesh: MeshPart, item: string, name: string, twin: MeshPart?, clear: number? }
+
 -- What each character has on now: every piece by item and name, to swing it.
 type Dressed = {
 	worn: string,
@@ -54,7 +57,7 @@ type Dressed = {
 	turns: { [string]: CFrame },
 	looks: { { mesh: MeshPart, look: SurfaceAppearance, far: Color3 } },
 	plain: boolean, -- in plain colours, its pictures not in memory
-	meshes: { { mesh: MeshPart, item: string, name: string } }, -- what has a light model as well
+	meshes: { Both }, -- what has a light model as well
 	light: boolean, -- and wears it
 }
 local dressed: { [Model]: Dressed } = {}
@@ -131,22 +134,37 @@ local function lightOf(item: string): Meshes?
 	return if next(lights[id]) then lights[id] else nil
 end
 
--- A new shape isn't drawn for a moment, and with all of it changed at once somebody would
--- stand there undressed. So each piece has a copy of itself in its place until it is.
-local READY, STAYS = 0.1, 0.6 -- seconds until the copies are drawn, and until they go
-local function cover(mesh: MeshPart): MeshPart
-	local copy = mesh:Clone()
-	for _, inside in copy:GetChildren() do
-		if not inside:IsA("SurfaceAppearance") then
-			inside:Destroy()
+-- The same piece with the light shape, in the same place. Giving the piece itself another
+-- shape (ApplyMesh) makes the whole game stand still, for 20 seconds at worst.
+local function twin(now: Dressed, mesh: MeshPart, source: MeshPart): MeshPart
+	local copy = source:Clone()
+	copy:ClearAllChildren()
+	copy.Name, copy.Size, copy.CFrame = mesh.Name, mesh.Size, mesh.CFrame
+	copy.TextureID, copy.Color, copy.Material = mesh.TextureID, mesh.Color, mesh.Material
+	copy.Anchored, copy.Massless, copy.CastShadow = false, true, mesh.CastShadow
+	copy.CanCollide, copy.CanTouch, copy.CanQuery = false, false, false
+	local own = mesh:FindFirstChildOfClass("SurfaceAppearance")
+	for _, one in now.looks do
+		if one.mesh == mesh then -- its picture may be off just now, and goes on with the others
+			own = nil
+			local look = one.look:Clone()
+			look.Parent = if now.plain then nil else copy
+			table.insert(now.looks, { mesh = copy, look = look, far = one.far })
+			break
 		end
 	end
-	copy.Name, copy.CastShadow = "Cover", false
+	if own then
+		own:Clone().Parent = copy
+	end
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1, weld.Parent = mesh, copy, copy
-	copy.Parent = mesh
+	copy.Parent = mesh.Parent
 	return copy
 end
+
+-- Something that just came isn't drawn for a moment, and somebody would stand there
+-- undressed. So what it stands in for stays this many seconds longer.
+local STAYS = 0.6
 
 -- Puts the light models on somebody, or the full ones. The pictures stay.
 function Wear.light(character: Model, light: boolean)
@@ -155,39 +173,33 @@ function Wear.light(character: Model, light: boolean)
 		return
 	end
 	local from: { [string]: Meshes } = {}
-	for _, piece in now.meshes do
-		local meshes = if light then lightOf(piece.item) else load(piece.item)
-		if meshes == nil then
-			if light and Models.missing(`WearLite/{Light[piece.item]}`) then
-				continue -- this copy has none: that one thing stays full
-			end
+	for _, piece in if light then now.meshes else {} do
+		local meshes = lightOf(piece.item)
+		if meshes then
+			from[piece.item] = meshes
+		elseif not Models.missing(`WearLite/{Light[piece.item]}`) then
 			return -- again in a moment: all of it, or the coat would fit badly to itself
-		end
-		from[piece.item] = meshes
+		end -- or this copy has none: that one thing stays full
 	end
 	now.light = light
-	local covers: { MeshPart } = {}
-	local changes: { [MeshPart]: MeshPart } = {}
 	for _, piece in now.meshes do
 		local source = (from[piece.item] or {})[piece.name]
-		if source then
-			changes[piece.mesh] = source
-			table.insert(covers, cover(piece.mesh))
+		if piece.twin == nil and source then
+			piece.clear, piece.twin = piece.mesh.Transparency, twin(now, piece.mesh, source)
+		end
+		local shown = if light then piece.twin else piece.mesh
+		if piece.twin and shown then
+			shown.Transparency = piece.clear or 0
 		end
 	end
-	task.delay(READY, function()
+	task.delay(STAYS, function()
 		if now.light ~= light then
 			return -- turned back meanwhile
 		end
-		for mesh, source in changes do
-			local size = mesh.Size
-			mesh:ApplyMesh(source)
-			mesh.Size = size
-		end
-	end)
-	task.delay(STAYS, function()
-		for _, copy in covers do
-			copy:Destroy()
+		for _, piece in now.meshes do
+			if piece.twin then
+				(if light then piece.mesh else piece.twin).Transparency = 1
+			end
 		end
 	end)
 end
@@ -223,6 +235,11 @@ local function swing(character: Model, now: Dressed)
 			local mesh = weld.Part1
 			if mesh and not mesh.Size:FuzzyEq(piece.size, 1e-3) then
 				TweenService:Create(mesh, SWING, { Size = piece.size }):Play()
+				for _, one in now.meshes do
+					if one.mesh == mesh and one.twin then
+						TweenService:Create(one.twin, SWING, { Size = piece.size }):Play()
+					end
+				end
 			end
 		end
 	end
@@ -285,6 +302,13 @@ local function strip(
 	for key in stays do
 		kept[now.welds[key].Part1 :: BasePart] = true
 	end
+	local twins: { [Instance]: MeshPart } = {}
+	for _, one in now.meshes do
+		if one.twin then
+			twins[one.mesh] = one.twin
+			kept[one.twin] = kept[one.mesh]
+		end
+	end
 	local looks, meshes = {}, {}
 	for _, one in now.looks do
 		if kept[one.mesh] then
@@ -303,6 +327,9 @@ local function strip(
 			weld.C0 = piece.offset * now.turns[key]
 			if mesh then
 				mesh.Size = piece.size
+				if twins[mesh] then
+					twins[mesh].Size = piece.size
+				end
 			end
 			continue
 		end
@@ -313,8 +340,14 @@ local function strip(
 			local goal = body.CFrame:ToObjectSpace(mesh.CFrame + way)
 			TweenService:Create(weld, TAKE, { C0 = goal }):Play()
 			task.delay(TAKE.Time, mesh.Destroy, mesh)
+			if twins[mesh] then
+				task.delay(TAKE.Time, twins[mesh].Destroy, twins[mesh])
+			end
 		elseif mesh then
 			mesh:Destroy()
+			if twins[mesh] then
+				twins[mesh]:Destroy()
+			end
 		end
 	end
 	now.worn = text

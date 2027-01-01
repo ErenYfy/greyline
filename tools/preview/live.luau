@@ -70,6 +70,10 @@ if process.env.RICH then
 			end
 		end
 	end
+	for _, placed in data.stash.grids[1] do -- brought out of a raid
+		local def = harness.shared("Items").get(placed.item.id)
+		placed.item.found = def ~= nil and #def.slots == 0 and placed.item.count == nil or nil
+	end
 	data.progress.xp = 52000
 	data.hideout.rooms = {
 		stash = 2,

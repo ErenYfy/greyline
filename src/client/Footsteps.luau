@@ -32,6 +32,7 @@ local THUD = 0.45 -- seconds a body takes to reach the ground
 local APART = 0.4 -- studs each foot lands beside the middle
 local STARTS = 0.6 -- of a stride is done when somebody sets off, so the first step comes soon
 local HAUL = 0.5 -- volume of getting over a wall as loud as a walk
+local RATTLES = 0.3 -- of a full load
 local DRAG = 1.3 -- seconds at least from one pull along the ground to the next
 local GEAR = Senses.carries(Senses.LOUDNESS.gear) -- studs that cloth and buckles carry
 local LADDER = Senses.carries(Senses.LOUDNESS.ladder)
@@ -125,9 +126,12 @@ local function footfall(w: Walker, under: RaycastResult, speed: number, fell: nu
 		return
 	end
 	w.steps += 1
+	-- The foot the view goes over, or the one everybody sees.
 	local tread = if w.own then Mover.tread() else nil
-	if tread then
-		w.steps = if Tread.right(tread) then 0 else 1 -- the foot the view goes over
+	local _, foot = Acts.steps(w.character)
+	local right = if tread then Tread.right(tread) else foot
+	if right ~= nil then
+		w.steps = if right then 0 else 1
 	end
 	local names = WorldSounds.steps(floor, wet(under.Position), not w.own and above(under))
 	local takes, paced, name = Steps.take(names, speed)
@@ -137,8 +141,12 @@ local function footfall(w: Walker, under: RaycastResult, speed: number, fell: nu
 	weight *= Ailing.step((w.character:GetAttribute("Limp") :: number?) or 0, w.steps % 2 == 0)
 	Sfx.at(takes, under.Position + side, volume * weight * (if w.own then OWN else 1), reach, name == "above")
 	-- Recorded runs already have the kit moving in them.
-	if not paced and WorldSounds.gait(speed) == "run" and w.steps % 2 == 0 then
-		gear(w, "run", 0.22)
+	if w.steps % 2 == 0 then
+		if not paced and WorldSounds.gait(speed) == "run" then
+			gear(w, "run", 0.22)
+		elseif (load or 0) > RATTLES and WorldSounds.gait(speed) ~= "run" then
+			gear(w, "run", 0.16 * load :: number) -- plates and a full bag at a walk as well
+		end
 	end
 end
 

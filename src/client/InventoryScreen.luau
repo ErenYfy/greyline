@@ -255,8 +255,8 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 	table.insert(list, {
 		name = "Weight",
 		value = string.format("%.1f kg", weight),
-		share = weight / Stamina.FULL,
-		colour = if weight > Stamina.LIGHT then Look.amber else Look.weight,
+		share = weight / Stamina.MOST,
+		colour = if weight > Stamina.HEAVY then Look.amber else Look.weight,
 	})
 	return list
 end
@@ -1493,6 +1493,8 @@ function InventoryScreen.start()
 		local out = closerOut
 		if open and out and inside(out.stage, Pointer.at()) then
 			table3d:turn(-by) -- a swipe or the right stick, over the item
+		elseif open and tab == "Map" and MapPage.push(by) then
+			draw()
 		elseif open and layout then
 			pan += by.X
 			draw()
@@ -1506,8 +1508,6 @@ function InventoryScreen.start()
 		if splitter then
 			if code == Enum.KeyCode.Return or code == Enum.KeyCode.KeypadEnter then
 				endSplit(true)
-			elseif code == Enum.KeyCode.Backspace then
-				endSplit(false)
 			end
 		elseif code == Enum.KeyCode.R and drag then
 			drag.turned = not drag.turned
@@ -1546,8 +1546,11 @@ function InventoryScreen.start()
 			end
 			return false -- a finger or a stick turns it
 		end
-		local x = mouse()
-		if roll(x, pixels) then
+		local x, y = mouse()
+		if tab == "Map" and MapPage.closer(pixels, x, y) then
+			draw()
+			return true
+		elseif roll(x, pixels) then
 			closeMenu()
 			draw()
 			return true

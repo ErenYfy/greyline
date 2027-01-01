@@ -141,7 +141,7 @@ Settings.VIEW = {
 	{
 		id = "bob",
 		name = "Head movement",
-		hint = "How much the view moves with every step",
+		hint = "How much the view moves with every step, and when you limp",
 		from = 0,
 		to = 1,
 		step = 0.05,
