@@ -152,6 +152,11 @@ local function advice(view: View, screen: Screen): Card?
 	local brought = screen.brought or 0
 	if view.queue then
 		return nil
+	elseif screen.touch then
+		return {
+			title = "Raids don't work on a phone yet",
+			text = "You need a keyboard and mouse, or a controller. Everything at home works by touch.",
+		}
 	elseif brought > 0 then
 		return {
 			title = "Your drifter got out",

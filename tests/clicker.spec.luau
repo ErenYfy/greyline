@@ -559,6 +559,17 @@ return {
 		local mine = c.m.client("InventoryClient")
 		press(c, "back")
 		c:wait(3)
+		local function told(title: string): boolean
+			for _, front in c:front() do
+				for _, element in front.sheet do
+					if element.text == title then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		assert(not told("Raids don't work on a phone yet"))
 		local room = button(c, "room")
 		assert(room and room.action.arg == "door", "no first room")
 		press(c, "room", "door")

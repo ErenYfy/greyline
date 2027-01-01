@@ -50,6 +50,7 @@ export type Screen = {
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
 	fell: boolean?, -- you died in your last raid
+	touch: boolean?, -- on a phone, which has no buttons for a raid yet
 	early: Early.Step?, -- what a new player does best next
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked

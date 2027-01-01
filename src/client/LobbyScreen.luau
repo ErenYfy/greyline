@@ -248,6 +248,7 @@ local function asked(width: number, height: number): Going.Screen
 		brought = InsuranceScreen.brought(),
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
+		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}
 end
