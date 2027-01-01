@@ -162,6 +162,8 @@ local function start(): any
 			require = function(what: any)
 				if what == "./Air" then
 					return load("src/client/Air.luau")
+				elseif what == "./HideoutAlive" then
+					return load("src/client/HideoutAlive.luau")
 				elseif type(what) == "string" then
 					return assert(stubs[what], what)
 				elseif what.path == "Map/Builder" then
@@ -293,6 +295,14 @@ return {
 			end
 		end
 		assert(running > 0, "the stove went out")
+		state.power.on = true
+		world.place.frame(0.02, state, "walk", nil, true)
+		world.place.frame(0.3, state, "walk", nil, true)
+		local early = lights()
+		for _ = 1, 40 do
+			world.place.frame(0.1, state, "walk", nil, true)
+		end
+		assert(early < all and lights() == all, `{early}, then {lights()} of {all}`)
 		world.place.hide()
 		assert(world.lighting.Brightness == 2 and world.lighting.ClockTime == 14)
 		assert(world.lighting.Ambient == roblox.Color3.new(1, 0, 0))
