@@ -352,7 +352,7 @@ local function refresh(state: Hideout.State)
 			for _, part in layer:GetDescendants() do
 				if part:IsA("Light") and part.Parent and part.Parent:IsA("BasePart") then
 					table.insert(lamps, { light = part, at = part.Parent.Position })
-					local own = (part:GetAttribute("Bright") :: number?) or part.Brightness
+					local own = (part:GetAttribute("Bright") or part.Brightness) :: number
 					part:SetAttribute("Bright", own)
 					local at = part.Parent.Position
 					table.insert(bright, {
