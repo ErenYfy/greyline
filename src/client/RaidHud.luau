@@ -70,6 +70,7 @@ type State = {
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number },
+	called: { string }?,
 }
 
 local player = Players.LocalPlayer
@@ -207,13 +208,12 @@ end
 -- You, then the others of the squad. Who isn't here yet has no name.
 local function mates(): { { name: string, here: boolean } }
 	local list = { { name = Story.player(player), here = true } }
-	for _, id in state.squad do
+	local called: { string } = state.called or {}
+	for i, id in state.squad do
 		if id ~= player.UserId then
 			local mate = Players:GetPlayerByUserId(id)
-			table.insert(
-				list,
-				{ name = if mate then Story.player(mate) else "Squad mate", here = mate ~= nil }
-			)
+			local name: string = if mate then Story.player(mate) else called[i] or "Squad mate"
+			table.insert(list, { name = name, here = mate ~= nil })
 		end
 	end
 	return list

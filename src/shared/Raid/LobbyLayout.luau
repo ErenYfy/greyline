@@ -42,7 +42,9 @@ local function home(sheet: Sheet.Sheet, view: View?, screen: Screen, at: Column)
 			then "LEAVING NOW"
 			else `RAID LEAVES IN {Sheet.clock(queue.leavesAt - screen.now)}`
 	elseif view and #view.squad > 1 then
-		note = `Squad of {#view.squad}`
+		local said, waits = Going.squad(view)
+		note = said
+		text = if waits then "GET READY" else text
 	end
 	Look.button(sheet, x, y, at.w - 60 * s, tall, s, {
 		text = text,
@@ -150,8 +152,20 @@ end
 local function advice(view: View, screen: Screen): Card?
 	local ready = view.drifter ~= nil and view.drifter.readyAt <= screen.now
 	local brought = screen.brought or 0
+	local ahead: Going.Member? = nil
+	for _, member in view.squad do
+		ahead = if member.id == view.follow then member else ahead
+	end
 	if view.queue then
 		return nil
+	elseif ahead then
+		local who = ahead.soldier or ahead.name
+		return {
+			title = "Your squad is in another lobby",
+			text = `{who} came home to another one. Go there, and you can play on together.`,
+			button = `Go to {who}`,
+			action = { name = "follow", arg = nil },
+		}
 	elseif screen.touch then
 		return {
 			title = "Raids don't work on a phone yet",
@@ -264,9 +278,16 @@ function LobbyLayout.solve(view: View?, screen: Screen): Sheet.Sheet
 	return sheet
 end
 
--- An invite over any other page: in the strip at the top, behind the tabs, or in
+-- An invite, or else a line of news, over any other page: in the strip at the top, behind the tabs, or in
 -- the one at the foot where the steps of going in fill the top.
-function LobbyLayout.invite(view: View, width: number, height: number, steps: boolean?): Sheet.Sheet
+function LobbyLayout.invite(
+	view: View,
+	width: number,
+	height: number,
+	steps: boolean?,
+	notice: string?,
+	fine: boolean?
+): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = Zoom.scale(width, height) -- the pages under it are as big as that too
 	local w, h = 640 * s, (Look.NAV - 8) * s
@@ -277,7 +298,11 @@ function LobbyLayout.invite(view: View, width: number, height: number, steps: bo
 		local _, area = Page.start(width, height)
 		local first = 1330 * s
 		local wide = math.min(area.w - first, w)
-		SquadLayout.invite(sheet, view, area.x + first, 4 * s, wide, h, s)
+		if #view.invites > 0 then
+			SquadLayout.invite(sheet, view, area.x + first, 4 * s, wide, h, s)
+		elseif notice then
+			SquadLayout.news(sheet, notice, fine == true, area.x + first, 4 * s, wide, h, s)
+		end
 	end
 	return sheet
 end

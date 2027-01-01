@@ -223,7 +223,9 @@ end
 function clicker.front(self: any): { any }
 	local list = {}
 	for parent, last in self.sheets do
-		local gui = parent:FindFirstAncestorOfClass("ScreenGui")
+		local gui = if parent.ClassName == "ScreenGui"
+			then parent
+			else parent:FindFirstAncestorOfClass("ScreenGui")
 		if gui == nil or not gui.Enabled or #last.sheet == 0 then
 			continue
 		end
@@ -236,7 +238,7 @@ function clicker.front(self: any): { any }
 			local at = parent.AbsolutePosition
 			table.insert(list, {
 				gui = gui.Name,
-				order = gui.DisplayOrder * 1000 + (parent.ZIndex or 1),
+				order = gui.DisplayOrder * 1000 + (if parent == gui then 1 else parent.ZIndex or 1),
 				sheet = last.sheet,
 				x = at.X,
 				y = at.Y,

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
+local Meets = require("./Meets")
 local Places = require(ReplicatedStorage.Shared.Raid.Places)
 
 local Travel = {}
@@ -125,10 +126,18 @@ function Travel.toRaid(players: { Player }, raid: string)
 	send(players, places.raid, raid, nil)
 end
 
--- `server` is the lobby they came from, so that squads meet again.
+-- `server` is the lobby they came from, so that squads meet again. That one closed if
+-- nobody stayed there; then it is where the first of them came home to. Yields.
 function Travel.toLobby(player: Player, server: string?)
 	assert(places, "there is no lobby place")
-	send({ player }, places.lobby, nil, if server ~= "" then server else nil)
+	local home = Meets.home(player.UserId) or server
+	send({ player }, places.lobby, nil, if home ~= "" then home else nil)
+end
+
+-- From this lobby into another one, where somebody of their squad is.
+function Travel.toServer(player: Player, server: string)
+	assert(places, "there is no lobby place")
+	send({ player }, places.lobby, nil, server)
 end
 
 -- The raid someone says they belong to. Rosters knows whether that's true.

@@ -65,14 +65,15 @@ function SquadLayout.draw(
 		end
 		local note, colour = "Not ready", Look.amber
 		if member.away then
-			note = "In a raid"
+			note = if member.elsewhere then "In another lobby" else "In a raid"
 		elseif member.id == view.leader then
 			note, colour = "Leader", Look.text
 		elseif member.ready then
 			note, colour = "Ready", Look.good
 		end
-		local kick = view.leader == view.me and member.id ~= view.me and view.queue == nil
-		local room = if kick then px(118) else 0
+		local go = view.follow == member.id and view.queue == nil
+		local kick = not go and view.leader == view.me and member.id ~= view.me and view.queue == nil
+		local room = if kick or go then px(118) else 0
 		if member.ready or member.id == view.leader then
 			Sheet.box(sheet, x, y, px(5), h, colour)
 		end
@@ -107,6 +108,13 @@ function SquadLayout.draw(
 				middle = true,
 				quiet = true,
 				action = { name = "kick", arg = member.id },
+			})
+		elseif go then
+			Look.button(sheet, x + w - px(112), y + px(8), px(104), h - px(16), s, {
+				text = "Go there",
+				size = 22,
+				middle = true,
+				action = { name = "follow", arg = nil },
 			})
 		end
 		y += h + px(GAP)
@@ -164,6 +172,23 @@ function SquadLayout.invite(
 			action = { name = answer.name, arg = person.id },
 		})
 	end
+end
+
+-- News of the squad, on a page where nothing else would say it.
+function SquadLayout.news(
+	sheet: Sheet.Sheet,
+	text: string,
+	fine: boolean,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	s: number
+)
+	Sheet.box(sheet, x, y, w, h, Look.back)
+	Look.surface(sheet, x, y, w, h)
+	Sheet.box(sheet, x, y, math.max(3, 5 * s), h, if fine then Look.bone else Look.bad)
+	Page.fit(sheet, x + 18 * s, y, w - 30 * s, h, s, text, { bold = true })
 end
 
 -- Who wants you in their squad. It can't wait, so the main menu shows it too.
@@ -244,10 +269,14 @@ function SquadLayout.people(
 		local from = level(sheet, x + px(18), y, h, s, person.level)
 		Page.word(sheet, from, y, x + w - px(124) - from, h, s, person.name)
 		Look.button(sheet, x + w - px(112), y + px(7), px(104), h - px(14), s, {
-			text = if person.asked then "Asked" else "Invite",
+			text = if person.busy then "Leaving" elseif person.asked then "Asked" else "Invite",
 			size = 22,
 			middle = true,
-			action = if free and not person.asked then { name = "invite", arg = person.id } else nil,
+			action = if free
+					and not person.asked
+					and not person.busy
+				then { name = "invite", arg = person.id }
+				else nil,
 		})
 		y += h + px(6)
 	end

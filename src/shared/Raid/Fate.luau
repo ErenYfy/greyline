@@ -4,7 +4,8 @@ local Look = require("../Menu/Look")
 local Style = require("../Menu/Style")
 
 -- lost: their connection is gone, and their soldier stands where they were.
-export type How = "in" | "out" | "died" | "missing" | "lost"
+-- absent: the raid began without them.
+export type How = "in" | "out" | "died" | "missing" | "lost" | "absent"
 export type Fate = { id: number, name: string, how: How }
 
 local Fate = {}
@@ -15,6 +16,7 @@ local WORDS: { [How]: string } = {
 	died = "Died",
 	missing = "Missing",
 	lost = "Lost the connection",
+	absent = "Never got in",
 }
 local COLOURS: { [How]: Style.Colour } = {
 	["in"] = Look.text,
@@ -22,6 +24,7 @@ local COLOURS: { [How]: Style.Colour } = {
 	died = Look.bad,
 	missing = Look.bad,
 	lost = Look.amber,
+	absent = Look.dim,
 }
 
 function Fate.word(how: How): (string, Style.Colour)
@@ -37,6 +40,10 @@ function Fate.news(name: string, before: How?, how: How): string?
 		return `{name} lost the connection`
 	elseif how == "in" and before == "lost" then
 		return `{name} is back`
+	elseif how == "absent" then
+		return `{name} didn't get here. You go without them`
+	elseif how == "in" and before == "absent" then
+		return `{name} is here now`
 	end
 	return nil
 end
