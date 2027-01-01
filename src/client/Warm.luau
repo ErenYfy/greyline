@@ -2,6 +2,7 @@
 -- Keeps item pictures ready for pages that aren't open yet. Roblox only loads a
 -- picture once it is drawn, and lets go of what isn't: so each is drawn here all
 -- the time, two pixels big in a corner and too clear to be seen.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GunPicture = require("./GunPicture")
@@ -23,9 +24,26 @@ local SWATCHES, SWATCH = 64, 128 -- surfaces of a place at most; pixels all of t
 local ROW = 8 -- of them side by side
 local swatches: ViewportFrame? = nil
 
+-- All of it is for the pages of the lobby. Where the lobby and the raid are one place
+-- (the test copies, they set InRaid) it rests out there: nothing in it is drawn, so
+-- Roblox can let go of it. With a full stash that is about 120 MB (tools/speed/evening).
+local function screen(): ScreenGui
+	if gui then
+		return gui
+	end
+	local made = Own.screen("Warm", -20)
+	local player = Players.LocalPlayer
+	local function follow()
+		made.Enabled = player:GetAttribute("InRaid") ~= true
+	end
+	player:GetAttributeChangedSignal("InRaid"):Connect(follow)
+	follow()
+	gui = made
+	return made
+end
+
 function Warm.keep(ids: { string })
-	local to = gui or Own.screen("Warm", -20)
-	gui = to
+	local to = screen()
 	for _, id in ids do
 		local picture = Pictures[id]
 		if picture and kept[id] == nil then
@@ -42,8 +60,7 @@ end
 
 -- The same for guns whose picture is made from their parts.
 function Warm.guns(texts: { string })
-	local to = gui or Own.screen("Warm", -20)
-	gui = to
+	local to = screen()
 	for _, text in texts do
 		if guns[text] == nil then
 			local shot = GunPicture.take(text, GUN.X, GUN.Y)
@@ -93,8 +110,7 @@ function Warm.soldier(model: Model?)
 	if model == nil or root == nil then
 		return
 	end
-	local to = gui or Own.screen("Warm", -20)
-	gui = to
+	local to = screen()
 	local frame = Instance.new("ViewportFrame")
 	frame.BackgroundTransparency = 1
 	frame.ImageTransparency = Warm.CLEAR
@@ -149,8 +165,7 @@ function Warm.surfaces(root: Instance)
 	table.sort(names, function(a, b)
 		return area(largest[a]) > area(largest[b])
 	end)
-	local to = gui or Own.screen("Warm", -20)
-	gui = to
+	local to = screen()
 	if swatches then
 		swatches:Destroy()
 	end
