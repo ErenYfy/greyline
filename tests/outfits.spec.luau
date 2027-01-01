@@ -96,6 +96,59 @@ local function account(stash: any): any
 end
 
 return {
+	["a spare magazine and a bandage come from the stash, or are bought"] = function()
+		local person, stash = ready(), new("@stash")
+		person.grids = new("@person").grids
+		person.parts.rig = new(person.parts.rig.id)
+		person.parts.backpack = nil
+		local mine = account(stash)
+		local fixes = Refill.fixes(person, mine, 0)
+		assert(fixes.care > 0 and fixes.spare > 0, "nobody sells it")
+		assert(Refill.fix(person, mine, 0, uid, "care") == "money")
+		assert(Inventory.add(stash, new("marks", 50000)) == nil)
+		local own, locked = new("bandage_elastic"), new("bandage")
+		locked.locked = true
+		assert(Inventory.add(stash, own) == nil and Inventory.add(stash, locked) == nil)
+		local half, full = new("mag_ar556_30"), new("mag_ar556_30")
+		half.rounds, full.rounds = table.create(4, "ammo_556_fmj"), table.create(30, "ammo_556_fmj")
+		assert(Inventory.add(stash, half) == nil and Inventory.add(stash, full) == nil)
+		local before = census(person, stash)
+		fixes = Refill.fixes(person, mine, 0)
+		assert(fixes.care == 0 and fixes.spare == 0)
+		assert(
+			Refill.fix(person, mine, 0, uid, "care") == nil
+				and Refill.fix(person, mine, 0, uid, "spare") == nil
+		)
+		alike(before, census(person, stash))
+		assert(Inventory.find(person, own.uid) and Inventory.find(person, full.uid))
+		assert(next(Refill.fixes(person, mine, 0)) == nil, "something is still missing")
+		-- Bought: a full one, for what was said.
+		Inventory.remove(person, full.uid)
+		Inventory.remove(stash, half.uid)
+		local price = Refill.fixes(person, mine, 0).spare
+		assert(price > 0 and Refill.fix(person, mine, 0, uid, "spare") == nil)
+		assert(Deals.has(stash, "marks") == 50000 - price)
+		assert(next(Refill.fixes(person, mine, 0)) == nil)
+		-- A gun loaded round by round gets loose ones.
+		local pump
+		for _, def in Items.list do
+			pump = pump or def.gun and def.holds and def.id
+		end
+		person.parts = { primary = new(pump) }
+		person.grids = new("@person").grids
+		local size, id = Items.get(pump).holds.size, nil
+		for _, def in Items.list do
+			id = id or def.ammo and def.ammo.caliber == Items.get(pump).holds.caliber and def.id
+		end
+		person.parts.primary.rounds = { id }
+		local stack = new(id, size * 2 + 3)
+		stash.grids[1] = {}
+		assert(Inventory.add(stash, stack) == nil)
+		before = census(person, stash)
+		assert(Refill.fix(person, mine, 0, uid, "spare") == nil)
+		alike(before, census(person, stash))
+		assert(Deals.has(stash, id) == 3)
+	end,
 	["magazines are filled from the stash first, and the rest is bought"] = function()
 		local person, stash = ready(), new("@stash")
 		assert(Refill.plan(person, account(stash), 0).open == 0, "they are full")

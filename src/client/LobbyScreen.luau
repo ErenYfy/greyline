@@ -238,7 +238,12 @@ local function press(action: Sheet.Action)
 		Net.event("Injuries"):FireServer()
 	elseif action.name == "fill" then
 		Net.event("Outfits"):FireServer("fill")
-	elseif action.name == "mend" or action.name == "again" then
+	elseif
+		action.name == "mend"
+		or action.name == "again"
+		or action.name == "care"
+		or action.name == "spare"
+	then
 		Net.event("Outfits"):FireServer(action.name)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
@@ -250,19 +255,20 @@ end
 -- What it takes to fill their magazines. It goes through the whole stash, so only after
 -- something in there or on them has changed.
 local refillOf: { any } = {}
-local refillPlan: Refill.Plan? = nil
-local function refill(): Refill.Plan?
+local refillPlan: Refill.Plan?, fixes = nil, nil :: Refill.Fixes?
+local function refill(): (Refill.Plan?, Refill.Fixes?)
 	local person, stash = InventoryClient.person(), InventoryClient.stash()
 	local records, now = TraderScreen.records()
 	if person == nil or stash == nil then
-		return nil
+		return nil, nil
 	end
 	if refillOf[1] ~= person or refillOf[2] ~= stash or refillOf[3] ~= records then
 		refillOf = { person, stash, records }
 		local account = { stash = stash, traders = records, progress = ProgressClient.get() }
 		refillPlan = Refill.plan(person, account :: any, now)
+		fixes = Refill.fixes(person, account :: any, now)
 	end
-	return refillPlan
+	return refillPlan, fixes
 end
 
 -- With no gun on them, after dying: what it takes to go as they went the last time.
@@ -301,6 +307,10 @@ local function asked(width: number, height: number): Going.Screen
 	end
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	local last = progress and progress.record.last[1]
+	local plan, missing = nil :: Refill.Plan?, nil :: Refill.Fixes?
+	if step == "ready" then
+		plan, missing = refill()
+	end
 	return {
 		width = width,
 		height = height,
@@ -320,7 +330,8 @@ local function asked(width: number, height: number): Going.Screen
 		brought = InsuranceScreen.brought(),
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
-		refill = if step == "ready" then refill() else nil,
+		refill = plan,
+		fixes = missing,
 		again = if step == "ready" then again() else nil,
 		went = SetsScreen.went(),
 		damage = if step == "ready" then damage() else nil,

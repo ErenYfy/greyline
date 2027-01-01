@@ -39,15 +39,16 @@ local function onAsk(player: Player, name: unknown, number: unknown, buy: unknow
 		else
 			table.insert(data.outfits, set)
 		end
-	elseif name == "fill" or name == "mend" then
-		-- Every magazine on them, or all guns and armor, before a raid.
+	elseif name == "fill" or name == "mend" or name == "care" or name == "spare" then
+		-- Every magazine on them, all guns and armor, or what is missing, before a raid.
 		local account = TraderServer.account(player)
 		if account == nil then
 			return
 		end
 		problem = if name == "fill"
 			then Refill.go(person, account, os.time(), Saves.newUid)
-			else Deals.mend(account, person)
+			elseif name == "mend" then Deals.mend(account, person)
+			else Refill.fix(person, account, os.time(), Saves.newUid, name :: Refill.Fix)
 		InventoryServer.touched(player)
 		TraderServer.tell(player)
 	elseif name == "again" then

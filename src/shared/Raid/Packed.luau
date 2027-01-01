@@ -9,7 +9,9 @@ type Item = Items.Item
 
 -- The item is for its picture, and `look` for the parts of a gun on it (Inventory/Shown).
 export type Row = { name: string, value: string, item: string?, look: string? }
-export type Lack = { text: string, bad: boolean } -- bad: nobody should go like this
+-- bad: nobody should go like this. fix: what Traders/Refill can do about it.
+export type Fix = "care" | "spare"
+export type Lack = { text: string, bad: boolean, fix: Fix? }
 
 local Packed = {}
 
@@ -91,7 +93,10 @@ function Packed.of(person: Item): { rows: { Row }, lacks: { Lack } }
 	elseif not loaded then
 		table.insert(lacks, { text = "No rounds in your gun", bad = true })
 	elseif not more then
-		table.insert(lacks, { text = "No spare rounds in your rig or pockets", bad = false })
+		table.insert(
+			lacks,
+			{ text = "No spare rounds in your rig or pockets", bad = false, fix = "spare" :: Fix }
+		)
 	end
 
 	local armor: Item? = worn.armor
@@ -136,7 +141,7 @@ function Packed.of(person: Item): { rows: { Row }, lacks: { Lack } }
 			item = picture,
 		})
 	else
-		table.insert(lacks, { text = "Nothing to treat a wound", bad = false })
+		table.insert(lacks, { text = "Nothing to treat a wound", bad = false, fix = "care" :: Fix })
 	end
 	return { rows = rows, lacks = lacks }
 end

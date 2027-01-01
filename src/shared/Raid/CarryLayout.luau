@@ -9,6 +9,7 @@ local Look = require("../Menu/Look")
 local Outfits = require("../Inventory/Outfits")
 local Shown = require("../Inventory/Shown")
 local LootRoll = require("../Inventory/LootRoll")
+local Refill = require("../Traders/Refill")
 local Packed = require("./Packed")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
@@ -194,6 +195,30 @@ function CarryLayout.draw(
 			action = "again",
 		})
 	end
+	-- What is missing and somebody sells.
+	local fixes: Refill.Fixes = screen.fixes or {}
+	local worn: { [string]: Item } = person.parts or {}
+	local gun: Item? = worn.primary or worn.secondary or worn.holster
+	local def = if gun then Items.get(gun.id) else nil
+	local single = def ~= nil and def.holds ~= nil
+	for _, lack in has.lacks do
+		local price = if lack.fix and not again then fixes[lack.fix] else nil
+		if lack.fix and price then
+			local care = lack.fix == "care"
+			table.insert(offers, {
+				text = if care then lack.text else "No spare rounds",
+				note = if care then "One thing against bleeding" else "To load your gun again",
+				colour = Look.amber,
+				button = if price == 0
+					then "Take"
+					elseif care then "Bandage"
+					elseif single then "Rounds"
+					else "Magazine",
+				price = price,
+				action = lack.fix,
+			})
+		end
+	end
 	local fill = screen.refill
 	if fill and fill.rounds > 0 then
 		table.insert(offers, {
@@ -241,7 +266,7 @@ function CarryLayout.draw(
 	-- Each thing a line, as high as the rest leaves room for.
 	local small = {}
 	for _, lack in has.lacks do
-		if not lack.bad then
+		if not lack.bad and not (lack.fix and fixes[lack.fix] and not again) then
 			table.insert(small, lack)
 		end
 	end

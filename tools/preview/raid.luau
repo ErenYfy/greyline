@@ -657,6 +657,12 @@ Inventory.walk(tired, function(item: any)
 	end
 	return false
 end)
+local thin = Inventory.copy(pack)
+thin.grids = Inventory.new("@person", newUid()).grids
+if thin.parts then
+	thin.parts.rig, thin.parts.backpack = Inventory.new("rig_grimwald_t56", newUid()), nil :: any
+end
+go("go-ready-thin", two, { step = "ready", person = thin, fixes = { care = 2500, spare = 6900 } })
 go("go-ready-worn", two, {
 	step = "ready",
 	refill = { open = 4, rounds = 72, lacks = 0, bought = 38, price = 3420 },

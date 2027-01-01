@@ -7,6 +7,7 @@ local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Labels = require("../Inventory/Labels")
 local OutfitShop = require("./OutfitShop")
+local Packed = require("../Raid/Packed")
 local PartShop = require("./PartShop")
 
 type Item = Items.Item
@@ -93,9 +94,19 @@ local function fill(
 	account: Deals.Account,
 	now: number,
 	newUid: Inventory.NewUid,
-	pays: boolean
+	pays: boolean,
+	only: string? -- this magazine
 ): Plan
 	local list, usual = opened(person)
+	if only then
+		local one: { Open } = {}
+		for _, open in list do
+			if open.item.uid == only then
+				table.insert(one, open)
+			end
+		end
+		list = one
+	end
 	local plan: Plan = { open = #list, rounds = 0, lacks = 0, bought = 0, price = 0 }
 	if #list == 0 then
 		return plan
@@ -172,6 +183,152 @@ function Refill.go(person: Item, account: Deals.Account, now: number, newUid: In
 		return "money"
 	end
 	fill(person, account, now, newUid, true)
+	return nil
+end
+
+-- Something to treat a wound with, or something to load the gun with again.
+export type Fix = Packed.Fix
+local CARE = "bandage"
+local LOADS = 2 -- for a gun that is loaded round by round: so many times full
+
+-- The best of these in the stash, out of it. Not what is locked or sits in something.
+local function fetch(stash: Item, rate: (item: Item) -> number?): Item?
+	local best: Item?, most = nil, -math.huge
+	Inventory.walk(stash, function(item)
+		local rating = rate(item)
+		if rating and rating > most and not Labels.locked(item) then
+			local place = Inventory.find(stash, item.uid)
+			if place and place.slot == nil then
+				best, most = item, rating
+			end
+		end
+		return false
+	end)
+	return if best then Inventory.remove(stash, best.uid) else nil
+end
+
+-- Does one of them to what it is given and says what it costs, or nil when it can't.
+local function pack(
+	person: Item,
+	account: Deals.Account,
+	now: number,
+	newUid: Inventory.NewUid,
+	what: Fix,
+	pays: boolean
+): number?
+	local buys: { OutfitShop.Buy } = {}
+	local sell = OutfitShop.seller(account, now, newUid, buys, pays)
+	local function paid(): number
+		local price = 0
+		for _, buy in buys do
+			price += buy.price
+		end
+		return price
+	end
+	if what == "care" then
+		-- The cheapest there is: the dear things are for somebody to choose.
+		local item = fetch(account.stash, function(item)
+			local def = Items.get(item.id)
+			local fixes = def and def.medical and def.medical.fixes
+			return if def and fixes and table.find(fixes :: { string }, "lightBleed") then -def.price else nil
+		end) or sell(CARE, 1)[1]
+		return if item and Inventory.stow(person, item) == nil then paid() else nil
+	end
+	local worn: { [string]: Item } = person.parts or {}
+	local gun: Item? = worn.primary or worn.secondary or worn.holster
+	local def = if gun then Items.get(gun.id) else nil
+	if gun == nil or def == nil then
+		return nil
+	end
+	local function reach(item: Item): Item?
+		local left = Inventory.add(worn.rig or person, item)
+		return if left then Inventory.add(person, left) else nil
+	end
+	local holds = def.holds
+	if holds then
+		local rounds: { string } = gun.rounds or {}
+		local shop = PartShop.list(account.stash, account.traders, account.progress, now, true)
+		local id = rounds[#rounds] or kinds(account.stash, holds.caliber, shop)[1]
+		local left = holds.size * LOADS
+		if id == nil then
+			return nil
+		end
+		for _, stack in loose(account.stash, id) do
+			local some = math.min(left, Inventory.count(stack))
+			if some > 0 then
+				local part = Inventory.copy(stack)
+				part.uid, part.count = newUid(), some
+				if some == Inventory.count(stack) then
+					Inventory.remove(account.stash, stack.uid)
+				else
+					stack.count = Inventory.count(stack) - some
+				end
+				left -= some
+				if reach(part) then
+					return nil
+				end
+			end
+		end
+		for _, stack in if left > 0 then sell(id, left) else {} do
+			left -= Inventory.count(stack)
+			if reach(stack) then
+				return nil
+			end
+		end
+		return if left < holds.size * LOADS then paid() else nil
+	end
+	local inside = gun.parts and gun.parts.magazine
+	local mag = fetch(account.stash, function(item)
+		local own = Items.get(item.id)
+		local fits = own and own.magazine and table.find(own.magazine.fits, gun.id)
+		-- The fullest, and of those one like the one in the gun.
+		return if fits
+			then #(item.rounds or {}) + (if inside and inside.id == item.id then 0.5 else 0)
+			else nil
+	end)
+	if mag == nil and inside then
+		mag = sell(inside.id, 1)[1]
+	end
+	if mag == nil or reach(mag) then
+		return nil
+	end
+	local plan = fill(person, account, now, newUid, pays, mag.uid)
+	return if #(mag.rounds or {}) > 0 then paid() + plan.price else nil
+end
+
+-- What is missing on them and can be had, with what it costs.
+export type Fixes = { [Fix]: number }
+
+function Refill.fixes(person: Item, account: Deals.Account, now: number): Fixes
+	local list: Fixes = {}
+	for _, lack in Packed.of(person).lacks do
+		local what = lack.fix
+		if what then
+			local made = 0
+			list[what] = pack(Inventory.copy(person), copyOf(account), now, function()
+				made += 1
+				return `pack_{made}`
+			end, what, false) :: any
+		end
+	end
+	return list
+end
+
+-- It, or nothing when it can't be paid.
+function Refill.fix(
+	person: Item,
+	account: Deals.Account,
+	now: number,
+	newUid: Inventory.NewUid,
+	what: Fix
+): string?
+	local price = Refill.fixes(person, account, now)[what]
+	if price == nil then
+		return "gone"
+	elseif price > Deals.has(account.stash, "marks") then
+		return "money"
+	end
+	pack(person, account, now, newUid, what, true)
 	return nil
 end
 
