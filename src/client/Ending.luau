@@ -257,7 +257,7 @@ local function stepPages(now: Pages, dt: number, camera: Camera)
 		haze.Parent = nil
 		air = haze
 	end
-	MenuPlace.frame(dt, Set.OUT, now.kind ~= "you")
+	MenuPlace.frame(dt, Set.OUT, not ResultLayout.stands(now.kind))
 	open = if MenuPlace.lit() then math.min(1, open + dt / OPENS) else 0
 	if now.kind == "haul" then
 		local count = ResultLayout.shown(os.clock() - now.turned, #now.haul)
