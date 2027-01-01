@@ -145,7 +145,7 @@ local function free(c: any): boolean
 	end
 	m.key("Tab")
 	c:wait(0.3)
-	if c.where() ~= "gear" then
+	if c.where() ~= "gear" and c.world.load("Health").alive(m.me.Character) then
 		c:note("Tab doesn't open the gear")
 	end
 	m.key("Tab")
