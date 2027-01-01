@@ -864,6 +864,13 @@ do
 	local none: any = table.clone(me)
 	none.tab, none.boards = "boards", {}
 	save("player-nobody", PlayerLayout.solve(none), "#000")
+	-- Before the first raid.
+	for _, tab in { "me", "skills", "guns", "awards" } do
+		local first: any = table.clone(me)
+		first.progress, first.marks = Quests.new(), 30000
+		first.tab = if tab == "me" then nil else tab
+		save(`player-new-{tab}`, PlayerLayout.solve(first), if tab == "me" then TUNNEL else "#000")
+	end
 end
 save(
 	"uniform",
@@ -939,6 +946,24 @@ do
 		mine.xp += Quests.get(id).reward.xp * 4
 	end
 	sync(3 * 86400)
+	save(
+		"messages-new",
+		MailLayout.solve({
+			width = width,
+			height = height,
+			unix = day,
+			list = table.clone(mail.list),
+			read = {},
+			seen = 0,
+			from = if mail.list[1] then mail.list[1].from else "quartermaster",
+			up = 0,
+			parcels = {},
+			progress = mine,
+			traders = {},
+			marks = 30000,
+		}).sheet,
+		"#000"
+	)
 	done("qm_first")
 	sync(2 * 86400)
 	done("tinker_magazines")

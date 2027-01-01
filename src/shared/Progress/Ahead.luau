@@ -18,7 +18,7 @@ function Ahead.after(level: number): Next?
 		end
 		table.insert(names, name)
 	end
-	add(Market.LEVEL, "the market opens")
+	add(Market.LEVEL, "trade with other players")
 	for _, trader in People.list do
 		for _, at in trader.player do
 			add(at, `more from {string.gsub(trader.name, "^The ", "the ")}`)

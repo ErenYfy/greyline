@@ -100,6 +100,7 @@ return {
 		world.ask(player, "MarketAsk", "look", "medical", "bandage", 1, { people = true })
 		world.pass(1)
 		assert(#world.last(player, "MarketRows")[3].rows == 0)
+		saved.progress.xp = 0 -- also on the first day
 		local row = rows[1]
 		local had, money = count(saved.stash, "bandage"), Money.has(saved.stash)
 		world.ask(player, "MarketAsk", "buy", "medical", row.id, row.price - 1)
@@ -379,6 +380,10 @@ return {
 	["the page fits on every window"] = function()
 		local stash = Inventory.new("@stash", "s")
 		pay(stash, 1000)
+		local rich = Inventory.new("@stash", "r")
+		pay(rich, 90000)
+		local fresh: any =
+			{ stash = stash, traders = {}, progress = { xp = 0, done = {}, quests = {}, open = {} } }
 		local lot = found("ammo_556_fmj", 50)
 		Inventory.add(stash, lot)
 		local shelf, mine = {}, {}
@@ -444,6 +449,9 @@ return {
 			-- Only what they have the Marks for can be bought.
 			local seen, _, told = solve({ level = 3, tab = "add" })
 			assert(seen.shelf and seen.buy == nil and seen.sell == nil, "too low a level only looks")
+			local stand = TraderShelf.offers("ammo", fresh, 0)
+			local shop = solve({ level = 1, stash = rich, found = Market.page(stand, nil, 1, 0) })
+			assert(shop.buy and #shop.buy > 0, "but buys what traders sell")
 			assert(string.find(told, "level 10", 1, true))
 			local actions, kinds = solve({})
 			assert(#actions.buy == 10 and #actions.shelf == #Market.SHELVES and #actions.sort == 3)
