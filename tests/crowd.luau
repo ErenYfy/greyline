@@ -698,6 +698,9 @@ local function act(self: any, player: any)
 	if humanoid == nil or humanoid.Health <= 0 or person == nil then
 		world.ask(player, if self.random() < 0.3 then "RaidLeave" else "RaidWatch")
 		return
+	elseif self.random() < 0.0005 then
+		world.ask(player, "RaidLeave", "give up")
+		return
 	end
 	local here = character.PrimaryPart.Position
 	if rummage.act(self, player, person, here) then

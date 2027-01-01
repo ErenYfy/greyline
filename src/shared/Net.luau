@@ -45,7 +45,7 @@ export type Name =
 	| "RaidSquad" -- server to owner: after RaidResult, what became of the others since
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
-	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "RaidLeave" -- client: done with the result, back to the lobby; with "give up": out of the raid one is still in
 	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "PersonCard" -- server to who asked with "look": how somebody here has done, see Progress/Card

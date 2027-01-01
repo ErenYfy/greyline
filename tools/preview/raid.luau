@@ -1229,6 +1229,20 @@ for _, tab in SettingsLayout.TABS do
 		"#000 url(back-empty.png) center/100% 100%"
 	)
 end
+for i, quit in { {}, { sure = true }, { practice = true } } do
+	save(
+		`settings-raid-{i}`,
+		SettingsLayout.solve({
+			width = width,
+			height = height,
+			settings = settings,
+			tab = if i == 3 then "keys" else "game",
+			raid = true,
+			quit = quit :: any,
+		}),
+		GAME
+	)
+end
 -- A German keyboard, and somebody who swapped two keys.
 Keys.read(function(key)
 	local own = { Y = "z", Z = "y", Comma = "," }

@@ -88,6 +88,7 @@ export type Result = {
 	squad: { Fate.Fate }, -- what became of the others so far; news of it come as RaidSquad
 	standing: number?, -- after a drifter run: what the drifters think of you
 	practice: boolean?, -- nothing of it counts
+	gaveUp: boolean?, -- their own wish, not the clock
 }
 
 type Runner = {
@@ -413,7 +414,8 @@ local function finish(
 	exit: Extracts.Def?,
 	haul: { Haul.Find }?,
 	fell: { loss: Haul.Loss?, at: Vector3 }?,
-	how: Fate.How? -- what the squad is told, when that isn't the outcome
+	how: Fate.How?, -- what the squad is told, when that isn't the outcome
+	gaveUp: boolean?
 )
 	if runner.state ~= "in" then
 		return
@@ -441,6 +443,7 @@ local function finish(
 		squad = fatesFor(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
 		practice = practising(),
+		gaveUp = gaveUp,
 	}
 	Net.event("RaidResult"):FireClient(player, result)
 	for _, listener in outListeners do
@@ -718,19 +721,24 @@ local function stepExit(player: Player, runner: Runner, time: number)
 	end
 end
 
+-- Whoever stays out there: what they carry lies where they were.
+local function abandon(player: Player, runner: Runner, gaveUp: boolean?)
+	local root = Near.standing(player)
+	local position = if root then root.Position else Vector3.zero
+	local fell = { loss = lossOf(player, runner), at = position }
+	InventoryServer.die(player, function()
+		return position
+	end)
+	Characters.remove(player)
+	finish(player, runner, "missing", nil, nil, fell, nil, gaveUp)
+end
+
 -- Nobody comes to look for whoever is still out there.
 local function runOut()
 	phase = "over"
 	for player, runner in table.clone(runners) do
 		if runner.state == "in" then
-			local root = Near.standing(player)
-			local position = if root then root.Position else Vector3.zero
-			local fell = { loss = lossOf(player, runner), at = position }
-			InventoryServer.die(player, function()
-				return position
-			end)
-			Characters.remove(player)
-			finish(player, runner, "missing", nil, nil, fell)
+			abandon(player, runner)
 		end
 	end
 	Sleepers.over()
@@ -840,9 +848,15 @@ local function onWatch(player: Player)
 	end
 end
 
-local function onLeave(player: Player)
+-- `what` is "give up" while one is still in it.
+local function onLeave(player: Player, what: unknown)
 	local runner = runners[player]
-	if runner and runner.state == "out" and now() - runner.outAt >= Rules.RESULT_LEAST then
+	if what == "give up" then
+		if runner and runner.state == "in" and phase == "running" and Near.standing(player) then
+			unshelter(runner)
+			abandon(player, runner, true)
+		end
+	elseif runner and runner.state == "out" and now() - runner.outAt >= Rules.RESULT_LEAST then
 		goBack(player, runner)
 	end
 end

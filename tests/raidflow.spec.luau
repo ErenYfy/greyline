@@ -327,10 +327,9 @@ return {
 		a2.humanoid.Health = 0
 		local dead = result(raid, a2)
 		assert(dead.outcome == "died" and dead.practice and dead.loss == nil)
-		stand(raid, b2, EXITS.rail_tunnel)
-		raid.pass(8)
+		raid.ask(b2, "RaidLeave", "give up")
 		local out = result(raid, b2)
-		assert(out.outcome == "extracted" and out.practice)
+		assert(out.outcome == "missing" and out.practice and out.gaveUp and out.loss == nil)
 		raid.pass(Rules.RESULT + 1)
 		raid.quit(a2)
 		raid.quit(b2)
@@ -740,6 +739,21 @@ return {
 		player.humanoid.Health = 0
 		world.pass(5)
 		assert(result(world, player).outcome == "died" and inventory.person(player) == nil)
+	end,
+	["giving up loses what one carries, and lies there for others"] = function()
+		local world, player, inventory = studio()
+		local gun = inventory.person(player).parts.primary.uid
+		world.pass(20)
+		for _, bad in { false, 1, true, "up", {} } :: { any } do
+			world.ask(player, "RaidLeave", bad)
+		end
+		assert(result(world, player) == nil and player.Character, "a word was enough")
+		world.ask(player, "RaidLeave", "give up")
+		local over = result(world, player)
+		assert(over.outcome == "missing" and over.gaveUp and #over.loss.gone > 0)
+		assert(player.Character == nil and not Inventory.contains(world.saved.player_1.person, gun))
+		world.ask(player, "RaidLeave", "give up") -- twice changes nothing
+		assert(result(world, player) == over)
 	end,
 	["when the time is up everything is lost"] = function()
 		local world, player, inventory = studio()
