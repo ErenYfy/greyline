@@ -52,20 +52,27 @@ return {
 	end,
 	["whoever has another gun doesn't get a free one every raid"] = function()
 		local Kit = harness.shared("Inventory/Kit")
-		local Items, Guns = harness.shared("Items"), harness.shared("Guns")
+		local Guns = harness.shared("Guns")
+		local Items = harness.shared("Items")
 		local person, stash = Inventory.new("@person", "p"), Inventory.new("@stash", "s")
 		assert(Kit.needed(person, stash))
 		for _, def in Items.list do
 			if def.gun then
-				local gun = Inventory.new(def.id, "g")
-				person.parts = { primary = gun }
-				assert(Kit.needed(person, stash), `{def.id} without a round`)
-				local caliber = Guns.get(def.gun).caliber
+				local caliber = (Guns.get(def.gun) :: any).caliber
+				local owned = Inventory.new(def.id, "g")
+				person.parts, stash.grids = { primary = owned }, Inventory.new("@stash", "s").grids
+				assert(Kit.needed(person, stash), `{def.id} with nothing to shoot`)
+				for _, other in Items.list do
+					local mag = other.magazine
+					if mag and not def.holds and table.find(mag.fits, def.gun) then
+						Inventory.add(stash, Inventory.new(other.id, "m"))
+						break
+					end
+				end
 				for _, other in Items.list do
 					if other.ammo and other.ammo.caliber == caliber then
-						gun.chamber = other.id
-					elseif other.magazine and table.find(other.magazine.fits, def.id) then
-						gun.parts = { magazine = Inventory.new(other.id, "m") }
+						owned.chamber = other.id
+						break
 					end
 				end
 				assert(not Kit.needed(person, stash), def.id)

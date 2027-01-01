@@ -384,6 +384,7 @@ return {
 			{ Zone = "foreman", Kind = "foreman", Danger = 0.9 }
 		)
 		field.marker(world, "Iron", Vector3.new(320, 4.3, 0), { High = 4.3 })
+		field.veterans(world)
 		world.boot({ Range = { build = function() end, hit = function() end } })
 		local player = world.join(1, Vector3.new(-520, 3, 0))
 		local swung = false
