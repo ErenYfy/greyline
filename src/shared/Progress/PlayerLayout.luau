@@ -289,15 +289,15 @@ local function last(sheet: Sheet.Sheet, area: Page.Area, record: Record.State, a
 	end
 end
 
-type Near = { award: Awards.Award, now: number, place: number }
-
 -- How far it is, with thousands and millions kept short.
 local function far(award: Awards.Award, now: number): string
 	local goal = award.goal
 	if goal < 100000 then
 		return `{Sheet.number(now)} / {Sheet.number(goal)}`
 	end
-	return `{now // 1000}k / {if goal >= 1e6 then `{goal / 1e6}m` else `{goal // 1000}k`}`
+	return `{if now < 1000 then "0" else `{now // 1000}k`} / {if goal >= 1e6
+		then `{goal / 1e6}m`
+		else `{goal // 1000}k`}`
 end
 
 -- The picture of an award, square, at the left of its row.
@@ -320,20 +320,7 @@ end
 -- The awards you are closest to, and the way to all of them.
 local function nearest(sheet: Sheet.Sheet, progress: Quests.Progress, at: Column)
 	local s = at.s
-	local got = 0
-	local open: { Near } = {}
-	for i, award in Awards.all() do
-		local now, done = Awards.at(award, progress)
-		if done then
-			got += 1
-		else
-			table.insert(open, { award = award, now = now, place = i })
-		end
-	end
-	table.sort(open, function(a: Near, b: Near)
-		local one, two = a.now / a.award.goal, b.now / b.award.goal
-		return if one == two then a.place < b.place else one > two
-	end)
+	local open, got = Awards.nearest(progress)
 	local y = Look.heading(sheet, at.x, at.y, at.w, s, "Next awards", `{got} of {#Awards.all()}`)
 	local button, gap = math.floor(48 * s), math.floor(6 * s)
 	-- A taller screen shows more of them, not bigger ones.

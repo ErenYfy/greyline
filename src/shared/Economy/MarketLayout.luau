@@ -108,7 +108,7 @@ local function thing(
 	)
 end
 
--- Too low a level: they may look, and see what they will be able to buy.
+-- Too low a level: they buy what the traders sell, and see what players offer.
 local function locked(view: View): boolean
 	return view.level < Market.LEVEL
 end
@@ -126,7 +126,8 @@ local function tabs(sheet: Sheet.Sheet, area: Page.Area, view: View)
 		)
 		local x = area.x + math.ceil(Look.width("Market", 34, area.s)) + area.px(210)
 		local y = math.floor((Look.NAV - Look.body * 1.2) / 2 * area.s)
-		local says = `You are level {view.level}. Buying and selling opens at level {Market.LEVEL}`
+		local says =
+			`You can buy from traders here. Players' offers open at level {Market.LEVEL}, you are level {view.level}`
 		Look.words(sheet, x, y, area.px(900), area.s, says, { colour = Look.amber })
 		return
 	end
@@ -368,16 +369,17 @@ local function browse(sheet: Sheet.Sheet, area: Page.Area, view: View, y: number
 			align = "right",
 		})
 		local sure = view.sure == each.id
+		local shut = locked(view) and each.seller ~= TraderShelf.SELLER
 		local buttonW, buttonH = px(150), math.min(h - px(12), px(48))
 		local left = x + w - buttonW - px(10)
 		if own then
 			Page.word(sheet, left, top, buttonW, h, s, "Your offer", { colour = Look.dim, align = "middle" })
 		else
 			Look.button(sheet, left, top + (h - buttonH) // 2, buttonW, buttonH, s, {
-				text = if locked(view) then `Level {Market.LEVEL}` elseif sure then "Yes, buy it" else "Buy",
+				text = if shut then `Level {Market.LEVEL}` elseif sure then "Yes, buy it" else "Buy",
 				main = sure,
 				middle = true,
-				action = if can and not locked(view)
+				action = if can and not shut
 					then { name = "buy", arg = { id = each.id, price = each.price } }
 					else nil,
 			})

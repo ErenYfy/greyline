@@ -137,10 +137,19 @@ local function insure(sheet: Sheet.Sheet, area: Page.Area, view: View)
 	end
 	if #rows == 0 then
 		local top = y + (most // 2 - 1) * h
-		Page.word(sheet, x, top, w, h, s, "You carry nothing that can be insured. Free start gear can't.", {
-			colour = Look.dim,
-			align = "middle",
-		})
+		Page.word(
+			sheet,
+			x,
+			top,
+			w,
+			h,
+			s,
+			"Nothing yet. What you buy or find can be insured, free gear can't.",
+			{
+				colour = Look.dim,
+				align = "middle",
+			}
+		)
 	end
 
 	-- The sum, the button and what it means.
