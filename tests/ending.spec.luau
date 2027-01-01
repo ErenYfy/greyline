@@ -167,8 +167,10 @@ return {
 		result.through = nil
 		view.width, view.height = 1920, 941
 		result.standing, result.haul, result.kills, result.found = 0.4, {}, {}, 0
-		assert(#ResultLayout.pages(result) == 3 and at(30, 1):find("Drifter run"))
-		assert(at(30, 2):find("NOBODY") and at(30, 3):find("NOTHING"))
+		assert(#ResultLayout.pages(result) == 1 and at(30, 1):find("Drifter run"))
+		result.standing = nil -- and nobody else clicks through empty pages either
+		assert(table.concat(ResultLayout.pages(result), " ") == "you experience")
+		result.standing = 0.4
 		assert(not EndLayout.ready(result, 5, "bus") and EndLayout.ready(result, 7, "bus"))
 	end,
 	["what the experience is made of adds up"] = function()

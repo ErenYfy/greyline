@@ -119,8 +119,11 @@ local function get()
 				table.insert(models, model)
 			end
 		end
-		ContentProvider:PreloadAsync(models) -- their shapes; surfaces come when they are drawn
-		warm(models) -- guns too: they were plain grey for their first ten seconds in the hands
+		-- On its own, or whoever picked something up waits for this too.
+		task.spawn(function()
+			ContentProvider:PreloadAsync(models) -- their shapes; surfaces come when they are drawn
+			warm(models) -- guns too: they were plain grey for their first ten seconds in the hands
+		end)
 	end)
 end
 

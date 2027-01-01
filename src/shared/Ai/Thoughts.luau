@@ -190,6 +190,7 @@ export type Broken = {
 export type Search = {
 	around: Vector3,
 	places: { Vector3 },
+	stand: Vector3?, -- where whoever goes along with them stands
 	waitTill: number,
 	turn: number,
 	sweep: { at: Vector3, till: number, done: { Vector3 } }?, -- Sweep

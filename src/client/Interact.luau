@@ -22,6 +22,7 @@ local REACH = 7 -- a little less than the server allows
 local CONE = math.cos(math.rad(24))
 local EVERY = 0.08 -- seconds between two looks around
 local NEAR_FEET = 3.5 -- this close, looking at it isn't needed
+local PATIENCE = 2 -- seconds the answer about a loose item may take
 
 -- Something else to do here, like a door. Things to take come first.
 export type Offer = { text: string, use: () -> () }
@@ -32,6 +33,7 @@ local offered: Offer? = nil
 local leading: Offer? = nil -- comes before everything else here
 local current: BasePart? = nil
 local opening: BasePart? = nil -- furniture the hand is pulling open
+local wanted: { [string]: () -> () } = {} -- loose items asked for, and how to stop waiting
 local searchListeners: { (part: BasePart) -> () } = {}
 
 -- Every searchable thing in reach, nearest first.
@@ -175,13 +177,22 @@ local function use()
 	end
 	local id = part:GetAttribute("Item")
 	if type(id) == "string" and Items.get(id) then
-		-- One loose item: ask what's there, then take it.
+		-- One loose item: ask what's there, then take it. Pressed again while the
+		-- answer is on its way, it is still one thing they want.
+		if wanted[uid] then
+			return
+		end
 		local connection: RBXScriptConnection
+		local function done()
+			connection:Disconnect()
+			wanted[uid] = nil
+		end
+		wanted[uid] = done
 		connection = Net.event("InventoryRoot").OnClientEvent:Connect(function(got: string, root: Items.Item?)
 			if got ~= uid then
 				return
 			end
-			connection:Disconnect()
+			done()
 			local placed = root and root.grids and root.grids[1][1]
 			if placed then
 				FreeHand.reach("take", part.Position, id)
@@ -189,8 +200,11 @@ local function use()
 				InventoryClient.leave(uid)
 			end
 		end)
-		task.delay(2, function()
-			connection:Disconnect()
+		task.delay(PATIENCE, function()
+			if wanted[uid] == done then
+				done()
+				InventoryClient.leave(uid) -- too late to reach for it
+			end
 		end)
 		InventoryClient.ask("look", uid)
 		return
@@ -230,6 +244,13 @@ local function use()
 end
 
 function Interact.start()
+	InventoryClient.onRefused(function(name)
+		if name == "look" then
+			for _, done in table.clone(wanted) do
+				done()
+			end
+		end
+	end)
 	Input.onPressed("interact", function()
 		look() -- what they look at now, not a moment ago
 		use()

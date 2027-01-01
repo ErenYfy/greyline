@@ -345,6 +345,28 @@ function InventorySheet.build(layout: InventoryLayout.Layout, look: Look): Sheet
 		)
 	end
 
+	local empties = layout.empties
+	if empties then
+		local column, sheet = layout.columns[empties.column], columns[empties.column]
+		local x, y = empties.x - column.x, empties.y - column.y
+		table.insert(
+			sheet,
+			{ x = x, y = y, w = empties.w, h = empties.h, fill = Look.cell, line = Look.line } :: Sheet.Element
+		)
+		Look.words(
+			sheet,
+			x,
+			y + (empties.h - Look.small * s * 1.2) // 2,
+			empties.w,
+			s,
+			InventoryLayout.EMPTY,
+			{
+				size = Look.small,
+				align = "middle",
+			}
+		)
+	end
+
 	-- What is worn is drawn with its slot.
 	local worn: { [string]: InventoryLayout.Tile } = {}
 	for _, tile in layout.tiles do

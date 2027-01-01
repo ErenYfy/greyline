@@ -453,14 +453,19 @@ function InventoryServer.checkHands(player: Player)
 	local held = GunServer.held(player)
 	for _, slot in HANDS do
 		if held and worn[slot] == held then
+			local before = held.chamber
 			GunServer.refresh(player)
+			stale[root] = stale[root] or held.chamber ~= before or nil
 			return
 		end
 	end
 	for _, slot in HANDS do
 		local def = worn[slot] and Items.get(worn[slot].id)
 		if def and def.gun then
+			local before = worn[slot].chamber
 			GunServer.hold(player, root.item, worn[slot])
+			-- The hands brought up a round after the rest was sent.
+			stale[root] = stale[root] or worn[slot].chamber ~= before or nil
 			return
 		end
 	end
@@ -854,6 +859,19 @@ local actions: { [string]: Action } = {
 	send = function(player, args)
 		local to = reach(player, args[3])
 		return if to then hand(player, args[1], args[2], to) else "gone"
+	end,
+	-- from root, bag, to root: all that is in the bag goes there, at home. What doesn't
+	-- fit stays.
+	empty = function(player, args)
+		local from, to = reach(player, args[1]), reach(player, args[3])
+		if from == nil or to == nil or type(args[2]) ~= "string" or from == to then
+			return "gone"
+		elseif not (from.safe and to.safe) or Inventory.holder(from.item, args[2]) == nil then
+			return "gone"
+		end
+		Inventory.empty(from.item, args[2], to.item)
+		changed(from, to)
+		return nil
 	end,
 	-- from root, item, to root, holder, slot: goes on instead of what is there
 	swap = function(player, args)

@@ -335,6 +335,18 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 	return Traders.value(item) * share, nil
 end
 
+-- The trader who gives most for it, and how much that is in Marks.
+function Traders.best(item: Item): (Trader?, number)
+	local best: Trader?, most = nil, 0
+	for _, trader in Traders.list do
+		local worth = Traders.worth(trader, item)
+		if worth and worth > most then
+			best, most = trader, worth
+		end
+	end
+	return best, most
+end
+
 function Traders.pays(currency: string, marks: number): number
 	local crowns = assert(Items.get("crowns"))
 	return math.floor((if currency == "crowns" then marks / crowns.price else marks) + 1e-6)

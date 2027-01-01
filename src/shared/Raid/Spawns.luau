@@ -98,4 +98,40 @@ function Spawns.spot(place: Place, n: number): CFrame
 	return point * CFrame.new(side * Spawns.GAP, 0, row * Spawns.GAP)
 end
 
+local RAYS = 36 -- ten degrees apart
+local SEEN = 60 -- studs; what is free beyond that is as good
+local WIDE = 3 -- rays on either side that are in the middle of the view too
+local STRAY = 0.3 -- so much worse is an open view behind one's back
+local ENOUGH = 0.5 -- so free is good already: a squad then looks the same way
+
+-- The same place, looking where one sees something: nobody starts in front of a wall or
+-- a trunk. `free` is how far one sees in a direction.
+function Spawns.facing(at: CFrame, free: (way: Vector3) -> number): CFrame
+	local far = {}
+	for i = 0, RAYS - 1 do
+		local way = (at * CFrame.Angles(0, i * 2 * math.pi / RAYS, 0)).LookVector
+		far[i] = math.min(free(way), SEEN) / SEEN
+	end
+	local best, most = 0, -1
+	for i = 0, RAYS - 1 do
+		local sum, least = 0, 1
+		for by = -WIDE, WIDE do
+			local one = far[(i + by) % RAYS]
+			sum += one / (2 * WIDE + 1)
+			if math.abs(by) <= 1 then
+				least = math.min(least, one)
+			end
+		end
+		local turned = math.min(i, RAYS - i) / (RAYS / 2)
+		local score = (sum + least) / 2 * (1 - STRAY * turned)
+		if i == 0 and score >= ENOUGH then
+			return at
+		end
+		if score > most + 1e-6 then
+			best, most = i, score
+		end
+	end
+	return at * CFrame.Angles(0, best * 2 * math.pi / RAYS, 0)
+end
+
 return Spawns
