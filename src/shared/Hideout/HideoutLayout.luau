@@ -333,7 +333,7 @@ local function row(sheet: Sheet.Sheet, view: View, state: Hideout.State, area: P
 		if on then
 			Sheet.box(sheet, x, y + h - foot, w, foot, Look.bone)
 		end
-		local _, letters = Look.name(string.gsub(tile.name, " ", "_"), w - px(6), 19 * s)
+		local _, letters = Look.name(string.gsub(tile.name, " ", "_"), w - 2, 19 * s)
 		table.insert(
 			sheet,
 			{
