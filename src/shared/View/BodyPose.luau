@@ -166,6 +166,8 @@ BodyPose.BODY = {
 	arm = math.sqrt((UPPER + FORE) ^ 2 + BESIDE ^ 2), -- shoulder to the middle of the hand
 } :: CarryPose.Body
 
+local SHAKEN = 0.55 -- how far down the gun comes to shake a case out
+
 local HIP_TURN = math.rad(42) -- how far the hips turn to where the feet go
 local SIDE_ON = math.rad(14) -- how far they are turned along with the chest
 
@@ -504,7 +506,9 @@ local function solve(input: Input, prone: boolean): Output
 		end
 		local reload = input.reload
 		if reload then
-			at = between(gun, at, CarryPose.gun(rig, body, pitch, "reload", prone, turn), loads)
+			-- Thrown over to shake a case out, it would dip into the vest down there.
+			local down = loads * (if reload.kind == "case" then SHAKEN else 1)
+			at = between(gun, at, CarryPose.gun(rig, body, pitch, "reload", prone, turn), down)
 		end
 		-- It moves a little with every step, and back with every shot.
 		local step, kick = phase * 2 * math.pi, input.kick or 0
