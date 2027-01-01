@@ -64,7 +64,7 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 			table.insert(rows, { text = text, note = note, xp = xp })
 		end
 	end
-	add("Survived", if through then "Run through" else "", out)
+	add(if through then "Run through" else "Survived", "", out)
 	add("Kills", tostring(bodies), kills)
 	add("Headshots", tostring(heads), heads * Levels.head())
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)

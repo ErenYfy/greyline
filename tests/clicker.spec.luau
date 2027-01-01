@@ -895,6 +895,73 @@ return {
 		assert(not says("Getting the street"))
 	end,
 
+	["one click puts all that is in the backpack in the stash, as far as it fits"] = function()
+		local c = clicker.new(5, 1920, 1080, "some")
+		c:wait(1)
+		if c:where() == "intro" then
+			press(c, "back")
+			c:wait(1)
+		end
+		local server = c.world.load("InventoryServer")
+		local person, stash = server.person(c.player), c.world.saved.player_1.stash
+		local function things(): number
+			local n = 0
+			for _, root in { person, stash } do
+				Inventory.walk(root, function(item)
+					n += Inventory.count(item)
+					return false
+				end)
+			end
+			return n
+		end
+		person.parts.backpack = Inventory.new("daypack", "pack1")
+		for i, id in { "car_battery", "pliers", "bandage", "electric_motor" } do
+			local item = Inventory.new(id, `brought{i}`)
+			assert(Inventory.add(person.parts.backpack, item) == nil, id)
+		end
+		server.touched(c.player)
+		local before = things()
+		press(c, "go", "stash")
+		c:wait(1)
+		local function name(): any
+			for _, thing in c.m.player.PlayerGui.Inventory:GetDescendants() do
+				if thing:IsA("TextLabel") and thing.Visible and thing.Text == "All to the stash" then
+					return thing
+				end
+			end
+			return nil
+		end
+		local function tap()
+			local there = assert(name(), "no such words")
+			local middle = there.AbsolutePosition + there.AbsoluteSize / 2
+			c.m.move(middle.X, middle.Y)
+			c:step()
+			c.m.down()
+			c:step()
+			c.m.up()
+		end
+		tap()
+		c:wait(1)
+		assert(Inventory.bare(person.parts.backpack), "something stayed")
+		assert(Inventory.find(stash, "brought1") and things() == before)
+		assert(name() == nil, "nothing is left to put away")
+		-- A full stash takes what it can, and says so.
+		for i = 1, 900 do
+			if Inventory.add(stash, Inventory.new("car_battery", `full{i}`)) then
+				break
+			end
+		end
+		for i, id in { "car_battery", "pliers" } do
+			assert(Inventory.add(person.parts.backpack, Inventory.new(id, `again{i}`)) == nil)
+		end
+		server.touched(c.player)
+		c:wait(1)
+		before = things()
+		tap()
+		c:wait(1)
+		assert(Inventory.find(person, "again1") and things() == before, "lost with a full stash")
+	end,
+
 	["an empty gun says that the ammo is in the backpack, until it's within reach"] = function()
 		local m = clicker.raid(1920, 1080, true)
 		wait(m, 9)
