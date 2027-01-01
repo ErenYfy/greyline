@@ -54,6 +54,26 @@ return {
 		assert(hits.rightArm.gun.X > 0 and hits.leftArm.gun.X < 0)
 		assert(hits.rightLeg.look.Z < 0 and hits.leftLeg.look.Z > 0)
 	end,
+	["hit after hit, the gun hangs no lower than after one, and comes up again at once"] = function()
+		local hit = { damage = 30, zone = "thorax", up = 0, left = 0 }
+		local function lowest(hits: number): (number, number)
+			local s = Struck.new()
+			local low, back = 0, 0
+			for i = 0, 240 do
+				if i % 5 == 0 and i / 5 < hits then
+					Struck.hit(s, hit, 1)
+				end
+				Struck.step(s, 1 / 60)
+				low = math.min(low, s.tilt.position.X)
+				back = if s.tilt.position.X < math.rad(-1) then i - (hits - 1) * 5 else back
+			end
+			return low, back / 60
+		end
+		local one = lowest(1)
+		local many, back = lowest(8)
+		assert(many < one * 0.9 and many > one * 1.35, `{math.deg(one)} and {math.deg(many)} degrees`)
+		assert(back < 0.6, `{back} s until they can shoot`)
+	end,
 	["even a cannon doesn't turn the picture over"] = function()
 		for _, zone in Zones.list do
 			local most = play(zone, 500)

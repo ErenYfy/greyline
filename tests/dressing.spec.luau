@@ -59,6 +59,7 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 				return Speed.LEVELS[3]
 			end,
 		},
+		["./Own"] = { ray = function() end },
 		["./Models"] = {
 			here = function()
 				return true
@@ -92,11 +93,6 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 			task = {
 				defer = function(act)
 					act()
-				end,
-			},
-			RaycastParams = {
-				new = function()
-					return {}
 				end,
 			},
 			workspace = {
