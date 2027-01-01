@@ -167,6 +167,7 @@ return {
 			world.load("Health").hit = function()
 				return true
 			end
+			world.load("Health").blast = function() end
 			local busy: { [any]: any } = {}
 			for _ = 1, 600 do
 				put(world, player, at)
