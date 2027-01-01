@@ -351,6 +351,24 @@ return {
 		end
 		assert(times(t, gun.uid) == 1 and t.game.saved.player_1.taken == nil)
 	end,
+	["what somebody got out with meanwhile isn't in their save when they are back"] = function()
+		local t = start()
+		-- A's gun is in B's hands, and A loses the connection before B is out.
+		local a, b = t.inventory.person(t.a), t.inventory.person(t.b)
+		local gun = a.parts.primary
+		a.parts.primary, b.parts.primary = nil, gun
+		t.raid.quit(t.a)
+		t.raid.pass(1)
+		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
+		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
+		t.raid.pass(9)
+		assert(t.raid.last(t.b, "RaidResult")[1].outcome == "extracted")
+		local back = again(t, 1, t.raid)
+		assert(back and back.Character, "the same soldier")
+		t.raid.pass(3)
+		assert(has(t.game.saved.player_2.person, gun.uid))
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
+	end,
 	["what was picked up for a quest is still there"] = function()
 		local t = start()
 		local quests = t.raid.load("Progress").of(t.a).quests

@@ -42,7 +42,7 @@ local function stored(t: any, id: number): any
 end
 
 -- Two strangers on their way into one raid. `gone` is where the raid will be.
-local function leave(): any
+local function leave(third: boolean?): any
 	local game = Server.shared()
 	game.cloud = cloud.new(7)
 	local lobby = server(game, "hideout")
@@ -50,7 +50,12 @@ local function leave(): any
 	lobby.pass(3)
 	lobby.ask(a, "LobbyAsk", "start")
 	lobby.ask(b, "LobbyAsk", "start")
-	return { game = game, sky = game.cloud, lobby = lobby, a = a, b = b }
+	local c = if third then lobby.join(3) else nil
+	if c then
+		lobby.pass(3)
+		lobby.ask(c, "LobbyAsk", "start")
+	end
+	return { game = game, sky = game.cloud, lobby = lobby, a = a, b = b, c = c }
 end
 
 local function chain(t: any, player: any, uid: string)
@@ -62,10 +67,10 @@ local function chain(t: any, player: any, uid: string)
 end
 
 -- And in it, each with something they found there.
-local function start(): any
-	local t = leave()
+local function start(third: boolean?): any
+	local t = leave(third)
 	t.lobby.pass(66)
-	assert(#t.lobby.trips == 2, `{#t.lobby.trips} trips`)
+	assert(#t.lobby.trips == (if third then 3 else 2), `{#t.lobby.trips} trips`)
 	t.ticket = t.lobby.trips[1].options.data
 	t.lobby.quit(t.a)
 	t.lobby.quit(t.b)
@@ -73,6 +78,12 @@ local function start(): any
 	t.raid = server(t.game, nil, t.lobby.now)
 	t.a, t.b = t.raid.join(1, nil, t.ticket), t.raid.join(2, nil, t.ticket)
 	t.raid.pass(5)
+	if t.c then
+		t.lobby.quit(t.c)
+		t.lobby.pass(3)
+		t.c = t.raid.join(3, nil, t.ticket)
+		t.raid.pass(5)
+	end
 	assert(t.a.Character and t.b.Character, "they are in")
 	chain(t, t.a, "chain_a")
 	chain(t, t.b, "chain_b")
@@ -282,6 +293,59 @@ return {
 				money(mine.person, round) == had - 10,
 				`{money(mine.person, round)} of {had}, dead: {dead}`
 			)
+		end
+	end,
+	["a backpack handed over empty: what was in it is there once"] = function()
+		for _, how in { "crash", "out", "dead", "other", "other, then crash" } do
+			local other = string.find(how, "other") ~= nil
+			local t = start(other)
+			local inventory, saves = t.raid.load("InventoryServer"), t.raid.load("Saves")
+			local c = t.c
+			local a, b = inventory.person(t.a), inventory.person(t.b)
+			local function bag(): any
+				return Inventory.new("daypack", "BAG")
+			end
+			local function put(root: any, item: any)
+				table.insert(root.grids[1], { x = 0, y = 0, turned = false, item = item })
+			end
+			-- B came with a gold chain in a backpack.
+			local saved = saves.data(t.b).person
+			table.clear(saved.grids[1])
+			table.clear(b.grids[1])
+			table.clear(a.grids[1])
+			local full = bag()
+			put(full, Inventory.new("gold_chain", "KIT"))
+			put(saved, full)
+			put(a, bag())
+			if other then
+				local third = inventory.person(c)
+				table.clear(third.grids[1])
+				put(third, Inventory.new("gold_chain", "KIT"))
+			else
+				put(b, Inventory.new("gold_chain", "KIT"))
+			end
+			walkOut(t, t.a)
+			t.raid.pass(3)
+			assert(times(saves.data(t.b), "KIT") == 0, `{how}: not theirs for good while they are in there`)
+			if other then
+				walkOut(t, c)
+			end
+			if how == "out" then
+				walkOut(t, t.b)
+			elseif how == "dead" or how == "other" then
+				kill(t, t.b)
+			end
+			t.raid.pass(5)
+			local _, mine = home(t, 2, 700)
+			local want = if how == "crash" or how == "out" then 1 else 0
+			assert(times(mine, "KIT") == want, `{how}: {times(mine, "KIT")} times`)
+			assert(mine.aside == nil and times(mine, "BAG") == 0, `{how}: nothing is left over`)
+			local _, theirs = home(t, 1)
+			assert(times(theirs, "BAG") == 1 and times(theirs, "KIT") == 0, `{how}: A has the bag`)
+			if other then
+				local _, last = home(t, 3)
+				assert(times(last, "KIT") == 1, `{how}: who carried it out has it`)
+			end
 		end
 	end,
 	["a server that crashes takes nothing with it"] = function()
