@@ -194,6 +194,39 @@ return {
 		assert(not has(rifle.uid) and #parcels[1].items == count - 1)
 		assert(Inventory.find(game.saved.player_2.person, rifle.uid).item.insured == nil)
 	end,
+	["who fetches their own lost gear doesn't get it a second time"] = function()
+		local game = Server.shared()
+		local world = raid(game)
+		local player = world.join(1)
+		world.pass(0.5)
+		player.humanoid.Health = 0
+		world.pass(3)
+		insureAll(game.saved.player_1.person, 1)
+		world.ask(player, "RaidLeave")
+		world.pass(1)
+		local inventory = world.load("InventoryServer")
+		local body = inventory.person(player)
+		local rifle = body.parts.primary
+		player.humanoid.Health = 0
+		world.pass(3)
+		local function coming(): boolean
+			for _, parcel in game.saved.player_1.parcels do
+				for _, item in parcel.items do
+					if Inventory.contains(item, rifle.uid) then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		assert(coming())
+		world.ask(player, "RaidLeave")
+		world.pass(1)
+		inventory.person(player).parts.primary = Inventory.remove(body, rifle.uid)
+		getOut(world, player)
+		assert(Inventory.contains(game.saved.player_1.person, rifle.uid))
+		assert(not coming(), "the rifle is there twice")
+	end,
 	["it also works when the owner is away, and when a friend gets out first"] = function()
 		local game = Server.shared()
 		local world = raid(game)
