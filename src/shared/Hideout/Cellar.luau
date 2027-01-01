@@ -19,7 +19,8 @@ end
 -- The models it takes, or nil when nobody has drawn this room.
 function Cellar.needs(id: string, level: number): { string }?
 	local looks = CellarRooms[id]
-	if looks == nil or looks[level + 1] == nil then
+	local look = looks and looks[level + 1]
+	if look == nil or #look.lamps == 0 then -- some stations never stand at level 0
 		return nil
 	end
 	return { `Props/{prop(id, level)}`, `Props/{prop(id, level)}_lid` }
@@ -50,14 +51,19 @@ function Cellar.dress(room: Draw.Room, level: number)
 end
 
 -- Things of the game that lie about in it: where the middle of the underside is,
--- in the world.
+-- in the world. What hangs on a wall has its side to it: it lies there as on a
+-- floor that stands upright, long side level and its top up.
+local HANGS = CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+
 function Cellar.items(id: string, level: number): { { id: string, at: CFrame } }
 	local spot, list = Spots.spot(id), {}
 	for _, item in CellarRooms[id][level + 1].items do
 		local x, z = Spots.at(spot, item.at[1], item.at[2])
 		table.insert(list, {
 			id = item.id,
-			at = CFrame.new(x, spot.y + item.at[3], z) * CFrame.Angles(0, math.rad(item.turn + spot.turn), 0),
+			at = CFrame.new(x, spot.y + item.at[3], z)
+				* CFrame.Angles(0, math.rad(item.turn + spot.turn), 0)
+				* (if item.hangs then HANGS else CFrame.identity),
 		})
 	end
 	return list
