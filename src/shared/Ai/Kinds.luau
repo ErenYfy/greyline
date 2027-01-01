@@ -111,8 +111,8 @@ local skills: { [string]: Skill } = {
 	-- being found is bad, but it isn't the end yet (tools/duels).
 	rookie = {
 		reaction = 1.5,
-		wild = 7,
-		steady = 1.45,
+		wild = 8.05,
+		steady = 1.89,
 		settle = 1,
 		kick = 0.5,
 		turn = 170,
@@ -123,8 +123,8 @@ local skills: { [string]: Skill } = {
 	},
 	regular = {
 		reaction = 1.25,
-		wild = 6,
-		steady = 1.05,
+		wild = 6.9,
+		steady = 1.37,
 		settle = 0.85,
 		kick = 0.42,
 		turn = 220,
@@ -135,8 +135,8 @@ local skills: { [string]: Skill } = {
 	},
 	seasoned = {
 		reaction = 1.05,
-		wild = 5.2,
-		steady = 0.8,
+		wild = 5.98,
+		steady = 1.04,
 		settle = 0.75,
 		kick = 0.34,
 		turn = 260,
@@ -147,8 +147,8 @@ local skills: { [string]: Skill } = {
 	},
 	veteran = {
 		reaction = 0.55,
-		wild = 4.2,
-		steady = 0.8,
+		wild = 4.83,
+		steady = 1.04,
 		settle = 0.7,
 		kick = 0.28,
 		turn = 280,
@@ -159,8 +159,8 @@ local skills: { [string]: Skill } = {
 	-- A soldier who was sent to walk along a fence, not to fight.
 	drafted = {
 		reaction = 1.05,
-		wild = 6,
-		steady = 1.15,
+		wild = 6.9,
+		steady = 1.49,
 		settle = 0.9,
 		kick = 0.42,
 		turn = 220,
@@ -171,8 +171,8 @@ local skills: { [string]: Skill } = {
 	-- Long bursts that keep heads down more than they hit.
 	gunner = {
 		reaction = 0.8,
-		wild = 5,
-		steady = 1.5,
+		wild = 5.75,
+		steady = 1.95,
 		settle = 0.9,
 		kick = 0.09,
 		turn = 170,
@@ -183,8 +183,8 @@ local skills: { [string]: Skill } = {
 	-- Slow and exact: the first shot is a warning, the third isn't.
 	marksman = {
 		reaction = 1.7,
-		wild = 3.2,
-		steady = 0.3,
+		wild = 3.68,
+		steady = 0.39,
 		settle = 2.2,
 		kick = 1.2,
 		turn = 110,
@@ -195,8 +195,8 @@ local skills: { [string]: Skill } = {
 	-- A hunter: few shots, and each one is meant.
 	hunter = {
 		reaction = 0.45,
-		wild = 1.8,
-		steady = 0.3,
+		wild = 2.07,
+		steady = 0.39,
 		settle = 0.5,
 		kick = 0.6,
 		turn = 280,
