@@ -14,6 +14,7 @@ local Keys = harness.shared("Keys")
 local Daily = harness.shared("Progress/Daily")
 local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
+local MateLayout = harness.shared("Raid/MateLayout")
 local Intro = harness.shared("Intro")
 local Items = harness.shared("Items")
 local Inventory = harness.shared("Inventory")
@@ -1151,6 +1152,38 @@ save(
 	),
 	"#000 url(street.png) center/cover"
 )
+for name, more in
+	{
+		day = {},
+		aim = { aim = 1 },
+		night = { dark = 1 - HudLayout.NIGHT },
+	}
+do
+	local view: any = {
+		width = width,
+		height = height,
+		fov = 70,
+		now = 4,
+		mates = {
+			{ name = "Mika", at = Vector3.new(-9, 1, -26) },
+			{ name = "Jonas", at = Vector3.new(5, 1.5, -150) },
+			{ name = "Lena", at = Vector3.new(-62, 6, -160) },
+		},
+		calls = {
+			{ name = "Lena", at = Vector3.new(16, 6, -120), call = { kind = "enemy", who = 2, at = 1 } },
+			{ at = Vector3.new(-38, -6, -90), call = { kind = "loot", who = 1, at = 1 } },
+			{ name = "Jonas", at = Vector3.new(30, 2, 20), call = { kind = "help", who = 3, at = 1 } },
+		},
+	}
+	for key, value in more :: any do
+		view[key] = value
+	end
+	save(
+		`mates-{name}`,
+		MateLayout.solve(view),
+		if name == "night" then "linear-gradient(rgba(3,5,9,.9),rgba(3,5,9,.9)), " .. GAME else GAME
+	)
+end
 Look.named = keys
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(

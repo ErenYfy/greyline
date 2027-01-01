@@ -413,6 +413,7 @@ function HudLayout.solve(view: View): Sheet.Sheet
 	local s = math.max(0.6, math.min(view.width / 1920, view.height / 1080))
 	if view.watching then
 		watching(sheet, view, s)
+		Sheet.dim(sheet, 1 - HudLayout.NIGHT * (view.night or 0))
 	elseif view.result or view.death then
 		EndLayout.draw(sheet, view, s)
 	elseif view.phase == "waiting" then

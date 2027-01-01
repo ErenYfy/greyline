@@ -266,7 +266,7 @@ return {
 		press(c, "back")
 		press(c, "go", "guns")
 		c:wait(1)
-		press(c, "builds", true)
+		press(c, "builds", "builds")
 		c:wait(0.2)
 		press(c, "save")
 		c:wait(1)

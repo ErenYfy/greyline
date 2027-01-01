@@ -60,6 +60,8 @@ export type Input = {
 	sure: string?, -- the part that is bought with one more click
 	saved: { Saved }?, -- saved builds of this gun
 	builds: boolean?, -- they are on the right instead of the parts
+	buying: boolean?, -- or what traders have for this gun
+	offers: { Loose }?, -- that, from GunsmithLayout.offers
 	full: boolean?, -- no more can be saved
 	overBuild: number?, -- the one the mouse is on
 	sureBuild: number?, -- the one that buys its parts with one more click
@@ -299,6 +301,44 @@ function GunsmithLayout.loose(gun: Item, owned: { [string]: number }): ({ Loose 
 	return list, fits
 end
 
+-- What traders would sell for this gun now that you don't have: a few for each place,
+-- free places first, what you can pay before what you can't, the cheapest first.
+local EACH = 4
+function GunsmithLayout.offers(
+	gun: Item,
+	owned: { [string]: number },
+	shop: { [string]: PartShop.Sold }
+): { Loose }
+	local all: { [string]: number } = {}
+	for id, sold in shop do
+		if sold.can and (owned[id] or 0) == 0 then
+			all[id] = 0
+		end
+	end
+	local places: { string }, at: { [string]: { Loose } } = {}, {}
+	for _, one in (GunsmithLayout.loose(gun, all)) do
+		local key = `{one.holder} {one.slot}`
+		if at[key] == nil then
+			at[key] = {}
+			table.insert(places, key)
+		end
+		table.insert(at[key], one)
+	end
+	local list: { Loose } = {}
+	for _, key in places do
+		local here = at[key]
+		table.sort(here, function(a, b)
+			local sa, sb = shop[a.part], shop[b.part]
+			if sa.rich ~= sb.rich then
+				return sa.rich
+			end
+			return if sa.price ~= sb.price then sa.price < sb.price else a.part < b.part
+		end)
+		table.move(here, 1, math.min(EACH, #here), #list + 1, list)
+	end
+	return list
+end
+
 local likes: { [string]: string | false } = {}
 
 -- A part that could go on a free place, for its outline.
@@ -353,7 +393,17 @@ local function effect(part: Gunsmith.Part): string
 			table.insert(text, words[i].text)
 		end
 	end
-	return if #text > 0 then table.concat(text, ", ") else `{rounded(n.kg, 2)} kg`
+	-- What it's for counts more than a hundredth on the time to aim.
+	local points = part.points
+	if points and (points.Light or points.Laser) then
+		return if points.Light and points.Laser
+			then "Light and laser"
+			elseif points.Light then "Light"
+			else "Laser"
+	elseif #text > 0 then
+		return table.concat(text, ", ")
+	end
+	return if part.slots and #part.slots > 0 then "Holds more parts" else `{rounded(n.kg, 2)} kg`
 end
 
 -- And which part it is about.
@@ -876,7 +926,8 @@ function GunsmithLayout.solve(input: Input): Output
 			then `{hidden} parts fit, but none is in your stash`
 			else "Nothing fits here yet"
 	else
-		for _, one: Loose in input.loose or {} do
+		local buying = input.buying and input.offers ~= nil
+		for _, one: Loose in (if buying then input.offers else input.loose) or {} do
 			local part = Gunsmith.part(one.part)
 			if part then
 				table.insert(
@@ -888,14 +939,17 @@ function GunsmithLayout.solve(input: Input): Output
 		if input.saved then
 			Look.heading(sheet, right, top, rightW, scale, "Parts and builds")
 			Page.tabs(sheet, right, listTop, rightW, scale, {
-				{ text = `Your parts  {#list}`, action = { name = "builds", arg = false } },
-				{ text = `Saved builds  {#input.saved}`, action = { name = "builds", arg = true } },
-			}, if input.builds then 2 else 1)
+				{ text = `Yours  {#(input.loose or {})}`, action = { name = "builds", arg = "yours" } },
+				{ text = "To buy", action = { name = "builds", arg = "buy" } },
+				{ text = `Builds  {#input.saved}`, action = { name = "builds", arg = "builds" } },
+			}, if input.builds then 3 elseif buying then 2 else 1)
 			listTop += s(66)
 		else
 			Look.heading(sheet, right, top, rightW, scale, "Your parts for it", tostring(#list))
 		end
-		empty = "None of your parts fit this gun"
+		empty = if buying
+			then "No trader sells you anything more for this gun yet"
+			else "None of your parts fit this gun"
 	end
 	local saved = if input.builds and not chosen then input.saved else nil
 	if saved then
@@ -936,12 +990,13 @@ function GunsmithLayout.solve(input: Input): Output
 			local sure = buys and input.sure == part.id
 			local note = if row.on
 				then "On the gun"
+				elseif sure then "Click again to buy it"
+				elseif row.where and sold then (if sold.rich then row.where else "You can't pay that yet")
 				elseif row.where then (if row.have > 1
 					then `{row.where}, you have {row.have}`
 					else row.where)
 				elseif row.have > 1 then `{row.have} in your stash`
 				elseif row.have > 0 then "In your stash"
-				elseif sure then "Click again to buy it"
 				elseif sold and sold.can then `Buy for {Sheet.number(sold.price)} Marks`
 				elseif sold then sold.why
 				elseif input.shop then "Only found in raids"
@@ -951,6 +1006,7 @@ function GunsmithLayout.solve(input: Input): Output
 				sort = if partDef then LootRoll.sort(partDef) else "part",
 				name = part.name,
 				apart = true,
+				note = if row.where and sold then Sheet.number(sold.price) else nil,
 				fade = if row.on or buys or (row.problem == nil and row.have > 0) then nil else 0.5,
 			})
 			local lit = row.on or (hover ~= nil and hover.part == part.id)
