@@ -48,6 +48,10 @@ local OF_GUN: Shaft = { long = 24, wide = 4, clear = 0.55, colour = ColorSequenc
 local LENS, HOT = 0.24, 0.09 -- the glass, and the small bright middle of it
 local GLASS = Color3.fromRGB(196, 166, 112)
 local NEAR, FAR = 3, 18 -- studs between which the glare grows; closer one sees the lamp itself
+local OUT = 0.15 -- studs the glare hangs in front of the glass, or the rim cuts it in half
+local SOFT, CLOSE = 6, 1.5 -- studs between which it fades: up close a small one is just a white ball
+local FAINT = 0.3 -- of it is left there
+local LAMP_GLASS = 0.13 -- across, the lit glass of a light on a gun
 local OTHERS = 0.75 -- of its brightness somebody else's light has
 local BY_DAY = 0.14 -- of that, under an open sky at noon: a lamp shows, but lights up next to nothing
 local UNDER_ROOF = 0.5 -- how much of the day comes in there
@@ -124,6 +128,9 @@ local function glowing(on: BillboardGui, size: number, clear: number): ImageLabe
 	return glow
 end
 
+-- A wide faint glow and a small bright one in the middle of it.
+local GLOWS = { { size = 1, clear = 0.35 }, { size = 0.4, clear = 0 } }
+
 local function newBeam(): Lit
 	local holder, source = bare(Vector3.one * 0.05), bare(Vector3.one * 0.05)
 	local dot = bare(Vector3.one * 0.05)
@@ -131,14 +138,12 @@ local function newBeam(): Lit
 	dot.Material = Enum.Material.Neon
 	local glass = bare(Vector3.new(0.05, LENS, LENS))
 	glass.Shape = Enum.PartType.Cylinder
-	glass.Material = Enum.Material.SmoothPlastic
-	glass.Color = GLASS
 	local glare = Instance.new("BillboardGui")
 	glare.LightInfluence = 0
 	glare.AlwaysOnTop = false
+	glare.StudsOffset = Vector3.new(0, 0, OUT)
 	local glows: { ImageLabel } = {}
-	-- A wide faint glow and a small bright one in the middle of it.
-	for _, layer in { { size = 1, clear = 0.35 }, { size = 0.4, clear = 0 } } do
+	for _, layer in GLOWS do
 		table.insert(glows, glowing(glare, layer.size, layer.clear))
 	end
 	glare.Parent = holder
@@ -263,9 +268,11 @@ local function rgb(colour: { number }): Color3
 	return Color3.fromRGB(colour[1], colour[2], colour[3])
 end
 
-local function glare(beam: Lit, size: number, colour: Color3)
-	for _, glow in beam.glows do
+local function glare(beam: Lit, size: number, colour: Color3, far: number)
+	local left = FAINT + (1 - FAINT) * math.clamp((far - CLOSE) / (SOFT - CLOSE), 0, 1)
+	for i, glow in beam.glows do
 		glow.ImageColor3 = colour
+		glow.ImageTransparency = 1 - (1 - GLOWS[i].clear) * left
 	end
 	beam.glare.Size = UDim2.fromScale(size, size)
 	beam.glare.Enabled = true
@@ -315,7 +322,7 @@ local function drawLaser(beam: Lit, d: Drawn)
 		local off, far = aside(at, d.eye)
 		local strong = GunLamps.glint(off, far)
 		if strong > 0.01 then
-			glare(beam, strong * (0.3 + far * 0.035), colour)
+			glare(beam, strong * (0.3 + far * 0.035), colour, far)
 		end
 	end
 end
@@ -377,13 +384,20 @@ local function draw(d: Drawn)
 	if strong > 0.01 then
 		-- Wider than it looks: the picture fades out long before its edge.
 		local near = 0.12 + 0.88 * math.clamp((far - NEAR) / (FAR - NEAR), 0, 1)
-		glare(beam, (0.6 + strong * (3.4 + far * 0.09)) * near, colour)
+		glare(beam, (0.6 + strong * (3.4 + far * 0.09)) * near, colour, far)
 	end
 	if work then
 		beam.dot.Color = LAMP
 		beam.dot.Size = Vector3.one * HOT
 		beam.dot.CFrame = at * CFrame.new(0, 0, -0.02)
 		beam.dot.Transparency = 1 - strength
+		beam.glass.Material, beam.glass.Color = Enum.Material.SmoothPlastic, GLASS
+		beam.glass.Size = Vector3.new(0.05, LENS, LENS)
+		beam.glass.CFrame = at * CFrame.Angles(0, math.pi / 2, 0)
+		beam.glass.Transparency = 0
+	elseif head == nil then
+		beam.glass.Material, beam.glass.Color = Enum.Material.Neon, colour
+		beam.glass.Size = Vector3.new(0.02, LAMP_GLASS, LAMP_GLASS)
 		beam.glass.CFrame = at * CFrame.Angles(0, math.pi / 2, 0)
 		beam.glass.Transparency = 0
 	end

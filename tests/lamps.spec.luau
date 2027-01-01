@@ -127,6 +127,7 @@ return {
 	["who points at you with a light or a laser shows where they are"] = function()
 		local light = look({}, nil, nil, part("tac_scout", "light"), "light")
 		assert(#light.lights == 2 and #light.glares == 1)
+		assert(light.glares[1].StudsOffset.Z > 0.1, "the rim cuts the glare in half")
 		assert(light.lights[1].Shadows, "it would shine through the wall between")
 		local laser = look({}, nil, nil, part("tac_laser", "laser"), "laser")
 		assert(#laser.glares == 1 and #laser.dots == 1 and #laser.lights == 0)
