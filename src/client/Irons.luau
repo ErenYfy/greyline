@@ -1,19 +1,26 @@
 --!strict
 -- The rail the Foreman calls his shift with (tag `Iron`, Ai/Rollcall): hangs it
--- up, and lets it ring and swing when he strikes it.
+-- up, and lets it ring and swing when he strikes it, or somebody else does
+-- (server/Irons).
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Iron = require(ReplicatedStorage.Shared.Map.Iron)
+local Interact = require("./Interact")
+local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
+local Melee = require("./Melee")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sfx = require("./Sfx")
+local Weapons = require(ReplicatedStorage.Shared.Melee)
 
 local Irons = {}
 
 local LOUD, REACH, PITCH = 1.6, 520, 0.6 -- it carries over half the town
 local STILL = 6 -- seconds after a blow it hangs still again
+local WIDE = 0.3 -- studs a blade may pass it by, a bit less than on the server
 local SAME = 8 -- studs from where the blow is said to be
 
 type Hung = {
@@ -67,7 +74,33 @@ local function remove(part: Instance)
 	end
 end
 
+local function meets(from: Vector3, to: Vector3): boolean
+	for _, iron in irons do
+		if Iron.crossed(iron.part.CFrame, from, to, WIDE) then
+			return true
+		end
+	end
+	return false
+end
+
+local function offer(): Interact.Offer?
+	local person, camera = InventoryClient.person(), workspace.CurrentCamera
+	local item = person and person.parts and person.parts.melee
+	local def = item and Items.get(item.id)
+	local weapon = if def and def.melee then Weapons.get(def.melee) else nil
+	if weapon == nil or camera == nil then
+		return nil
+	end
+	local from = camera.CFrame.Position
+	if not meets(from, from + camera.CFrame.LookVector * weapon.reach) then
+		return nil
+	end
+	return { text = "[F]  Strike the rail", use = Melee.quick }
+end
+
 function Irons.start()
+	Interact.onOffer(offer)
+	Melee.onMeet(meets)
 	CollectionService:GetInstanceAddedSignal("Iron"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Iron"):Connect(remove)
 	for _, part in CollectionService:GetTagged("Iron") do

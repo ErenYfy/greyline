@@ -90,6 +90,7 @@ export type Words =
 export type Idle =
 	"look"
 	| "lean"
+	| "wall"
 	| "talk"
 	| "gun"
 	| "crouch"

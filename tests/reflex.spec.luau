@@ -57,6 +57,7 @@ local function play(
 			wound = how.wound,
 			glance = who.motion.glance,
 			idle = how.idle,
+			wall = how.wall,
 			near = how.near or 1,
 			rig = if how.bare then nil else RIFLE.rig,
 			laid = how.laid,
@@ -311,6 +312,18 @@ return {
 			play(plain, 1.5, AIM)
 			near((who.solved.left - plain.solved.left).Magnitude, 0, 0.1)
 			play(plain, 3, { calm = true, idle = "look" })
+		end
+	end,
+	["a hand on the wall lies on it, near or further away"] = function()
+		for _, wall in { 2, 2.3, 2.6 } do
+			local who = someone(4)
+			play(who, 4, { calm = true, idle = "wall", wall = wall })
+			local hand = who.parts.LeftHand.Position
+			local out = -hand.X
+			assert(out < wall and out > wall - 0.6, `a wall at {wall}, the hand at {out}`)
+			assert(hand.Y > who.parts.UpperTorso.Position.Y - 0.3, "the hand hangs down")
+			assert(who.solved.gun, "dropped the gun")
+			play(who, 1.5, AIM)
 		end
 	end,
 	["nothing jumps from one frame to the next"] = function()

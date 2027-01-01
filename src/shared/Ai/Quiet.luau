@@ -235,7 +235,7 @@ local function idles(m: Mind, w: World, b: Body, order: Order): boolean
 	if pause == nil then
 		return false
 	end
-	if flat(pause.at, b.position) > 1.5 and not b.stuck then
+	if flat(pause.at, b.position) > (if pause.what == "wall" then 0.7 else 1.5) and not b.stuck then
 		order.move = pause.at
 	else
 		order.idle, order.look = pause.what, pause.look
