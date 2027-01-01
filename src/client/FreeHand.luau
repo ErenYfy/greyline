@@ -31,6 +31,7 @@ local OWN: { [string]: boolean } = { down = true, up = true, cap = true, switch 
 
 local reach: Reach? = nil
 local over: Vector3? = nil -- what they bend over, in the world
+local inside: ReachPose.Into? = nil -- and how they look into it
 
 -- `done` runs in here too, so what it asks for has to find the hand empty.
 local function clear()
@@ -110,12 +111,12 @@ local function fit(now: Reach, item: ItemView.ItemView): CFrame?
 end
 
 -- They bend over this place, or stand up again. client/Mover moves the head.
-function FreeHand.bend(spot: Vector3?)
-	over = spot
+function FreeHand.bend(spot: Vector3?, into: ReachPose.Into?)
+	over, inside = spot, into
 end
 
-function FreeHand.bent(): Vector3?
-	return over
+function FreeHand.bent(): (Vector3?, ReachPose.Into?)
+	return over, inside
 end
 
 -- What it's doing right now.

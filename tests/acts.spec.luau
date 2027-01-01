@@ -261,6 +261,17 @@ return {
 			end
 		end
 		assert(ReachPose.bend(Vector3.new(0, -2, -3)) == Vector3.zero, "a shelf needs no bending")
+		-- Into a till on a counter one looks from above: higher and nearer.
+		local till = ReachPose.bend(Vector3.new(0, -1.4, -3.5), "above")
+		assert(till.Y > 0.3 and till.Z < -0.5 and till.Magnitude < 1.1, tostring(till))
+		local oven = ReachPose.bend(Vector3.new(0, -3.2, -3), "front")
+		assert(oven.Y < -1.3 and oven.Z == 0, tostring(oven))
+		assert(ReachPose.bend(Vector3.new(0, -2, -3), "front") == Vector3.zero)
+		-- What they kneel before stays where it was in the picture.
+		local safe = Vector3.new(0, -3.2, -3)
+		local down = ReachPose.tilt(safe, ReachPose.bend(safe, "front"))
+		assert(down > math.rad(20) and down < math.rad(50), tostring(math.deg(down)))
+		assert(ReachPose.tilt(safe, Vector3.zero) == 0)
 	end,
 	["a hand on the helmet leaves the picture, one on a switch stays by the gun"] = function()
 		local gun = Vector3.new(-0.1, -0.4, -1.5)

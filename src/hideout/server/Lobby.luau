@@ -147,6 +147,7 @@ local function view(player: Player): View?
 			else nil,
 		drifter = data and data.drifter,
 		late = squad.late == true,
+		practice = squad.practice == true,
 		follow = toFollow(squad, me),
 	}
 end
@@ -268,6 +269,8 @@ local function news(
 		if other then
 			say(other, "The leader took you out of the squad", true)
 		end
+	elseif name == "practice" then
+		tellSquad(now, me, if arg then "Your leader wants to practise" else "Your leader wants a real raid")
 	elseif name == "late" then
 		local clock = Sky.clock(Sky.hour(os.time() + Rules.GATHER, arg == true))
 		tellSquad(now, me, `Your leader picked another time: {clock}`)
@@ -340,8 +343,15 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	end
 	local mine: Queue.Squad =
 		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
-	local raid = if drifter then Rosters.drift(mine) else nil
-	raid = raid or Rosters.join(mine, late)
+	local raid: Queue.Raid? = nil
+	if drifter then
+		raid = Rosters.drift(mine)
+	elseif squad.practice then
+		raid = Rosters.practice(mine, late)
+	end
+	if raid == nil and (drifter or not squad.practice) then
+		raid = Rosters.join(mine, late)
+	end
 	if raid == nil then
 		release(squad)
 		return "Couldn't find a raid. Try again"
@@ -433,6 +443,7 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	local why: string?
 	local before = Squads.of(book, player.UserId)
 	local late = before ~= nil and before.late == true
+	local practice = before ~= nil and before.practice == true
 	local led = if before then Squads.leader(before) else nil
 	local _, mine = Squads.of(book, player.UserId)
 	local ready = mine ~= nil and mine.ready
@@ -446,6 +457,8 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 		why = start(player, arg == true, true)
 	elseif name == "late" and type(arg) == "boolean" then
 		why = Squads.plan(book, player.UserId, arg)
+	elseif name == "practice" and type(arg) == "boolean" then
+		why = Squads.practise(book, player.UserId, arg)
 	elseif name == "ready" and type(arg) == "boolean" then
 		why = Squads.ready(book, player.UserId, arg)
 	else
@@ -453,7 +466,7 @@ local function onAsk(player: Player, name: unknown, arg: unknown)
 	end
 	if why then
 		say(player, why)
-	elseif name ~= "late" or arg ~= late then
+	elseif (name ~= "late" or arg ~= late) and (name ~= "practice" or arg ~= practice) then
 		news(player, name, arg, before, led, ready)
 	end
 	tellAll()

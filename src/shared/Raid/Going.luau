@@ -30,6 +30,7 @@ export type View = {
 	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
 	queue: { leavesAt: number, players: number, going: boolean, late: boolean, running: boolean? }?,
 	drifter: Standing.State?, -- once your save is there
+	practice: boolean?, -- nobody else in there, and nothing of it counts
 	late: boolean?, -- the leader picked the other time of day
 	follow: number?, -- whose lobby you can go to
 }
@@ -111,6 +112,11 @@ end
 -- As a drifter: only somebody who isn't in a squad with others.
 function Going.drifts(view: View, screen: Screen): boolean
 	return screen.drifts == true and Going.alone(view) and view.drifter ~= nil
+end
+
+-- A drifter has nothing to lose anyway.
+function Going.practice(view: View, screen: Screen): boolean
+	return view.practice == true and not Going.drifts(view, screen)
 end
 
 function Going.leaving(view: View, now: number): boolean

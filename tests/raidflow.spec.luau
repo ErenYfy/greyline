@@ -95,6 +95,19 @@ local function result(world: any, player: any): any
 	return message and message[1]
 end
 
+-- The same words for the same contents.
+local function written(value: any): string
+	if type(value) ~= "table" then
+		return tostring(value)
+	end
+	local lines = {}
+	for key, each in value do
+		table.insert(lines, `{key}={written(each)}`)
+	end
+	table.sort(lines)
+	return `\{{table.concat(lines, ";")}}`
+end
+
 local function bodies(world: any): number
 	local folder = world.workspace:FindFirstChild("Bodies")
 	return if folder then #folder:GetChildren() else 0
@@ -264,6 +277,99 @@ return {
 		local b3 = lobby.join(2)
 		lobby.pass(3)
 		assert(not lobbyView(lobby, b3).squad[2].away and lobbyView(lobby, b3).queue == nil)
+	end,
+	["a practice raid is for one squad, and nothing in it counts"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, b, c = lobby.join(1), lobby.join(2), lobby.join(3)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.ask(b, "LobbyAsk", "practice", true)
+		assert(lobby.last(b, "LobbyNo")[1] == "Only the leader can do that")
+		lobby.ask(a, "LobbyAsk", "practice", 1)
+		assert(not lobbyView(lobby, a).practice)
+		lobby.ask(a, "LobbyAsk", "practice", true)
+		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practise")
+		assert(lobbyView(lobby, b).practice and not lobbyView(lobby, b).squad[2].ready)
+		lobby.pass(1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		-- Somebody else wants to go at the same moment.
+		lobby.ask(c, "LobbyAsk", "start")
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(Rules.PRACTICE + 2)
+		assert(#lobby.trips == 2, "nobody else is waited for")
+		local ticket = lobby.trips[1].options.data
+		lobby.pass(60)
+		assert(#lobby.trips == 3 and lobby.trips[3].options.data.raid ~= ticket.raid)
+		-- What they have, with a part of it insured.
+		local saved = game.saved
+		saved.player_1.person.parts.primary.insured = 1
+		local function picture(id: number): string
+			local data = table.clone(saved[`player_{id}`])
+			data.stamp, data.watch = 0, nil
+			return written(data)
+		end
+		lobby.quit(a)
+		lobby.quit(b)
+		local first, second = picture(1), picture(2)
+
+		local raid = raidServer(game, lobby.now)
+		local a2, b2 = raid.join(1, nil, ticket), raid.join(2, nil, ticket)
+		raid.pass(2)
+		local state = raid.last(a2, "RaidState")[1]
+		assert(state.phase == "running" and state.practice and state.expected == 2)
+		carry(raid.load("InventoryServer"), b2, "marks", 700)
+		-- Something sold on the market meanwhile.
+		raid.load("Saves").message(1, { kind = "market", id = "x" })
+		assert(#game.messages.player_1 == 1, "forgotten with the raid")
+		a2.humanoid.Health = 0
+		local dead = result(raid, a2)
+		assert(dead.outcome == "died" and dead.practice and dead.loss == nil)
+		stand(raid, b2, EXITS.rail_tunnel)
+		raid.pass(8)
+		local out = result(raid, b2)
+		assert(out.outcome == "extracted" and out.practice)
+		raid.pass(Rules.RESULT + 1)
+		raid.quit(a2)
+		raid.quit(b2)
+		assert(picture(1) ~= first and picture(2) ~= second)
+
+		local a3 = lobby.join(1)
+		lobby.join(2)
+		lobby.pass(3)
+		assert(saved.player_1.before == nil and saved.player_2.before == nil)
+		assert(#game.messages.player_1 == 0, "the market's word never came")
+		saved.player_1.letters, saved.player_2.letters = nil, nil
+		assert(saved.player_1.person.parts.primary.insured == 1)
+		assert(not Inventory.contains(saved.player_2.person, "carried_marks"))
+		assert(picture(2) == second, "the practice left something")
+		assert(#lobbyView(lobby, a3).squad == 2)
+	end,
+	["who quits in a practice raid has everything back too"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a = lobby.join(1)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "practice", true)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(Rules.PRACTICE + 2)
+		local ticket = lobby.trips[1].options.data
+		local gun = game.saved.player_1.person.parts.primary.uid
+		lobby.quit(a)
+		local raid = raidServer(game, lobby.now)
+		local a2 = raid.join(1, nil, ticket)
+		raid.pass(5)
+		assert(a2.Character)
+		raid.quit(a2)
+		lobby.pass(20)
+		local a3 = lobby.join(1)
+		lobby.pass(1)
+		assert(game.saved.player_1.person.parts.primary.uid == gun)
+		lobby.ask(a3, "LobbyAsk", "start")
+		lobby.pass(1)
+		assert(lobbyView(lobby, a3).queue, "can't go again")
 	end,
 	["the dead can watch their squad, and nobody else, until it is over for all"] = function()
 		local game = Server.shared()
