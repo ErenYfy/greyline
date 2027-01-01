@@ -36,6 +36,7 @@ type Trip = {
 	place: number,
 	raid: string?,
 	server: string?,
+	visit: number?, -- the friend it goes to
 	why: Why?,
 	visit: number?,
 	tries: number,

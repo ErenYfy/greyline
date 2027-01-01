@@ -308,7 +308,6 @@ return {
 		end
 		assert(caught)
 	end,
-
 	["the screen says which limb a bandage is for, and what is missing"] = function()
 		local body = Body.new()
 		assert(Care.none(body) == "You aren't hurt")
