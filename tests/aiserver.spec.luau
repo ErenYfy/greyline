@@ -531,6 +531,11 @@ return {
 		local usual = drifter.breaks
 		drifter.breaks = 1
 		harness.shared("Ai/Bosses").CUTTER = 0
+		-- The last of a group may just go home before anybody hurts him. Not here.
+		local goes = {}
+		for name, character in harness.shared("Ai/Characters").all do
+			goes[name], character.leaves = character.leaves, 0
+		end
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		world.pass(5)
@@ -570,6 +575,9 @@ return {
 		assert(health.alive(model))
 		world.pass(0.4)
 		drifter.breaks = usual
+		for name, character in harness.shared("Ai/Characters").all do
+			character.leaves = goes[name]
+		end
 		local voice = tostring(model:GetAttribute("Voice"))
 		assert(string.find(voice, "^surrender %d+$"), voice)
 		assert(model:GetAttribute("Act") == "yield" and model:GetAttribute("HandsBusy") == "yield")
