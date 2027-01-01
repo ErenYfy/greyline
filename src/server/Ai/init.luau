@@ -62,6 +62,7 @@ local PALE = 0.65 -- of what a flare or light stick is noticed by is lost in day
 
 local folder: Folder
 local alive: { Enemy.Enemy } = {}
+Enemy.all = alive
 local byModel: { [Model]: Enemy.Enemy } = {}
 local divided = false -- people of both sides are out there
 local lastDeath: { at: Vector3, when: number }? = nil

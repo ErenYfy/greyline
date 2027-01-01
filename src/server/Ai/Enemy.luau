@@ -289,6 +289,23 @@ local function feet(e: Enemy): Vector3
 	return e.root.Position - Vector3.new(0, e.humanoid.HipHeight + e.root.Size.Y / 2, 0)
 end
 
+Enemy.all = {} :: { Enemy } -- the living ones, set by Ai
+
+-- Everybody else of its side around a place, and where they are going.
+local function near(e: Enemy, at: Vector3, reach: number): { Cover.Other }
+	local list = {}
+	for _, other in Enemy.all do
+		if other ~= e and not Kinds.rivals(e.kind, other.kind) then
+			local stands = feet(other)
+			local goal = if other.order then other.order.move else nil
+			if (stands - at).Magnitude < reach or (goal and (goal - at).Magnitude < reach) then
+				table.insert(list, { at = stands, goal = goal })
+			end
+		end
+	end
+	return list
+end
+
 function Enemy.world(e: Enemy): Mind.World
 	return {
 		now = os.clock(),
@@ -296,6 +313,9 @@ function Enemy.world(e: Enemy): Mind.World
 		dark = workspace:GetAttribute("Dark") == true,
 		clear = Eyes.clear,
 		ground = Eyes.ground,
+		others = function(at, reach)
+			return near(e, at, reach)
+		end,
 		thin = Eyes.thin,
 		patrol = function()
 			return Routes.next(e.route, feet(e), Enemy.random)

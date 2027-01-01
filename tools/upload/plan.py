@@ -46,7 +46,7 @@ import gear  # noqa: E402
 LARGEST = 20_000_000  # bytes Roblox takes in one file
 PART = 24_000_000  # bytes in one zip
 AT_ONCE = 24  # files read at the same time; they lie on a slow shared drive
-SHELVES = ("Guns", "GunParts", "Wear", "Items", "Props", "GunsLite", "GunPartsLite")
+SHELVES = ("Guns", "GunParts", "Wear", "Items", "Props", "GunsLite", "GunPartsLite", "WearLite")
 # Pixels for one cell of the stash, which is 54 on a full HD screen and 108 on 4K,
 # and the least: what is worn is shown bigger than its cells.
 CELL, SMALLEST = 96, 192
