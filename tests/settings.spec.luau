@@ -89,6 +89,30 @@ return {
 		assert(Keys.names(assert(Keys.set({}, "melee", "LeftControl")), "crouch") == "C")
 		assert(Keys.names(assert(Keys.set({}, "crouch", "LeftControl")), "crouch") == "Ctrl")
 	end,
+	["a controller has a button for everything, and never two things on one"] = function()
+		local Pad = harness.shared("Pad")
+		for _, action in Keys.ACTIONS do
+			assert(Pad.label(action.id) or action.id == "aside", action.id)
+		end
+		local on = {}
+		for _, bind in Pad.BINDS do
+			local key = `{bind.when} {bind.button} {bind.hold}`
+			assert(on[key] == nil, `{bind.action} and {on[key]}`)
+			on[key] = bind.action
+		end
+		assert(Pad.pick("DPadUp", { LB = true, aim = true }) == "lamps" and Pad.pick("DPadUp", {}) == "heal")
+		assert(Pad.pick("ButtonR2", { aim = true }) == "fire" and Pad.pick("ButtonA", {}) == nil)
+		assert(Pad.label("raid") == "LB + Y" and Pad.label("prone") == "Hold B")
+		assert(Pad.label("leanLeft") == "LT + Pad left" and Pad.label("leanLeft", true) == "B")
+		Pad.sony(true)
+		assert(Pad.label("raid") == "L1 + Triangle" and Pad.plain("{ButtonA} twice") == "Cross twice")
+		Pad.sony(false)
+		-- Gently near the middle, nothing from a worn stick.
+		local side, up = Pad.look(0.1, 0.05, 0, 1, 1)
+		assert(side == 0 and up == 0)
+		local little, all = Pad.look(0.4, 0, 0, 1, 1), Pad.look(1, 0, 0, 1, 1)
+		assert(little < 0 and all / little > 4, "no fine aim")
+	end,
 	["lines on screen name the player's own key"] = function()
 		assert(Keys.show({}, "[F]  Open") == "[F]  Open")
 		local custom = { interact = "I", sprint = "CapsLock" }

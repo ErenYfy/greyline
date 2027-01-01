@@ -101,6 +101,11 @@ local function start(): any
 				return { shadows = 2 }
 			end,
 		},
+		["./Settings"] = {
+			turn = function()
+				return 1
+			end,
+		},
 		["./Sfx"] = {
 			at = function()
 				world.steps += 1

@@ -431,6 +431,13 @@ function Mover.start()
 			pace = Movement.paced(pace, up)
 		end
 	end)
+	for action, up in { zoomIn = 1, zoomOut = -1 } :: { [string]: number } do
+		Input.onPressed(action :: Input.Action, function()
+			if Mover.wheel then
+				Mover.wheel(up)
+			end
+		end)
+	end
 	Input.onPressed("prone", function()
 		local body = humanoid()
 		local root = body and body.RootPart

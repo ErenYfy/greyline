@@ -562,7 +562,7 @@ return {
 		tap(right)
 		assert(Input.held("leanRight") and not Input.held("leanLeft"))
 		tap(run)
-		assert(Input.held("aim") and not Input.held("leanRight"), "the run key holds the breath now")
+		assert(Input.held("aim") and Input.held("leanRight"), "the run key holds the breath now")
 		tap(aim)
 		assert(not Input.held("aim"))
 		tap(aim)

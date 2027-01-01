@@ -27,8 +27,10 @@ local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local Leaving = require("./Leaving")
 local MailScreen = require("./MailScreen")
+local Look = require(ReplicatedStorage.Shared.Menu.Look)
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
+local MenuSounds = require("./MenuSounds")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -315,6 +317,25 @@ function LobbyScreen.start()
 		elseif step and view then
 			forward(Going.back(view, asked(0, 0)))
 		end
+	end)
+	-- The pages along the foot, and the main menu before the first.
+	Pointer.onFlipped(function(by)
+		local gear = InventoryScreen.isOpen()
+		if fresh or Returning.asked() or (Input.inMenu() and not gear) then
+			return
+		end
+		local list, at = { "raid" }, 1
+		for _, big in Look.big() do
+			table.insert(list, big.page)
+			if (if gear then "stash" else page) == big.page then
+				at = #list
+			end
+		end
+		MenuSounds.play("menu/tab")
+		if gear then
+			InventoryScreen.close()
+		end
+		go(list[(at - 1 + by) % #list + 1])
 	end)
 	Pointer.onPressed(function(more, how, used)
 		-- What is drawn may still be the page before: a click on it isn't for this one.

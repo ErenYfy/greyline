@@ -51,10 +51,11 @@ local KEYS: { [string]: { Look.Key } } = {
 		{ key = "Tap", text = "More" },
 	},
 	pad = {
-		{ key = "A", text = "Move" },
-		{ key = "Y", text = "Turn, quick move" },
-		{ key = "LB", text = "Split" },
-		{ key = "X", text = "More" },
+		{ key = "{ButtonL2}, {ButtonR2}", text = "Pages" },
+		{ key = "{ButtonA}", text = "Move" },
+		{ key = "{ButtonY}", text = "Turn, quick move" },
+		{ key = "{ButtonL1}", text = "Split" },
+		{ key = "{ButtonX}", text = "More" },
 	},
 }
 KEYS.mouse = {
@@ -67,7 +68,7 @@ KEYS.mouse = {
 local DRAG: Look.Key = { key = "Drag", text = "Medicine onto a part of the body" }
 local CLOSE: { [string]: Look.Key? } = {
 	mouse = { key = "[Tab]", text = "Close" },
-	pad = { key = "B", text = "Close" },
+	pad = { key = "{ButtonB}", text = "Close" },
 }
 
 local ON_THE_MOUSE = 0.6

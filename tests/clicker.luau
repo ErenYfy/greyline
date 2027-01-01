@@ -539,7 +539,17 @@ local ODD = {
 				if self.random() < 0.5 then self.random() * 300 - 150 else nil
 			)
 		else
-			local names = { "ButtonB", "ButtonA", "ButtonX", "ButtonY", "ButtonSelect" }
+			local names = {
+				"ButtonB",
+				"ButtonA",
+				"ButtonX",
+				"ButtonY",
+				"ButtonSelect",
+				"ButtonL2",
+				"ButtonR2",
+				"DPadUp",
+				"ButtonL1",
+			}
 			local name = names[1 + math.floor(self.random() * #names)]
 			table.insert(self.log, name)
 			m.push(name)

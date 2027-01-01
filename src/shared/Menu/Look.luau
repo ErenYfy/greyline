@@ -7,6 +7,7 @@
 local Features = require("../Features")
 local Letters = require("./Letters")
 local LootRoll = require("../Inventory/LootRoll")
+local Pad = require("../Pad")
 local Sheet = require("./Sheet")
 local Style = require("./Style")
 
@@ -666,10 +667,10 @@ Look.named = function(text: string): string
 end :: (text: string) -> string
 
 -- What the keys do, from right to left, in a strip as high as `h`. A key in
--- brackets is looked up, like those of Look.prompt.
+-- brackets is looked up, like those of Look.prompt, and "{ButtonX}" is that button.
 function Look.keys(sheet: Sheet.Sheet, right: number, y: number, h: number, s: number, keys: { Key })
 	for i = #keys, 1, -1 do
-		local key = string.match(Look.named(keys[i].key), "^%[(.+)%]$") or keys[i].key
+		local key = string.match(Look.named(keys[i].key), "^%[(.+)%]$") or Pad.plain(keys[i].key)
 		local textW = Look.width(keys[i].text, Look.small, s) + px(26, s)
 		right -= textW
 		add(sheet, {

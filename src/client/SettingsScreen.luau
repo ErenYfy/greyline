@@ -105,6 +105,7 @@ local function solve(
 		tab = tab,
 		level = Speed.level(),
 		frames = Speed.frames(),
+		pad = Input.device() == "pad",
 		waiting = waiting,
 		notice = if os.clock() < noticeUntil then notice else nil,
 		raid = raid,
@@ -183,6 +184,15 @@ function SettingsScreen.start()
 	Pointer.onBack(function()
 		if waiting == nil then
 			show(false)
+		end
+	end)
+	Pointer.onFlipped(function(by)
+		if gui.Enabled then
+			local list, at = SettingsLayout.TABS, 1
+			for i, each in list do
+				at = if each.id == tab then i else at
+			end
+			tab = list[(at - 1 + by) % #list + 1].id
 		end
 	end)
 	Pointer.onMoved(function(by)

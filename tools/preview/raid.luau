@@ -1030,6 +1030,48 @@ save(
 Keys.read(function()
 	return ""
 end)
+-- With a controller.
+local Look, Pad = harness.shared("Menu/Look"), harness.shared("Pad")
+save(
+	"settings-pad",
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = Settings.clean(nil),
+		tab = "keys",
+		pad = true,
+		marks = 184500,
+	}),
+	"#000 url(back-empty.png) center/100% 100%"
+)
+local keys = Look.named
+Look.named = function(text: string): string
+	return Keys.show(
+		{},
+		text,
+		setmetatable({}, {
+			__index = function(_, id)
+				return Pad.label(id)
+			end,
+		})
+	)
+end
+hud("pad-waiting", {
+	phase = "waiting",
+	here = 11,
+	outlook = 1,
+	mates = { { name = "ErenYfy", here = true }, { name = "Mika", here = true } },
+}, "#000 url(outlook.png) center/cover")
+save(
+	"pad-list",
+	CalloutLayout.choose(
+		{ "Field medkit", "Bandage", "Tourniquet", "Painkillers", "Water bottle", "Frag grenade" },
+		2,
+		height
+	),
+	"#000 url(street.png) center/cover"
+)
+Look.named = keys
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(
 	"callouts",

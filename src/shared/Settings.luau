@@ -4,7 +4,8 @@ local Keys = require("./Keys")
 
 export type Settings = {
 	mouse: number, -- 1 is as Roblox has it
-	aim: number, -- on top of that, while aiming
+	stick: number, -- how fast the right stick of a controller turns
+	aim: number, -- on top of both, while aiming
 	scope: number, -- the same through a scope, and through a strong one
 	far: number,
 	all: number, -- loudness, 0 to 1
@@ -47,6 +48,15 @@ Settings.MOUSE = {
 		id = "mouse",
 		name = "Mouse speed",
 		hint = "How fast you turn",
+		from = 0.1,
+		to = 3,
+		step = 0.1,
+		usual = 1,
+	},
+	{
+		id = "stick",
+		name = "Controller speed",
+		hint = "How fast the right stick turns you",
 		from = 0.1,
 		to = 3,
 		step = 0.1,
@@ -241,9 +251,14 @@ end
 -- What the mouse does right now: `zoom` is how much narrower the view is, `aim`
 -- how far the gun is up, 0 to 1, and `times` how much closer its sight shows things.
 function Settings.look(settings: Settings, zoom: number, aim: number, times: number?): number
+	return settings.mouse * Settings.share(settings, zoom, aim, times)
+end
+
+-- The same without the mouse's own speed.
+function Settings.share(settings: Settings, zoom: number, aim: number, times: number?): number
 	local power = times or 1
 	local own = if power > STRONG then settings.far elseif power > SCOPE then settings.scope else settings.aim
-	return settings.mouse * zoom * (1 + (own - 1) * aim)
+	return zoom * (1 + (own - 1) * aim)
 end
 
 return Settings

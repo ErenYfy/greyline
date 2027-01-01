@@ -50,6 +50,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SightGlass = require("./SightGlass")
 local Size = require(ReplicatedStorage.Shared.Guns.Size)
 local Sleeves = require("./Sleeves")
+local Stick = require("./Stick")
 local Sway = require(ReplicatedStorage.Shared.View.Sway)
 local Tread = require(ReplicatedStorage.Shared.View.Tread)
 local Wear = require(ReplicatedStorage.Shared.Guns.Wear)
@@ -919,10 +920,14 @@ function GunController.start()
 		Effects.shotBy(gun, by, origin, direction)
 		GunSounds.shotAt(gun.sounds, origin, loud)
 	end)
+	Stick.start()
 	RunService:BindToRenderStep("Mover", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		GunController.stow("climb", false)
 		Mover.handsFull = next(stowing) ~= nil
-		local h = held
+		local h, camera = held, workspace.CurrentCamera
+		if camera then
+			Stick.step(camera, dt)
+		end
 		Mover.step(dt, aim, GunController.busy(), {
 			burden = if h then Steady.burden(h.gun.weight, Mover.stance(), rest) else 1,
 			breath = if breath.holding then Steady.COST else 0,

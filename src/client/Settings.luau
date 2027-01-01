@@ -75,6 +75,11 @@ function Settings.look(newZoom: number, newAim: number, newTimes: number?)
 	UserInputService.MouseDeltaSensitivity = Rules.look(now, zoom, aim, times)
 end
 
+-- How fast a controller's stick turns now, and whether that is while aiming.
+function Settings.turn(): (number, boolean)
+	return now.stick * Rules.share(now, zoom, aim, times), aim > 0.3
+end
+
 function Settings.start()
 	apply()
 	Net.event("Settings").OnClientEvent:Connect(function(saved: Rules.Settings)

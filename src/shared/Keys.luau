@@ -7,7 +7,9 @@ export type Custom = { [string]: string } -- only what a player changed
 
 -- `group` is the list the settings show it in.
 type Action = { id: string, name: string, keys: { string }, group: "gun" | "body" | "squad" }
-type Fixed = { name: string, key: string, group: string } -- "#W" is how this keyboard calls that key
+-- "#W" is how this keyboard calls that key. `pad` is what does it on a controller,
+-- with "{ButtonX}" for a button.
+type Fixed = { name: string, key: string, pad: string, group: string }
 
 -- In the order the settings show them. The first key is the one that can be changed.
 Keys.ACTIONS = {
@@ -50,22 +52,27 @@ Keys.GROUPS = {
 	{ id = "gun", name = "Guns" },
 	{ id = "body", name = "Moving and gear" },
 	{ id = "squad", name = "Lights and squad" },
-	{ id = "gear", name = "The mouse on your gear", under = true },
+	{ id = "gear", name = "In your gear", under = true },
 } :: { { id: string, name: string, under: boolean? } }
 
 -- Keys that stay as they are, for whoever looks for them on the settings page.
 Keys.FIXED = {
-	{ name = "Use a quick item", key = "4 to 9", group = "gun" },
-	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
-	{ name = "Walk", key = "#W #A #S #D", group = "body" },
-	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
-	{ name = "Jump, climb", key = "Space", group = "body" },
-	{ name = "Turn what you carry", key = "#R", group = "gear" },
-	{ name = "Quick move", key = "Ctrl + click", group = "gear" },
-	{ name = "Equip", key = "Alt + click", group = "gear" },
-	{ name = "Split", key = "Shift + click", group = "gear" },
-	{ name = "Open or look closer", key = "Wheel click", group = "gear" },
-	{ name = "Drop", key = "Delete", group = "gear" },
+	{ name = "Use a quick item", key = "4 to 9", pad = "Hold {DPadUp}", group = "gun" },
+	{
+		name = "Zoom of a scope",
+		key = "Mouse wheel",
+		pad = "{ButtonL2} + {DPadUp}, down",
+		group = "gun",
+	},
+	{ name = "Walk", key = "#W #A #S #D", pad = "Left stick", group = "body" },
+	{ name = "Slower or faster", key = "Mouse wheel", pad = "Left stick", group = "body" },
+	{ name = "Jump, climb", key = "Space", pad = "{ButtonA}", group = "body" },
+	{ name = "Turn what you carry", key = "#R", pad = "{ButtonY}", group = "gear" },
+	{ name = "Quick move", key = "Ctrl + click", pad = "{ButtonY}", group = "gear" },
+	{ name = "Equip", key = "Alt + click", pad = "{ButtonX}, Equip", group = "gear" },
+	{ name = "Split", key = "Shift + click", pad = "{ButtonL1} + {ButtonA}", group = "gear" },
+	{ name = "Open or look closer", key = "Wheel click", pad = "{ButtonA} twice", group = "gear" },
+	{ name = "Drop", key = "Delete", pad = "{ButtonX}, Drop", group = "gear" },
 } :: { Fixed }
 
 -- Every key an action can be on. Missing on purpose: walking, jumping and the keys

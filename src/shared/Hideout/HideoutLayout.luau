@@ -771,14 +771,14 @@ local function walkKeys(view: View): { Look.Key }
 	if view.device == "pad" then
 		return if view.armed
 			then {
-				{ key = "X", text = "Reload" },
-				{ key = "Left", text = "Fire mode" },
-				{ key = "B", text = "Put it down" },
+				{ key = "{ButtonX}", text = "Reload" },
+				{ key = "{DPadLeft}", text = "Fire mode" },
+				{ key = "{ButtonB}", text = "Put it down" },
 			}
 			else {
-				{ key = "LS", text = "Walk, press to run" },
-				{ key = "RS", text = "Look" },
-				{ key = "B", text = "Look from above" },
+				{ key = "{ButtonL3}", text = "Walk, press to run" },
+				{ key = "{ButtonR3}", text = "Look" },
+				{ key = "{ButtonB}", text = "Look from above" },
 			}
 	end
 	return if view.armed

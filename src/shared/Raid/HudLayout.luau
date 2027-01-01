@@ -158,9 +158,13 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 		} :: Sheet.Element
 	)
 	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
+	local keyW = px(150, s)
+	for _, line in lines do -- "LB + Right" on a controller
+		local key = string.match(Look.named(line), "^%[(.-)%]%s")
+		keyW = math.max(keyW, Look.width(key or "", Look.body, s) + px(26, s))
+	end
 	for i, line in lines do
 		local key, does = string.match(Look.named(line), "^%[(.-)%]%s+(.*)$")
-		local keyW = px(150, s)
 		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
 		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
 	end

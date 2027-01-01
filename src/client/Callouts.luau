@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
+local Chooser = require("./Chooser")
 local Compass = require(ReplicatedStorage.Shared.Raid.Compass)
 local Input = require("./Input")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
@@ -62,6 +63,20 @@ function Callouts.start()
 	local gui = Own.screen("Callouts")
 	local view = SheetView.new(gui)
 	Input.onPressed("callout", function()
+		if Input.device() == "pad" then
+			local lines: { Rules.Line } = {}
+			for _, each in Rules.PAGES do
+				table.move(each, 1, #each, #lines + 1, lines)
+			end
+			local words = {}
+			for i, line in lines do
+				words[i] = line.text
+			end
+			Chooser.open(words, function(i)
+				Net.event("Callout"):FireServer(lines[i].id)
+			end)
+			return
+		end
 		page = if Rules.PAGES[page + 1] then page + 1 else 0
 		closesAt = os.clock() + STAY
 		Input.grab(if page > 0 then pick else nil)

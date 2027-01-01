@@ -18,6 +18,7 @@ local Mover = require("./Mover")
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
 local Pointer = require("./Pointer")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
+local Settings = require("./Settings")
 local Sfx = require("./Sfx")
 local Steps = require("./Steps")
 local Speed = require("./Speed")
@@ -407,8 +408,9 @@ end
 local function stroll(dt: number)
 	-- Turn first, then walk where you look.
 	local mouse, turn = UserInputService:GetMouseDelta(), stick(Enum.KeyCode.Thumbstick2)
-	yaw -= mouse.X * TURN + turn.X * STICK * dt
-	pitch = math.clamp(pitch - mouse.Y * TURN + turn.Y * STICK * dt, -80, 80)
+	local fast = STICK * Settings.turn() * dt
+	yaw -= mouse.X * TURN + turn.X * fast
+	pitch = math.clamp(pitch - mouse.Y * TURN + turn.Y * fast, -80, 80)
 	local move = stick(Enum.KeyCode.Thumbstick1)
 	local side = key(Enum.KeyCode.D) - key(Enum.KeyCode.A) + move.X
 	local ahead = key(Enum.KeyCode.W) - key(Enum.KeyCode.S) + move.Y

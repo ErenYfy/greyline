@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local Look = require(ReplicatedStorage.Shared.Menu.Look)
+local Pad = require(ReplicatedStorage.Shared.Pad)
 
 export type Device = "mouse" | "touch" | "pad"
 
@@ -38,6 +39,9 @@ export type Action =
 	| "secondary"
 	| "holster"
 	| "nextGun"
+	| "zoomIn"
+	| "zoomOut"
+	| "quickList"
 	| "lamps"
 	| "headLight"
 	| "nightVision"
@@ -51,44 +55,16 @@ export type Action =
 	| "callout"
 	| "settings"
 
--- The keyboard and mouse are in Shared/Keys, because players can change them.
+-- Keys that stay as they are. The others are in Shared/Keys, because players can
+-- change them, and the buttons of a controller in Shared/Pad.
 local BINDINGS: { [Action]: { EnumItem } } = {
-	fire = { Enum.KeyCode.ButtonR2 },
-	aim = { Enum.KeyCode.ButtonL2 },
-	reload = { Enum.KeyCode.ButtonX },
-	mode = { Enum.KeyCode.DPadLeft },
-	sprint = { Enum.KeyCode.ButtonL3 },
-	inventory = { Enum.KeyCode.ButtonSelect },
-	interact = { Enum.KeyCode.ButtonY },
-	crouch = { Enum.KeyCode.ButtonB },
-	heal = { Enum.KeyCode.DPadUp },
-	grenade = { Enum.KeyCode.ButtonR1 },
-	nextGrenade = { Enum.KeyCode.DPadRight },
-	melee = { Enum.KeyCode.ButtonR3 },
 	leave = { Enum.KeyCode.Backspace }, -- walking in the hideout
-	nextGun = { Enum.KeyCode.DPadDown },
 	quick4 = { Enum.KeyCode.Four },
 	quick5 = { Enum.KeyCode.Five },
 	quick6 = { Enum.KeyCode.Six },
 	quick7 = { Enum.KeyCode.Seven },
 	quick8 = { Enum.KeyCode.Eight },
 	quick9 = { Enum.KeyCode.Nine },
-}
-
--- What these buttons are called in "[F]  Open", for whoever plays with them.
-local BUTTONS: { [string]: string } = {
-	fire = "RT",
-	aim = "LT",
-	reload = "X",
-	mode = "Left",
-	sprint = "LS",
-	inventory = "View",
-	interact = "Y",
-	crouch = "B",
-	heal = "Up",
-	grenade = "RB",
-	nextGrenade = "Right",
-	melee = "RS",
 }
 
 local Input = {}
@@ -112,6 +88,11 @@ local ENDS: { [Action]: { Action } } = {
 	leanRight = { "leanLeft" },
 }
 
+-- On a controller: what each button that is down does, or that it waits whether
+-- it's held.
+type Down = { action: Action?, tap: Action? }
+local down: { [string]: Down } = {}
+
 local PAGES: { Action } = { "inventory", "map", "settings", "callout" }
 
 local menu: Action? = nil -- the one key that still works while a menu is open
@@ -126,6 +107,7 @@ function Input.setMenu(open: boolean, closes: Action?)
 	menu = if open then closes or "inventory" else nil
 	table.clear(held)
 	table.clear(latched)
+	table.clear(down)
 end
 
 -- Once you are dead or out no page opens any more: it would lie behind the
@@ -162,9 +144,16 @@ function Input.latch(action: Action, on: boolean)
 	latched[action] = nil
 end
 
+-- What the buttons are called in "[F]  Open", for whoever plays with them.
+local buttons: { [string]: string } = setmetatable({}, {
+	__index = function(_, id: string)
+		return Pad.label(id, over)
+	end,
+}) :: any
+
 -- "[F]  Open" with the key this player has it on.
 function Input.show(text: string): string
-	return Keys.show(custom, text, if device == "pad" then BUTTONS else nil)
+	return Keys.show(custom, text, if device == "pad" then buttons else nil)
 end
 
 -- What this player used last.
@@ -191,6 +180,7 @@ end
 
 local function keyOf(input: InputObject): string
 	return if input.UserInputType == Enum.UserInputType.Keyboard
+			or deviceOf(input.UserInputType) == "pad"
 		then input.KeyCode.Name
 		else input.UserInputType.Name
 end
@@ -212,7 +202,7 @@ function Input.held(action: Action): boolean
 	if shut then
 		return false
 	end
-	return if latching[action] then latched[action] == true else held[action] == true
+	return latched[action] == true or (not latching[action] and held[action] == true)
 end
 
 function Input.onPressed(action: Action, callback: () -> ())
@@ -227,52 +217,124 @@ local function read()
 	end)
 end
 
+-- Lets go of something that stays on, such as running once one stands.
+function Input.rest(action: Action)
+	latched[action] = nil
+end
+
+-- `stays` is whether the next press lets go of it.
+local function press(action: Action, stays: boolean)
+	if (menu and action ~= menu) or (over and menu == nil and table.find(PAGES, action)) then
+		return
+	end
+	held[action] = not stays or nil
+	if shut then
+		return
+	end
+	-- Holding the breath ends nothing.
+	for _, other in if action == "sprint" and Input.held("aim") then {} else ENDS[action] or {} do
+		latched[other] = nil
+	end
+	if stays or latching[action] then
+		latched[action] = if latched[action] then nil else true
+	end
+	for _, callback in pressed[action] or {} do
+		callback()
+	end
+end
+
+local function release(action: Action)
+	held[action] = nil
+	if action == "aim" and not latching.aim then
+		latched.sprint = nil -- it held the breath, and isn't to run off now
+		if device == "pad" then
+			latched.leanLeft, latched.leanRight = nil, nil -- no button for it any more
+		end
+	end
+end
+
+local function padPress(action: Action)
+	press(action, Pad.STAYS[action] == true and not (action == "sprint" and Input.held("aim")))
+end
+
+local function padDown(button: string)
+	local this: Down = {}
+	down[button] = this
+	local tap, hold = Pad.pick(button, {
+		LB = down.ButtonL1 ~= nil and menu == nil,
+		aim = Input.held("aim") and menu == nil,
+		over = over and menu == nil,
+	})
+	if menu or hold == nil or tap == nil then
+		if tap then
+			this.action = tap :: Action
+			padPress(tap :: Action)
+		end
+		return
+	end
+	this.tap = tap :: Action
+	task.delay(Pad.HOLD, function()
+		if down[button] == this then
+			this.tap, this.action = nil, hold :: Action
+			padPress(hold :: Action)
+		end
+	end)
+end
+
+local function padUp(button: string)
+	local this = down[button]
+	down[button] = nil
+	if this and this.tap then
+		padPress(this.tap)
+		release(this.tap)
+	elseif this and this.action then
+		release(this.action)
+	end
+end
+
 function Input.start()
 	read()
+	Pad.sony(UserInputService:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross")
 	UserInputService.WindowFocused:Connect(read)
 	Look.named = Input.show
 	device = deviceOf(UserInputService:GetLastInputType()) or device
 	UserInputService.LastInputTypeChanged:Connect(function(kind)
-		device = deviceOf(kind) or device
+		local new = deviceOf(kind) or device
+		if new == "pad" and device ~= "pad" then
+			Pad.sony(UserInputService:GetStringForKeyCode(Enum.KeyCode.ButtonA) == "ButtonCross")
+		end
+		device = new
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local grab = grabber
 		if grab and UserInputService:GetFocusedTextBox() == nil and grab(keyOf(input)) then
 			return
 		end
+		if processed then
+			return
+		elseif deviceOf(input.UserInputType) == "pad" then
+			padDown(input.KeyCode.Name)
+			return
+		end
 		local action = actionOf(input)
-		if action == nil or processed or (menu and action ~= menu) then
-			return
-		end
-		if over and menu == nil and table.find(PAGES, action) then
-			return
-		end
-		held[action] = true
-		if shut then
-			return
-		end
-		for _, other in ENDS[action] or {} do
-			latched[other] = nil
-		end
-		if latching[action] then
-			latched[action] = if latched[action] then nil else true
-		end
-		for _, callback in pressed[action] or {} do
-			callback()
+		if action then
+			press(action, false)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
+		if deviceOf(input.UserInputType) == "pad" then
+			padUp(input.KeyCode.Name)
+			return
+		end
 		local action = actionOf(input)
 		if action then
-			held[action] = nil
-		end
-		if action == "aim" and not latching.aim then
-			latched.sprint = nil -- it held the breath, and isn't to run off now
+			release(action)
 		end
 	end)
 	-- Alt-tabbing never sends the key's release.
 	UserInputService.WindowFocusReleased:Connect(function()
 		table.clear(held)
+		table.clear(down)
 	end)
 end
 
