@@ -26,7 +26,7 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean, level: number? } }, -- people here to invite
-	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
+	queue: { leavesAt: number, players: number, going: boolean, late: boolean, running: boolean? }?,
 	drifter: Standing.State?, -- once your save is there
 }
 

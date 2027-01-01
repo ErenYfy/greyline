@@ -12,11 +12,14 @@ local Standing = require(game:GetService("ReplicatedStorage").Shared.Raid.Standi
 local Rosters = {}
 
 local TRIES = 6 -- how many raids may be full before giving up
+local YOUNG = 6 -- raids that have just left, to look for one that is nearly empty
 local RUNNING = 60 -- raids remembered for drifters; the record must stay small
 
 -- "open" points at the raid that is filling up now, "open_late" at the one at
--- the other time of day; every raid has its own record.
-type Pointer = { id: string, leavesAt: number }
+-- the other time of day; every raid has its own record. `before` are the ones that
+-- have just left, the youngest first.
+type Left = { id: string, leavesAt: number }
+type Pointer = { id: string, leavesAt: number, before: { Left }? }
 
 local map: MemoryStoreHashMap? = nil
 
@@ -26,22 +29,65 @@ local function store(): MemoryStoreHashMap
 	return found
 end
 
--- Yields. Returns the raid they are in now, or nil when it didn't work.
+-- The raids that have left so lately that somebody may still come.
+local function young(old: Pointer?, now: number): { Left }
+	local list: { Left } = {}
+	if old then
+		table.insert(list, { id = old.id, leavesAt = old.leavesAt })
+		for _, one in old.before or {} do
+			table.insert(list, one)
+		end
+	end
+	for i = #list, 1, -1 do
+		if i > YOUNG or now >= list[i].leavesAt + Rules.JOIN then
+			table.remove(list, i)
+		end
+	end
+	return list
+end
+
+-- Into one of those, unless a new raid is filling up right now. Yields.
+local function follow(key: string, squad: Queue.Squad): Queue.Raid?
+	local now = os.time()
+	local old: Pointer? = store():GetAsync(key)
+	if old and old.leavesAt - Rules.LOCK > now then
+		return nil
+	end
+	for _, one in young(old, now) do
+		local joined: Queue.Raid? = nil
+		store():UpdateAsync(one.id, function(raid: Queue.Raid?)
+			joined = if raid then Queue.follow(raid, squad, now) else nil
+			return joined
+		end, Rules.LENGTH + Rules.TICKET)
+		if joined then
+			return joined
+		end
+	end
+	return nil
+end
+
+-- Yields. Returns the raid they are in now, or nil when it didn't work. It may have
+-- left already: then they go after it at once.
 function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 	local ok, result = pcall(function(): Queue.Raid?
+		local key = if late then "open_late" else "open"
+		local running = follow(key, squad)
+		if running then
+			return running
+		end
 		local full: string? = nil
 		for _ = 1, TRIES do
 			local now = os.time()
 			local fresh = Queue.new(HttpService:GenerateGUID(false), now, late)
-			local open: Pointer = fresh
-			store():UpdateAsync(if late then "open_late" else "open", function(old: Pointer?)
+			local open: Pointer = { id = fresh.id, leavesAt = fresh.leavesAt }
+			store():UpdateAsync(key, function(old: Pointer?)
 				if old and old.id ~= full and old.leavesAt - Rules.LOCK > now then
 					open = old
 					return nil
 				end
-				open = { id = fresh.id, leavesAt = fresh.leavesAt }
+				open = { id = fresh.id, leavesAt = fresh.leavesAt, before = young(old, now) }
 				return open
-			end, Rules.GATHER * 2)
+			end, Rules.GATHER + Rules.JOIN)
 			local joined: Queue.Raid? = nil
 			store():UpdateAsync(open.id, function(old: Queue.Raid?)
 				joined = Queue.add(
@@ -89,6 +135,22 @@ function Rosters.running(raid: string, endsAt: number)
 	end)
 	if not ok then
 		warn(`[Rosters] running: {problem}`)
+	end
+end
+
+-- How many squads are still in this raid and who isn't any more, so that lobbies know
+-- whether one more may come (Queue.follow).
+function Rosters.standing(raid: string, squads: number, out: { number })
+	local ok, problem = pcall(function()
+		store():UpdateAsync(raid, function(old: Queue.Raid?)
+			if old then
+				old.standing, old.out = squads, out
+			end
+			return old
+		end, Rules.LENGTH + Rules.TICKET)
+	end)
+	if not ok then
+		warn(`[Rosters] standing: {problem}`)
 	end
 end
 

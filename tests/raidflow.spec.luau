@@ -144,13 +144,13 @@ return {
 		lobby.ask(a, "LobbyAsk", "start")
 		assert(lobbyView(lobby, b).queue.players == 2)
 		-- Someone in another lobby lands in the same raid.
-		other.pass(20)
-		lobby.pass(20)
+		other.pass(10)
+		lobby.pass(10)
 		other.ask(c, "LobbyAsk", "start")
 		lobby.pass(3)
 		assert(lobbyView(lobby, a).queue.players == 3 and #lobby.trips == 0)
-		lobby.pass(40)
-		other.pass(43)
+		lobby.pass(20)
+		other.pass(23)
 		assert(#lobby.trips == 2 and #other.trips == 1)
 		local ticket = lobby.trips[1].options.data
 		local id = lobby.trips[1].options.ReservedServerId
@@ -710,6 +710,75 @@ return {
 		assert(view.queue == nil and #view.squad == 1)
 		lobby.pass(Rules.GATHER * 2)
 		assert(#lobby.trips == 0)
+	end,
+	["whoever comes a little later goes after a squad that is alone"] = function()
+		local game = Server.shared()
+		local lobby, other = lobbyServer(game), lobbyServer(game)
+		local a, b, c = lobby.join(1), other.join(2), other.join(3)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(Rules.GATHER + 3)
+		lobby.quit(a)
+		local ticket = lobby.trips[1].options.data
+		local raid = raidServer(game, lobby.now)
+		local a2 = raid.join(1, nil, ticket)
+		raid.pass(70)
+		assert(raid.last(a2, "RaidState")[1].phase == "running" and game.memory[ticket.raid].standing == 1)
+
+		other.pass(raid.now - other.now)
+		other.ask(b, "LobbyAsk", "start")
+		assert(lobbyView(other, b).queue.running)
+		other.pass(3)
+		assert(#other.trips == 1 and other.trips[1].options.data.raid == ticket.raid, "a raid of their own")
+		-- That makes two, and a third one would only come from behind.
+		other.ask(c, "LobbyAsk", "start")
+		assert(not lobbyView(other, c).queue.running)
+		other.quit(b)
+		raid.pass(5)
+		stand(raid, a2, CFrame.new(0, 3, -700).Position)
+		local b2 = raid.join(2, nil, ticket)
+		raid.pass(3)
+		local state = raid.last(b2, "RaidState")[1]
+		assert(b2.Character and state.phase == "running" and #state.squad == 1)
+		local away = (b2.humanoid.RootPart.Position - a2.humanoid.RootPart.Position).Magnitude
+		assert(away > 1000, `they start {away} from the other one`)
+
+		-- Once one is out it is a lone squad again, but not for who was in it.
+		a2.humanoid.Health = 0
+		raid.pass(3)
+		local record = game.memory[ticket.raid]
+		assert(record.standing == 1 and table.find(record.out, 1))
+	end,
+	["one of a squad whose trip failed can go after the others"] = function()
+		local game = Server.shared()
+		local lobby = lobbyServer(game)
+		local a, b = lobby.join(1), lobby.join(2)
+		lobby.pass(0.2)
+		lobby.ask(a, "LobbyAsk", "invite", 2)
+		lobby.ask(b, "LobbyAsk", "accept", 1)
+		lobby.ask(b, "LobbyAsk", "ready", true)
+		lobby.ask(a, "LobbyAsk", "start")
+		lobby.pass(Rules.GATHER + 3)
+		local ticket = lobby.trips[1].options.data
+		lobby.quit(a)
+		lobby.stuck = true
+		lobby.teleport.TeleportInitFailed.fire(b, nil, "flooded")
+		lobby.pass(25)
+		lobby.stuck = false
+		assert(lobby.last(b, "LobbyNo")[1] == "Couldn't get to the raid. Your gear is safe")
+		local raid = raidServer(game, lobby.now)
+		local a2 = raid.join(1, nil, ticket)
+		raid.pass(Rules.ARRIVE + 10)
+		assert(a2.Character and raid.last(a2, "RaidState")[1].phase == "running", "waits for ever")
+		lobby.pass(raid.now - lobby.now)
+		lobby.ask(b, "LobbyAsk", "leave")
+		lobby.ask(b, "LobbyAsk", "start")
+		lobby.pass(3)
+		assert(lobby.trips[#lobby.trips].options.data.raid == ticket.raid, "a raid without the others")
+		lobby.quit(b)
+		local b2 = raid.join(2, nil, ticket)
+		raid.pass(3)
+		assert(b2.Character and raid.load("RaidFlow").sameSquad(a2, b2))
 	end,
 	["a full raid sends the next squad to a new one"] = function()
 		local lobby = lobbyServer(Server.shared())

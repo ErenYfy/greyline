@@ -113,7 +113,7 @@ Crows (`shared/Crows`) sit in 14 places (`Map/Alive`). They fly up when a player
 
 ## From the lobby into a raid and back
 
-1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 60 seconds or when it's full.
+1. The leader starts. `Rosters` puts the squad on the list of the raid that is filling up now, also from other lobby servers. It leaves after 30 seconds or when it's full. When none is filling up, a raid that left less than five minutes ago and has only one squad in it takes them too (`Queue.follow`; its server writes down who is left, `Rosters.standing`): with few people online two squads would hardly ever meet otherwise. They start as far from everybody as the map allows, and with no enemy near.
 2. `Travel` sends them to the raid place with the raid's id. The raid server lets in only who is on that raid's list, once.
 3. `RaidFlow` waits for everyone (45 seconds at most), puts squads on the map and starts the 35 minutes.
 4. Out, dead or out of time: the gear is saved, the result shows, and they go back to the lobby server they came from. Their squad is still there.

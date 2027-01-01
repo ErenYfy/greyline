@@ -104,6 +104,7 @@ type Zone = { id: string, at: CFrame, size: Vector3, door: Vector3 }
 local RaidFlow = {}
 
 local TICK = 0.2
+local CALM = 120 -- studs without enemies around somebody who comes later
 local LAST_LOOK = 5 -- seconds before a watcher goes back once nobody is left
 
 local phase: "waiting" | "running" | "over" = "waiting"
@@ -394,9 +395,12 @@ local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	finish(player, runner, "extracted", exit.def, haul)
 end
 
--- The place to start that is furthest from everybody.
+-- The place to start that is furthest from everybody, and with no enemy beside it
+-- if there is such a one.
 local function quietPlace(): number
-	local best, room = 1, -1
+	local best, room = 1, -math.huge
+	local folder = workspace:FindFirstChild("Enemies")
+	local enemies = if folder then folder:GetChildren() else {}
 	for i, place in places do
 		local nearest = math.huge
 		for player, runner in runners do
@@ -404,6 +408,13 @@ local function quietPlace(): number
 			local root = character and character.PrimaryPart
 			if root then
 				nearest = math.min(nearest, (root.Position - place[1].Position).Magnitude)
+			end
+		end
+		for _, enemy in enemies do
+			local root = enemy:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and (root.Position - place[1].Position).Magnitude < CALM then
+				nearest = math.min(nearest, 10000) - 10000
+				break
 			end
 		end
 		if nearest > room then
@@ -418,6 +429,9 @@ local function firstPlace(runner: Runner): CFrame
 	local place = starts[runner.squad]
 	if runner.drifter then
 		place = quietPlace()
+	elseif place == nil and roster then
+		place = quietPlace() -- they came after a raid that had left
+		starts[runner.squad] = place
 	elseif place == nil then
 		-- Only where people join as they like: the next place in turn.
 		place = (runner.squad - 1) % #places + 1
@@ -611,6 +625,36 @@ function RaidFlow.depart()
 	end
 end
 
+-- Lobbies may send one more squad while the raid is young, so they have to know who
+-- is left. Only what changed is sent.
+local reported, reporting = "", false
+local function report(time: number)
+	if roster == nil or continued or reporting or time - startedAt > Rules.LATE then
+		return
+	end
+	local squads: { [number]: boolean }, n = {}, 0
+	for _, runner in runners do
+		local still = runner.state == "in" or runner.state == "waiting"
+		if still and not runner.drifter and not squads[runner.squad] then
+			squads[runner.squad] = true
+			n += 1
+		end
+	end
+	local out: { number } = {}
+	for id in finished do
+		table.insert(out, id)
+	end
+	local now = `{n} {#out}`
+	if now == reported then
+		return
+	end
+	reported, reporting = now, true
+	task.spawn(function()
+		Rosters.standing((roster :: Queue.Raid).id, n, out)
+		reporting = false
+	end)
+end
+
 -- Nobody comes to look for whoever is still out there.
 local function runOut()
 	phase = "over"
@@ -671,6 +715,7 @@ local function step()
 				stepExit(player, runner, time)
 			end
 		end
+		report(time)
 		if time >= endsAt then
 			runOut()
 		end
