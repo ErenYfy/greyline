@@ -37,7 +37,7 @@ local NEXT = "NextGear"
 local CLEAR = 0.98
 local SOON, LATE = 0.25, 4 -- seconds new gear needs at least, and at most
 
-local SWINGS = { "NightVisionDown", "VisorDown", "Prone" }
+local SWINGS = { "NightVisionDown", "VisorDown", "Prone", "PackEmptied" }
 
 local HANDS = 9 -- studs somebody who searches a body is away from it at most
 local LIFT = 0.5 -- of the way to them what they take is seen to go
@@ -169,13 +169,15 @@ end
 
 local function pose(character: Model): Fit.Pose
 	return {
+		packEmptied = character:GetAttribute("PackEmptied") :: number?,
 		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
 		visorDown = character:GetAttribute("VisorDown") == true,
 		lying = character:GetAttribute("Prone") == true,
 	}
 end
 
--- Only a visor, night vision or the bag of someone who lies down moved: swing it instead of dressing again.
+-- Only a visor, night vision, a pack that was emptied or the bag of someone who lies down moved:
+-- swing it instead of dressing again.
 local function swing(character: Model, now: Dressed)
 	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
 		local key = `{piece.item}/{piece.name}`
@@ -184,6 +186,10 @@ local function swing(character: Model, now: Dressed)
 			local goal = piece.offset * now.turns[key]
 			if not weld.C0:FuzzyEq(goal, 1e-3) then
 				TweenService:Create(weld, SWING, { C0 = goal }):Play()
+			end
+			local mesh = weld.Part1
+			if mesh and not mesh.Size:FuzzyEq(piece.size, 1e-3) then
+				TweenService:Create(mesh, SWING, { Size = piece.size }):Play()
 			end
 		end
 	end
