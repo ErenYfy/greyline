@@ -495,11 +495,11 @@ end
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
 	local haul = if person then Haul.of(person) else nil
+	RaidLog.note(player, `gets out, {exit.def.name}`, person)
 	-- Before it is saved. What they found is still theirs, it only counts for less.
 	if person and early(runner, now()) then
 		Inventory.unfind(person)
 	end
-	RaidLog.note(player, `gets out, {exit.def.name}`, person)
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)

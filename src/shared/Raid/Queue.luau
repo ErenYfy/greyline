@@ -132,7 +132,8 @@ function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
 		end
 		return raid
 	elseif
-		(raid.standing or squads) ~= 1
+		raid.practice
+		or (raid.standing or squads) ~= 1
 		or squads >= Rules.SQUADS
 		or players + #squad.ids > Rules.PLAYERS
 	then

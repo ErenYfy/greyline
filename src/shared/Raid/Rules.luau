@@ -9,8 +9,8 @@ return {
 	SQUADS = 4, -- the town is small: with more, half of them are dead within two minutes (tools/raids)
 
 	GATHER = 30, -- seconds a raid waits for more squads before it leaves
-	JOIN = 5 * 60, -- seconds after that in which one more squad may still come to a squad that is alone
 	PRACTICE = 8, -- the same for a practice raid, which waits for nobody
+	JOIN = 5 * 60, -- seconds after that in which one more squad may still come to a squad that is alone
 	LOCK = 3, -- seconds before leaving when nobody gets in or out any more
 	TICKET = 15 * 60, -- seconds a place in a raid stays good
 	ARRIVE = 45, -- seconds the raid waits for slow connections
