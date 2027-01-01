@@ -289,7 +289,7 @@ A kind in `Map/Loose` names what it sounds like (`sound`) and how it rolls (`rol
 
 An effect is a recipe: plain data in `Effects/Recipes`, made of a few lines of particles and maybe a light. To add one, write the recipe and call `Pool.play` with its name. How a muzzle looks follows from the powder, the barrel and the part on its end (`Effects/Muzzle`), and how a hit looks follows from the material and the energy left (`Effects/Impacts`), so a new gun or surface needs nothing. A new Roblox material needs one line in `Impacts`.
 
-Everything is drawn by each player's own device and used again: spots, marks, cases and streaks are never made per shot. How much is drawn follows `Speed` like everything else. Smoke that people hide in, flashes and fire have `vital = true` and are never thinned out, so a slow device gives no better view.
+Everything is drawn by each player's own device and used again: spots, marks, cases and streaks are never made per shot. How much is drawn follows `Speed` like everything else. Smoke that people hide in, flashes and fire have `vital = true` and are never thinned out, so a slow device gives no better view. The light of a shot (`Recipes.flash.lamp`) reaches further at night and fades slower there, so that a burst glows: walls that blink hard hurt people.
 
 `python tools/effects/pictures.py <folder>` draws every picture. After uploading, their ids go in `Effects/Ids.luau` under the names of the files. Until then particles use Roblox's own smoke and fire, and there are no marks. `tools/effects/preview.py` draws the recipes on the real map without Studio.
 

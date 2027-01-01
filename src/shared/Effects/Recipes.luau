@@ -37,6 +37,8 @@ export type Lamp = {
 	range: number,
 	seconds: number,
 	dark: number?,
+	reach: number?, -- its range at night
+	fades: number?, -- seconds to a third at night
 	ahead: boolean?,
 }
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
@@ -96,8 +98,19 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	-- By day hardly on the walls: a whole screen that blinks hurts some people.
-	lamp = { colour = { 255, 188, 112 }, bright = 0.6, range = 14, seconds = 0.045, dark = 2.9, ahead = true },
+	-- By day hardly on the walls: a whole screen that blinks hurts some people. At night
+	-- it reaches the ground and the walls close by, which stayed black (Studio, copy 43),
+	-- and goes slower, so a burst is a warm glow and not a flicker.
+	lamp = {
+		colour = { 255, 188, 112 },
+		bright = 0.6,
+		range = 14,
+		seconds = 0.045,
+		dark = 3.5,
+		reach = 28,
+		fades = 0.12,
+		ahead = true,
+	},
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.

@@ -61,6 +61,18 @@ return {
 		short.rig.points.Muzzle = gun.rig.points.Port:Lerp(gun.rig.points.Muzzle, 0.5)
 		assert(Muzzle.blast(with(short, nil), 0.5).flash > bare.flash)
 	end,
+	["at night a shot lights what is near, and a burst glows instead of flickering"] = function()
+		local lamp = Recipes.flash.lamp
+		assert(lamp.reach > lamp.range and lamp.colour[1] > lamp.colour[3] * 1.5, "not warm")
+		for _, gun in Guns.list do
+			local between = 60 / gun.rpm
+			if gun.rpm >= 450 then
+				-- How much of the light is left when the next shot comes.
+				local left = math.exp(-math.max(0, between - lamp.seconds) / lamp.fades)
+				assert(left > 0.45, `{gun.id}: {left}`)
+			end
+		end
+	end,
 	["every gun has a sensible blast and a case"] = function()
 		for _, gun in Guns.list do
 			for _, chance in { 0, 0.5, 1 } do
