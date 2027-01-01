@@ -102,7 +102,9 @@ local function build(point: BasePart, folder: Instance)
 		return
 	end
 	local key, ajar, swing =
-		point:GetAttribute("Key"), point:GetAttribute("Ajar"), point:GetAttribute("Swing")
+		point:GetAttribute("Key") or Layout.GATES[prop :: string],
+		point:GetAttribute("Ajar"),
+		point:GetAttribute("Swing")
 	local model = Instance.new("Model")
 	model.Name = "Door"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -142,6 +144,7 @@ local function build(point: BasePart, folder: Instance)
 	model:SetAttribute("Key", key)
 	model:SetAttribute("Weak", point:GetAttribute("Weak"))
 	model:SetAttribute("Hinge", point.CFrame)
+	model:SetAttribute("Gate", Layout.GATES[prop :: string])
 	local door: Door = {
 		model = model,
 		leaf = leaf,
@@ -321,7 +324,7 @@ local function onUse(player: Player, model: unknown, how: unknown)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = humanoid and humanoid.Health > 0 and humanoid.RootPart
-	if door == nil or not root or not limit:allow(player, os.clock()) then
+	if door == nil or door.model:GetAttribute("Gate") or not root or not limit:allow(player, os.clock()) then
 		return
 	elseif not within(door, root) or (door.easing and how ~= "kick") or os.clock() < door.usableAt then
 		return
@@ -389,6 +392,17 @@ function Doors.power(model: Model, on: boolean)
 		end
 		door.leaf.CollisionGroup = "Default"
 		turnTo(door, 0)
+	end
+end
+
+-- Somebody opened this way out (Raid/Extracts): its leaves swing out, away from
+-- `from`, and stay like that.
+function Doors.gate(exit: string, from: Vector3)
+	for _, door in doors do
+		if door.model:GetAttribute("Gate") == exit and door.model:GetAttribute("Locked") then
+			door.model:SetAttribute("Locked", false)
+			turnTo(door, Layout.WIDE * Layout.away(door.hinge, from))
+		end
 	end
 end
 

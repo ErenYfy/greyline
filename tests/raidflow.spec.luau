@@ -406,6 +406,41 @@ return {
 		lobby.ask(a3, "LobbyAsk", "invite", 3)
 		assert(string.find(lobby.last(a3, "LobbyNo")[1], "No squads"))
 	end,
+	["the gate: nobody opens its leaves by hand, the key swings both out for good"] = function()
+		local Layout = harness.shared("Map/Doors")
+		Layout.GATES.steel_door = "freight_gate"
+		local world = Server.new()
+		world.roll = 0
+		map(world)
+		local at = EXITS.freight_gate
+		for _, side in { -1, 1 } do
+			local hinge = CFrame.new(at.X - 5, at.Y - 5, at.Z + side * 4)
+				* CFrame.Angles(0, side * math.pi / 2, 0)
+			marker(world, "DoorPoint", hinge):SetAttribute("Prop", "steel_door")
+		end
+		world.boot({ Range = RANGE })
+		local player = world.join(1)
+		world.pass(0.5)
+		local doors = world.tagged("Door")
+		assert(#doors == 2)
+		stand(world, player, at - Vector3.new(3, 0, 0))
+		world.pass(0.5)
+		for _, door in doors do
+			world.ask(player, "DoorUse", door)
+			world.ask(player, "DoorUse", door, "kick")
+			assert(door:GetAttribute("Locked") and not door:GetAttribute("Open"))
+		end
+		carry(world.load("InventoryServer"), player, "key_freight_gate")
+		world.pass(0.5)
+		world.ask(player, "RaidUse")
+		for _, door in doors do
+			assert(door:GetAttribute("Open") and door:FindFirstChild("Leaf").Position.X < at.X - 6, "out")
+			world.pass(1)
+			world.ask(player, "DoorUse", door)
+			assert(door:GetAttribute("Open"), "nobody shuts it again")
+		end
+		Layout.GATES.steel_door = nil
+	end,
 	["every way out works, with what it asks for"] = function()
 		for id, item in
 			{

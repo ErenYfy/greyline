@@ -188,7 +188,7 @@ return {
 		assert(keys().key_factory_lab)
 		on(nil)
 	end,
-	["the bus has a road, and the free and the paid way a walk out"] = function()
+	["the bus has a road, and the others a walk out"] = function()
 		local ways: { [string]: any } = {}
 		for _, part in tagged(town(), "Extract") do
 			ways[part:GetAttribute("Id")] = part
@@ -208,7 +208,7 @@ return {
 				assert(Ride.watch(road, eye, away):PointToObjectSpace(bus.Position).Z < 0)
 			end
 		end
-		for _, id in { "west_line", "roadblock" } do
+		for _, id in { "west_line", "roadblock", "freight_gate" } do
 			local part = ways[id]
 			local points = Ride.read(part:GetAttribute("WalkWay"))
 			local half = part.Size / 2
