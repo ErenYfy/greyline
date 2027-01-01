@@ -137,6 +137,7 @@ end
 
 -- The quarter of the round glow that gets thinner towards that corner: where it
 -- starts on the picture, and half of how big that is.
+local PIECES = 1024 -- pixels of a picture that is shown in pieces (Menu/DrawnMap), each way
 local HALF = 64
 local QUARTERS = {
 	upleft = Vector2.zero,
@@ -177,7 +178,8 @@ local function extras(row: Row, element: Sheet.Element)
 	if image then
 		local share = 1 - (element.pad or 0)
 		local w, h = element.w * share, element.h * share
-		image.ScaleType = if element.soft then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
+		local piece = element.piece
+		image.ScaleType = if element.soft or piece then Enum.ScaleType.Stretch else Enum.ScaleType.Fit
 		image.ImageColor3 = if element.soft and element.fill
 			then colour(element.fill, 0)
 			elseif element.shape then BLACK
@@ -186,8 +188,13 @@ local function extras(row: Row, element: Sheet.Element)
 		image.Visible = id ~= nil
 		image.Image = id or ""
 		local quarter = if element.soft and element.fades then QUARTERS[element.fades] else nil
-		image.ImageRectOffset = quarter or Vector2.zero
-		image.ImageRectSize = if quarter then Vector2.one * HALF else Vector2.zero
+		if piece then
+			image.ImageRectOffset = Vector2.new(piece.x, piece.y) * PIECES
+			image.ImageRectSize = Vector2.new(piece.w, piece.h) * PIECES
+		else
+			image.ImageRectOffset = quarter or Vector2.zero
+			image.ImageRectSize = if quarter then Vector2.one * HALF else Vector2.zero
+		end
 		image.ImageTransparency = element.fade or 0
 		image.Rotation = if element.turned then -90 else 0
 		image.Size = if element.turned then UDim2.fromOffset(h, w) else UDim2.fromOffset(w, h)

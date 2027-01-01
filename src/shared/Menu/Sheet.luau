@@ -36,6 +36,7 @@ export type Element = {
 	gun: string?, -- the picture is of a gun with these parts on it, see Inventory/Shown
 	pad: number?, -- share of the box the picture leaves free
 	turned: boolean?, -- the picture stands on its side
+	piece: { x: number, y: number, w: number, h: number }?, -- only this part of it, in shares; fills the box
 	shape: boolean?, -- only the dark outline of the picture: something like this goes here
 	action: Action?, -- what a click does
 	main: boolean?, -- the light button: Enter does it too

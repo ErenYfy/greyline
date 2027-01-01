@@ -55,6 +55,11 @@ local function picture(e: any, icons: string?): string
 	if name == nil or icons == nil or not fs.isFile(`{icons}/{name}.png`) then
 		return ""
 	end
+	if e.piece then
+		local p = e.piece
+		local w, h = e.w / p.w, e.h / p.h
+		return `<i style="position:absolute;inset:0;background:url(file://{icons}/{name}.png) {-p.x * w}px {-p.y * h}px/{w}px {h}px no-repeat"></i>`
+	end
 	local share = 1 - (e.pad or 0)
 	local w, h = e.w * share, e.h * share
 	if e.turned then
