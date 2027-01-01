@@ -46,6 +46,9 @@ local FALL = 7 -- studs down from one point of a path to the next; stairs go dow
 -- A new way that begins with a step back is only taken when it saves something.
 local BACK, WORTH = -0.3, 15 -- how far back that is, and studs
 local SETS, TURNED = 5, -0.5 -- studs that show which way a path goes, and how far back that may be
+-- How wide they take themselves to be: with room at door frames, and where there is no
+-- way like that, just wide enough, for the aisle of a train.
+local USUAL, THIN = 1.6, 1
 local AT_ONCE = 4 -- paths worked out at the same time
 -- Finding out that there is no way takes the longest, and somebody on top of a
 -- truck moves all the time. So they ask less often each time it failed.
@@ -103,9 +106,9 @@ function Walker.falls(points: { PathWaypoint }): boolean
 end
 
 -- Yields.
-local function path(from: Vector3, goal: Vector3, jump: boolean): { PathWaypoint }?
+local function path(from: Vector3, goal: Vector3, jump: boolean, thin: boolean?): { PathWaypoint }?
 	local found = PathfindingService:CreatePath({
-		AgentRadius = 1.6,
+		AgentRadius = if thin then THIN else USUAL,
 		AgentHeight = 5.4,
 		AgentCanJump = jump,
 		WaypointSpacing = 7,
@@ -184,6 +187,9 @@ local function ask(w: Walker, goal: Vector3)
 	busy += 1
 	task.spawn(function()
 		local points = path(w.root.Position, goal, true)
+		if points == nil and w.failed == 0 then
+			points = path(w.root.Position, goal, true, true) -- once, as it costs as much again
+		end
 		if points and Walker.falls(points) then
 			points = path(w.root.Position, goal, false)
 			if points and Walker.falls(points) then
