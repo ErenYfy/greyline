@@ -10,6 +10,9 @@ export type Mark = {
 	part: string,
 	at: Vector3,
 	size: Vector3?,
+	ride: { Vector3 }?, -- the road of the bus that comes there (client/Ride)
+	eye: Vector3?, -- from where it is seen leaving
+	walk: { Vector3 }?, -- the way out on foot, seen after you're out (client/WayOut)
 	attributes: { [string]: any },
 }
 
@@ -52,9 +55,53 @@ local function way(part: string, id: string, x: number, y: number, z: number, si
 end
 
 way(TOWN, "west_line", -78, -0.9, -93, Vector3.new(10, 14, 16)) -- through the hole in the army's fence, beside the track
+list[#list].walk = {
+	Vector3.new(-79, -0.4, -95.2),
+	Vector3.new(-84.5, -0.2, -95.6),
+	Vector3.new(-89, -1.1, -91.5),
+	Vector3.new(-95, -3.4, -88),
+	Vector3.new(-106, -3.4, -87),
+	Vector3.new(-140, -3.4, -87),
+}
 way(TOWN, "freight_gate", -79, 0, -43.5, Vector3.new(9, 14, 11)) -- the iron gate behind the coal yard
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
+-- Past the tent, to the gap beside the last wall.
+list[#list].walk = {
+	Vector3.new(3, -11.8, 421),
+	Vector3.new(-3.6, -11.8, 426),
+	Vector3.new(-4.9, -12, 432),
+	Vector3.new(-5.6, -12.2, 440),
+	Vector3.new(-5.6, -12.5, 449),
+	Vector3.new(-4, -12.9, 462),
+}
 way(TOWN, "bus_stop", 357, -15, 14, Vector3.new(12, 14, 12)) -- in front of the miners' flats
+
+-- Up the hill from the mist, in the lane beside the houses. Made with the map
+-- (art/map/new/ride-bus/route-town.json); it stops with its door at the shelter.
+local road = {
+	{ 505, -24.12 },
+	{ 475, -24.115 },
+	{ 465, -23.915 },
+	{ 455, -23.409 },
+	{ 445, -22.428 },
+	{ 435, -21.04 },
+	{ 425, -19.459 },
+	{ 415, -17.906 },
+	{ 405, -16.59 },
+	{ 398, -15.913 },
+	{ 392, -15.531 },
+	{ 385, -15.237 },
+	{ 380, -15.136 },
+	{ 376, -15.12 },
+	{ 372, -15.12 },
+}
+local ride: { Vector3 } = {}
+for _, p in road do
+	table.insert(ride, Vector3.new(p[1], p[2], 24))
+end
+list[#list].ride = ride
+-- Outside the army's gate, looking back up at it.
+list[#list].eye = Vector3.new(440, -18.2, 36)
 
 -- The wagon of the army train as it stands on the second track (server/Train). It
 -- comes from the left.
@@ -179,6 +226,15 @@ function Marks.now(): { Mark }
 		if Here.has(one.part) then
 			local new = table.clone(one)
 			new.at = Here.at(one.part) * one.at
+			local function there(points: { Vector3 }?): { Vector3 }?
+				local moved = {}
+				for _, p in points or {} do
+					table.insert(moved, Here.at(one.part) * p)
+				end
+				return if points then moved else nil
+			end
+			new.ride, new.walk = there(one.ride), there(one.walk)
+			new.eye = if one.eye then Here.at(one.part) * one.eye else nil
 			table.insert(now, new)
 		end
 	end

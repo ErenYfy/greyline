@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(ReplicatedStorage.Shared.Map.Marks)
+local Ride = require(ReplicatedStorage.Shared.View.Ride)
 
 local Marks = {}
 
@@ -39,6 +40,13 @@ function Marks.lay()
 		part.CFrame = if mark.tag == "PlayerSpawn" then CFrame.lookAt(mark.at, ahead) else CFrame.new(mark.at)
 		for name, value in mark.attributes do
 			part:SetAttribute(name, value)
+		end
+		if mark.ride then
+			part:SetAttribute("RideWay", Ride.write(mark.ride))
+			part:SetAttribute("RideEye", mark.eye)
+		end
+		if mark.walk then
+			part:SetAttribute("WalkWay", Ride.write(mark.walk))
 		end
 		part.Parent = workspace
 		part:AddTag(mark.tag)

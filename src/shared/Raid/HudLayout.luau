@@ -7,6 +7,7 @@ local ArriveLayout = require("./ArriveLayout")
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Leave = require("../View/Leave")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
@@ -45,7 +46,7 @@ export type View = {
 	gained: number, -- experience in this raid
 	xp: number,
 	death: EndLayout.Death?,
-	ride: boolean?, -- the bus is seen leaving first
+	ride: Leave.How?, -- what is seen first after getting out
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string }?,
 	status: StatusLayout.Status,
