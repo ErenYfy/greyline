@@ -10,7 +10,7 @@ expects, where the shelf is its folder in ServerStorage.Assets:
     Items     anything held or lying about, also melee weapons and grenades
     Guns      guns, muzzle to -Z
     GunParts  what goes on them, around the point where it mounts
-    GunsLite, GunPartsLite   light versions, for guns in other hands and on the
+    GunsLite, GunPartsLite, WearLite   light versions, for guns in other hands and on the
               ground (<name>_lite.fbx and pbr_lite.json in the same folder)
     Props     the map's props (made by tools/map/export.py)
 
@@ -48,7 +48,7 @@ PIXELS = 4096  # and for a picture
 UNPAINTED = 0.1  # share of a model on empty texture that means a mix-up
 # How many pixels of a picture on one stud of the model are worth having. On a
 # full HD screen a stud has 770 pixels one stud away and 250 from three studs.
-SHARP = {"Guns": 700, "GunParts": 700, "Items": 500, "Wear": 250, "GunsLite": 200, "GunPartsLite": 200}
+SHARP = {"Guns": 700, "GunParts": 700, "Items": 500, "Wear": 250, "GunsLite": 200, "GunPartsLite": 200, "WearLite": 250}
 SHARP_UNIFORM = 500  # also on the player's own arms
 SOFT = {"Roughness", "Metalness"}  # half of that does for how it shines
 SMALLEST = 64
@@ -175,15 +175,16 @@ def export(job):
     folder, out, shelf, id, name = job
     lite = shelf.endswith("Lite")
     try:
-        if shelf == "Wear":
-            pieces = gear.pieces(folder, name)[0]
+        if shelf in ("Wear", "WearLite"):
+            pieces = gear.pieces(folder, name, lite)[0]
         elif shelf == "Items" and "meshes" in json.load(open(f"{folder}/{name}/rig.json")):
             pieces = gear.read(folder, name)[0]
         else:
             pieces = gun_pieces(folder, name, lite)
         if lite:
             full = {mesh for mesh, _, _ in gear.geometry(gear.fbx(f"{folder}/{name}"))}
-            assert set(pieces) == full, f"other meshes than the full one: {sorted(full ^ set(pieces))}"
+            sources = {mesh.get("source", piece) for piece, mesh in pieces.items()}
+            assert sources == full, f"other meshes than the full one: {sorted(full ^ sources)}"
         paint = "pbr_lite.json" if lite else "pbr.json"
         source = json.load(open(f"{folder}/{name}/{paint}"))
         empty = gear.unpainted(folder, name, pieces, paint)
@@ -239,7 +240,7 @@ def jobs(folder, out, ids):
     found += [
         (folder, out, f"{shelf}Lite", id, name)
         for folder, out, shelf, id, name in found
-        if shelf in ("Guns", "GunParts") and gear.fbx(f"{folder}/{name}", lite=True)
+        if shelf in ("Guns", "GunParts", "Wear") and gear.fbx(f"{folder}/{name}", lite=True)
     ]
     return found, unknown
 

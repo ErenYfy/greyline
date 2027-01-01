@@ -2,10 +2,9 @@
 -- Pieces that all the panels of the hideout are made of.
 local Items = require("../Items")
 local LootRoll = require("../Inventory/LootRoll")
+local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
-local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 
 local Rows = {}
 
@@ -27,8 +26,29 @@ end
 -- A thin bar along the foot of something, for how far it is.
 function Rows.foot(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, w: number, share: number)
 	local h = math.max(2, area.px(3))
-	Sheet.box(sheet, x, y - h, w, h, Style.line, 0.3)
-	Sheet.box(sheet, x, y - h, math.floor(w * math.clamp(share, 0, 1)), h, Style.accent)
+	Sheet.box(sheet, x, y - h, w, h, Look.line, 0.3)
+	Sheet.box(sheet, x, y - h, math.floor(w * math.clamp(share, 0, 1)), h, Look.bone)
+end
+
+-- An item's picture on its tile, with how many of them.
+function Rows.thing(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	x: number,
+	y: number,
+	size: number,
+	id: string,
+	count: number?
+)
+	local def = Items.get(id)
+	if def then
+		Look.tile(sheet, x, y, size, size, area.s, {
+			picture = id,
+			sort = LootRoll.sort(def),
+			name = "",
+			note = if count and count > 1 then tostring(count) else nil,
+		})
+	end
 end
 
 export type Line = {
@@ -43,15 +63,23 @@ export type Line = {
 function Rows.line(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, w: number, what: Line): number
 	local s, px = area.s, area.px
 	local h = px(76)
-	Widgets.panel(sheet, x, y, w, h, s)
+	Look.surface(sheet, x, y, w, h)
 	local at = x + px(Rows.PAD)
 	if what.picture then
-		Page.thing(sheet, area, x + px(8), y + px(8), px(60), px(60), what.picture)
-		at = x + px(84)
+		Rows.thing(sheet, area, x + px(6), y + px(6), h - px(12), what.picture)
+		at = x + h + px(8)
 	end
-	Sheet.text(sheet, at, y + px(25), x + w - at - px(220), what.text, { size = 16 * s })
-	Sheet.button(sheet, x + w - px(204), y + px(16), px(190), px(44), what.button, what.action, {
-		size = 15 * s,
+	local buttonW = px(196)
+	local room = x + w - at - buttonW - px(24)
+	local lines, letters = Look.name(what.text, room, Look.body * s)
+	for i, line in lines do
+		local ly = y + h / 2 + (i - 1 - #lines / 2) * letters * 1.15
+		Look.words(sheet, at, math.floor(ly), room, s, line, { size = letters / s })
+	end
+	Look.button(sheet, x + w - buttonW - px(12), y + (h - px(48)) // 2, buttonW, px(48), s, {
+		text = what.button,
+		middle = true,
+		action = what.action,
 	})
 	if what.share then
 		Rows.foot(sheet, area, x, y + h, w, what.share)
@@ -61,6 +89,7 @@ end
 
 export type Tile = {
 	picture: string,
+	gun: string?, -- its parts, from Inventory/Shown
 	note: string?,
 	chosen: boolean?,
 	action: Sheet.Action?,
@@ -98,21 +127,43 @@ function Rows.tiles(
 		local tile = tiles[i]
 		local def = if tile then Items.get(tile.picture) else nil
 		if tile and def then
-			Widgets.tile(sheet, tx, ty, tw, th, area.s, {
+			Look.tile(sheet, tx, ty, tw, th, area.s, {
 				picture = tile.picture,
+				gun = tile.gun,
 				sort = LootRoll.sort(def),
 				name = def.short,
 				note = tile.note,
-				chosen = tile.chosen,
-				action = tile.action,
 			})
+			if tile.chosen then
+				Sheet.box(sheet, tx, ty + th - px(6), tw, px(6), Look.bone)
+			end
+			table.insert(
+				sheet,
+				{
+					x = tx,
+					y = ty,
+					w = tw,
+					h = th,
+					line = if tile.chosen then Look.bone else nil,
+					over = if tile.action then Look.line else nil,
+					fade = if tile.action then 0.6 else nil,
+					action = tile.action,
+				} :: Sheet.Element
+			)
 		else
-			Widgets.slot(sheet, tx, ty, tw, th, area.s, { label = "" })
+			table.insert(
+				sheet,
+				{ x = tx, y = ty, w = tw, h = th, fill = Look.panel, fade = 0.3, line = Look.line } :: Sheet.Element
+			)
 		end
 	end
 	if paged then
 		local tx, ty = at(room)
-		Sheet.button(sheet, tx, ty, tw, th, "More", { name = "more", arg = "" }, { size = 14 * area.s })
+		Look.button(sheet, tx, ty, tw, th, area.s, {
+			text = "More",
+			middle = true,
+			action = { name = "more", arg = "" },
+		})
 	end
 	local rows = math.min(most, math.max(1, (#tiles + empty + inRow - 1) // inRow))
 	return y + rows * (th + gap)

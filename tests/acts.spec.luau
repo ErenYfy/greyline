@@ -1,6 +1,8 @@
 --!strict
 -- What others see of someone's arms, and the player's own hands with medicine.
 local harness = require("./harness")
+local ArmPose = harness.shared("View/ArmPose")
+local HandPose = harness.shared("View/HandPose")
 local Grenades = harness.shared("Grenades")
 local ActPose = harness.shared("View/ActPose")
 local HandSounds = harness.shared("HandSounds")
@@ -38,7 +40,44 @@ local function shapeOf(use: any): any
 	return { size = Vector3.new(0.3, 0.5, 0.3), pieces = pieces }
 end
 
+-- Whether a point is in a wide picture.
+local function seen(point: any): boolean
+	local deep = -point.Z
+	return deep > 0.05 and math.abs(point.X) < 1.3 * deep and math.abs(point.Y) < 0.7 * deep
+end
+
 return {
+	["the open end of a sleeve stays out of the picture"] = function()
+		local bad = {}
+		for _, def in Items.list do
+			if def.medical or def.food then
+				local seconds = if def.medical then def.medical.time else def.food.time
+				local use = Using.get(def.id)
+				local worst, when = 0, 0
+				for i = 0, math.floor(seconds * 30) do
+					local pose = UsePose.solve(use, i / 30, seconds, shapeOf(use))
+					for name, hand in { LEFT = pose.left or false, RIGHT = pose.right or false } do
+						if hand then
+							local from = (if name == "LEFT" then pose.from else pose.fromRight)
+								or HandPose[name]
+							local fore = ArmPose.solve(from.shoulder, hand, from.pole).fore
+							local ends = fore.cframe * Vector3.new(0, 0, fore.size.Z / 2)
+							if seen(ends) and fore.cframe.ZVector:Dot(ends) < 0 then
+								worst += 1
+								when = i / 30
+								bad[`{def.id} {name}`] = `{worst} at {when}: {ends}`
+							end
+						end
+					end
+				end
+			end
+		end
+		local lines = {}
+		for name, text in bad do
+			table.insert(lines, `{name}: {text}`)
+		end
+		assert(#lines == 0, table.concat(lines, "\n"))
+	end,
 	["everything to treat with, eat or drink has a move and a sound"] = function()
 		for _, def in Items.list do
 			if def.medical or def.food then
@@ -73,6 +112,109 @@ return {
 			end, 21)
 		end
 	end,
+	["a hurt leg or right arm is treated where it is, as smoothly"] = function()
+		for _, id in { "bandage", "tourniquet", "splint", "splint_alu", "medkit_field", "surgery_suture" } do
+			local seconds, use = Items.get(id).medical.time, Using.get(id)
+			local shape = shapeOf(use)
+			for _, zone in { "leftLeg", "rightLeg", "rightArm" } do
+				local function at(now: number): any
+					return UsePose.solve(use, now, seconds, shape, zone)
+				end
+				local late = at(seconds * 0.8)
+				assert((late.leg ~= nil) == (zone ~= "rightArm"), `{id} {zone}`)
+				if zone == "rightArm" then
+					local usual = UsePose.solve(use, seconds * 0.8, seconds, shape)
+					assert((late.right - usual.left * Vector3.new(-1, 1, 1)).Magnitude < 1e-4)
+				end
+				for _, side in { "right", "left" } do
+					smooth(`{id} {zone} {side}`, seconds, function(now)
+						return at(now)[side]
+					end, 21)
+				end
+				smooth(`{id} {zone} leg`, seconds, function(now)
+					local leg = at(now).leg
+					return leg and leg.cframe.Position
+				end, 21)
+			end
+		end
+	end,
+	["the stitches show how far it is"] = function()
+		local use = Using.get("surgery_suture")
+		local function stitches(share: number): number
+			local count = 0
+			for _, bit in UsePose.solve(use, 18 * share, 18, shapeOf(use)).bits do
+				if bit.kind == "thread" and bit.size.Z < 0.02 then
+					count += 1
+				end
+			end
+			return count
+		end
+		local before = -1
+		for _, share in { 0.1, 0.3, 0.5, 0.65, 0.8 } do
+			local now = stitches(share)
+			assert(now > before, `{now} at {share}`)
+			before = now
+		end
+		assert(stitches(0.95) == 0, "a bandage goes over them")
+	end,
+	["every sound comes at the moment the hand gets there"] = function()
+		local function moved(id: string, name: string, length: number, what: (pose: any) -> any)
+			local use = Using.get(id)
+			local shape = shapeOf(use)
+			local found = 0
+			for _, beat in UsePose.beats(use, length, shape) do
+				if beat.sound == name then
+					found += 1
+					local before = what(UsePose.solve(use, beat.at - 0.12, length, shape))
+					local after = what(UsePose.solve(use, beat.at + 0.12, length, shape))
+					assert((after - before).Magnitude > 0.02, `{id}: nothing happens at {name}`)
+				end
+			end
+			assert(found > 0, `{id} never makes {name}`)
+		end
+		-- The roll leaves its pouch, the cap turns and comes off, the needle goes in.
+		moved("bandage", "pouch_tear", 3, function(pose)
+			return pose.item.Position - pose.pieces.Item_Pouch.Position
+		end)
+		for _, name in { "cap_twist", "cap_off" } do
+			moved("water_bottle", name, 4, function(pose)
+				local cap = pose.item:Inverse() * pose.pieces.Item_Cap
+				return cap.Position + cap.LookVector
+			end)
+		end
+		moved("painkiller_numbra", "injector_hit", 2, function(pose)
+			return pose.item.Position - pose.left
+		end)
+		moved("tourniquet", "rod_twist", 4, function(pose)
+			return (pose.item:Inverse() * pose.pieces.Item_Rod).LookVector
+		end)
+	end,
+	["sounds are in order and inside the time it takes"] = function()
+		for _, def in Items.list do
+			local seconds = if def.medical then def.medical.time elseif def.food then def.food.time else 5
+			local use = Using.get(def.id, not (def.medical or def.food))
+			local last = 0
+			for _, beat in UsePose.beats(use, seconds, shapeOf(use)) do
+				assert(beat.at >= last and beat.at <= seconds, def.id)
+				last = beat.at
+			end
+			for _, other in use.gives or {} do
+				assert(Items.get(other), `{def.id} gives {other}`)
+			end
+		end
+	end,
+	["a bandage grows round the arm, a tourniquet gets tight"] = function()
+		local function widest(id: string, now: number, length: number): number
+			local use = Using.get(id)
+			local most = 0
+			for _, bit in UsePose.solve(use, now, length, shapeOf(use)).bits or {} do
+				most = math.max(most, bit.size.X)
+			end
+			return most
+		end
+		assert(widest("bandage", 0.8, 3) == 0 and widest("bandage", 2.4, 3) > 0.38)
+		assert(widest("tourniquet", 0.8, 4) > widest("tourniquet", 1.6, 4))
+	end,
 	["an item whose model isn't there yet can still be used"] = function()
 		for _, def in Items.list do
 			local shape = { size = Vector3.one * 0.3, pieces = {} }
@@ -89,9 +231,22 @@ return {
 						return ReachPose.solve(kind, now, from, spot).hand
 					end
 					assert((hand(0) - from).Magnitude < 1e-3 and (hand(time) - from).Magnitude < 1e-3, kind)
-					smooth(kind, time, hand, 17)
+					smooth(kind, time, hand, if kind == "brace" then 22 else 17) -- a runner slaps it on the wall
 				end
 			end
+		end
+	end,
+	["a hand on the helmet leaves the picture, one on a switch stays by the gun"] = function()
+		local gun = Vector3.new(-0.1, -0.4, -1.5)
+		local function above(at: any): number
+			return at.Y / -at.Z -- 0.7 is the top edge of the picture
+		end
+		local down = ReachPose.solve("down", ReachPose.DONE.down, gun, Vector3.zero).hand
+		local up = ReachPose.solve("up", ReachPose.DONE.up, gun, Vector3.zero).hand
+		assert(above(down) > 0.7 and math.abs(above(up)) < 0.2)
+		for i = 0, 42 do
+			local hand = ReachPose.solve("switch", i / 100, gun, Vector3.new(0.4, -0.2, -3)).hand
+			assert((hand - gun).Magnitude < 0.4, "lets go of the gun")
 		end
 	end,
 	["hands move smoothly from outside and from inside"] = function()

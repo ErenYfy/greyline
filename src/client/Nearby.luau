@@ -18,6 +18,10 @@ local TALL = 5.3 -- studs, a soldier
 local KEEP = 20 -- seconds the pictures stay on after they're needed, for scopes
 local HOLDERS = { "Gear", "HeldGun" }
 
+-- Lamps in rooms shine through walls without a shadow, so they go on late.
+local ROOM = 85
+local WINDOW = 45
+
 local lit: { [BasePart]: boolean } = {}
 local wanted: { [Model]: number } = {} -- when somebody was last close enough for pictures
 
@@ -27,7 +31,7 @@ local function lamps(eye: Vector3, level: Rules.Level)
 	for _, part in CollectionService:GetTagged("MapLamp") do
 		if part:IsA("BasePart") and (dark or not part:GetAttribute("Night")) then
 			local away = (part.Position - eye).Magnitude
-			if away < level.lamps then
+			if away < (if part:GetAttribute("Inside") then math.min(ROOM, level.lamps) else level.lamps) then
 				table.insert(near, { part = part, away = away })
 			end
 		end
@@ -39,7 +43,7 @@ local function lamps(eye: Vector3, level: Rules.Level)
 	for i, lamp in near do
 		local light = lamp.part:FindFirstChildWhichIsA("Light")
 		if light then
-			light.Shadows = i <= level.shadows
+			light.Shadows = i <= level.shadows and not lamp.part:GetAttribute("Plain")
 			light.Enabled = true
 			on[lamp.part] = true
 		end
@@ -51,6 +55,23 @@ local function lamps(eye: Vector3, level: Rules.Level)
 		end
 	end
 	lit = on
+end
+
+-- Daylight that falls into the town's rooms, less towards the evening.
+local function windows(eye: Vector3)
+	local day = (workspace:GetAttribute("Windows") :: number?) or 1
+	for _, part in CollectionService:GetTagged("MapWindow") do
+		local light = part:FindFirstChildWhichIsA("Light")
+		if light and part:IsA("BasePart") then
+			local on = day > 0.03 and (part.Position - eye).Magnitude < WINDOW
+			if light.Enabled ~= on then
+				light.Enabled = on
+			end
+			if on then
+				light.Brightness = ((part:GetAttribute("Bright") :: number?) or 1) * day
+			end
+		end
+	end
 end
 
 local function soldier(character: Model, eye: Vector3, view: number, level: Rules.Level)
@@ -69,7 +90,9 @@ local function soldier(character: Model, eye: Vector3, view: number, level: Rule
 				continue
 			end
 			local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
-			local hide = if Rules.seen(size, away, view, level.pixels) then 0 else 1
+			-- The plain head under this one is hidden (Client/Wear).
+			local vital = part.Name == "Head_Face"
+			local hide = if vital or Rules.seen(size, away, view, level.pixels) then 0 else 1
 			if part.LocalTransparencyModifier ~= hide then
 				part.LocalTransparencyModifier = hide
 			end
@@ -103,6 +126,7 @@ function Nearby.start()
 		waited = 0
 		local eye, level = camera.CFrame.Position, Speed.now()
 		lamps(eye, level)
+		windows(eye)
 		local own = Players.LocalPlayer.Character
 		for _, character in CollectionService:GetTagged("Soldier") do
 			if character ~= own and character:IsA("Model") then

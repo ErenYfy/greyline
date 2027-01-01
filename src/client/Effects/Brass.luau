@@ -70,16 +70,48 @@ local function shellFoot(long: number, wide: number, hull: boolean): { size: Vec
 	return { size = Vector3.new(long * NECK, wide * SLIM, wide * SLIM), at = CFrame.new(long / 2, 0, 0) }
 end
 
+-- Makes one look like a case of this caliber. The mouth points along the body's X.
+local function dress(shell: Shell, caliber: string, share: number): Cases.Case
+	local case = Cases.of(caliber)
+	local long, wide = case.long * share, case.wide * share
+	local necked = not case.hull and case.long > LONG
+	local foot = shellFoot(long, wide, case.hull)
+	local body = shell.body
+	body.Size = Vector3.new(if necked then long * (1 - NECK) else long, wide, wide)
+	body.Color = if case.hull then HULL elseif case.steel then STEEL else BRASS
+	body.Material = if case.hull then Enum.Material.Plastic else Enum.Material.Metal
+	shell.foot.Transparency = if case.hull or necked then 0 else 1
+	shell.foot.Color = if necked then body.Color else BRASS
+	shell.foot.Size, shell.weld.C0 = foot.size, foot.at
+	return case
+end
+
+local MOUTH = CFrame.Angles(0, math.pi / 2, 0) -- pointing ahead, like it lay in the chamber
+
+local caught: { Shell } = {}
+
+-- What is stuck in the port of the gun in the hands, every frame. Mouths ahead.
+function Brass.caught(caliber: string, places: { CFrame })
+	for i = 1, math.max(#caught, #places) do
+		local at, shell = places[i], caught[i]
+		if at and (shell == nil or shell.body.Parent == nil) then
+			shell = new()
+			shell.body.Anchored, shell.body.CanCollide = true, false
+			dress(shell, caliber, 1)
+			caught[i] = shell
+		end
+		if at then
+			shell.body.CFrame = at * MOUTH
+		elseif shell then
+			shell.body:Destroy()
+			caught[i] = nil :: any
+		end
+	end
+end
+
 -- Throws one out of `port`, whose right side is the way it goes. `carrier` is
 -- how fast the shooter moves.
 function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { Instance }, mine: boolean?)
-	local case = Cases.of(caliber)
-	local long, wide = case.long, case.wide
-	if mine then
-		long, wide = long * OWN, wide * OWN
-	end
-	local necked = not case.hull and case.long > LONG
-	local foot = shellFoot(long, wide, case.hull)
 	turn = turn % Speed.now().cases + 1
 	if shells[turn] == nil or shells[turn].body.Parent == nil then
 		shells[turn] = new()
@@ -88,14 +120,8 @@ function Brass.throw(caliber: string, port: CFrame, carrier: Vector3, ignore: { 
 	local body = shell.body
 	shell.turn += 1
 	body.Anchored = true
-	body.Size = Vector3.new(if necked then long * (1 - NECK) else long, wide, wide)
-	body.Color = if case.hull then HULL elseif case.steel then STEEL else BRASS
-	body.Material = if case.hull then Enum.Material.Plastic else Enum.Material.Metal
-	shell.foot.Transparency = if case.hull or necked then 0 else 1
-	shell.foot.Color = if necked then body.Color else BRASS
-	shell.foot.Size, shell.weld.C0 = foot.size, foot.at
-	-- The mouth points ahead, like it lay in the chamber.
-	body.CFrame = port * CFrame.Angles(0, math.pi / 2, 0)
+	local case = dress(shell, caliber, if mine then OWN else 1)
+	body.CFrame = port * MOUTH
 	body.Anchored = false
 	local way, spin = Cases.throw(case, math.random(), math.random(), math.random())
 	body.AssemblyLinearVelocity = carrier

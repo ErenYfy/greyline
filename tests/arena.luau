@@ -4,13 +4,17 @@
 -- checked in a second without Roblox.
 local harness = require("./harness")
 local Armor = harness.shared("Health/Armor")
+local Beam = harness.shared("Ai/Beam")
 local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
+local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
+local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local WearRules = harness.shared("Wear/Rules")
 local Zones = harness.shared("Health/Zones")
 local Cover = harness.shared("Ai/Cover")
+local Blast = harness.shared("Grenades/Blast")
 local Cloud = harness.shared("Grenades/Cloud")
 local Flash = harness.shared("Grenades/Flash")
 local Flight = harness.shared("Grenades/Flight")
@@ -22,8 +26,10 @@ local Kinds = harness.shared("Ai/Kinds")
 local Memory = harness.shared("Ai/Memory")
 local Mind = harness.shared("Ai/Mind")
 local Routes = harness.shared("Ai/Routes")
+local GunSounds = harness.shared("Guns/Sounds")
 local Senses = harness.shared("Ai/Senses")
 local Squad = harness.shared("Ai/Squad")
+local Sweep = harness.shared("Ai/Sweep")
 local Throws = harness.shared("Ai/Throws")
 local Vector3 = harness.Vector3
 
@@ -35,6 +41,9 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local BARREL, SHUT = Vector3.new(0, 3.6, 0), 1.3 -- the gun at the shoulder, with `sills` on
+local SEARCH = 9 -- seconds with the head in a crate
+local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
 type Box = { x0: number, x1: number, z0: number, z1: number, height: number }
 
@@ -191,15 +200,25 @@ function arena.add(self: any, spec: any): any
 		shots = 0,
 		hits = 0,
 		walk = spec.walk,
+		plan = spec.plan, -- has the last word on every order: a player with an idea
+		crates = spec.crates,
+		lamp = spec.lamp,
+		torch = spec.torch,
 		states = {},
 		thinkAt = self.random() * THINK,
 	}
+	local character = Kinds.character(kind, spec.uniform)
+	person.skill = Kinds.tuned(person.skill, character)
 	local loadout = spec.loadout
 	if loadout then
 		-- Real things: the gun and round, armor that wears out, a body with zones.
 		person.flesh = Flesh.new(kind.tough)
 		person.ammo = loadout.ammo and Items.get(loadout.ammo)
 		person.gun = if loadout.gun then Gunsmith.gun(loadout.gun) else person.gun
+		local plain = loadout.gun and Guns.get(person.gun.id)
+		if plain and spec.side ~= "player" then
+			person.skill = Builds.used(person.skill, person.gun, plain)
+		end
 		person.armor = {}
 		for _, item in loadout.person.parts do
 			local def = Items.get(item.id)
@@ -208,11 +227,26 @@ function arena.add(self: any, spec: any): any
 				table.insert(person.armor, { armor = armor, item = item })
 			end
 		end
+		-- And the grenades in the pockets.
+		person.stock = {}
+		Inventory.walk(loadout.person, function(item)
+			local def = Items.get(item.id)
+			local grenade = def and def.grenade and Grenades.get(def.grenade)
+			if grenade then
+				local list = person.stock[grenade.kind] or {}
+				person.stock[grenade.kind] = list
+				table.insert(list, grenade.id)
+			end
+			return false
+		end)
+		for sort, list in person.stock do
+			person.grenades[sort] = table.remove(list)
+		end
 	end
 	person.state = GunState.new(person.gun, 4)
 	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
 	if spec.brain ~= false then
-		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new())
+		person.mind = Mind.new(kind, spec.at, spec.squad or Squad.new(), character)
 		person.gunner = Gunner.new(person.look, self.random() * 1000)
 		person.route = Routes.new(spec.patrol or {})
 	end
@@ -221,17 +255,22 @@ function arena.add(self: any, spec: any): any
 end
 
 local function eyeOf(p: any): any
-	return p.position + (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+	return p.position
+		+ (if p.crouched then EYE - Vector3.new(0, 1.9, 0) else EYE)
+		+ (p.lean or Vector3.zero) * Cover.LEAN
 end
 
 local function chestOf(p: any): any
-	return p.position + (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+	return p.position
+		+ (if p.crouched then CHEST - Vector3.new(0, 1.4, 0) else CHEST)
+		+ (p.lean or Vector3.zero) * Cover.LEAN_GUN
 end
 
 function arena.world(self: any, p: any): any
 	return {
 		now = self.now,
 		random = self.random,
+		dark = self.dark,
 		clear = function(a, b)
 			return arena.clear(self, a, b)
 		end,
@@ -239,11 +278,49 @@ function arena.world(self: any, p: any): any
 			local at = Vector3.new(near.X, 0, near.Z)
 			return if arena.free(self, at.X, at.Z) then at else nil
 		end,
+		others = if self.mixed
+			then nil
+			else function(near, reach)
+				local list = {}
+				for _, other in self.people do
+					local goal = other.order and other.order.move
+					if
+						other ~= p
+						and other.side == p.side
+						and other.alive
+						and (
+							(other.position - near).Magnitude < reach
+							or (goal and (goal - near).Magnitude < reach)
+						)
+					then
+						table.insert(list, { at = other.position, goal = goal })
+					end
+				end
+				return list
+			end,
 		patrol = function()
 			return Routes.next(p.route, p.position, self.random)
 		end,
 		body = function()
-			return self.body
+			return if p.crates then p.crates[1] else self.body
+		end,
+		haunts = if self.haunts
+			then function(near, reach)
+				local list = {}
+				for _, haunt in self.haunts do
+					if (haunt.at - near).Magnitude <= reach then
+						table.insert(list, haunt)
+					end
+				end
+				return list
+			end
+			else nil,
+		sight = function(who)
+			return {
+				look = who.look,
+				busy = who.healTill ~= nil or who.state.reload ~= nil or who.searching ~= nil,
+				lamp = who.lamp == true,
+			}
 		end,
 	}
 end
@@ -272,7 +349,7 @@ function arena.noise(self: any, by: any, at: any, loudness: number, nameless: bo
 end
 
 local function die(self: any, p: any, by: any)
-	p.alive = false
+	p.alive, p.killer = false, by
 	table.insert(self.log, `{math.round(self.now * 10) / 10}s {by.name} dropped {p.name}`)
 	if p.mind then
 		Mind.leave(p.mind)
@@ -363,11 +440,22 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 			end
 		end
 	end
+	-- Everybody it cracked past hears it, like on the server.
+	local reach = if nearest then best else BULLET
+	for _, other in self.people do
+		if other ~= nearest and other.alive and other.mind and other.side ~= p.side then
+			local miss = Senses.passing(origin, direction, reach, eyeOf(other))
+			if miss and miss < CRACK and arena.clear(self, origin, eyeOf(other)) then
+				Mind.nearMiss(other.mind, arena.world(self, other), p, origin, other.position)
+			end
+		end
+	end
 	if nearest then
 		if nearest.side == p.side then
 			self.friendly = (self.friendly or 0) + 1
 		end
 		p.hits += 1
+		p.firstHit = p.firstHit or self.now
 		if nearest.flesh and p.ammo then
 			wound(self, p, nearest, struck.zone, struck.area, best)
 			condition(nearest)
@@ -385,11 +473,22 @@ local function bullet(self: any, p: any, origin: any, direction: any)
 end
 
 local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
-	if goal == nil then
-		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
+	if goal and p.order.near then
+		local offset = (goal - p.position) * Vector3.new(1, 0, 1)
+		local step = if offset.Magnitude > speed * dt then offset.Unit * (speed * dt) else offset
+		p.steps, p.goal, p.stuck = {}, nil, false
+		p.position += step
+		p.velocity = step / dt
 		return
 	end
-	if p.goal == nil or (p.goal - goal).Magnitude > 2 then
+	if goal == nil then
+		p.steps, p.goal, p.velocity, p.stuck = {}, nil, Vector3.zero, false -- as Walker.stop
+		return
+	end
+	-- As Walker.step: further off it needn't be that exact.
+	local far = if p.goal then ((p.goal - p.position) * Vector3.new(1, 0, 1)).Magnitude else 0
+	local slack = if p.steps[1] then math.clamp(far * 0.3, 2.5, 8) else 1
+	if p.goal == nil or (p.goal - goal).Magnitude > slack then
 		p.goal = goal
 		local path = arena.path(self, p.position, goal)
 		p.stuck = path == nil
@@ -411,6 +510,38 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 	p.velocity = (p.position - before) / dt
 end
 
+local GLOWS = 20 -- studs a burning drum lights
+
+-- `torch` is a light they only use when they want to.
+-- On whenever something is up and on their rounds, like in server/Ai/Enemy.
+local CALM = { post = true, loot = true }
+local function shines(p: any): boolean
+	local order = p.order
+	return p.lamp == true
+		or p.torch == true
+			and order ~= nil
+			and (order.lights == true or order.target ~= nil or CALM[order.state] == nil)
+end
+
+-- With `dark` it's night: only who stands in somebody's light is seen well.
+function arena.lit(self: any, who: any): number
+	local most = if shines(who) then 0.9 else 0.02
+	for _, haunt in self.haunts or {} do
+		if haunt.kind == "fire" then
+			most = math.max(most, 0.7 * (1 - (haunt.at - who.position).Magnitude / GLOWS))
+		end
+	end
+	for _, other in self.people do
+		if other.alive and shines(other) and other ~= who then
+			local offset = chestOf(who) - eyeOf(other)
+			if arena.clear(self, eyeOf(other), chestOf(who)) then
+				most = math.max(most, Beam.lights(offset, other.look, Beam.GUN))
+			end
+		end
+	end
+	return most
+end
+
 local function sense(self: any, p: any, dt: number)
 	for _, other in self.people do
 		if other.side == p.side then
@@ -428,8 +559,12 @@ local function sense(self: any, p: any, dt: number)
 				position = chestOf(other),
 				speed = other.velocity.Magnitude,
 				crouched = other.crouched,
-				light = 1,
+				light = if self.dark then arena.lit(self, other) else self.light or 1,
+				reach = self.reach,
 			}) * Mind.sharpness(p.mind, self.now)
+		end
+		if rate > 0 then
+			p.spotted = p.spotted or self.now
 		end
 		if rate > 0 then
 			if Memory.see(p.mind.memory, other, other.position, other.velocity, rate, dt, self.now) then
@@ -454,6 +589,48 @@ function arena.throw(self: any, by: any, id: string, from: any, velocity: any)
 	})
 end
 
+-- What is turned to a blast, as server/Health does it with real parts: zone, height
+-- over the feet and square studs.
+local PARTS = {
+	{ "head", 4.6, 1.44 },
+	{ "thorax", 3.4, 2.4 },
+	{ "stomach", 2.3, 0.9 },
+	{ "leftArm", 3, 2 },
+	{ "rightArm", 3, 2 },
+	{ "leftLeg", 1, 2 },
+	{ "rightLeg", 1, 2 },
+}
+
+local function blast(self: any, p: any, at: any, frag: any): boolean
+	local from, touched = at + Vector3.new(0, 0.4, 0), false
+	for _, part in PARTS do
+		local zone, high, face = part[1], part[2], part[3]
+		local middle = p.position + Vector3.new(0, if p.crouched then high * 0.65 else high, 0)
+		if p.flesh.dead or not arena.clear(self, from, middle) then
+			continue
+		end
+		local distance = (middle - from).Magnitude
+		local pressure = if zone == "thorax" or zone == "stomach" then Blast.pressure(frag, distance) else 0
+		if pressure > 0 then
+			touched = true
+			Flesh.hurt(p.flesh, zone, { damage = pressure, light = 0, heavy = 0, broken = 0 }, self.random)
+		end
+		local force = Blast.force(frag, distance)
+		for _ = 1, Blast.hits(frag, face, distance, self.random) do
+			touched = true
+			local result = Armor.resolve({
+				damage = frag.damage * force,
+				penetration = frag.penetration * force,
+				armorDamage = frag.armorDamage,
+				bleed = 1.5,
+			}, zone, nil, p.armor, self.random)
+			Flesh.hurt(p.flesh, zone, result.wound, self.random)
+		end
+	end
+	condition(p)
+	return touched
+end
+
 local function bang(self: any, bomb: any)
 	local at = bomb.flight.position
 	arena.noise(self, bomb.by, at, Senses.LOUDNESS[bomb.kind.kind], true)
@@ -463,7 +640,7 @@ local function bang(self: any, bomb: any)
 	end
 	for _, p in self.people do
 		if p.mind and bomb.kind.kind == "frag" then
-			Mind.bang(p.mind)
+			Mind.bang(p.mind, at)
 		end
 		local distance = (p.position - at).Magnitude
 		if not p.alive or not arena.clear(self, at + Vector3.new(0, 0.5, 0), chestOf(p)) then
@@ -472,8 +649,10 @@ local function bang(self: any, bomb: any)
 		if bomb.kind.kind == "flash" then
 			local ready = if p.side == bomb.by.side then 0.25 else 1
 			p.blindTill = self.now + Flash.BLIND * ready * Flash.exposure(eyeOf(p), p.look, at)
-		elseif distance < 32 then
-			batter(self, p, 1.3 * (1 - distance / 32))
+		elseif if p.flesh then blast(self, p, at, bomb.kind.frag) else distance < 32 then
+			if p.flesh == nil then
+				batter(self, p, 1.3 * (1 - distance / 32))
+			end
 			self.blasted = (self.blasted or 0) + (if p.side == bomb.by.side then 0 else 1)
 			self.own = (self.own or 0) + (if p.side == bomb.by.side then 1 else 0)
 			if p.health <= 0 then
@@ -513,10 +692,8 @@ local function throwing(self: any, p: any, order: any)
 			p.pulled = nil
 			p.busyTill = self.now + Grenades.AFTER
 			local kind = Grenades.get(pulled.id)
-			local plan = Throws.plan(kind, eyeOf(p), pulled.at, clear)
-			local velocity = if plan
-				then Throws.spread(plan.velocity, 3, self.random)
-				else Grenades.velocity(((pulled.at - eyeOf(p)) * Vector3.new(1, 0, 1)).Unit, false)
+			local plan = Throws.plan(kind, eyeOf(p), pulled.at, clear) or pulled.plan
+			local velocity = Throws.hand(kind, eyeOf(p), plan, 3, self.random, clear)
 			arena.throw(self, p, pulled.id, eyeOf(p), velocity)
 		end
 		return
@@ -529,8 +706,10 @@ local function throwing(self: any, p: any, order: any)
 	local plan = Throws.plan(Grenades.get(id), eyeOf(p), throw.at, clear)
 	Mind.threw(p.mind, arena.world(self, p), throw, plan and plan.bang)
 	if plan then
-		p.grenades[throw.sort] = nil
-		p.pulled = { id = id, at = throw.at, till = self.now + Grenades.PULL }
+		p.grenades[throw.sort] = if p.stock and p.stock[throw.sort]
+			then table.remove(p.stock[throw.sort])
+			else nil
+		p.pulled = { id = id, at = throw.at, plan = plan, till = self.now + Grenades.PULL }
 	end
 end
 
@@ -582,7 +761,7 @@ function arena.step(self: any)
 			for _, bomb in self.bombs do
 				local at = bomb.flight.position
 				if bomb.kind.kind == "frag" and arena.sees(self, eyeOf(p), at + Vector3.new(0, 0.3, 0)) then
-					if (at - eyeOf(p)).Unit:Dot(p.look) > 0.5 or (at - eyeOf(p)).Magnitude < 14 then
+					if (at - eyeOf(p)).Unit:Dot(p.look) > 0.5 or (at - eyeOf(p)).Magnitude < 20 then
 						Mind.grenade(p.mind, arena.world(self, p), at, p.position)
 					end
 				end
@@ -606,11 +785,22 @@ function arena.step(self: any)
 				},
 				stuck = p.stuck == true,
 				armed = p.armed,
+				shut = if p.shutAt then self.now - p.shutAt else nil,
+				swung = if p.swingAt > 0 then self.now - p.swingAt + 1 else nil,
+				reach = if p.side == "enemy" then Gunner.reach(p.gun.caliber) else nil,
 			})
+			if p.plan then
+				p.order = p.plan(self, p, p.order)
+			end
 			p.states[p.order.state] = (p.states[p.order.state] or 0) + THINK
 			if p.order.say then
 				p.said[p.order.say] = (p.said[p.order.say] or 0) + 1
 				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} shouts {p.order.say}`)
+			end
+			if p.order.strikes then
+				table.insert(self.log, `{math.round(self.now * 10) / 10}s {p.name} strikes`)
+				self.struck = self.struck or {}
+				table.insert(self.struck, self.now)
 			end
 			if p.lastState ~= p.order.state then
 				p.lastState = p.order.state
@@ -623,14 +813,35 @@ function arena.step(self: any)
 		end
 		local hurt = if p.flesh then Flesh.effects(p.flesh) else { speed = 1, shake = 1 }
 		throwing(self, p, order)
-		p.crouched = order.crouch and order.move == nil
+		-- Things to search, one after the other (`spec.crates`).
+		if p.crates and order.loot and (order.loot - p.position).Magnitude < 5 then
+			p.searching = p.searching or self.now
+			if self.now - p.searching > SEARCH then
+				table.remove(p.crates, 1)
+				p.searching = nil
+				p.searched = (p.searched or 0) + 1
+				Mind.searched(p.mind, self.now)
+			end
+		else
+			p.searching = nil
+		end
+		p.lean = order.lean
+		p.crouched = if p.pulled
+			then p.crouched
+			else order.crouch and (order.move == nil or order.state == "creep" or order.lean ~= nil)
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
 		end
 		if order.reload then
 			GunState.startReload(p.gun, p.state, self.now)
 		end
-		walkTo(self, p, if p.healTill then nil else order.move, SPEED[order.pace] * hurt.speed, dt)
+		walkTo(
+			self,
+			p,
+			if p.healTill or p.pulled and order.state ~= "dodge" then nil else order.move,
+			(if p.crouched then 5 else SPEED[order.pace]) * hurt.speed,
+			dt
+		)
 
 		if order.strike and self.now >= p.swingAt then
 			p.swingAt = self.now + 1
@@ -669,6 +880,9 @@ function arena.step(self: any)
 			speed = p.velocity.Magnitude,
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
+			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
+			unaware = order.warns,
+			slow = if order.sweep then Sweep.SPEED else nil,
 		}, dt, self.random)
 		p.look = p.gunner.direction
 		local reach = if target then (target.point - eye).Magnitude else 0
@@ -676,9 +890,27 @@ function arena.step(self: any)
 			pull = false
 		end
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
+			local barrel = p.position + BARREL
+			if self.sills and target.visible and not order.crouch then
+				local free = arena.clear(self, barrel, target.point) or arena.clear(self, barrel, target.head)
+				p.shutAt = if free then nil else p.shutAt or self.now
+				if not free and self.now - p.shutAt < SHUT then
+					continue
+				end
+			end
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
-				arena.noise(self, p, p.position, Senses.LOUDNESS.shot * (p.gun.loud or 1))
+				p.firstShot = p.firstShot or self.now
+				local _, _, carries = GunSounds.fired(p.gun.sounds, p.gun.loud or 1)
+				local loud = Senses.shot(carries)
+				arena.noise(self, p, p.position, loud)
+				for _, other in if self.dark then self.people else {} do
+					if other.alive and other.mind and other.side ~= p.side then
+						if arena.clear(self, eyeOf(other), eye) then
+							Mind.flash(other.mind, self.now, p, p.position, eyeOf(other), other.look, loud)
+						end
+					end
+				end
 				local ammo = p.ammo and p.ammo.ammo
 				local pellets = if ammo then ammo.pellets or 1 else 1
 				local wide = if ammo then p.gun.spread + (ammo.scatter or 0) else 0
@@ -689,6 +921,9 @@ function arena.step(self: any)
 						bullet(self, p, eye, p.gunner.direction)
 					end
 				end
+				if p.mind then
+					p.mind.shotAt = self.now
+				end
 				Gunner.fired(p.gunner, p.skill, reach, self.random)
 			end
 		end
@@ -696,7 +931,8 @@ function arena.step(self: any)
 	-- Footsteps, twice a second.
 	if self.now % 0.5 < dt then
 		for _, p in self.people do
-			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched) else nil
+			local floor = if self.floor then self.floor(p.position) else nil
+			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched, nil, floor) else nil
 			if loud then
 				arena.noise(self, p, p.position, loud)
 			end

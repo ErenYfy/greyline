@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Containers = require("./Containers")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
@@ -21,6 +22,7 @@ local Loot = {}
 
 local FALL = 60 -- studs to look down for the floor
 local LIFETIME = 60 * 30
+local LIES = 1.2 -- seconds until a body lies still enough to be searched
 
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
@@ -29,6 +31,8 @@ local EVERY = 0.5
 local folder: Folder
 local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
+local filled: { Items.Item } = {} -- what was there from the start
+local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
 local function floor(at: CFrame): Vector3
 	local params = RaycastParams.new()
@@ -81,8 +85,12 @@ function Loot.body(item: Items.Item, character: Model?, at: () -> Vector3?)
 	end
 	middle:SetAttribute("Root", item.uid)
 	middle:SetAttribute("Item", item.id)
-	middle:AddTag("Loot")
 	parts[item.uid] = middle
+	middle:SetAttribute("Falls", true) -- nobody searches a man who is still falling
+	middle:AddTag("Loot")
+	task.delay(LIES, function()
+		middle:SetAttribute("Falls", nil)
+	end)
 	middle.Destroying:Once(function()
 		if parts[item.uid] == middle then
 			mark(item.uid, item.id, CFrame.new(floor(middle.CFrame)))
@@ -105,23 +113,45 @@ function Loot.drop(item: Items.Item, at: CFrame)
 	end)
 end
 
--- Fills every LootPoint on the map for this raid.
+-- Fills every LootPoint on the map and all furniture for this raid.
 function Loot.fill()
 	local random = Random.new()
 	local function roll(): number
 		return random:NextNumber()
 	end
+	Containers.fill(roll, function(root, at, model)
+		furniture[root.uid] = model
+		table.insert(filled, root)
+		mark(root.uid, root.id, at)
+	end)
 	for _, point in CollectionService:GetTagged("LootPoint") do
 		if point:IsA("BasePart") then
 			local kind = point:GetAttribute("Kind")
 			local found = LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll)
 			if found and found.id == "@crate" then
 				open(found, "@crate", point.CFrame)
+				table.insert(filled, found)
 			elseif found then
-				open(ground(found), found.id, point.CFrame)
+				local root = ground(found)
+				open(root, found.id, point.CFrame)
+				table.insert(filled, root)
 			end
 		end
 	end
+end
+
+-- Everything was searched already. Before anybody is there.
+function Loot.empty()
+	for _, root in filled do
+		if root.id == "@ground" then
+			InventoryServer.close(root.uid)
+		else
+			for _, grid in root.grids or {} do
+				table.clear(grid)
+			end
+		end
+	end
+	table.clear(filled)
 end
 
 local function tell(player: Player)
@@ -131,7 +161,8 @@ local function tell(player: Player)
 	end
 	local knows: { [string]: BasePart } = known[player] or {}
 	known[player] = knows
-	local near: { [string]: { item: string, at: CFrame, look: string? } }, gone: { string } = {}, {}
+	local near: { [string]: { item: string, at: CFrame, look: string?, box: Model? } }, gone: { string } =
+		{}, {}
 	for uid, part in knows do
 		if parts[uid] ~= part or (part.Position - at).Magnitude > AWAY then
 			knows[uid] = nil
@@ -145,6 +176,7 @@ local function tell(player: Player)
 				item = part.Name,
 				at = part.CFrame,
 				look = part:GetAttribute("Look") :: string?,
+				box = furniture[uid],
 			}
 		end
 	end
@@ -157,10 +189,12 @@ function Loot.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Loot"
 	folder.Parent = ServerStorage
+	Containers.start()
 	InventoryServer.onDrop(Loot.drop)
 	InventoryServer.onBody(Loot.body)
 	InventoryServer.onClosed(function(uid)
 		local part = parts[uid]
+		furniture[uid] = nil
 		if part then
 			parts[uid] = nil
 			if part.Parent == folder then

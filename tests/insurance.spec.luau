@@ -9,6 +9,8 @@ local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
 local Money = harness.shared("Economy/Money")
 local Parcels = harness.shared("Economy/Parcels")
+local Sheet = harness.shared("Menu/Sheet")
+local Traders = harness.shared("Traders")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local ME = 1
@@ -114,6 +116,32 @@ return {
 		end
 		-- What came home isn't lost.
 		assert(#Insurance.lost(covered, person, {}) == 0)
+	end,
+	["a gun is one line with all its parts, and comes back with them"] = function()
+		local person = Inventory.new("@person", "me")
+		local gun = Traders.make("ar556_sentry", newUid)
+		person.parts = { primary = gun }
+		local parts = 0
+		Inventory.walk(gun, function()
+			parts += 1
+			return false
+		end)
+		local rows = Insurance.rows(person, ME)
+		assert(#rows == 1 and rows[1].open == 1 and rows[1].worth == Traders.value(gun), "what a trader asks")
+		local list, price = Insurance.open(person, ME, { "ar556_sentry" })
+		assert(#list == parts and price == rows[1].price)
+		gun.insured = ME
+		assert(Insurance.rows(person, ME)[1].open == 1, "only partly insured")
+		insureAll(person, ME)
+		local row = Insurance.rows(person, ME)[1]
+		assert(row.open == 0 and row.insured == 1 and row.price == 0)
+		local back = Insurance.lost(Insurance.covered(person, ME), Inventory.new("@person", "bare"), {})
+		local left = 0
+		Inventory.walk(back[1], function()
+			left += 1
+			return false
+		end)
+		assert(#back == 1 and left == parts, `{left} of {parts}`)
 	end,
 	["a parcel waits for its time and for room"] = function()
 		local parcels = {
@@ -262,7 +290,7 @@ return {
 		world.ask(player, "InsuranceAsk", "insure")
 		assert(Money.has(saved.stash) == 1000 and saved.person.parts.primary.insured == nil)
 		pay(saved.stash, all)
-		world.ask(player, "InsuranceAsk", "insure", "ar556_sentry")
+		world.ask(player, "InsuranceAsk", "insure", { "ar556_sentry", "ar556_sentry", "nothing" })
 		assert(saved.person.parts.primary.insured == 1)
 		world.ask(player, "InsuranceAsk", "insure")
 		assert(Money.has(saved.stash) == 1000 and #(Insurance.open(saved.person, 1)) == 0)
@@ -281,6 +309,7 @@ return {
 			world.pass(1)
 			world.ask(player, "InsuranceAsk", "collect", bad)
 			world.ask(player, "InsuranceAsk", "insure", bad)
+			world.ask(player, "InsuranceAsk", "insure", { bad })
 			world.ask(player, "InsuranceAsk", bad, bad)
 		end
 		assert(Money.has(saved.stash) == 1000)
@@ -292,26 +321,49 @@ return {
 		for i = 1, 12 do
 			parcels[i] = Parcels.new("market", Money.make(500, newUid), if i < 4 then 0 else 5000, `p{i}`)
 		end
-		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
-			local names = {}
-			for _, e in
-				InsuranceLayout.solve({
-					width = size[1],
-					height = size[2],
-					unix = 100,
-					me = ME,
-					person = person,
-					stash = stash,
-					parcels = parcels,
-					news = { "a", "b", "c", "d" },
-				})
-			do
-				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
-				if e.action then
-					names[e.action.name] = true
+		local _, all = Insurance.open(person, ME)
+		local rows = Insurance.rows(person, ME)
+		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 1280, 720 }, { 3840, 2160 } } do
+			local function solve(off: any): ({ [string]: any }, string)
+				local actions, words = {}, ""
+				for _, e in
+					InsuranceLayout.solve({
+						width = size[1],
+						height = size[2],
+						unix = 100,
+						me = ME,
+						person = person,
+						stash = stash,
+						parcels = parcels,
+						off = off,
+						page = 1,
+						news = { "a", "b", "c", "d" },
+					})
+				do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
+					words ..= (e.text or "") .. "\n"
+					if e.action then
+						actions[e.action.name] = e.action
+					end
 				end
+				return actions, words
 			end
-			assert(names.insure and names.collect and names.go)
+			local actions, words = solve({})
+			assert(actions.collect and actions.go and actions.tick and actions.tickAll.arg == false)
+			assert(
+				actions.insure
+					and actions.insure.arg == nil
+					and string.find(words, `{Sheet.number(all)} Marks`, 1, true)
+			)
+			-- Without its tick a thing isn't insured, and with none at all nothing is.
+			actions = solve({ ar556_sentry = true })
+			assert(#actions.insure.arg == #rows - 1 and not table.find(actions.insure.arg, "ar556_sentry"))
+			assert(actions.tickAll.arg == true)
+			local off = {}
+			for _, row in rows do
+				off[row.id] = true
+			end
+			assert(solve(off).insure == nil)
 		end
 	end,
 }

@@ -19,6 +19,9 @@ export type Ground =
 	| "mud"
 	| "water"
 	| "carpet"
+	| "stairs" -- iron steps and grates, which ring
+	| "glass" -- broken, on the floor
+	| "rubble"
 
 -- By the name of the Roblox material. Anything else is as hard as concrete.
 local GROUND: { [string]: Ground } = {
@@ -42,10 +45,6 @@ local GROUND: { [string]: Ground } = {
 	Carpet = "carpet",
 }
 
-function WorldSounds.ground(material: string): Ground
-	return GROUND[material] or "concrete"
-end
-
 local HIT: { [Ground]: string } = {
 	concrete = "concrete",
 	wood = "wood",
@@ -57,7 +56,47 @@ local HIT: { [Ground]: string } = {
 	mud = "dirt",
 	water = "water",
 	carpet = "cloth",
+	stairs = "metal",
+	glass = "concrete",
+	rubble = "concrete",
 }
+local HARD: { [Ground]: boolean } =
+	{ concrete = true, metal = true, stairs = true, glass = true, rubble = true }
+
+-- `named` is the attribute Ground on a part: what a see-through block stands for.
+function WorldSounds.ground(material: string, named: unknown?): Ground
+	if type(named) == "string" and HIT[named :: any] then
+		return named :: any
+	end
+	return GROUND[material] or "concrete"
+end
+
+WorldSounds.WET = 0.2 -- so much rain makes the ground wet
+local ON_TOP: { [Ground]: { string } } = {
+	concrete = { "wet" },
+	wood = { "wetwood" },
+	metal = { "wetmetal" },
+}
+local LIKE: { [Ground]: { string } } = {
+	stairs = { "metal" },
+	glass = { "concrete" },
+	rubble = { "gravel", "concrete" },
+}
+
+-- The steps to look for on this ground, best first: the later ones stand in
+-- for recordings that aren't there. `above` is a floor over the listener.
+function WorldSounds.steps(ground: Ground, wet: boolean, above: boolean): { string }
+	local names: { string } = {}
+	if above then
+		table.insert(names, "above")
+	end
+	if wet then
+		table.move(ON_TOP[ground] or {}, 1, 9, #names + 1, names)
+	end
+	table.insert(names, ground)
+	table.move(LIKE[ground] or {}, 1, 9, #names + 1, names)
+	return names
+end
 
 -- Coming out of the back of it.
 local OUT: { [string]: string } = { wood = "splinter", metal = "sheet" }
@@ -79,7 +118,7 @@ local OFTEN = 0.7 -- the flattest ones whine away this often
 -- the surface and 1 straight into it, `luck` 0 to 1.
 function WorldSounds.glances(material: string, steep: number, luck: number): boolean
 	local ground = WorldSounds.ground(material)
-	local hard = ground == "concrete" or ground == "metal" or ground == "gravel"
+	local hard = HARD[ground] or ground == "gravel"
 	return hard and material ~= "Glass" and luck < OFTEN * (1 - steep / FLAT)
 end
 
@@ -101,8 +140,15 @@ end
 -- An empty case dropping on it.
 function WorldSounds.case(material: string): string
 	local ground = WorldSounds.ground(material)
-	local hard = ground == "concrete" or ground == "metal" or ground == "wood"
+	local hard = HARD[ground] or ground == "wood"
 	return if hard then "impacts/case_hard" else "impacts/case_soft"
+end
+
+-- An old magazine let fall. `rounds` are still in it.
+function WorldSounds.magazine(material: string, rounds: number): string
+	local ground = WorldSounds.ground(material)
+	local hard = HARD[ground] or ground == "wood"
+	return `guns/handling_soft/mag_drop_{if hard then "hard" else "soft"}{if rounds > 0 then "_full" else ""}`
 end
 
 -- Studs from one footfall to the next at this speed.
@@ -119,14 +165,29 @@ function WorldSounds.gait(speed: number): "walk" | "run"
 	return if speed > RUNS then "run" else "walk"
 end
 
+local STEP = 0.32 -- volume of a footfall at the usual walk
+
+local LOUD: { [string]: number } = { mud = 0.7 } -- the recording is louder than mud ought to be
+
 -- Volume of a footfall and how far it carries, or nil when it is silent.
--- Enemies hear the same steps over the same distance.
-function WorldSounds.step(speed: number, crouched: boolean): (number?, number)
-	local reach = Senses.steps(speed, crouched)
+-- Enemies hear the same steps, half as far (Senses.LOUDNESS). The recordings are
+-- louder on some grounds already, so only the distance follows the ground here.
+local function carries(reach: number, ground: Ground?): (number, number)
+	local volume = STEP * (reach / Senses.ground(ground) / Senses.LOUDNESS.walk) ^ 0.8
+	return volume * (ground and LOUD[ground] or 1), Senses.carries(reach)
+end
+
+function WorldSounds.landing(fell: number, load: number?, ground: Ground?): (number, number)
+	-- Even the softest one is heard by whoever makes it.
+	return carries(Senses.landing(math.max(fell, Senses.LANDS), load, ground) :: number, ground)
+end
+
+function WorldSounds.step(speed: number, crouched: boolean, load: number?, ground: Ground?): (number?, number)
+	local reach = Senses.steps(speed, crouched, load, ground)
 	if reach == nil then
 		return nil, 0
 	end
-	return if crouched then 0.12 elseif speed > RUNS then 0.6 else 0.32, reach * 2
+	return carries(reach, ground)
 end
 
 -- What food and drink come in, by the sound of eating it.
@@ -162,7 +223,18 @@ function WorldSounds.item(id: string): string
 	return "loot/take"
 end
 
-export type Loop = "day" | "night" | "gusty" | "storm" | "rain" | "roof" | "indoors"
+export type Loop =
+	"day"
+	| "night"
+	| "gusty"
+	| "storm"
+	| "rain"
+	| "roof"
+	| "indoors"
+	| "drizzle"
+	| "gutter"
+	| "window"
+	| "tin"
 WorldSounds.LOOPS = {
 	day = "ambience/day",
 	night = "ambience/night",
@@ -171,6 +243,10 @@ WorldSounds.LOOPS = {
 	rain = "weather/rain_out",
 	roof = "weather/rain_roof", -- rain as heard from inside
 	indoors = "ambience/indoors",
+	drizzle = "weather/drizzle", -- light rain, single drops
+	gutter = "weather/gutter", -- water running off the roofs
+	window = "weather/rain_window", -- against the panes of a room
+	tin = "weather/rain_metal", -- on the roof of a hall
 } :: { [Loop]: string }
 
 export type Outside = {
@@ -178,25 +254,60 @@ export type Outside = {
 	indoors: boolean,
 	rain: number, -- 0 to 1, like the wind
 	wind: number,
+	floors: number?, -- between them and the sky, 1 under the roof
+	hall: boolean?, -- its roof is sheet metal
 }
+
+local HUSH = 0.35 -- of the wind and crickets is left at night, so that steps stand out
+local STOREY = 0.4 -- of the rain on the roof is left with each floor in between
 
 -- How loud each loop should be. It gets dark between 19 and 21 and light
 -- between 5 and 7; indoors the wind only comes through the walls. Birds and
 -- crickets keep quiet in the rain.
+function WorldSounds.hush(clock: number): number
+	local light = math.clamp((clock - 5) / 2, 0, 1) * math.clamp((21 - clock) / 2, 0, 1)
+	return HUSH + (1 - HUSH) * light
+end
+
 function WorldSounds.ambience(now: Outside): { [Loop]: number }
 	local light = math.clamp((now.clock - 5) / 2, 0, 1) * math.clamp((21 - now.clock) / 2, 0, 1)
 	local outside = if now.indoors then 0.12 else 0.6
 	local calm = outside * (1 - 0.7 * now.rain)
 	local storm = math.clamp((now.wind - 0.5) / 0.5, 0, 1)
+	local hush = WorldSounds.hush(now.clock)
+	local roof = if now.indoors then 0.6 * now.rain * STOREY ^ math.max(0, (now.floors or 1) - 1) else 0
 	return {
 		day = calm * light,
-		night = calm * (1 - light),
-		gusty = outside * 0.8 * now.wind * (1 - storm),
+		night = calm * (1 - light) * hush,
+		gusty = outside * 0.8 * now.wind * (1 - storm) * hush,
 		storm = outside * 0.9 * storm,
 		rain = if now.indoors then 0 else 0.7 * now.rain,
-		roof = if now.indoors then 0.6 * now.rain else 0,
+		roof = if now.hall then 0 else roof,
+		tin = if now.hall then roof else 0,
+		window = if now.indoors and not now.hall then 0.35 * now.rain else 0,
 		indoors = if now.indoors then 0.5 else 0,
+		drizzle = outside
+			* 0.7
+			* math.clamp(now.rain * 4, 0, 1)
+			* math.clamp(1.5 - 1.5 * now.rain, 0, 1)
+			* hush,
+		gutter = outside * 0.4 * math.clamp((now.rain - 0.3) / 0.4, 0, 1),
 	}
+end
+
+-- The war beyond the map: guns too big for anyone in the raid, a helicopter,
+-- a siren in the next town. Never gunfire, which would send people looking.
+WorldSounds.WAR = { "far/boom", "far/boom", "far/boom", "far/truck", "far/heli", "far/siren" }
+
+-- One of them and its volume. `roll` is 0 to 1.
+function WorldSounds.war(roll: number, indoors: boolean): (string, number)
+	local name = WorldSounds.WAR[math.min(#WorldSounds.WAR, math.floor(roll * #WorldSounds.WAR) + 1)]
+	return name, if indoors then 0.12 else 0.35
+end
+
+-- Seconds until the next one.
+function WorldSounds.warPause(roll: number): number
+	return 70 + 140 * roll
 end
 
 local NEAR_THUNDER = 3 -- seconds after the flash

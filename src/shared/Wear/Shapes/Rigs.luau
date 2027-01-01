@@ -64,6 +64,67 @@ local shapes: { [string]: Types.Shape | string } = {
 			topIn = "............KKKKKKKKKKKK....................................KKKKKKKKKKKK............",
 		},
 	},
+	rig_miner = {
+		kind = "rig",
+		pieces = {
+			{
+				name = "UpperTorso_Fabric_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.5931, 0.459),
+				size = Vector3.new(1.995, 0.2662, 0.198),
+			},
+			{
+				name = "UpperTorso_Fabric_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.1054, -0.5408),
+				size = Vector3.new(2.0041, 1.6632, 0.3617),
+			},
+			{
+				name = "UpperTorso_Fabric_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.7158, 0),
+				size = Vector3.new(1.995, 0.0207, 0.72),
+			},
+			{
+				name = "UpperTorso_Hardware_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.1761, 0.535),
+				size = Vector3.new(1.151, 1.269, 0.0301),
+			},
+			{
+				name = "UpperTorso_Hardware_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.1871, -0.6339),
+				size = Vector3.new(1.715, 1.1784, 0.2201),
+			},
+			{
+				name = "UpperTorso_Webbing_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.1437, 0.4505),
+				size = Vector3.new(2.028, 1.2875, 0.181),
+			},
+			{
+				name = "UpperTorso_Webbing_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.1812, -0.496),
+				size = Vector3.new(2.028, 1.2125, 0.272),
+			},
+			{
+				name = "UpperTorso_Webbing_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.4225, 0),
+				size = Vector3.new(2.028, 0.73, 0.72),
+			},
+		},
+		surface = {
+			frontOut = "....CD..666...8......ADDC9BBB9.88......BDECDFEEF88.......ACDCEFEFF88.......BCDCFFFHGE........ACDCFFFHGE........BDECFFFHGE........ADECFFFHGE........BCDCFFFHGE........ACDCFFFHGE........BCDCDFEFF88.......ADECDFEEF88.......BDDC9BBB9.88.......BD..666...8...",
+			frontIn = "....66..665...1......565556665.61......56555656656.......56555656556.......5655566655........5655566655........5655566655........5655566655........5655566655........5655566655........56555656556.......56555656656.......565556665.61.......66..665...1...",
+			backOut = ".........6....8.......66...6...88.......66...6...88.......66...66.78........77...76.7.........77...7666.........77...7.6..........77...7.6..........66...6667.........66...66.7.........66...66.88........66...6...88.......66...6...88............6....8...",
+			backIn = ".........5....1.......66...5...61.......66...5...56.......66...66.55........66...66.5.........66...6655.........66...6.5..........66...6.5..........66...6556.........66...65.5.........66...65.55........66...5...56.......66...5...61............5....1...",
+			topOut = "GGGGGGGGGGGG............................................................GGGGGGGGGGGG",
+			topIn = "GGGGGGFFFFFF............................................................FFFFFFGGGGGG",
+		},
+	},
 	rig_recce = {
 		kind = "rig",
 		pieces = {

@@ -12,6 +12,8 @@ export type Tread = {
 	dip: Spring.Spring<number>, -- knees giving in on a landing
 	lean: Spring.Spring<Vector3>, -- x: into a turn, z: into speeding up
 	last: Vector3,
+	tip: number, -- radians on top, for what isn't walking: getting over a wall
+	roll: number,
 }
 
 export type Head = {
@@ -39,6 +41,8 @@ function Tread.new(): Tread
 		dip = Spring.new(0, 13, 0.75),
 		lean = Spring.new(Vector3.zero, 9, 0.9),
 		last = Vector3.zero,
+		tip = 0,
+		roll = 0,
 	}
 end
 
@@ -85,9 +89,15 @@ function Tread.side(self: Tread, late: number?): number
 	return math.sin((self.phase - (late or 0)) * math.pi)
 end
 
+-- The steps for whatever else goes by them.
+function Tread.beat(self: Tread): { weight: number, side: number, pace: number }
+	return { weight = Tread.weight(self, 0.08), side = Tread.side(self), pace = self.pace }
+end
+
 -- With the sights up the head is held still, as well as that goes.
-function Tread.head(self: Tread, aim: number): Head
-	local steady = 1 - 0.7 * aim
+-- `share` is how much of it the player wants to see, 0 to 1. Knees give in all the same.
+function Tread.head(self: Tread, aim: number, share: number?): Head
+	local steady = (1 - 0.7 * aim) * (share or 1)
 	local walk = self.pace ^ 1.4 * steady
 	local lean = self.lean.position
 	return {
@@ -96,10 +106,10 @@ function Tread.head(self: Tread, aim: number): Head
 			-Tread.weight(self, 0.08) * 0.17 * walk + math.max(self.dip.position, -0.9),
 			0
 		),
-		pitch = math.rad(
+		pitch = self.tip + math.rad(
 			-Tread.weight(self, 0.12) * 0.55 * walk + self.dip.position * 5 * steady + lean.Z * 0.9 * steady
 		),
-		roll = math.rad(-Tread.side(self, 0.05) * 0.5 * walk - lean.X * 1.1 * steady),
+		roll = self.roll + math.rad(-Tread.side(self, 0.05) * 0.5 * walk - lean.X * 1.1 * steady),
 	}
 end
 

@@ -11,9 +11,11 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
 local Traders = require(ReplicatedStorage.Shared.Traders)
+local Types = require(ReplicatedStorage.Shared.Items.Types)
 
 local TraderScreen = {}
 
@@ -23,18 +25,37 @@ local open = false
 local records: { [string]: Deals.Record } = {}
 local clock = 0 -- the server's time minus ours
 local trader = Traders.list[1].id
-local filter: string? = nil
+local filter: string? = nil -- of their goods
 local pick: string? = nil
 local count = 1
-local onTable: { string } = {}
-local scroll = { shelf = 0, stash = 0 }
+local given: { string } = {}
+local mode: TraderLayout.Mode = "buy"
+local LISTS: { TraderLayout.Name } = { "goods", "given", "stash" }
+local scroll: TraderLayout.Scroll = { goods = 0, given = 0, stash = 0 }
 local areas: TraderLayout.Areas? = nil
 local notice: string? = nil
 local noticeUntil = 0
 
 local function clear()
 	pick, count, notice = nil, 1, nil
-	table.clear(onTable)
+	table.clear(given)
+	scroll.given = 0
+end
+
+-- What lies in the stash itself, by uid.
+local function stashed(): { [string]: Items.Item }
+	local root = InventoryClient.stash()
+	local grids: { { Types.Placed } } = root and root.grids or {}
+	local items: { [string]: Items.Item } = {}
+	for _, placed in grids[1] or {} do
+		items[placed.item.uid] = placed.item
+	end
+	return items
+end
+
+-- How well the traders know you, and their time.
+function TraderScreen.records(): ({ [string]: Deals.Record }, number)
+	return records, os.time() + clock
 end
 
 function TraderScreen.open(): string?
@@ -43,7 +64,8 @@ function TraderScreen.open(): string?
 	end
 	open = true
 	clear()
-	scroll.shelf, scroll.stash = 0, 0
+	mode, filter = "buy", nil
+	scroll.goods, scroll.stash = 0, 0
 	Net.event("TraderAsk"):FireServer("look")
 	return nil
 end
@@ -54,16 +76,19 @@ end
 
 local actions: { [string]: (arg: any) -> () } = {
 	trader = function(id: string)
-		trader, filter = id, nil
+		trader, filter, scroll.goods = id, nil, 0
 		clear()
-		scroll.shelf = 0
+	end,
+	mode = function(new: TraderLayout.Mode)
+		mode = new
+		clear()
 	end,
 	filter = function(kind: string?)
-		filter = kind
-		scroll.shelf = 0
+		filter, scroll.goods = kind, 0
 	end,
 	pick = function(id: string)
 		clear()
+		mode = "buy"
 		local offer = Traders.offer(trader, id)
 		if offer then
 			pick = id
@@ -71,13 +96,29 @@ local actions: { [string]: (arg: any) -> () } = {
 			count = math.max(1, math.min(first, Deals.left(records[trader], offer, os.time() + clock)))
 		end
 	end,
-	table = function(uid: string)
-		pick, notice = nil, nil
-		local at = table.find(onTable, uid)
+	give = function(uid: string)
+		mode, pick, notice = "sell", nil, nil
+		local at = table.find(given, uid)
 		if at then
-			table.remove(onTable, at)
-		elseif #onTable < Deals.MOST_SOLD then
-			table.insert(onTable, uid)
+			table.remove(given, at)
+			return
+		end
+		local items, who = stashed(), Traders.get(trader)
+		local item = items[uid]
+		if item == nil or who == nil or #given >= Deals.MOST_SOLD then
+			return
+		end
+		local there: { Items.Item } = {}
+		for _, other in given do
+			table.insert(there, items[other])
+		end
+		local problem = Deals.refuses(who, there, item)
+		if problem then
+			local def = Items.get(item.id)
+			notice = `{if def then def.name else item.id}: {TraderLayout.why(problem)}`
+			noticeUntil = os.clock() + NOTICE
+		else
+			table.insert(given, uid)
 		end
 	end,
 	count = function(new: number)
@@ -87,10 +128,10 @@ local actions: { [string]: (arg: any) -> () } = {
 		Net.event("TraderAsk"):FireServer("buy", trader, pick, count)
 	end,
 	repair = function()
-		Net.event("TraderAsk"):FireServer("repair", trader, onTable)
+		Net.event("TraderAsk"):FireServer("repair", trader, given)
 	end,
 	sell = function()
-		Net.event("TraderAsk"):FireServer("sell", trader, onTable)
+		Net.event("TraderAsk"):FireServer("sell", trader, given)
 	end,
 }
 
@@ -101,9 +142,9 @@ local function tidy(root: Items.Item)
 	for _, placed in grids[1] or {} do
 		there[placed.item.uid] = true
 	end
-	for i = #onTable, 1, -1 do
-		if not there[onTable[i]] then
-			table.remove(onTable, i)
+	for i = #given, 1, -1 do
+		if not there[given[i]] then
+			table.remove(given, i)
 		end
 	end
 end
@@ -120,8 +161,7 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 	if root == nil then
 		return nil
 	end
-	local sheet
-	sheet, areas = TraderLayout.solve({
+	local sheet, now = TraderLayout.solve({
 		width = width,
 		height = height,
 		notes = notes,
@@ -130,16 +170,38 @@ function TraderScreen.solve(width: number, height: number, notes: { [string]: st
 		records = records,
 		progress = ProgressClient.get(),
 		repairs = { guns = HomeClient.help("fix_guns"), armor = HomeClient.help("fix_armor") },
+		mode = mode,
 		trader = trader,
 		filter = filter,
 		pick = pick,
 		count = count,
-		table = onTable,
-		shelfScroll = scroll.shelf,
-		stashScroll = scroll.stash,
+		given = given,
+		scroll = scroll,
 		notice = if os.clock() < noticeUntil then notice else nil,
 	})
+	areas = now
+	for _, name in LISTS do
+		scroll[name] = math.min(scroll[name], now.lists[name].most) -- a list can get shorter
+	end
 	return sheet
+end
+
+-- Who is seen in the picture on the page.
+function TraderScreen.keeper(): string
+	return trader
+end
+
+-- Where they have to stand to be in it. `pan` is how far the page is moved on
+-- the screen.
+function TraderScreen.shot(screen: Vector2, pan: Vector2): Set.Shot
+	local box = if areas then areas.portrait else { x = 0, y = 0, w = 1, h = 1 }
+	local x, top = box.x - pan.X, box.y - pan.Y
+	return Set.portrait(
+		(x + box.w / 2) / screen.X,
+		top / screen.Y,
+		(top + box.h) / screen.Y,
+		screen.X / screen.Y
+	)
 end
 
 function TraderScreen.start()
@@ -161,14 +223,16 @@ function TraderScreen.start()
 		if not open or Input.inMenu() or now == nil then
 			return false
 		end
-		local x = Pointer.onPage().X
-		local before = scroll.shelf + scroll.stash
-		if x < now.shelf.x + now.shelf.w then
-			scroll.shelf = math.clamp(scroll.shelf + pixels, 0, now.shelf.most)
-		elseif x >= now.stash.x then
-			scroll.stash = math.clamp(scroll.stash + pixels, 0, now.stash.most)
+		local at = Pointer.onPage()
+		for _, name in LISTS do
+			local list = now.lists[name]
+			if at.X >= list.x and at.X <= list.x + list.w and list.most > 0 then
+				local before = scroll[name]
+				scroll[name] = math.clamp(before + pixels, 0, list.most)
+				return scroll[name] ~= before
+			end
 		end
-		return scroll.shelf + scroll.stash ~= before
+		return false
 	end)
 end
 

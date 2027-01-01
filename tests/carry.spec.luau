@@ -116,8 +116,8 @@ return {
 		carry.add(body)
 		local neck = body:FindFirstChild("Head"):FindFirstChild("Neck")
 		local before = neck.C0
-		body:SetAttribute("Pitch", 6)
-		assert(neck.C0 == before, "sent for 6 degrees")
+		body:SetAttribute("Pitch", 5)
+		assert(neck.C0 == before, "sent for 5 degrees")
 		body:SetAttribute("Pitch", 12)
 		assert(neck.C0 ~= before, "hits would miss")
 	end,
@@ -203,7 +203,7 @@ return {
 		body:SetAttribute("Act", nil)
 		body:SetAttribute("Voice", "charge 1")
 		pass(0.5)
-		for _, kind in { "loaded", "empty", "jam" } do
+		for _, kind in { "loaded", "fast", "empty", "dud", "case", "feed", "stuck" } do
 			body:SetAttribute("Reloading", kind)
 			pass(1)
 		end

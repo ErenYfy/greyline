@@ -47,6 +47,7 @@ local scrolled: { (pixels: number) -> boolean? } = {}
 local moved: { (by: Vector2) -> () } = {}
 local turned: { () -> () } = {}
 local back: { () -> () } = {}
+local covers: { (at: Vector2) -> boolean } = {}
 
 -- `more` is the right button; `used` means that Roblox gave the press to a
 -- button of its own already.
@@ -74,6 +75,12 @@ end
 
 function Pointer.onBack(callback: () -> ())
 	table.insert(back, callback)
+end
+
+-- Something that lies over every page: when it says that a press was for it,
+-- nobody else hears of that press.
+function Pointer.onCovered(callback: (at: Vector2) -> boolean)
+	table.insert(covers, callback)
 end
 
 -- In the lobby there is always a menu.
@@ -121,6 +128,13 @@ local function call(list: { () -> () })
 end
 
 local function press(more: boolean, how: Press, used: boolean)
+	if not more and how ~= "hold" then
+		for _, callback in covers do
+			if callback(Pointer.at()) then
+				return
+			end
+		end
+	end
 	for _, callback in pressed do
 		callback(more, how, used)
 	end
@@ -312,7 +326,7 @@ function Pointer.start()
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = cursor
 	local edge = Instance.new("UIStroke")
-	edge.Color = colour(Style.ink)
+	edge.Color = colour(Style.back)
 	edge.Thickness = 2
 	edge.Parent = cursor
 	cursor.Parent = gui

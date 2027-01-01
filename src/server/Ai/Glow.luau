@@ -39,7 +39,10 @@ local function listen()
 	end
 end
 
-local function work(chest: Vector3): number
+local function work(model: Model, chest: Vector3): number
+	if model:GetAttribute("HoldsLight") then
+		return 1
+	end
 	local day = Weather.light()
 	local sky = Rules.sky(day, day > 0.05 and not Eyes.clear(chest, chest + ROOF))
 	local near: { { at: Vector3, light: number } } = {}
@@ -75,7 +78,7 @@ function Glow.on(model: Model, chest: Vector3, now: number): number
 	end
 	local answer = answers[model]
 	if answer == nil or now - answer.at > FRESH then
-		answer = { at = now, light = work(chest) }
+		answer = { at = now, light = work(model, chest) }
 		answers[model] = answer
 	end
 	return answer.light

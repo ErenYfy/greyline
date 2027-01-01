@@ -29,8 +29,19 @@ for name, joint in BodyPose.JOINTS do
 end
 
 -- What a pose is made of. A change of Pitch alone is small.
-Posture.READS =
-	{ "Crouched", "CrouchDepth", "Prone", "Aside", "Lean", "Low", "Reloading", "HandsBusy", "Pitch" }
+Posture.READS = {
+	"Crouched",
+	"CrouchDepth",
+	"Prone",
+	"Aside",
+	"Lean",
+	"Low",
+	"Reloading",
+	"HandsBusy",
+	"Idle",
+	"Laid",
+	"Pitch",
+}
 
 -- Measures a body by the attachments where its parts meet: the joints
 -- themselves may be bent already. Nil while parts are still missing.
@@ -69,8 +80,32 @@ local function number(character: Instance, name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+-- How far somebody is on the way into a bed, 0 to 1, and where it is from them.
+function Posture.bed(character: Instance, at: CFrame): (number, CFrame?)
+	local laid, bed = number(character, "Laid"), character:GetAttribute("Bed")
+	if laid > 0 and typeof(bed) == "CFrame" then
+		return laid, (at:ToObjectSpace(bed :: CFrame))
+	end
+	return 0, nil
+end
+
 local function legs(character: Instance, body: Body, joints: { [string]: CFrame })
 	local rest = body.rest
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local laid, bed =
+		Posture.bed(character, if root and root:IsA("BasePart") then root.CFrame else CFrame.identity)
+	if bed then
+		local hips, left, right, foot = BodyPose.bed(bed, laid, CFrame.new(0, -0.8, 0))
+		joints.Root = rest.Root * CFrame.new(0, 1, 0) * hips * CFrame.new(0, -0.2, 0)
+		for side, ankle in { Left = left, Right = right } :: { [string]: Vector3 } do
+			local own = hips * Vector3.new(if side == "Left" then -0.5 else 0.5, -0.2, 0)
+			local thigh, shin = BodyPose.leg(own, ankle, hips.RightVector)
+			joints[`{side}Hip`] = rest[`{side}Hip`] * hips.Rotation:Inverse() * thigh
+			joints[`{side}Knee`] = rest[`{side}Knee`] * thigh:Inverse() * shin
+			joints[`{side}Ankle`] = rest[`{side}Ankle`] * shin:Inverse() * foot
+		end
+		return
+	end
 	if character:GetAttribute("Prone") then
 		joints.Root = CarryPose.hips(body.height) * rest.Root.Rotation
 		for _, side in { "Left", "Right" } do
@@ -78,6 +113,20 @@ local function legs(character: Instance, body: Body, joints: { [string]: CFrame 
 			joints[`{side}Hip`] = rest[`{side}Hip`] * CFrame.Angles(0, 0, out)
 			joints[`{side}Knee`] = rest[`{side}Knee`]
 			joints[`{side}Ankle`] = rest[`{side}Ankle`] * CFrame.Angles(math.rad(-65), 0, 0)
+		end
+		return
+	end
+	local idle = character:GetAttribute("Idle")
+	if type(idle) == "string" and BodyPose.SEAT.idles[idle] then
+		local seat = BodyPose.SEAT
+		local hips = Vector3.new(0, -0.8 - seat.down, 0)
+		joints.Root = CFrame.new(0, -seat.down, 0) * rest.Root
+		for side, way in { Left = -1, Right = 1 } :: { [string]: number } do
+			local ankle = seat.ankle * Vector3.new(way, 1, 1)
+			local thigh, shin = BodyPose.leg(hips + Vector3.new(0.5 * way, -0.2, 0), ankle, Vector3.xAxis)
+			joints[`{side}Hip`] = rest[`{side}Hip`] * thigh
+			joints[`{side}Knee`] = rest[`{side}Knee`] * thigh:Inverse() * shin
+			joints[`{side}Ankle`] = rest[`{side}Ankle`] * shin:Inverse()
 		end
 		return
 	end
@@ -118,7 +167,13 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 		return { joints = joints }
 	end
 	joints.Waist = rest.Waist * CarryPose.waist(pitch, lean, prone)
+	if character:GetAttribute("Idle") == "sleep" then
+		joints.Waist = rest.Waist * CFrame.Angles(-BodyPose.SEAT.asleep, 0, 0)
+	end
 	joints.Neck = rest.Neck * CarryPose.neck(pitch, lean, prone)
+	if joints.Root ~= rest.Root and number(character, "Laid") > 0 then
+		joints.Waist, joints.Neck = rest.Waist, rest.Neck
+	end
 	local how: "aimed" | "low" | "reload" = "aimed"
 	if character:GetAttribute("Reloading") then
 		how = "reload"
@@ -127,7 +182,7 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 	end
 	local gun = CarryPose.gun(rig, BodyPose.BODY, pitch, how, prone)
 	reach(joints, rest, "Left", gun * CarryPose.support(rig, BodyPose.BODY, gun, how))
-	reach(joints, rest, "Right", gun * CarryPose.trigger(rig))
+	reach(joints, rest, "Right", gun * CarryPose.trigger(rig, how))
 	return { joints = joints, gun = gun }
 end
 

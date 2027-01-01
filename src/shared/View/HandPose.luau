@@ -3,6 +3,7 @@
 -- swinging a blade. Pure maths in camera space, like GunPose: +X right, +Y up,
 -- -Z forward, in studs.
 local ArmPose = require("./ArmPose")
+local Contact = require("./Contact")
 local Ease = require("../Core/Ease")
 local Grenades = require("../Grenades")
 local Points = require("../Melee/Points")
@@ -14,6 +15,7 @@ export type Pose = {
 	item: CFrame,
 	right: Vector3, -- end of the right arm
 	left: Vector3?, -- end of the left arm, nil when it isn't in view
+	head: Vector3?, -- how the view goes along, in radians: up, unused, roll to the left
 	-- Pieces that came off the item: where their middle is, or false when they are gone.
 	loose: { [string]: CFrame | false }?,
 }
@@ -30,6 +32,34 @@ local function frame(hand: Vector3, turn: Vector3): CFrame
 		* CFrame.Angles(0, 0, math.rad(turn.Z))
 end
 
+-- Through the keys without stopping at them, as fast as the ones before and
+-- after ask for, so a blow or a throw goes on through.
+local function flowing(keys: { Key }, at: number): (Vector3, Vector3)
+	local i = 1
+	while i < #keys - 1 and at >= keys[i + 1].at do
+		i += 1
+	end
+	local from, to = keys[i], keys[i + 1]
+	local long = to.at - from.at
+	local before, after = keys[i - 1], keys[i + 2]
+	local function curve(what: (Key) -> Vector3): Vector3
+		local a, b = what(from), what(to)
+		local leaves = if before then (b - what(before)) / (to.at - before.at) * long else Vector3.zero
+		local comes = if after then (what(after) - a) / (after.at - from.at) * long else Vector3.zero
+		return Ease.hermite(a, leaves, b, comes, (at - from.at) / long)
+	end
+	return curve(function(key)
+		return key.hand
+	end), curve(function(key)
+		return key.turn
+	end)
+end
+
+local function through(keys: { Key }, at: number): CFrame
+	return frame(flowing(keys, math.clamp(at, 0, 1)))
+end
+
+-- Coming to rest at every key.
 local function along(keys: { Key }, at: number): CFrame
 	local from, to = keys[#keys], keys[#keys]
 	for i = 2, #keys do
@@ -50,18 +80,43 @@ local PULL: { Key } = {
 }
 local THROW: { Key } = {
 	{ at = 0, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
-	{ at = 0.16, hand = Vector3.new(0.74, -0.08, -0.72), turn = Vector3.new(45, 0, -14) },
-	{ at = 0.36, hand = Vector3.new(0.3, -0.1, -1.6), turn = Vector3.new(-25, 8, 0) },
-	{ at = 0.62, hand = Vector3.new(0.02, -0.95, -1.35), turn = Vector3.new(-60, 20, 0) },
+	{ at = 0.2, hand = Vector3.new(0.92, 0.02, -0.42), turn = Vector3.new(62, -6, -20) },
+	{ at = 0.36, hand = Vector3.new(0.4, 0.08, -1.62), turn = Vector3.new(-10, 8, 0) },
+	{ at = 0.56, hand = Vector3.new(-0.06, -0.72, -1.62), turn = Vector3.new(-58, 24, 0) },
+	{ at = 0.76, hand = Vector3.new(-0.1, -1.2, -1.2), turn = Vector3.new(-70, 26, 0) },
 	{ at = 1, hand = Vector3.new(0.2, -2, -0.8), turn = Vector3.new(-60, 20, 0) },
 }
 local TOSS: { Key } = {
 	{ at = 0, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
-	{ at = 0.16, hand = Vector3.new(0.6, -1.15, -0.7), turn = Vector3.new(-25, 0, 0) },
-	{ at = 0.36, hand = Vector3.new(0.38, -0.65, -1.5), turn = Vector3.new(30, 4, 0) },
-	{ at = 0.62, hand = Vector3.new(0.38, -0.8, -1.35), turn = Vector3.new(30, 4, 0) },
+	{ at = 0.2, hand = Vector3.new(0.6, -1.2, -0.6), turn = Vector3.new(-30, 0, 0) },
+	{ at = 0.36, hand = Vector3.new(0.38, -0.66, -1.5), turn = Vector3.new(30, 4, 0) },
+	{ at = 0.52, hand = Vector3.new(0.34, -0.36, -1.7), turn = Vector3.new(48, 4, 0) },
+	{ at = 0.72, hand = Vector3.new(0.36, -0.8, -1.4), turn = Vector3.new(30, 4, 0) },
 	{ at = 1, hand = Vector3.new(0.4, -2, -0.8), turn = Vector3.new(0, 0, 0) },
 }
+
+-- What the head does meanwhile: back with the arm, then along with it. Degrees.
+type Nod = { at: number, up: number, roll: number }
+local NODS: { [string]: { Nod } } = {
+	throw = { { at = 0.2, up = 2.2, roll = -1.8 }, { at = 0.44, up = -3, roll = 2 } },
+	toss = { { at = 0.16, up = -1, roll = -0.6 }, { at = 0.4, up = 0.7, roll = 0.5 } },
+	slash = { { at = 0.2, up = 0.7, roll = -1.3 }, { at = 0.48, up = -0.9, roll = 1.7 } },
+	back = { { at = 0.2, up = 0.5, roll = 1.3 }, { at = 0.48, up = -0.7, roll = -1.6 } },
+	stab = { { at = 0.28, up = 0.8, roll = -0.8 }, { at = 0.46, up = -1.5, roll = 0.5 } },
+	chop = { { at = 0.28, up = 2, roll = -0.6 }, { at = 0.48, up = -3.2, roll = 0.6 } },
+}
+local HEAVY = 1.4 -- times as much with both hands on it
+
+local function nod(move: string, at: number): Vector3
+	local back, along = NODS[move][1], NODS[move][2]
+	local first = Ease.ramp(at, 0, back.at)
+	local second = Ease.ramp(at, back.at, along.at)
+	local rest = 1 - Ease.ramp(at, along.at, 1)
+	local function mix(from: number, to: number): number
+		return math.rad((from + (to - from) * second) * first * rest)
+	end
+	return Vector3.new(mix(back.up, along.up), 0, mix(back.roll, along.roll))
+end
 
 -- Shares of the pull when the thumb flicks the safety clip off, and when the pin
 -- comes out with its ring.
@@ -127,52 +182,140 @@ function HandPose.pull(progress: number, middle: number): Pose
 		right = fist.Position,
 		left = if progress < 1 then left else nil,
 		loose = loose,
+		-- The pin sits tight: the pull goes through to the head.
+		head = Vector3.new(-0.012, 0, 0.02)
+			* Ease.window(progress, HandPose.RING_OFF - 0.05, HandPose.RING_OFF, HandPose.RING_OFF, 0.86),
 	}
+end
+
+-- A flare: the left hand twists the cap off, and strikes it over the top.
+local STRIKE: { Key } = {
+	{ at = 0, hand = Vector3.new(0.5, -1.95, -0.7), turn = Vector3.new(-20, 0, 0) },
+	{ at = 0.26, hand = Vector3.new(0.3, -0.68, -1.14), turn = Vector3.new(4, 14, 14) },
+	{ at = 0.66, hand = Vector3.new(0.3, -0.66, -1.14), turn = Vector3.new(4, 14, 12) },
+	{ at = 0.74, hand = Vector3.new(0.35, -0.6, -1.2), turn = Vector3.new(-2, 10, 2) },
+	{ at = 1, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
+}
+local UNCAP = { 0.3, 0.44 } -- turning it, then it's off
+local STROKE = { 0.6, 0.72 } -- the cap goes over the top, and it burns
+
+-- A light stick: held flat in both hands and bent until the glass in it breaks,
+-- then shaken.
+local BEND: { Key } = {
+	{ at = 0, hand = Vector3.new(0.5, -1.95, -0.7), turn = Vector3.new(-20, 0, 60) },
+	{ at = 0.4, hand = Vector3.new(0.2, -0.56, -1.12), turn = Vector3.new(6, 6, 84) },
+	{ at = 0.54, hand = Vector3.new(0.2, -0.54, -1.12), turn = Vector3.new(6, 6, 86) },
+	{ at = 0.62, hand = Vector3.new(0.18, -0.62, -1.1), turn = Vector3.new(6, 6, 66) },
+	{ at = 0.72, hand = Vector3.new(0.24, -0.55, -1.1), turn = Vector3.new(6, 6, 40) },
+	{ at = 1, hand = Vector3.new(0.68, -0.38, -0.95), turn = Vector3.new(20, 6, -12) },
+}
+local SHAKES = 3
+local REST = Vector3.new(-0.7, -2, -0.6) -- the left arm, out of view
+
+local function strike(progress: number, middle: number): Pose
+	local fist = along(STRIKE, progress)
+	local item = sit(fist, middle)
+	local top = item * Vector3.new(0, middle * 2 - 0.06, 0)
+	local reach = Ease.ramp(progress, 0.08, UNCAP[1])
+	local left = REST:Lerp(top + HOOKED, reach)
+	local loose: { [string]: CFrame | false } = {}
+	if progress >= UNCAP[1] then
+		-- Off upwards, back over the top from the right to the left, and gone.
+		local off = Ease.ramp(progress, UNCAP[1], UNCAP[2])
+		local near = Ease.ramp(progress, UNCAP[2], STROKE[1])
+		local stroke = Ease.ramp(progress, STROKE[1], STROKE[2])
+		local away = Ease.ramp(progress, STROKE[2], 0.95)
+		left += Vector3.new(-0.1, 0.16, 0.02) * off
+		left += Vector3.new(0.26, -0.06, 0) * near
+		left += Vector3.new(-0.44, 0.04, 0.06) * stroke
+		left = left:Lerp(Vector3.new(-0.95, -1.9, -0.7), away)
+		local twist = item.Rotation * CFrame.Angles(0, -1.6 * off, 0) * CFrame.Angles(0, 0, 1.2 * near)
+		loose.Item_Cap = if progress < 0.95 then CFrame.new(left - HOOKED) * twist else false
+	end
+	return {
+		item = item,
+		right = fist.Position,
+		left = if progress < 0.95 then left else nil,
+		loose = loose,
+	}
+end
+
+local function bend(progress: number, middle: number): Pose
+	local fist = along(BEND, progress)
+	local shaken = math.clamp((progress - 0.7) / 0.24, 0, 1)
+	local shake = math.sin(shaken * SHAKES * 2 * math.pi) * math.sin(shaken * math.pi)
+	fist = CFrame.new(0, 0.09 * shake, 0) * fist * CFrame.Angles(0, 0, 0.25 * shake)
+	local item = sit(fist, middle * 0.55)
+	local far = item * Vector3.new(0, middle * 1.7, 0) + Vector3.new(-0.05, 0, 0.03)
+	local left = REST:Lerp(far, Ease.ramp(progress, 0.12, 0.4))
+		:Lerp(Vector3.new(-0.95, -1.9, -0.7), Ease.ramp(progress, 0.62, 0.82))
+	return { item = item, right = fist.Position, left = if progress < 0.82 then left else nil }
+end
+
+-- From the pocket until it can be thrown, `progress` 0 to 1.
+function HandPose.ready(kind: Grenades.Grenade, progress: number): Pose
+	if kind.kind == "flare" then
+		return strike(progress, kind.middle)
+	elseif kind.kind == "stick" then
+		return bend(progress, kind.middle)
+	end
+	return HandPose.pull(progress, kind.middle)
 end
 
 function HandPose.throw(progress: number, middle: number, toss: boolean): Pose
 	local keys = if toss then TOSS else THROW
-	local fist = along(keys, progress)
-	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false }
+	local fist = through(keys, progress)
+	local loose: { [string]: CFrame | false } = { Item_Clip = false, Item_Ring = false, Item_Cap = false }
 	if progress >= HandPose.RELEASE then
 		-- Nothing holds the lever down any more: its spring throws it off.
-		local from = piece(sit(along(keys, HandPose.RELEASE), middle), middle, LEVER)
+		local from = piece(sit(through(keys, HandPose.RELEASE), middle), middle, LEVER)
 		loose.Item_Lever =
 			flick(from, (progress / HandPose.RELEASE - 1) * Grenades.RELEASE, Vector3.new(2.6, 3.2, -1.5))
 	end
-	return { item = sit(fist, middle), right = fist.Position, left = nil, loose = loose }
+	return {
+		item = sit(fist, middle),
+		right = fist.Position,
+		left = nil,
+		head = nod(if toss then "toss" else "throw", progress),
+		loose = loose,
+	}
 end
 
 -- Every move lands at 0.42 of its time, the same as Melee.IMPACT. The blade
 -- crosses the middle of the view then, clear of the arm behind it.
 local SWINGS: { [string]: { Key } } = {
 	slash = {
-		{ at = 0, hand = Vector3.new(0.9, -1.9, -0.7), turn = Vector3.new(20, -10, 0) },
-		{ at = 0.2, hand = Vector3.new(0.82, -0.42, -1.1), turn = Vector3.new(52, -22, -30) },
-		{ at = 0.42, hand = Vector3.new(0.3, -0.42, -1.5), turn = Vector3.new(30, 42, -62) },
-		{ at = 0.58, hand = Vector3.new(-0.25, -0.66, -1.35), turn = Vector3.new(4, 80, -75) },
-		{ at = 1, hand = Vector3.new(0, -2.05, -0.8), turn = Vector3.new(-20, 70, -70) },
+		{ at = 0, hand = Vector3.new(0.85, -1.7, -0.7), turn = Vector3.new(30, -16, -10) },
+		{ at = 0.22, hand = Vector3.new(0.86, -0.22, -0.92), turn = Vector3.new(64, -34, -34) },
+		{ at = 0.42, hand = Vector3.new(0.34, -0.46, -1.56), turn = Vector3.new(40, 58, -58) },
+		{ at = 0.56, hand = Vector3.new(-0.3, -0.62, -1.42), turn = Vector3.new(16, 98, -72) },
+		{ at = 0.76, hand = Vector3.new(-0.42, -0.98, -1.15), turn = Vector3.new(4, 112, -80) },
+		{ at = 1, hand = Vector3.new(-0.1, -2, -0.8), turn = Vector3.new(-20, 90, -70) },
 	},
 	-- The way back after a slash, when the next one follows right away.
 	back = {
-		{ at = 0, hand = Vector3.new(0, -1.9, -0.8), turn = Vector3.new(-10, 75, -70) },
-		{ at = 0.2, hand = Vector3.new(-0.32, -0.5, -1.15), turn = Vector3.new(24, 72, 60) },
-		{ at = 0.42, hand = Vector3.new(0.22, -0.44, -1.5), turn = Vector3.new(26, 14, 66) },
-		{ at = 0.58, hand = Vector3.new(0.78, -0.52, -1.2), turn = Vector3.new(24, -38, 62) },
+		{ at = 0, hand = Vector3.new(-0.2, -1.6, -0.9), turn = Vector3.new(-10, 90, 20) },
+		{ at = 0.22, hand = Vector3.new(-0.5, -0.36, -1.1), turn = Vector3.new(26, 84, 58) },
+		{ at = 0.42, hand = Vector3.new(0.02, -0.5, -1.56), turn = Vector3.new(44, -22, 60) },
+		{ at = 0.56, hand = Vector3.new(0.7, -0.5, -1.36), turn = Vector3.new(36, -52, 60) },
+		{ at = 0.76, hand = Vector3.new(1, -0.85, -0.95), turn = Vector3.new(20, -56, 52) },
 		{ at = 1, hand = Vector3.new(0.95, -2, -0.7), turn = Vector3.new(10, -30, 30) },
 	},
+	-- From the hip, drawn right back, then with the whole arm.
 	stab = {
-		{ at = 0, hand = Vector3.new(0.8, -1.9, -0.7), turn = Vector3.new(20, 0, 0) },
-		{ at = 0.28, hand = Vector3.new(0.58, -0.5, -0.95), turn = Vector3.new(24, 26, -20) },
-		{ at = 0.42, hand = Vector3.new(0.26, -0.44, -1.75), turn = Vector3.new(20, 14, -20) },
-		{ at = 0.56, hand = Vector3.new(0.28, -0.47, -1.65), turn = Vector3.new(20, 14, -20) },
+		{ at = 0, hand = Vector3.new(0.75, -1.6, -0.6), turn = Vector3.new(24, 4, 0) },
+		{ at = 0.28, hand = Vector3.new(0.7, -0.52, -0.66), turn = Vector3.new(22, 20, -16) },
+		{ at = 0.42, hand = Vector3.new(0.24, -0.5, -2.02), turn = Vector3.new(27, 14, -22) },
+		{ at = 0.52, hand = Vector3.new(0.24, -0.51, -2), turn = Vector3.new(26, 14, -24) },
+		{ at = 0.76, hand = Vector3.new(0.5, -0.7, -1.05), turn = Vector3.new(24, 14, -16) },
 		{ at = 1, hand = Vector3.new(0.6, -2, -0.8), turn = Vector3.new(10, 0, 0) },
 	},
 	chop = {
-		{ at = 0, hand = Vector3.new(0.75, -1.9, -0.7), turn = Vector3.new(30, 0, 0) },
-		{ at = 0.28, hand = Vector3.new(0.52, -0.2, -1.05), turn = Vector3.new(88, 10, 0) },
-		{ at = 0.42, hand = Vector3.new(0.28, -0.44, -1.5), turn = Vector3.new(24, 16, 0) },
-		{ at = 0.58, hand = Vector3.new(0.14, -0.9, -1.4), turn = Vector3.new(-14, 18, 0) },
+		{ at = 0, hand = Vector3.new(0.75, -1.7, -0.7), turn = Vector3.new(40, 0, 0) },
+		{ at = 0.3, hand = Vector3.new(0.46, 0.06, -0.86), turn = Vector3.new(112, 6, -4) },
+		{ at = 0.42, hand = Vector3.new(0.26, -0.5, -1.62), turn = Vector3.new(38, 16, 0) },
+		{ at = 0.55, hand = Vector3.new(0.1, -0.92, -1.5), turn = Vector3.new(-26, 16, 0) },
+		{ at = 0.76, hand = Vector3.new(0.14, -1.2, -1.2), turn = Vector3.new(-34, 14, 0) },
 		{ at = 1, hand = Vector3.new(0.3, -2.1, -0.8), turn = Vector3.new(-30, 10, 0) },
 	},
 }
@@ -181,8 +324,18 @@ local FRONT = Vector3.new(0, 0.07, -0.06)
 -- A long tool is held lower and further out, or it fills the view.
 local LONG = Vector3.new(0.08, -0.32, -0.2)
 
-function HandPose.swing(move: string, progress: number, points: Points.Points, twoHands: boolean): Pose
-	local fist = along(SWINGS[move], progress)
+-- `hit` is what became of the blow (View/Contact), once it has landed.
+function HandPose.swing(
+	move: string,
+	progress: number,
+	points: Points.Points,
+	twoHands: boolean,
+	hit: Contact.Contact?
+): Pose
+	local fist = through(SWINGS[move], progress)
+	if hit then
+		fist = CFrame.new(hit.by) * fist * CFrame.Angles(hit.turn.X, hit.turn.Y, hit.turn.Z)
+	end
 	if twoHands then
 		fist = CFrame.new(LONG) * fist
 	end
@@ -193,6 +346,7 @@ function HandPose.swing(move: string, progress: number, points: Points.Points, t
 		left = if twoHands
 			then item * points.grip:Lerp(points.front, 0.5) - Vector3.new(0.05, 0.1, 0)
 			else nil,
+		head = nod(move, progress) * (if twoHands then HEAVY else 1),
 	}
 end
 

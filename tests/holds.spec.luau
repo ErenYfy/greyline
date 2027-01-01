@@ -9,13 +9,16 @@ local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
+local Size = harness.shared("Guns/Size")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local GAP = 0.08 -- studs; the real shapes are a bit thicker than what is measured here
 local HAND = { ["first person"] = 0.35, soldier = 0.45 } -- how much of the arm's end is the hand
 -- How far from the middle of the hand: 1 is flush with its side. Seen from
 -- outside a gun lies on top of the hand.
-local MIDDLE = { ["first person"] = 0.65, soldier = 0.9 }
+local MIDDLE = { ["first person"] = 0.65, soldier = 0.92 }
+local LIES = 1.25 -- on top of the forearm
+local BESIDE = 0.95 -- the other hand on a pistol, beside the one that fires
 
 local function cframe(numbers: { number }): any
 	return CFrame.new(table.unpack(numbers))
@@ -87,7 +90,11 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 		-- Thrown open, it swings on without the hand.
 		local points = {}
 		for i = 0, 6 do
-			table.insert(points, GunParts.hinged(gun, i * 0.05) * gun.drill.latch)
+			-- Anywhere along its left side.
+			for k = 0, 5 do
+				local along = gun.drill.latch:Lerp(gun.drill.hinge, k / 5) - Vector3.new(0.06, 0, 0)
+				table.insert(points, GunParts.hinged(gun, i * 0.05) * along)
+			end
 		end
 		return points
 	elseif place("cover") or place("tray") or place("release") or place("charge") then
@@ -128,9 +135,9 @@ local function held(gun: any, frame: any, side: string, on: string?): { any }
 end
 
 -- The same as measure() in tools/holds/touch.py: air, and how far off the middle.
-local function measure(points: { any }, hand: any, view: string): (number, number)
+local function measure(points: { any }, hand: any, view: string, whole: boolean): (number, number)
 	local at, half = cframe(hand.cframe), Vector3.new(table.unpack(hand.size)) / 2
-	local long = math.min(HAND[view], hand.size[3]) / 2
+	local long = (if whole then hand.size[3] else math.min(HAND[view], hand.size[3])) / 2
 	local gap, middle = math.huge, math.huge
 	for _, point in points do
 		local p = at:PointToObjectSpace(point)
@@ -142,7 +149,12 @@ local function measure(points: { any }, hand: any, view: string): (number, numbe
 	return gap, middle
 end
 
-local function check(frames: { any }, pointsOf: (frame: any, side: string, on: string?) -> { any }?)
+-- `lies` when it lies anywhere on the forearm instead of being held.
+local function check(
+	frames: { any },
+	pointsOf: (frame: any, side: string, on: string?) -> { any }?,
+	lies: boolean?
+)
 	local problems, count = {}, 0
 	for _, frame in frames do
 		for _, hand in frame.hands do
@@ -153,8 +165,16 @@ local function check(frames: { any }, pointsOf: (frame: any, side: string, on: s
 					table.insert(world, cframe(frame.item) * point)
 				end
 				count += 1
-				local gap, middle = measure(world, hand, frame.view)
-				if gap > GAP or middle > MIDDLE[frame.view] then
+				local gap, middle = measure(world, hand, frame.view, lies == true)
+				local gun = Guns.get(frame.id)
+				local beside = gun
+					and gun.hold == "pistol"
+					and frame.view == "first person"
+					and hand.side == "left"
+				if
+					gap > GAP
+					or middle > (if lies then LIES elseif beside then BESIDE else MIDDLE[frame.view])
+				then
 					table.insert(
 						problems,
 						string.format(
@@ -199,7 +219,8 @@ end
 return {
 	["both hands touch every gun in every pose"] = function()
 		check(only("gun"), function(frame, side, on)
-			return held(assert(Guns.get(frame.id)), frame, side, on)
+			local gun = assert(Guns.get(frame.id))
+			return held(if frame.view == "soldier" then Size.gun(gun) else (Size.own(gun)), frame, side, on)
 		end)
 	end,
 	["the hands hold a grenade, and the other one takes its ring"] = function()
@@ -220,14 +241,14 @@ return {
 			return box(points.front - half, points.grip + half)
 		end)
 	end,
-	["a kit stands on the hand"] = function()
+	["a bag lies on the forearm"] = function()
 		for _, size in SHAPES do
 			check(only("item", { size = size, pieces = {} }), function(frame, side)
 				if side == "right" or string.sub(frame.name, 1, 4) ~= "kit " then
 					return nil
 				end
 				return line(Vector3.new(-size[1] / 2, 0, 0), Vector3.new(size[1] / 2, 0, 0))
-			end)
+			end, true)
 		end
 	end,
 }

@@ -9,16 +9,25 @@ local Grenades = harness.shared("Grenades")
 local GunLoad = harness.shared("Inventory/GunLoad")
 local GunState = harness.shared("Guns/GunState")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
+local Lamps = harness.shared("Guns/Lamps")
 local Map = harness.shared("Map")
 local Kinds = harness.shared("Ai/Kinds")
 local Mind = harness.shared("Ai/Mind")
+local Characters = harness.shared("Ai/Characters")
 local Kit = harness.shared("Ai/Kit")
+local Builds = harness.shared("Ai/Builds")
+local Gunsmith = harness.shared("Gunsmith")
 local Memory = harness.shared("Ai/Memory")
 local Routes = harness.shared("Ai/Routes")
 local Rules = harness.shared("Wear/Rules")
+local Muffling = harness.shared("Muffling")
+local WorldSounds = harness.shared("WorldSounds")
+local GunSounds = harness.shared("Guns/Sounds")
 local Senses = harness.shared("Ai/Senses")
+local Stance = harness.shared("View/Stance")
 local Shapes = harness.shared("Wear/Shapes")
 local Throws = harness.shared("Ai/Throws")
 local Waves = harness.shared("Ai/Waves")
@@ -117,9 +126,47 @@ return {
 		assert(heard(EYES, Senses.LOUDNESS.shot, 300, 0) > heard(EYES, Senses.LOUDNESS.shot, 300, 1))
 		assert(heard(EYES, Senses.LOUDNESS.shot, 5000, 0) == 0)
 		assert(Senses.steps(0, false) == nil)
+		assert(Senses.landing(10) == nil)
+		assert(Senses.landing(24) > Senses.steps(11, false) and Senses.landing(24) < Senses.steps(18, false))
+		assert(Senses.landing(50) > Senses.steps(18, false))
+		assert(Senses.landing(24, 1) > Senses.landing(24, 0))
 		assert(Senses.steps(18, false) > Senses.steps(11, false))
 		assert(Senses.steps(11, false) > Senses.steps(6, true))
+		-- Creeping over stone isn't heard three steps away, over broken glass it is.
+		local eyes = Kinds.get("drifter").eyes
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "concrete"), 9, 0) == 0)
+		assert(Senses.heard(eyes, Senses.steps(6, true, 0, "glass"), 9, 0) > 0)
 		assert(Senses.doubt(0.1, 300) > Senses.doubt(0.9, 20))
+	end,
+	["players and enemies hear the same noise, a player from twice as far"] = function()
+		for _, ground in { "concrete", "metal", "carpet", "glass", "grass" } do
+			for _, speed in { 11, 18 } do
+				local volume, far = WorldSounds.step(speed, false, 0, ground)
+				harness.near(far, 2 * Senses.steps(speed, false, 0, ground), 0.01, ground)
+				-- The recordings are louder on some grounds already.
+				harness.near(volume, (WorldSounds.step(speed, false, 0, "concrete")), 0.001, ground)
+			end
+		end
+		local function steps(ground: string): number
+			return Senses.steps(11, false, 0, ground)
+		end
+		assert(steps("carpet") < steps("grass") and steps("grass") < steps("concrete"))
+		assert(steps("concrete") < steps("metal") and steps("metal") < steps("glass"))
+		-- Hands are quieter than boots, a door is louder.
+		local loud = Senses.LOUDNESS
+		for _, name in { "treat", "search", "gear", "reload", "key", "drawer" } do
+			assert(loud[name] > loud.crouch and loud[name] < loud.walk and loud[name] < loud.door, name)
+		end
+		-- A silencer: neither side knows it from as far as a run is worth hearing twice.
+		for _, gun in { { "ar556", 0.29 }, { "pistol9", 0.3 } } do
+			local _, _, plain = GunSounds.fired(gun[1], 1)
+			local _, _, quiet = GunSounds.fired(gun[1], gun[2])
+			assert(Senses.shot(quiet) < 0.4 * Senses.shot(plain) and Senses.shot(quiet) < quiet)
+		end
+		harness.near(Senses.shot((select(3, GunSounds.fired("ar556", 1)))), loud.shot, 5)
+		-- A wall takes the same share from both.
+		harness.near(Senses.heard(EYES, 100, 69, 1), 0.014, 0.01)
+		assert(Senses.heard(EYES, 100, 71, 1) == 0 and Muffling.reach(1) == 0.7)
 	end,
 	["a bullet is only noticed where it passes"] = function()
 		local passing = Senses.passing
@@ -160,7 +207,7 @@ return {
 				assert(Cover.shields(map, spot, threat), "it can be hit there")
 				assert((spot.position - from).Magnitude < 39)
 				if spot.peek ~= spot.position then
-					assert(map.clear(spot.peek + Cover.EYE, threat), "nothing to see from there")
+					assert(Cover.shoots(map, spot, threat), "nothing to see from there")
 				end
 			end
 		end
@@ -168,6 +215,39 @@ return {
 		local open = arena.new({}, 1, 260)
 		local none = open:world(open:add({ side = "a", at = Vector3.zero }))
 		assert(Cover.find(none, Vector3.zero, Vector3.new(0, 4.6, -80), 38, false, 0, nil) == nil)
+	end,
+	["a pole or a thin tree is no cover"] = function()
+		local threat = Vector3.new(0, 4.6, -70)
+		local function behind(wide: number): any
+			local a = arena.new({ box(0, -10, wide, wide) }, 1, 260)
+			return a:world(a:add({ side = "a", at = Vector3.zero }))
+		end
+		local function hides(wide: number, x: number): boolean
+			local spot: any = { position = Vector3.new(x, 0, -5), low = false, peek = Vector3.zero }
+			return Cover.shields(behind(wide), spot, threat)
+		end
+		assert(not hides(0.44, 0), "a signpost")
+		assert(not hides(1.2, 0) and not hides(1.2, 0.5), "a lamp post")
+		assert(hides(4, 0) and hides(4, 1.7), "not even a shed will do")
+		for turn = 0, 0.9, 0.1 do
+			local spot = Cover.find(behind(0.44), Vector3.new(0, 0, -2), threat, 38, false, turn, nil)
+			assert(spot == nil, "runs to a signpost")
+		end
+	end,
+	["from low cover some stay down and lean round its end"] = function()
+		local a = arena.new({ box(0, -10, 6, 1.5, 3.6) }, 1, 260)
+		local map = a:world(a:add({ side = "a", at = Vector3.zero }))
+		local threat = Vector3.new(0, 4.6, -70)
+		local spot = Cover.find(map, Vector3.new(0, 0, 3), threat, 38, false, 0, nil)
+		assert(spot and spot.low and spot.under, "no way round the end")
+		local eye = Vector3.new(0, 2.9, 0) -- of somebody crouched
+		assert(map.clear(spot.under.at + eye + spot.under.lean * Cover.LEAN, threat))
+		assert(not map.clear(spot.position + eye, threat), "seen without coming out")
+		-- Behind the middle of a long wall there's only over the top.
+		local long = arena.new({ box(0, -10, 120, 1.5, 3.6) }, 1, 260)
+		local other = long:world(long:add({ side = "a", at = Vector3.zero }))
+		local over = Cover.find(other, Vector3.new(0, 0, 3), threat, 20, false, 0, nil)
+		assert(over and over.low and over.under == nil)
 	end,
 	["friends don't pick the same cover"] = function()
 		local a = arena.new(YARD, 1, 260)
@@ -205,6 +285,33 @@ return {
 		end
 		assert(states.cover > states.shoot * 0.5, "they stand in the open")
 	end,
+	["soldiers talk with their hands, miners don't"] = function()
+		local function signs(looks: string): { [string]: number }
+			local said: { [string]: number } = {}
+			for seed = 1, 8 do
+				local a = battle(seed)
+				for _, p in a.people do
+					p.mind.character = Characters.get(looks)
+				end
+				local before: { [any]: string? } = {}
+				for _ = 1, 240 do
+					a:run(0.25)
+					for _, p in a.people do
+						local say = p.order and p.order.say
+						if say and say ~= before[p] then
+							said[say] = (said[say] or 0) + 1
+						end
+						before[p] = say
+					end
+				end
+			end
+			return said
+		end
+		local trained, clumsy = signs("trained"), signs("clumsy")
+		assert((trained.there or 0) > 0, "nobody points at who he sees")
+		assert((trained.go or 0) > 0, "nobody waves a friend on")
+		assert(clumsy.there == nil and clumsy.go == nil, "miners know the signs")
+	end,
 	["a noise is looked into, then they go back to walking"] = function()
 		local a = arena.new({ box(0, -40, 60, 4) }, 2, 300)
 		local e = a:add({ side = "a", at = Vector3.zero, look = Vector3.zAxis, patrol = patrol() })
@@ -216,6 +323,35 @@ return {
 		assert((e.states.check or 0) > 3, "it didn't care")
 		assert((e.states.search or 0) > 3, "it didn't look around")
 		assert(e.order.state == "patrol", `still {e.order.state}`)
+	end,
+	["who sees you over a sill goes to where the gun is free too"] = function()
+		-- Low enough for the eyes, too high for a gun at the shoulder.
+		for seed = 1, 6 do
+			local a = arena.new({ { x0 = -5, x1 = 5, z0 = -4, z1 = -3, height = 4.2 } }, seed, 1600)
+			a.sills = true
+			local e = a:add({ side = "a", kind = "guard", at = Vector3.zero, look = AHEAD })
+			local other = a:add({ side = "b", at = Vector3.new(0, 0, -16), brain = false })
+			other.health = 100
+			local free = nil
+			for i = 1, 60 do
+				a:run(0.1)
+				if math.abs(e.position.X) > 4.5 then
+					free = free or i / 10
+				end
+			end
+			assert(free and free < 5, `{seed}: stayed at {e.position}`)
+		end
+	end,
+	["with an empty gun and nothing to load it runs or gives up"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 1600)
+			local e = a:add({ side = "a", at = Vector3.zero, look = AHEAD })
+			a:add({ side = "b", at = Vector3.new(0, 0, -30), brain = false })
+			e.state.mag, e.state.chambered, e.state.spares = 0, false, {}
+			a:run(4)
+			local state = e.order.state
+			assert(state == "yield" or e.position.Magnitude > 10, `{state} at {e.position}`)
+		end
 	end,
 	["guards don't let themselves be lured away"] = function()
 		local a = arena.new({}, 4, 1600)
@@ -254,14 +390,47 @@ return {
 		end
 		assert(Routes.next(Routes.new({}), Vector3.zero, random) == nil)
 	end,
+	["a round leads onward, not back where they came from"] = function()
+		-- A ring of eight: whoever walks along it has somewhere ahead every time.
+		local points = {}
+		for i = 1, 8 do
+			local angle = i / 8 * 2 * math.pi
+			points[i] = Vector3.new(math.cos(angle) * 60, 0, math.sin(angle) * 60)
+		end
+		local back, legs = 0, 0
+		for seed = 1, 10 do
+			local route, random = Routes.new(points), arena.random(seed)
+			local at, came = points[1], nil :: any
+			for _ = 1, 12 do
+				local to = Routes.next(route, at, random, came)
+				local way = (to - at).Unit
+				if came then
+					legs += 1
+					back += if way:Dot(came) < -0.5 then 1 else 0
+				end
+				at, came = to, way
+			end
+		end
+		assert(back < legs * 0.15, `{back} of {legs} times straight back`)
+		-- With nowhere else to go, back it is.
+		local route = Routes.new({ Vector3.zero, Vector3.new(0, 0, 50) })
+		local to = Routes.next(route, Vector3.new(0, 0, 50), arena.random(1), Vector3.zAxis)
+		assert(to and to.Z == 0, "stays in the dead end for ever")
+	end,
 	["every area has its drifters, more with more players, never too many"] = function()
 		local random = arena.random(3)
-		local zones = {}
+		local zones, town = {}, {}
 		for _, area in Map.areas do
 			for _, mark in area.build().marks do
 				if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
 					zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 				end
+			end
+		end
+		for _, mark in harness.shared("Map/Marks").list do
+			if mark.tag == "EnemySpawn" and mark.attributes.Kind == nil then
+				town[mark.attributes.Zone] = true
+				zones[mark.attributes.Zone] = (zones[mark.attributes.Zone] or 0) + 1
 			end
 		end
 		for zone, points in zones do
@@ -274,12 +443,17 @@ return {
 		for zone in Waves.areas do
 			assert(zones[zone], `{zone} isn't on the map`)
 		end
-		-- A whole raid in which players keep killing them.
-		for _, players in { 1, 16 } do
+		-- A whole raid in which players keep killing them, in the old town and the new.
+		for case, players in { 1, 16, 1, 16 } do
+			local new = case > 2
+			local limit = if new then Waves.SMALL.most else Waves.MOST
 			local came, start, most = 0, 0, 0
 			local there: { [string]: number }, so: { [string]: number } = {}, {}
 			local nextAt: { [string]: number? } = {}
 			for zone in zones do
+				if (town[zone] == true) ~= new then
+					continue
+				end
 				there[zone], so[zone], nextAt[zone] = 0, 0, 0
 			end
 			for time = 0, 35 * 60, 5 do
@@ -287,12 +461,18 @@ return {
 				for _, count in there do
 					all += count
 				end
-				for zone in zones do
+				for zone in there do
 					local at = nextAt[zone]
 					if at and time >= at then
 						nextAt[zone] = Waves.again(time, random)
-						local size =
-							Waves.size(Waves.crowd(zone, players), time == 0, there[zone], so[zone], all)
+						local size = Waves.size(
+							Waves.crowd(zone, players),
+							time == 0,
+							there[zone],
+							so[zone],
+							all,
+							limit
+						)
 						there[zone] += size
 						so[zone] += size
 						all += size
@@ -305,8 +485,11 @@ return {
 				end
 				most = math.max(most, all)
 			end
-			assert(most <= Waves.MOST, `{most} at once`)
+			assert(most <= limit, `{most} at once`)
 			local low, high = if players == 1 then 10 else 20, if players == 1 then 16 else 24
+			if new then
+				low, high = low * 0.5, high * 0.6
+			end
 			assert(start >= low and start <= high, `{start} at the start with {players} players`)
 			assert(came > start * 1.8 and came <= 92, `{came} in all with {players} players`)
 		end
@@ -346,6 +529,10 @@ return {
 			for _, uniform in kind.uniforms do
 				assert(Shapes.get(uniform), `no clothes {uniform}`)
 			end
+			for _, look in kind.looks or {} do
+				assert(Stance.all[Kinds.stance(kind, look.uniform)], `no stance for {look.uniform}`)
+			end
+			assert(kind.stance == nil or Stance.all[kind.stance], `no stance {kind.stance}`)
 		end
 		for _, kind in Kinds.all do
 			for seed = 1, 25 do
@@ -374,6 +561,58 @@ return {
 		end
 		assert(carried.frag and carried.flash and carried.smoke, "somebody should carry each sort")
 	end,
+	["enemies have parts on their guns, and shoot with what is on them"] = function()
+		local uid = 0
+		local function newUid(): string
+			uid += 1
+			return `b{uid}`
+		end
+		local function parts(gun: any): { [string]: boolean }
+			local ids = {}
+			local function look(item: any)
+				for _, part in item.parts or {} do
+					ids[part.id] = true
+					look(part)
+				end
+			end
+			look(gun)
+			return ids
+		end
+		local builds: { [string]: boolean } = {}
+		local bare, all = 0, 0
+		for _, kind in Kinds.all do
+			if kind.builds == nil or (kind.guns and #kind.guns == 0) then
+				continue
+			end
+			for seed = 1, 20 do
+				local _, gun = Kit.make(kind, seed / 20, arena.random(seed), newUid)
+				local own = Inventory.new(gun.id, newUid())
+				Gunsmith.factory(own, newUid)
+				local came, new, names = parts(own), 0, {}
+				for id in parts(gun) do
+					if not came[id] and not Items.get(id).magazine then
+						new += 1
+						table.insert(names, id)
+					end
+				end
+				table.sort(names)
+				builds[kind.id .. table.concat(names, " ")] = true
+				all += 1
+				bare += if new == 0 then 1 else 0
+				assert(kind.id ~= "foreman" or new >= 9, `the Foreman has {table.concat(names, " ")}`)
+				assert(kind.id ~= "guard" or new >= 4, `a guard has {table.concat(names, " ")}`)
+			end
+		end
+		assert(bare / all < 0.05, `{bare} of {all} guns have nothing on them`)
+		local many = 0
+		for _ in builds do
+			many += 1
+		end
+		assert(many > all / 3, `only {many} different guns among {all}`)
+		local skill = Kinds.skills.regular
+		local plain = Guns.get("vk47_bastion")
+		assert(Builds.used(skill, plain, plain).kick == skill.kick)
+	end,
 	["enemies can carry any gun, loaded, and fill it up again"] = function()
 		local made = 0
 		local function uid(): string
@@ -390,23 +629,130 @@ return {
 			assert(GunState.rounds(GunLoad.state(gun, person, item, nil)) >= gun.magSize, gun.id)
 		end
 	end,
+	["some drifters are miners, in the whole outfit"] = function()
+		local made, miners = 0, 0
+		local coats: { [string]: boolean } = {}
+		for seed = 1, 200 do
+			local person, _, uniform, head = Kit.make(
+				Kinds.get("drifter"),
+				0.5,
+				arena.random(seed),
+				function()
+					made += 1
+					return `m{made}`
+				end
+			)
+			local worn = Worn.list(person)
+			local dressed = string.sub(uniform, 1, 13) == "uniform_miner"
+			miners += if dressed then 1 else 0
+			if dressed then
+				local all = table.concat(worn, " ")
+				assert(string.find(all, "helmet_miner") and string.find(all, "rig_miner"), all)
+				coats[uniform] = true
+			end
+			assert(not dressed or person.parts.armor == nil, "armor over the jacket")
+			local coal = head ~= nil and string.find(head, "head_miner") ~= nil
+			assert(coal == dressed, "only miners have coal on their face")
+			assert(head == nil or Shapes.get(head), `no head {head}`)
+		end
+		assert(miners > 40 and miners < 100, `{miners} of 200 are miners`)
+		assert(coats.uniform_miner_br and coats.uniform_miner_or, "all in the same colour")
+	end,
+	["who comes from behind is noticed, and nobody lets them stand on their boots"] = function()
+		for seed = 1, 6 do
+			local a = arena.new({}, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.new(0, 0, 5), brain = false })
+			local e = a:add({ side = "a", at = Vector3.zero, look = -Vector3.zAxis })
+			local seen: number? = nil
+			for i = 1, 30 do
+				target.health = 1
+				a:run(0.1)
+				local order = e.order
+				seen = seen or if order and order.target then i / 10 else nil
+			end
+			assert(seen and seen <= 1.5, `{seed}: {seen}`)
+			local far = (e.position - target.position).Magnitude
+			assert(far > 6, `{seed}: stays {far} studs away`)
+		end
+	end,
+	["who has no round left gets away instead of waiting in cover for ever"] = function()
+		for seed = 1, 6 do
+			local wall = { x0 = -3, x1 = 3, z0 = 48, z1 = 50, height = 4 }
+			local house = { x0 = -30, x1 = 30, z0 = -12, z1 = -10, height = 12 }
+			local a = arena.new({ wall, house }, seed, 260)
+			local target = a:add({ side = "b", at = Vector3.zero, brain = false })
+			local e = a:add({ side = "a", at = Vector3.new(0, 0, 60), look = -Vector3.zAxis })
+			-- Nothing kills this one, so the gun runs dry.
+			for i = 1, 160 do
+				target.health = 1
+				if i == 100 then
+					target.position = Vector3.new(0, 0, -20)
+				end
+				a:run(1)
+			end
+			if e.order.state == "cover" then
+				a:run(20) -- the last round may only just have gone
+			end
+			local doing = e.order.state
+			assert(GunState.rounds(e.state) > 0 or doing == "patrol", `{seed}: still {doing}`)
+		end
+	end,
+	["the cordon wears coat and hood and has a light on every gun"] = function()
+		local made = 0
+		for seed = 1, 40 do
+			local person, item, uniform = Kit.make(Kinds.get("cordon"), 0.5, arena.random(seed), function()
+				made += 1
+				return `c{made}`
+			end)
+			local grey = if uniform == "uniform_cordon_coat_gy" then "_gy" else ""
+			assert(uniform == `uniform_cordon_coat{grey}`, uniform)
+			assert(table.find(Worn.list(person), `hat_cordon_hood{grey}`), "coat and hood don't match")
+			assert((grey ~= "") == (table.find(Worn.list(person), "pack_decon") ~= nil), "who has the tank")
+			assert(#Lamps.of(item, Guns.get(item.id)) > 0, `{item.id} without a light`)
+		end
+	end,
+	["in the black night nobody without a light is seen from far off"] = function()
+		local Senses = harness.shared("Ai/Senses")
+		local function sees(eyes: any, far: number, light: number): boolean
+			local seen = { position = Vector3.new(0, 0, -far), speed = 16, crouched = false, light = light }
+			return Senses.notice(eyes, Vector3.zero, -Vector3.zAxis, seen) > 0
+		end
+		for id, kind in Kinds.all do
+			assert(not sees(kind.eyes, 55, 0.02), `{id} sees somebody who is dark from 55 studs`)
+			assert(sees(kind.eyes, 100, 0.75), `{id} misses somebody with a lamp at 100 studs`)
+		end
+	end,
 	["both hands reach every gun, aimed, carried and reloading"] = function()
 		local body = {
 			leftShoulder = Vector3.new(-1, 0.56, 0),
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, how in { "aimed", "low", "reload" } do
 				for _, pitch in { -0.9, 0, 0.9 } do
 					local frame = CarryPose.gun(gun.rig, body, pitch, how)
 					local left = frame * CarryPose.support(gun.rig, body, frame, how)
-					local right = frame * CarryPose.trigger(gun.rig)
+					local right = frame * CarryPose.trigger(gun.rig, how)
 					local far =
 						math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
 					assert(far <= body.arm, `{gun.id} {how}: {far} studs away`)
 				end
 			end
+			-- Squatting, the gun lies level over the knees and not with its muzzle in the ground.
+			for _, squat in { 0.5, 1 } do
+				local frame = CarryPose.gun(gun.rig, body, 0, "low", false, squat)
+				local left = frame * CarryPose.support(gun.rig, body, frame, "low")
+				local right = frame * CarryPose.trigger(gun.rig, "low")
+				local far =
+					math.max((left - body.leftShoulder).Magnitude, (right - body.rightShoulder).Magnitude)
+				assert(far <= body.arm, `{gun.id} squatting: {far} studs away`)
+			end
+			local stands = CarryPose.gun(gun.rig, body, 0, "low")
+			local squats = CarryPose.gun(gun.rig, body, 0, "low", false, 1)
+			local muzzle = Vector3.new(0, 0, gun.rig.min.Z)
+			assert((squats * muzzle).Y > (stands * muzzle).Y + 0.5, `{gun.id}: muzzle in the ground`)
 			-- Chest and gun together point exactly where the soldier looks.
 			for _, pitch in { -0.6, 0, 0.6 } do
 				local frame = CarryPose.waist(pitch) * CarryPose.gun(gun.rig, body, pitch, "aimed")
@@ -421,11 +767,12 @@ return {
 			rightShoulder = Vector3.new(1, 0.56, 0),
 			arm = 1.77,
 		}
-		for _, gun in Guns.list do
+		for _, real in Guns.list do
+			local gun = Size.gun(real)
 			for _, pitch in { -0.2, 0, 0.5 } do
 				local frame = CarryPose.gun(gun.rig, body, pitch, "aimed", true)
 				local left = frame * CarryPose.support(gun.rig, body, frame, "aimed")
-				local right = frame * CarryPose.trigger(gun.rig)
+				local right = frame * CarryPose.trigger(gun.rig, "aimed")
 				assert((left - body.leftShoulder).Magnitude <= body.arm, `{gun.id}: left hand`)
 				assert((right - body.rightShoulder).Magnitude <= body.arm, `{gun.id}: right hand`)
 				local hips = CarryPose.hips(3)

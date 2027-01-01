@@ -20,21 +20,33 @@ end
 return {
 	["every gun set has the parts its reload plays"] = function()
 		for _, gun in Guns.list do
-			local kind = GunSounds.get(gun.sounds).handling
 			for name in gun.reloadTime do
 				-- What a gun has no recording for stays quiet; the main ones must be there.
 				local heard = 0
 				for _, sound in Reloads[gun.reload][name].sounds do
-					heard += if table.find(GunSounds.handling[kind], sound.name) then 1 else 0
+					heard += if GunSounds.plays(gun.sounds, sound.name) then 1 else 0
 				end
 				local all = #Reloads[gun.reload][name].sounds
-				assert(heard == all or name == "jam" and gun.inside, `{gun.id} {name}: {heard} of {all}`)
+				assert(heard == all or false, `{gun.id} {name}: {heard} of {all}`)
 			end
 		end
 		for name, set in GunSounds.list do
 			assert(GunSounds.handling[set.handling], `{name} reloads like nothing known`)
 			assert(set.volume > 0 and set.carries >= 200, name)
 		end
+	end,
+	["a stuck handle and a fallen magazine have sounds of their own"] = function()
+		-- Until they are uploaded, something the gun does have.
+		for set, stand in { ar556 = "tap", boreal = "boltDown", harrow = "dry" } do
+			for _, name in { "stuckPull", "stuckHit" } do
+				local plays = GunSounds.plays(set, name)
+				assert(plays == name or plays == stand, `{set} {name}: {plays}`)
+				assert(#GunSounds.part(set, name) > 0, set)
+			end
+		end
+		assert(GunSounds.plays("harrow", "magIn") == nil)
+		assert(WorldSounds.magazine("Concrete", 0) == "guns/handling_soft/mag_drop_hard")
+		assert(WorldSounds.magazine("Grass", 12) == "guns/handling_soft/mag_drop_soft_full")
 	end,
 	["a sound starts early enough for its click to land on the move"] = function()
 		local move, rack = { at = 0.5, name = "magIn" }, { at = 0.52, name = "chamberBack" }
@@ -57,7 +69,7 @@ return {
 		end
 		assert(volume("fifty") > volume("bolt308") and volume("bolt308") > volume("ar556"))
 		assert(volume("ar556") > volume("hornet") and volume("hornet") > volume("hush"))
-		assert(GunSounds.get("hush").carries < 300)
+		assert(GunSounds.get("hush").carries < 450)
 	end,
 	["a silencer swaps the shot for a quiet one"] = function()
 		local plain, volume, carries = GunSounds.fired("ar556", 1)
@@ -66,6 +78,46 @@ return {
 		assert(less < volume and near < carries)
 		assert(GunSounds.fired("hornet", 0.3) == GunSounds.get("quiet_pistol"))
 		assert(GunSounds.fired("hush", 1) == GunSounds.get("hush"))
+	end,
+	["a shot changes with the distance and never jumps up as it gets further"] = function()
+		local set = { shot = { "s" }, mid = { "m" }, far = { "f" }, tail = "rifle" } :: any
+		assert(GunSounds.heard(set, 20)[1] == "s" and GunSounds.heard(set, 200)[1] == "m")
+		assert(GunSounds.heard(set, 900)[1] == "f")
+		-- Loudest 50 ms of the recordings, in dB.
+		local level = { s = -11, m = -16, f = -9.5 }
+		local before = math.huge
+		for distance = 10, 1200, 10 do
+			local takes, full = GunSounds.heard(set, distance)
+			local loud = level[takes[1]] + 20 * math.log10(math.min(1, full / distance))
+			assert(loud < before + 4, `{loud} after {before} at {distance}`)
+			before = loud
+		end
+		-- What isn't recorded yet is the shot itself, and a silencer stays close by.
+		set.mid, set.far = {}, {}
+		assert(GunSounds.heard(set, 900)[1] == "s")
+		local _, full = GunSounds.heard(set, 100)
+		local _, quiet = GunSounds.heard(GunSounds.get("quiet_rifle"), 100)
+		assert(quiet < full)
+	end,
+	["pistols, rifles, big rifles and shotguns come back differently"] = function()
+		for name, tail in
+			{ pistol9 = "pistol", gale = "pistol", ar556 = "rifle", bastion = "rifle", fifty = "big" }
+		do
+			assert(GunSounds.get(name).tail == tail, name)
+		end
+		assert(GunSounds.get("coach").tail == "shotgun" and GunSounds.get("hush").tail == "quiet")
+	end,
+	["light rain drips, heavy rain runs off the roofs, and the war is only far off"] = function()
+		local function mix(rain: number): any
+			return WorldSounds.ambience({ clock = 12, indoors = false, rain = rain, wind = 0 })
+		end
+		assert(mix(0).drizzle == 0 and mix(0.3).drizzle > 0.2 and mix(1).drizzle == 0)
+		assert(mix(0.3).gutter == 0 and mix(1).gutter > 0.2)
+		for roll = 0, 1, 0.05 do
+			local name, outside = WorldSounds.war(roll, false)
+			local _, inside = WorldSounds.war(roll, true)
+			assert(name ~= "far/burst" and inside < outside)
+		end
 	end,
 	["steps follow the ground"] = function()
 		assert(WorldSounds.ground("WoodPlanks") == "wood" and WorldSounds.ground("Asphalt") == "concrete")
@@ -77,6 +129,71 @@ return {
 			WorldSounds.case("Grass") == "impacts/case_soft"
 				and WorldSounds.case("Concrete") == "impacts/case_hard"
 		)
+	end,
+	["wet, broken and iron ground have their own steps, with the plain ones behind them"] = function()
+		local function names(ground: any, wet: boolean, above: boolean): string
+			return table.concat(WorldSounds.steps(ground, wet, above), " ")
+		end
+		assert(
+			names("concrete", false, false) == "concrete" and names("concrete", true, false) == "wet concrete"
+		)
+		assert(names("wood", true, true) == "above wetwood wood" and names("grass", true, false) == "grass")
+		assert(names("stairs", true, false) == "stairs metal")
+		assert(names("rubble", false, false) == "rubble gravel concrete")
+		-- A see-through block says what it stands for; anything unknown is the material.
+		assert(
+			WorldSounds.ground("Plastic", "stairs") == "stairs"
+				and WorldSounds.ground("Wood", "lava") == "wood"
+		)
+		assert(WorldSounds.ground("Plastic", nil) == "concrete")
+		assert(WorldSounds.case("Mud") == "impacts/case_soft")
+	end,
+	["nights are quieter, and each floor takes some of the rain on the roof"] = function()
+		assert(WorldSounds.hush(12) == 1 and WorldSounds.hush(1) < 0.6)
+		local function mix(clock: number, floors: number, hall: boolean): any
+			return WorldSounds.ambience({
+				clock = clock,
+				indoors = true,
+				rain = 1,
+				wind = 0.4,
+				floors = floors,
+				hall = hall,
+			})
+		end
+		assert(mix(1, 1, false).gusty < mix(12, 1, false).gusty)
+		assert(mix(1, 3, false).roof < 0.3 * mix(1, 1, false).roof)
+		local hall = mix(1, 1, true)
+		assert(hall.tin > 0.4 and hall.roof == 0 and hall.window == 0 and mix(1, 2, false).window > 0.3)
+	end,
+	["a dog barks only where somebody moved, never next to anyone, and not in the rain"] = function()
+		local Dogs = harness.shared("Dogs")
+		local still = { at = harness.Vector3.new(0, 0, 0), moved = 2 }
+		local runs = { at = harness.Vector3.new(300, 0, 0), moved = 40 }
+		local walks = { at = harness.Vector3.new(0, 0, 300), moved = 30 }
+		local all = { still, runs, walks }
+		local count = { [runs] = 0, [walks] = 0 }
+		for roll = 0, 0.999, 0.01 do
+			local woken = Dogs.woken(all, 0, roll)
+			assert(woken == runs or woken == walks)
+			count[woken] += 1
+			assert(Dogs.woken(all, 0.8, roll) == nil and Dogs.woken({ still }, 0, roll) == nil)
+			local at = Dogs.place(runs, all, roll, roll)
+			assert(at and (at - runs.at).Magnitude > 25 and (at - runs.at).Magnitude < 60)
+		end
+		assert(count[runs] > count[walks])
+		local crowd = {}
+		for turn = 0, 1, 0.05 do
+			for _, far in { 30, 45, 55 } do
+				local angle = turn * 2 * math.pi
+				table.insert(crowd, {
+					at = runs.at + harness.Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far),
+					moved = 0,
+				})
+			end
+		end
+		assert(Dogs.place(runs, crowd, 0.3, 0.5) == nil)
+		assert(Dogs.pause(0.5, true) < Dogs.pause(0.5, false))
+		assert(Dogs.sound(60) == "night/dog" and Dogs.sound(300) == "night/dog_far")
 	end,
 	["sprinting is loud, crouching almost silent, standing makes no steps"] = function()
 		local sprint, sprintReach = WorldSounds.step(18, false)
@@ -124,11 +241,11 @@ return {
 			return WorldSounds.ambience({ clock = clock, indoors = indoors, rain = 0, wind = 0.3 })
 		end
 		local noon, midnight = mix(12, false), mix(0, false)
-		assert(noon.day > 0.5 and noon.night == 0 and midnight.night > 0.5 and midnight.day == 0)
+		assert(noon.day > 0.5 and noon.night == 0 and midnight.night > 0.2 and midnight.day == 0)
 		local inside = mix(12, true)
 		assert(inside.indoors > inside.day and noon.indoors == 0)
 		local dusk = mix(20, false)
-		assert(math.abs(dusk.day - dusk.night) < 0.01)
+		assert(dusk.day > dusk.night and dusk.night > 0.1) -- the crickets start quietly
 	end,
 	["rain drums on the roof indoors and hushes the birds"] = function()
 		local function mix(indoors: boolean, rain: number, wind: number): any

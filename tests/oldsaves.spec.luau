@@ -88,7 +88,7 @@ return {
 		ask("InsuranceAsk", "collect", "p2")
 		assert(count(data.stash, "tea_tin") == had + 1, "the good things in a parcel come once")
 		ask("MarketAsk", "look", "medical", nil, 1)
-		assert(#world.last(player, "MarketRows")[3] == 0, "it is still for sale")
+		assert(#world.last(player, "MarketRows")[3].rows == 0, "it is still for sale")
 		ask("MarketAsk", "buy", "medical", "x2", 5)
 		ask("HideoutAsk", "unrack", "g")
 		ask("HideoutAsk", "swap", "1")
@@ -100,6 +100,47 @@ return {
 		screens.all(arena.random(1), data, 1, world.last(player, "LobbyState")[1], game.market, 1_800_000_100)
 		world.quit(player)
 		assert(world.join(1).kicked == nil)
+	end,
+	["a gun that takes more cells now comes in a parcel when the stash is full"] = function()
+		for _, free in { false, true } do
+			local game: any = Server.shared()
+			local world = Server.new(game)
+			world.boot({}, "hideout")
+			local first = world.join(1)
+			world.pass(1)
+			world.quit(first)
+			local data = game.saved.player_1
+			local made = 0
+			local gun = harness.shared("Traders").make("ar556_sentry", function()
+				made += 1
+				return `grown{made}`
+			end)
+			if free then
+				Inventory.walk(gun, function(part)
+					part.issued = true
+					return false
+				end)
+			end
+			-- Bought, on a gun that may have been free.
+			gun.parts.muzzle = Inventory.new("supp_556_long", "bought")
+			local grid = { { item = gun, x = 0, y = 0, turned = false } }
+			for x = 0, 9 do
+				for y = 0, 29 do
+					if x >= 5 or y >= 2 then
+						local tape = Inventory.new("duct_tape", `t{x}_{y}`)
+						table.insert(grid, { item = tape, x = x, y = y, turned = false })
+					end
+				end
+			end
+			data.stash.grids[1] = grid
+			world.join(1)
+			world.pass(5)
+			data = game.saved.player_1
+			assert(count(data.stash, "duct_tape") == 290, "something was pushed out")
+			local parcel = data.parcels[#data.parcels]
+			assert(parcel and Inventory.contains(parcel.items[1], "bought"), "the suppressor is lost")
+			assert(#data.lost == 0)
+		end
 	end,
 	["good things from a bag that is gone wait in a parcel when the stash is full"] = function()
 		local game: any = Server.shared()

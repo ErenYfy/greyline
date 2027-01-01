@@ -267,6 +267,9 @@ function Server.new(together: Shared?): any
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
 				end
+				function profile.IsActive()
+					return shares.sessions[key] == profile
+				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
 					wire.check(profile.Data, "save", true)
@@ -293,6 +296,17 @@ function Server.new(together: Shared?): any
 	local services: { [string]: any } = {
 		Players = playersService,
 		TeleportService = teleport,
+		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
+		TextService = {
+			FilterStringAsync = function(_, text: string)
+				assert(not world.noFilter, "filter failed")
+				return {
+					GetNonChatStringForBroadcastAsync = function()
+						return (string.gsub(text, "bad", "###"))
+					end,
+				}
+			end,
+		},
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
@@ -445,6 +459,7 @@ function Server.new(together: Shared?): any
 			if hit then
 				hit.Instance = hit.Instance or floor
 				hit.Material = hit.Material or roblox.Enum.Material.Concrete
+				hit.Distance = hit.Distance or if hit.Position then (hit.Position - from).Magnitude else nil
 			end
 			return hit
 		end
@@ -454,8 +469,24 @@ function Server.new(together: Shared?): any
 			return {
 				Instance = floor,
 				Position = roblox.Vector3.new(from.X, 0, from.Z),
+				Material = roblox.Enum.Material.Concrete,
 				Normal = roblox.Vector3.new(0, 1, 0),
+				Distance = from.Y,
 			}
+		end
+		return nil
+	end
+	-- Many lines next to each other, close enough for thin walls.
+	space.Blockcast = function(_, from: any, size: any, move: any, params: any)
+		local steps = if world.wall then 8 else 1
+		for i = -steps, steps do
+			for k = -steps, steps do
+				local side = roblox.Vector3.new(i / steps * size.X / 2, 0, k / steps * size.Z / 2)
+				local hit = space:Raycast(from.Position + side, move, params)
+				if hit then
+					return hit
+				end
+			end
 		end
 		return nil
 	end
@@ -467,6 +498,7 @@ function Server.new(together: Shared?): any
 	end
 	-- Specs play on the flat test range, not on the map.
 	space:SetAttribute("TestRange", true)
+	space.Gravity = 196.2
 	world.workspace = space
 	local storage = instances.new("Folder") -- what clients never see
 	services.ServerStorage = storage
@@ -555,6 +587,7 @@ function Server.new(together: Shared?): any
 			end,
 		},
 		TweenInfo = { new = function() end },
+		PhysicalProperties = roblox.PhysicalProperties,
 		Random = {
 			new = function()
 				return {
@@ -663,8 +696,18 @@ function Server.new(together: Shared?): any
 	function world.join(id: number, at: any?, ticket: any?): any
 		local player: any =
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
+		player.GetNetworkPing = function()
+			return player.ping or 0
+		end
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
+		end
+		local attributes: { [string]: any } = {}
+		player.GetAttribute = function(_, name: string)
+			return attributes[name]
+		end
+		player.SetAttribute = function(_, name: string, value: any)
+			attributes[name] = value
 		end
 		player.RequestStreamAroundAsync = function() end
 		player.Kick = function(_, why)

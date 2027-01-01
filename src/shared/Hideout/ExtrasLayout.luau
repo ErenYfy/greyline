@@ -5,16 +5,16 @@ local Deals = require("../Traders/Deals")
 local Extras = require("./Extras")
 local Hideout = require("../Hideout")
 local Items = require("../Items")
+local Look = require("../Menu/Look")
 local Page = require("../Menu/Page")
 local Rows = require("./Rows")
 local Sheet = require("../Menu/Sheet")
+local Shown = require("../Inventory/Shown")
 local Skills = require("../Progress/Skills")
-local Style = require("../Menu/Style")
-local Widgets = require("../Menu/Widgets")
 
 type Item = Items.Item
 
-export type Look = {
+export type State = {
 	now: number,
 	state: Hideout.State,
 	stash: Item,
@@ -46,7 +46,7 @@ end
 local function job(
 	sheet: Sheet.Sheet,
 	area: Page.Area,
-	look: Look,
+	look: State,
 	id: string,
 	at: Spot,
 	words: (left: string?) -> string,
@@ -66,7 +66,7 @@ local function job(
 end
 
 local function quiet(sheet: Sheet.Sheet, area: Page.Area, at: Spot, y: number, text: string)
-	Sheet.text(sheet, at.x, y, at.w, text, { size = 14 * area.s, colour = Style.dim })
+	Look.words(sheet, at.x, y, at.w, area.s, text, { size = Look.small, colour = Look.dim })
 end
 
 -- How many rows of tiles fit until here.
@@ -74,11 +74,11 @@ local function rows(area: Page.Area, at: Spot, y: number, bottom: number): numbe
 	return math.max(1, (bottom - y) // ((at.w - area.px(8) * 8) // 9 + area.px(8)))
 end
 
-type Draw = (sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot) -> ()
+type Draw = (sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot) -> ()
 
-local function gym(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
+local function gym(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	local left = Extras.workouts(look.state, look.now)
-	local y = Widgets.heading(sheet, at.x, at.y, at.w, area.s, "WORK OUT", `{left} left today`)
+	local y = Look.heading(sheet, at.x, at.y, at.w, area.s, "Work out", `{left} left today`)
 	at.y = y
 	y = job(sheet, area, look, "gym", at, function(time)
 		return if time then `Working out, {time} left` else "Done. You feel it already"
@@ -100,8 +100,8 @@ local function gym(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
 	quiet(sheet, area, at, y, "A workout takes 20 minutes. You can go into a raid meanwhile.")
 end
 
-local function runner(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
-	local y = Widgets.heading(sheet, at.x, at.y, at.w, area.s, "SEND HIM OUT")
+local function runner(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
+	local y = Look.heading(sheet, at.x, at.y, at.w, area.s, "Send him out")
 	at.y = y
 	y = job(sheet, area, look, "runner", at, function(time)
 		return if time then `Out there, back in {time}` else "He is back and he has something"
@@ -123,9 +123,9 @@ local function runner(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
 	quiet(sheet, area, at, y, "The more the drifters like you, the sooner he is back.")
 end
 
-local function hatch(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
+local function hatch(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	if look.state.jobs.hatch then
-		at.y = Widgets.heading(sheet, at.x, at.y, at.w, area.s, "ON THE HATCH")
+		at.y = Look.heading(sheet, at.x, at.y, at.w, area.s, "On the hatch")
 		job(sheet, area, look, "hatch", at, function(time)
 			return if time
 				then `Something scrapes down there. {time} left`
@@ -146,18 +146,19 @@ local function hatch(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
 		total += if chosen then Extras.worth(item) :: number else 0
 		table.insert(tiles, {
 			picture = item.id,
+			gun = Shown.of(item),
 			note = if item.count then Sheet.number(item.count) else nil,
 			chosen = chosen,
 			action = { name = "pick", arg = item.uid },
 		})
 	end
-	local y = Widgets.heading(
+	local y = Look.heading(
 		sheet,
 		at.x,
 		at.y,
 		at.w,
 		area.s,
-		"LEAVE SOMETHING THERE",
+		"Leave something there",
 		`{#look.picked} of {Extras.MOST_LEFT}`
 	)
 	local foot = area.bottom - area.px(44)
@@ -171,23 +172,19 @@ local function hatch(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
 			then `Worth {Sheet.number(math.floor(total))} Marks. The more, the better what comes back.`
 			else "Pick things from your stash. You don't get them back."
 	)
-	Sheet.button(
-		sheet,
-		at.x + at.w - area.px(190),
-		foot,
-		area.px(190),
-		area.px(44),
-		"Leave them",
-		if total > 0 then { name = "leave", arg = table.concat(look.picked, " ") } else nil,
-		{ size = 15 * area.s }
-	)
+	Look.button(sheet, at.x + at.w - area.px(190), foot, area.px(190), area.px(44), area.s, {
+		text = "Leave them",
+		middle = true,
+		main = true,
+		action = if total > 0 then { name = "leave", arg = table.concat(look.picked, " ") } else nil,
+	})
 end
 
 -- Two shelves of tiles: what hangs here and what could.
 local function wall(
 	sheet: Sheet.Sheet,
 	area: Page.Area,
-	look: Look,
+	look: State,
 	at: Spot,
 	wide: number,
 	title: string,
@@ -196,9 +193,9 @@ local function wall(
 	there: { Rows.Tile },
 	none: string
 )
-	local y = Widgets.heading(sheet, at.x, at.y, at.w, area.s, title, `{#here} of {places}`)
+	local y = Look.heading(sheet, at.x, at.y, at.w, area.s, title, `{#here} of {places}`)
 	y = Rows.tiles(sheet, area, at.x, y, at.w, 3, wide, here, places - #here, 0)
-	y = Widgets.heading(sheet, at.x, y + area.px(8), at.w, area.s, "IN YOUR STASH")
+	y = Look.heading(sheet, at.x, y + area.px(8), at.w, area.s, "In your stash")
 	if #there == 0 then
 		quiet(sheet, area, at, y, none)
 		return
@@ -206,7 +203,7 @@ local function wall(
 	Rows.tiles(sheet, area, at.x, y, at.w, rows(area, at, y, area.bottom), wide, there, 0, look.page)
 end
 
-local function trophies(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
+local function trophies(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	local here: { Rows.Tile }, there: { Rows.Tile } = {}, {}
 	for _, id in look.state.shown do
 		table.insert(here, { picture = id, action = { name = "unhang", arg = id } })
@@ -217,18 +214,24 @@ local function trophies(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spo
 		end
 	end
 	local none = "Watches, medals, lighters, coins, or what a boss carried."
-	wall(sheet, area, look, at, 1, "ON THE WALL", here, Extras.hangs(look.state), there, none)
+	wall(sheet, area, look, at, 1, "On the wall", here, Extras.hangs(look.state), there, none)
 end
 
-local function guns(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
+local function guns(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	local here: { Rows.Tile }, there: { Rows.Tile } = {}, {}
 	for _, gun in look.state.guns do
-		table.insert(here, { picture = gun.id, action = { name = "unrack", arg = gun.uid } })
+		table.insert(
+			here,
+			{ picture = gun.id, gun = Shown.of(gun), action = { name = "unrack", arg = gun.uid } }
+		)
 	end
 	for _, gun in loose(look.stash, Extras.isGun) do
-		table.insert(there, { picture = gun.id, action = { name = "rack", arg = gun.uid } })
+		table.insert(
+			there,
+			{ picture = gun.id, gun = Shown.of(gun), action = { name = "rack", arg = gun.uid } }
+		)
 	end
-	wall(sheet, area, look, at, 2, "ON THE WALL", here, Extras.pegs(look.state), there, "No guns there.")
+	wall(sheet, area, look, at, 2, "On the wall", here, Extras.pegs(look.state), there, "No guns there.")
 end
 
 -- In this order on a stand; the rest after them.
@@ -238,30 +241,26 @@ local function tilesOf(set: { [string]: Item }): { Rows.Tile }
 	local tiles: { Rows.Tile } = {}
 	for _, slot in WORN do
 		if set[slot] then
-			table.insert(tiles, { picture = set[slot].id })
+			table.insert(tiles, { picture = set[slot].id, gun = Shown.of(set[slot]) })
 		end
 	end
 	return tiles
 end
 
-local function gear(sheet: Sheet.Sheet, area: Page.Area, look: Look, at: Spot)
+local function gear(sheet: Sheet.Sheet, area: Page.Area, look: State, at: Spot)
 	local worn: { [string]: Item } = if look.person then look.person.parts or {} else {}
-	local y = Widgets.heading(sheet, at.x, at.y, at.w, area.s, "WHAT YOU WEAR")
+	local y = Look.heading(sheet, at.x, at.y, at.w, area.s, "What you wear")
 	y = Rows.tiles(sheet, area, at.x, y, at.w, 1, 1, tilesOf(worn), 0, 0)
 	for i = 1, Extras.stands(look.state) do
 		local set = look.state.stands[i] or {}
 		local empty = next(set) == nil
-		y = Widgets.heading(sheet, at.x, y + area.px(6), at.w, area.s, `STAND {i}`)
-		Sheet.button(
-			sheet,
-			at.x + at.w - area.px(170),
-			y - area.px(38),
-			area.px(170),
-			area.px(30),
-			if empty then "Hang yours here" else "Change into it",
-			{ name = "swap", arg = tostring(i) },
-			{ size = 13 * area.s }
-		)
+		y = Look.heading(sheet, at.x, y + area.px(6), at.w, area.s, `Stand {i}`)
+		Look.button(sheet, at.x + at.w - area.px(210), y - area.px(40), area.px(210), area.px(36), area.s, {
+			text = if empty then "Hang yours here" else "Change into it",
+			middle = true,
+			size = Look.small,
+			action = { name = "swap", arg = tostring(i) },
+		})
 		y = Rows.tiles(sheet, area, at.x, y, at.w, 1, 1, tilesOf(set), if empty then 9 else 0, 0)
 	end
 end
@@ -276,7 +275,7 @@ local draws: { [string]: Draw } = {
 }
 
 -- False when this station has nothing of its own.
-function ExtrasLayout.draw(sheet: Sheet.Sheet, area: Page.Area, look: Look, id: string, at: Spot): boolean
+function ExtrasLayout.draw(sheet: Sheet.Sheet, area: Page.Area, look: State, id: string, at: Spot): boolean
 	local draw = draws[id]
 	if draw and Hideout.level(look.state, id) > 0 then
 		draw(sheet, area, look, at)

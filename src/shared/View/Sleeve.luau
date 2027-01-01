@@ -1,5 +1,6 @@
 --!strict
--- Which pieces of the uniform cover a block of the first-person arm, and where.
+-- Which pieces of the uniform cover a block of the first-person arm, or the shin
+-- that is treated, and where.
 -- They are the soldier's own arm meshes, made as slim as the block: the same
 -- arm, only with its cloth and glove on.
 local ArmPose = require("./ArmPose")
@@ -13,8 +14,10 @@ local Sleeve = {}
 -- block is his lower arm and hand in one.
 local UPPER = { { body = "UpperArm", at = 0 } }
 local FORE = { { body = "LowerArm", at = 0 }, { body = "Hand", at = -0.626 } }
+local SHIN = { { body = "LowerLeg", at = 0 }, { body = "Foot", at = -0.72 } }
 local UPPER_ENDS = { 0.585, -0.585 }
 local FORE_ENDS = { 0.526, -0.776 }
+local SHIN_ENDS = { 0.58, -0.87 }
 
 -- The mesh hangs down with its front to -Z; the block points along -Z. Raised
 -- to aim, the front of the arm is on top.
@@ -23,16 +26,16 @@ local TURN = CFrame.Angles(math.pi / 2, 0, 0)
 function Sleeve.solve(
 	uniform: string,
 	side: "Left" | "Right",
-	which: "upper" | "fore",
+	which: "upper" | "fore" | "shin",
 	block: ArmPose.Block
 ): { Piece }
 	local shape = Shapes.get(uniform)
 	local pieces = {}
-	local ends = if which == "upper" then UPPER_ENDS else FORE_ENDS
+	local ends = if which == "upper" then UPPER_ENDS elseif which == "shin" then SHIN_ENDS else FORE_ENDS
 	local long = block.size.Z / (ends[1] - ends[2])
 	local wide = block.size.X
 	local middle = (ends[1] + ends[2]) / 2
-	for _, part in if which == "upper" then UPPER else FORE do
+	for _, part in if which == "upper" then UPPER elseif which == "shin" then SHIN else FORE do
 		for _, mesh in if shape then shape.pieces else {} do
 			if mesh.body == side .. part.body then
 				local c = mesh.centre

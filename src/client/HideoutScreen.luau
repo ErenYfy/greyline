@@ -17,7 +17,6 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
-local Traders = require(ReplicatedStorage.Shared.Traders)
 
 local HideoutScreen = {}
 
@@ -28,6 +27,7 @@ local open = false
 local room: string? = nil
 local walking = false
 local last = 0 -- when it was drawn
+local shown: Sheet.Sheet = {} -- what was drawn then
 
 local function who(): Hideout.Who?
 	local progress = ProgressClient.get()
@@ -37,7 +37,7 @@ local function who(): Hideout.Who?
 	return {
 		skills = progress.skills,
 		trust = function(trader: string): number
-			return Traders.level(if records[trader] then records[trader].rep else 0)
+			return Deals.level(records[trader], progress, trader)
 		end,
 	}
 end
@@ -45,6 +45,19 @@ end
 local function goTo(id: string?)
 	room, page = id, 0
 	table.clear(picked)
+end
+
+-- The room under the mouse: on its tile, on its mark or in the place itself.
+local function pointed(): string?
+	if room or walking or Input.device() ~= "mouse" then
+		return nil
+	end
+	local at = Pointer.onPage()
+	local action = Sheet.at(shown, at.X, at.Y)
+	if action then
+		return if action.name == "room" then action.arg else nil
+	end
+	return HideoutPlace.pointed()
 end
 
 -- How many rooms have something ready.
@@ -79,22 +92,13 @@ local function frame(now: Hideout.State)
 		else Enum.MouseBehavior.Default
 end
 
--- The hideout behind the lobby's first page.
-function HideoutScreen.behind(): boolean
-	local now = HomeClient.state()
-	if now then
-		frame(now)
-	end
-	return now ~= nil
-end
-
 function HideoutScreen.solve(width: number, height: number, notes: { [string]: string }?): Sheet.Sheet
 	local now = HomeClient.state()
 	if now then
 		frame(now)
 	end
 	local near = if walking then HideoutPlace.near() else nil
-	return HideoutLayout.solve({
+	shown = HideoutLayout.solve({
 		width = width,
 		height = height,
 		notes = notes,
@@ -113,8 +117,10 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 		offer = if near == "bench" then HideoutRange.offer() else nil,
 		armed = HideoutRange.holding(),
 		spots = if now and not walking and room == nil then HideoutPlace.spots() else nil,
+		pointed = if now then pointed() else nil,
 		news = ProgressClient.news(),
 	})
+	return shown
 end
 
 function HideoutScreen.open(): string?

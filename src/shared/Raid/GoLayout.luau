@@ -1,0 +1,462 @@
+--!strict
+-- Going into a raid, one question after the other: who goes in, where and when,
+-- and then the squad and what one has on. After Start the same page counts down.
+-- Only the leader is asked; the others see what was picked and say they're ready.
+local ArriveLayout = require("./ArriveLayout")
+local CarryLayout = require("./CarryLayout")
+local Going = require("./Going")
+local Grounds = require("./Grounds")
+local Look = require("../Menu/Look")
+local Packed = require("./Packed")
+local Page = require("../Menu/Page")
+local Rules = require("./Rules")
+local Set = require("../Menu/Set")
+local Sheet = require("../Menu/Sheet")
+local Sky = require("../Sky")
+local Standing = require("./Standing")
+local SquadLayout = require("./SquadLayout")
+local ValleySheet = require("../Menu/ValleySheet")
+
+type View = Going.View
+type Screen = Going.Screen
+type Step = Going.Step
+
+local GoLayout = {}
+local STEPS: { { id: Step, text: string } } = {
+	{ id = "who", text = "Who goes in" },
+	{ id = "where", text = "Where and when" },
+	{ id = "ready", text = "Ready" },
+}
+GoLayout.FOOT = 108 -- how high the strip with the buttons is
+local LEFT, RIGHT = 500, 520 -- the two columns beside your soldier
+
+-- The strip along the bottom: back, what went wrong, and the one bright button.
+type Main = { text: string, action: Sheet.Action?, main: boolean? }
+local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, main: Main)
+	local s, px = area.s, area.px
+	local h, y = px(GoLayout.FOOT), screen.height - px(GoLayout.FOOT)
+	table.insert(
+		sheet,
+		{ x = 0, y = y, w = screen.width, h = h, fill = Look.back, cover = true } :: Sheet.Element
+	)
+	Sheet.box(sheet, 0, y, screen.width, 1, Look.line)
+	local high = px(72)
+	local top = y + (h - high) // 2
+	Look.button(sheet, area.x, top, px(190), high, s, {
+		text = if view.queue then "Main menu" else "Back",
+		size = 30,
+		middle = true,
+		action = { name = "step", arg = Going.back(view, screen) },
+	})
+	local wide = px(RIGHT)
+	if screen.notice then
+		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, screen.notice, {
+			size = Look.head,
+			colour = Look.bad,
+		})
+	end
+	Look.button(sheet, area.x + area.w - wide, top, wide, high, s, {
+		text = main.text,
+		size = 40,
+		main = main.main ~= false,
+		middle = true,
+		action = main.action,
+	})
+end
+
+-- Which question this is, in the middle of the top strip. The ones before can be
+-- gone back to.
+local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, step: Step)
+	local s, px = area.s, area.px
+	Page.finish(sheet, screen.width, screen.height, { title = "Enter the raid", marks = screen.money })
+	if view.queue or view.leader ~= view.me then
+		return
+	end
+	local w, h = px(300), px(Look.NAV)
+	local x = (screen.width - w * #STEPS) // 2
+	local passed = true
+	for i, each in STEPS do
+		local on = each.id == step
+		passed = passed and not on
+		if on then
+			Sheet.box(sheet, x, h - px(5), w, px(5), Look.bone)
+		end
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = 0,
+				w = w,
+				h = h,
+				text = `{i}  {each.text}`,
+				look = true,
+				size = Look.body * s,
+				bold = on,
+				colour = if on then Look.text else Look.dim,
+				fade = if on or passed then nil else 0.4,
+				align = "middle",
+				action = if passed then { name = "step", arg = each.id } else nil,
+			} :: Sheet.Element
+		)
+		x += w
+	end
+end
+
+-- 1: two people side by side.
+local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
+	local s, px = area.s, area.px
+	local y, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 28)
+	local state = view.drifter
+	local left = if state then state.readyAt - screen.now else 0
+	local wait = if not Going.alone(view)
+		then "Only alone, not with a squad"
+		elseif state == nil then "Loading"
+		elseif left > 0 then `Ready in {Sheet.clock(math.ceil(left))}`
+		else nil
+	local worth = if screen.person then Packed.worth(screen.person) else nil
+	local people = {
+		{
+			drifts = false,
+			name = "Your soldier",
+			lines = { "Your own gear. If you die it's gone.", "What you find is yours once you're out." },
+			fact = if worth then "What you carry is worth" else "",
+			value = if worth == nil
+				then "Loading"
+				elseif worth > 0 then `{Sheet.number(worth)} Marks`
+				else "Free start gear",
+			colour = Look.text,
+		},
+		{
+			drifts = true,
+			name = "Drifter",
+			lines = { "Their gear, different each time.", "Nothing to lose. Keep what you bring out." },
+			fact = if state then `Drifters: {Standing.word(state.standing)}` else "",
+			value = wait or "Ready",
+			colour = if wait then Look.amber else Look.good,
+		},
+	}
+	local aspect = screen.width / screen.height
+	local gap = px(20)
+	for _, each in people do
+		local side = if each.drifts then Set.APART else -Set.APART
+		local middle = screen.width * Set.beside(Set.WHO, aspect, side)
+		local w = math.floor(math.min(px(660), screen.width / 2 - gap - area.x))
+		local x = math.floor(middle - w / 2)
+		-- On a narrow screen the two would run into each other.
+		x = if each.drifts
+			then math.max(x, math.ceil((screen.width + gap) / 2))
+			else math.min(x, math.floor((screen.width - gap) / 2) - w)
+		x = math.clamp(x, area.x, area.x + area.w - w)
+		local on = Going.drifts(view, screen) == each.drifts
+		local can = not each.drifts or Going.alone(view) and state ~= nil
+		table.insert(
+			sheet,
+			{
+				x = x,
+				y = y,
+				w = w,
+				h = bottom - y,
+				fill = Look.back,
+				fade = if on then 1 else 0.84,
+				line = if on then Look.bone else Look.line,
+				action = if can then { name = "way", arg = each.drifts } else nil,
+			} :: Sheet.Element
+		)
+		local tall, pad = px(214), px(28)
+		local ty = bottom - tall
+		table.insert(
+			sheet,
+			{ x = x, y = ty - px(110), w = w, h = px(110), fill = Look.back, fade = 0.12, fades = "up" } :: Sheet.Element
+		)
+		Sheet.box(sheet, x, ty, w, tall, Look.back, 0.12)
+		if on then
+			Sheet.box(sheet, x, bottom - px(7), w, px(7), Look.bone)
+		end
+		local colour = if on then Look.text else Look.dim
+		local inside = w - pad * 2
+		ty = Look.words(
+			sheet,
+			x + pad,
+			ty - px(10),
+			inside,
+			s,
+			each.name,
+			{ size = 50, bold = true, colour = colour }
+		) + px(4)
+		for _, line in each.lines do
+			ty = Look.words(sheet, x + pad, ty, inside, s, line, { size = Look.head, colour = colour })
+		end
+		ty = bottom - px(56)
+		Sheet.box(sheet, x + pad, ty - px(8), inside, 1, Look.line)
+		Look.words(sheet, x + pad, ty, inside * 0.68, s, each.fact, { colour = Look.dim })
+		Look.words(
+			sheet,
+			x + pad,
+			ty,
+			inside,
+			s,
+			each.value,
+			{ bold = true, colour = each.colour, align = "right" }
+		)
+	end
+	-- Who has to wait can still pick a time and see the place.
+	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "where" } })
+end
+
+-- The two times of day.
+local function times(sheet: Sheet.Sheet, area: Page.Area, screen: Screen, x: number, y: number, w: number)
+	local s, px = area.s, area.px
+	local gap, h = px(12), px(132)
+	local half = (w - gap) // 2
+	local leaves = screen.now + Rules.GATHER
+	for i, late in { false, true } do
+		local tx = x + (i - 1) * (half + gap)
+		local on = screen.late == late
+		local hour = Sky.hour(leaves, late)
+		local colour = if on then Look.text else Look.dim
+		Look.choice(sheet, tx, y, half, h, s, on, { name = "late", arg = late })
+		Look.words(sheet, tx + px(26), y + px(12), half - px(40), s, Sky.clock(hour), {
+			size = 56,
+			bold = true,
+			colour = colour,
+		})
+		local words = `{Going.daytime(hour)}, {string.lower(Going.sky(leaves))}`
+		Look.words(sheet, tx + px(26), y + px(84), half - px(36), s, words, { size = 24, colour = colour })
+	end
+	return y + h
+end
+
+-- 2: the map, and what is known about the pin that was clicked.
+local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
+	local s, px = area.s, area.px
+	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 28)
+	local w = px(RIGHT)
+	local x = area.x + area.w - w
+	local ground = Grounds.get(screen.place) or Grounds.get(Grounds.NOW) :: Grounds.Ground
+	table.move(
+		ValleySheet.build({
+			x = area.x,
+			y = top,
+			w = area.w - w - px(36),
+			h = bottom - top,
+			s = s,
+			picked = ground.id,
+			action = "place",
+		}),
+		1,
+		100000,
+		#sheet + 1,
+		sheet
+	)
+	local y = Look.words(sheet, x, top - px(8), w, s, ground.name, { size = 58, bold = true })
+	y = Look.words(sheet, x, y, w, s, Grounds.TOWN, { size = Look.head, colour = Look.dim }) + px(16)
+	for _, line in Look.lines(ground.about, w, Look.body, s) do
+		y = Look.words(sheet, x, y, w, s, line)
+	end
+	y += px(22)
+	if not ground.open then
+		Look.surface(sheet, x, y, w, px(96))
+		Look.words(
+			sheet,
+			x + px(22),
+			y + px(16),
+			w - px(44),
+			s,
+			"Closed",
+			{ bold = true, colour = Look.amber }
+		)
+		Look.words(
+			sheet,
+			x + px(22),
+			y + px(50),
+			w - px(44),
+			s,
+			"Nobody gets in there yet",
+			{ colour = Look.dim }
+		)
+		foot(sheet, area, view, screen, { text = "CLOSED" })
+		return
+	end
+	local row = px(44)
+	local function fact(name: string, value: string)
+		Sheet.box(sheet, x, y + row - 1, w, 1, Look.line, 0.4)
+		Page.word(sheet, x, y, w, row, s, name, { colour = Look.dim })
+		Page.word(sheet, x, y, w, row, s, value, { bold = true, align = "right" })
+	end
+	for _, each in Grounds.facts(ground) do
+		-- What is too long for one line goes on under it.
+		local room = w - Look.width(each.name, Look.body, s) - px(30)
+		local lines = Look.lines(each.value, room, Look.body * 1.06, s)
+		for i = 1, #lines - 1 do
+			Page.word(sheet, x, y, w, row, s, lines[i], { bold = true, align = "right" })
+			if i == 1 then
+				Page.word(sheet, x, y, w, row, s, each.name, { colour = Look.dim })
+			end
+			y += px(34)
+		end
+		fact(if #lines == 1 then each.name else "", lines[#lines])
+		y += row
+	end
+	local danger = ground.danger
+	if danger then
+		-- As many marks as it is dangerous.
+		fact("Danger", Grounds.DANGER[danger])
+		local colour = if danger >= 3 then Look.bad elseif danger == 2 then Look.amber else Look.good
+		local mark, thick = px(28), px(8)
+		local mx = x + w - Look.width(Grounds.DANGER[danger], Look.body, s) - px(22) - (mark + px(5)) * 3
+		for i = 1, 3 do
+			Sheet.box(
+				sheet,
+				mx + (i - 1) * (mark + px(5)),
+				y + (row - thick) // 2,
+				mark,
+				thick,
+				if i <= danger then colour else Look.line
+			)
+		end
+		y += row
+	end
+	local under = bottom - px(132 + 44) - (if Going.drifts(view, screen) then px(36) else 0)
+	y = math.max(y + px(24), under)
+	y = Look.heading(sheet, x, y, w, s, "When")
+	y = times(sheet, area, screen, x, y, w)
+	if Going.drifts(view, screen) then
+		Look.words(sheet, x, y + px(8), w, s, "A drifter also gets into a raid that is already on", {
+			size = Look.small,
+			colour = Look.dim,
+		})
+	end
+	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "ready" } })
+end
+
+-- The one bright button of the last step, and why it can't be pressed.
+local function start(view: View, screen: Screen): Main
+	local mine: Going.Member? = nil
+	local allReady = true
+	for _, member in view.squad do
+		if member.id == view.me then
+			mine = member
+		end
+		if member.away or (member.id ~= view.leader and not member.ready) then
+			allReady = false
+		end
+	end
+	local state = view.drifter
+	if not screen.loaded then
+		return { text = "LOADING YOUR GEAR" }
+	elseif state and Going.drifts(view, screen) then
+		local left = state.readyAt - screen.now
+		return if left > 0
+			then { text = `READY IN {Sheet.clock(left)}` }
+			else { text = "START", action = { name = "drift", arg = screen.late } }
+	elseif view.leader == view.me then
+		return if allReady
+			then { text = "START", action = { name = "start", arg = screen.late } }
+			else { text = "WAITING FOR YOUR SQUAD" }
+	end
+	local ready = mine ~= nil and mine.ready
+	return {
+		text = if ready then "NOT READY AFTER ALL" else "READY",
+		main = not ready,
+		action = { name = "ready", arg = not ready },
+	}
+end
+
+-- 3: the squad on the left, your soldier, and what they carry on the right.
+local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
+	local s, px = area.s, area.px
+	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 24)
+	local w = px(LEFT)
+	local y = SquadLayout.draw(sheet, area, view, area.x, top, w)
+	if not Going.alone(view) then
+		Look.button(sheet, area.x + w - px(124), y, px(124), px(42), s, {
+			text = "Leave squad",
+			size = 24,
+			bare = true,
+			quiet = true,
+			middle = true,
+			action = { name = "leave", arg = nil },
+		})
+		y += px(46)
+	end
+	y = SquadLayout.invites(sheet, view, area.x, y + px(14), w, bottom, s)
+	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom)
+
+	w = px(RIGHT)
+	local x = area.x + area.w - w
+	local ground = Grounds.get(Grounds.NOW) :: Grounds.Ground
+	local h = px(104)
+	Look.surface(sheet, x, top, w, h)
+	Look.words(sheet, x + px(18), top + px(10), w * 0.62, s, ground.name, { size = 36, bold = true })
+	if view.leader == view.me then
+		local leaves = screen.now + Rules.GATHER
+		local hour = Sky.hour(leaves, screen.late)
+		Look.words(sheet, x + px(18), top + px(10), w - px(36), s, Sky.clock(hour), {
+			size = 36,
+			bold = true,
+			align = "right",
+		})
+		local words = `{Rules.LENGTH // 60} min, up to {Rules.PLAYERS} players`
+		Look.words(sheet, x + px(18), top + px(60), w * 0.62, s, words, { colour = Look.dim })
+		Look.words(sheet, x + px(18), top + px(60), w - px(36), s, Going.sky(leaves), {
+			colour = Look.dim,
+			align = "right",
+		})
+	else
+		Look.words(sheet, x + px(18), top + px(60), w - px(36), s, "Your leader picks the time and starts", {
+			colour = Look.dim,
+		})
+	end
+	CarryLayout.draw(sheet, area, view, screen, x, top + h + px(22), w, bottom)
+	foot(sheet, area, view, screen, start(view, screen))
+end
+
+-- After Start: the place, big, the squad, and how long it still takes.
+local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
+	local s, px = area.s, area.px
+	local queue = view.queue :: any
+	local ground = Grounds.get(Grounds.NOW) :: Grounds.Ground
+	local going = Going.leaving(view, screen.now)
+	local left = math.max(0, queue.leavesAt - screen.now)
+	local x = area.x
+	local clock = Sky.clock(Sky.hour(queue.leavesAt, queue.late))
+	local sky = string.lower(Going.sky(queue.leavesAt))
+	local when = `{Grounds.TOWN}, {clock}, {sky}`
+	local y = ArriveLayout.title(sheet, x, px(Look.NAV + 64), px(1000), s, ground.name, when)
+	SquadLayout.draw(sheet, area, view, x, y + px(56), px(LEFT))
+	local leads = view.leader == view.me
+	foot(sheet, area, view, screen, {
+		text = if going then "TOO LATE TO STOP" elseif leads then "CANCEL" else "YOUR LEADER CAN CANCEL",
+		main = false,
+		action = if leads and not going then { name = "stop", arg = nil } else nil,
+	})
+	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, {
+		doing = if going then "Leaving now" else "Waiting for players",
+		note = `{queue.players} of {Rules.PLAYERS} are going`,
+		clock = left,
+		clockNote = "until it leaves, sooner when full",
+		share = 1 - left / Rules.GATHER,
+	})
+end
+
+function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
+	local step = Going.step(view, screen) or "who"
+	-- How much of the tunnel is seen, and where.
+	local clear = if step == "ready" and view.queue == nil then { 560, -560 } else nil
+	local veil = if step == "where" then Page.VEIL elseif clear then nil else 1
+	local sheet, area = Page.start(screen.width, screen.height, clear, veil)
+	if view.queue then
+		ArriveLayout.shade(sheet, screen.width, screen.height)
+		waiting(sheet, area, view, screen)
+	elseif step == "who" then
+		who(sheet, area, view, screen)
+	elseif step == "where" then
+		where(sheet, area, view, screen)
+	else
+		ready(sheet, area, view, screen)
+	end
+	head(sheet, area, view, screen, step)
+	return sheet
+end
+
+return GoLayout

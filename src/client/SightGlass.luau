@@ -16,7 +16,7 @@ export type SightGlass = {
 	gun: Guns.Gun,
 	pixels: number, -- a stud on the glass
 	size: number, -- what the mark was last drawn for
-	step: (self: SightGlass, gunFrame: CFrame, world: CFrame) -> (),
+	step: (self: SightGlass, gunFrame: CFrame, world: CFrame, wide: number) -> (),
 }
 
 local SightGlass = {}
@@ -118,8 +118,10 @@ function SightGlass.new(gun: Guns.Gun, zoom: number, model: GunModel.GunModel): 
 	}, SightGlass) :: any
 end
 
--- `gunFrame` is the gun seen from the eye, `world` the same in the world.
-function SightGlass.step(self: any, gunFrame: CFrame, world: CFrame)
+-- `gunFrame` is the gun seen from the eye, `world` the same in the world. `wide`
+-- is how much wider the view is than with the sight turned all the way: the mark
+-- looks the same however far it is turned.
+function SightGlass.step(self: any, gunFrame: CFrame, world: CFrame, wide: number)
 	local glass: Reticle.Glass = self.glass
 	self.pane.CFrame = world * CFrame.new(glass.at + Vector3.new(0, 0, BEFORE))
 	local at, away = Reticle.place(self.gun, glass, gunFrame)
@@ -128,7 +130,7 @@ function SightGlass.step(self: any, gunFrame: CFrame, world: CFrame)
 		return
 	end
 	-- As large as it looks from here, whatever the distance to the glass.
-	local degree = math.rad(1) * away * self.pixels
+	local degree = math.rad(1) * away * self.pixels * wide
 	if math.abs(degree - self.size) > self.size * STEP then
 		self.size = degree
 		build(self.mark, self.look, degree)

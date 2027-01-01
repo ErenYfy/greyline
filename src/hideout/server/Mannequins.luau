@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Characters = require(ServerScriptService.Common.Characters)
 local Rig = require(ServerScriptService.Common.Rig)
 local Saves = require(ServerScriptService.Common.Saves)
+local Soldiers = require(ServerScriptService.Common.Soldiers)
 local Uniforms = require(ServerScriptService.Common.Uniforms)
 local Wear = require(ServerScriptService.Common.Wear)
 
@@ -24,7 +25,7 @@ folder.Name = "Mannequins"
 local function dress(player: Player)
 	local model, data = models[player], Saves.data(player)
 	if model and data and data.person then
-		Wear.follow(model, data.person, Uniforms.of(player))
+		Wear.follow(model, data.person, Uniforms.of(player), Soldiers.look(player))
 		Wear.swing(model, "VisorDown", false) -- so you see the face
 	end
 end

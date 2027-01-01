@@ -5,14 +5,24 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Blow = require(ReplicatedStorage.Shared.View.Blow)
 local Body = require(ReplicatedStorage.Shared.Health.Body)
+local Ears = require("../Ears")
+local Hurt = require("../Hurt")
+local Settings = require("../Settings")
 local Spring = require(ReplicatedStorage.Shared.Core.Spring)
+local Struck = require(ReplicatedStorage.Shared.View.Struck)
+local Types = require(ReplicatedStorage.Shared.Items.Types)
 local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 
 local Screen = {}
 
 local EDGE = Color3.fromRGB(14, 12, 12) -- dark, not red: it must not look like blood
-local FLINCH = math.rad(1.1) -- for a blow of 30 damage
+local FLINCH = math.rad(1.1) -- for a bang or a bullet right at the ear
+local RINGS = 3.2 -- seconds, after a round on the helmet
+local THUMP = 0.45 -- of the dark edges for what armor stopped
+
+local FAINTEST = 0.8 -- even a scratch shows which side it came from
 
 local edges: { Frame } = {}
 local colours: ColorCorrectionEffect
@@ -21,8 +31,12 @@ local blur: BlurEffect
 local health, pain = 1, false
 local edge, washed = 0, 0
 local blow = Spring.new(0, 9, 1)
+local from: Blow.Sides = { left = 1, right = 1, top = 1, bottom = 1 } -- where the last blow came from
 local flinch = Spring.new(Vector3.zero, 21, 0.5) -- quick, and swings past
+local dice = Random.new()
 local flinched = Vector3.zero
+local struck = Struck.new()
+local listeners: { (strong: number) -> () } = {}
 local clock = 0
 
 local function build(gui: ScreenGui)
@@ -58,13 +72,30 @@ local function build(gui: ScreenGui)
 	blur.Parent = Lighting
 end
 
--- Knocks the view about; 1 is a rifle round in the chest.
-function Screen.jolt(strength: number)
-	local side = if math.random() < 0.5 then -1 else 1
-	flinch:push(Vector3.new(1, side * (0.4 + math.random() * 0.6), 0) * FLINCH * strength * 80)
+local function knock(way: Vector3?): (number, number)
+	local camera = workspace.CurrentCamera
+	return Blow.knock(if camera then camera.CFrame else CFrame.identity, way, function()
+		return dice:NextNumber()
+	end)
 end
 
-function Screen.show(body: Body.Body, hit: number?)
+-- Knocks the view about for something that didn't hit them.
+function Screen.jolt(strength: number)
+	local up, left = knock(nil)
+	flinch:push(Vector3.new(up, left, 0) * FLINCH * strength * 80 * Settings.get().hits)
+end
+
+-- Runs for every hit; 1 is a rifle round in the chest.
+function Screen.onHit(listener: (strong: number) -> ())
+	table.insert(listeners, listener)
+end
+
+-- What the hits so far do to the gun in the hands.
+function Screen.arms(aim: number): CFrame
+	return Struck.arms(struck, aim)
+end
+
+function Screen.show(body: Body.Body, hit: number?, way: Vector3?, zone: Types.Zone?, stopped: boolean?)
 	local worst = 1
 	for zone in Zones.vital do
 		worst = math.min(worst, body.parts[zone].hp / Body.MAX[zone])
@@ -72,10 +103,26 @@ function Screen.show(body: Body.Body, hit: number?)
 	local hp, max = Body.total(body)
 	health = math.min(worst, hp / max)
 	pain = Body.inPain(body)
-	if hit and hit > 0 then
-		local strength = math.clamp(hit / 30, 0.3, 2)
-		blow:push(strength * 12)
-		Screen.jolt(strength)
+	if hit and (hit > 0 or stopped) and not body.dead then
+		local strong = Struck.strength(hit, stopped)
+		blow:push(if stopped then THUMP * 12 else math.max(strong, FAINTEST) * 12)
+		local camera = workspace.CurrentCamera
+		if camera then
+			from = Blow.sides(camera.CFrame, way)
+		end
+		local up, left = knock(way)
+		local rings = Struck.hit(
+			struck,
+			{ damage = hit, zone = zone, stopped = stopped, up = up, left = left },
+			Settings.get().hits
+		)
+		Hurt.play(zone, stopped == true)
+		if rings > 0 then
+			Ears.deafen(rings, RINGS * rings)
+		end
+		for _, listener in listeners do
+			listener(strong)
+		end
 	end
 end
 
@@ -83,6 +130,7 @@ end
 function Screen.reset()
 	health, pain = 1, false
 	edge, washed = 0, 0
+	struck = Struck.new()
 end
 
 local function step(dt: number)
@@ -93,9 +141,9 @@ local function step(dt: number)
 	washed += (low * 0.7 + (if pain then 0.12 else 0) - washed) * share
 	-- A slow throb, stronger the worse it gets.
 	local throb = 1 + 0.18 * math.sin(clock * (2.2 + low * 2.5))
-	local dark = math.clamp(edge * throb + math.max(0, blow:step(dt)), 0, 0.9)
-	for _, strip in edges do
-		strip.BackgroundTransparency = 1 - dark
+	local steady, now = edge * throb, math.max(0, blow:step(dt))
+	for i, share in { from.left, from.right, from.top, from.bottom } do
+		edges[i].BackgroundTransparency = 1 - math.clamp(steady + now * share, 0, 0.92)
 	end
 	colours.Saturation = -washed
 	colours.Brightness = -0.06 * washed
@@ -103,9 +151,10 @@ local function step(dt: number)
 
 	-- The camera keeps what's added to it, so only the change goes in.
 	local camera = workspace.CurrentCamera
-	local now = flinch:step(dt)
-	local turn = now - flinched
-	flinched = now
+	local hit = Struck.step(struck, dt)
+	local knocked = flinch:step(dt) + Vector3.new(hit.look.X, hit.look.Y, 0)
+	local turn = knocked - flinched
+	flinched = knocked
 	if camera and turn.Magnitude > 1e-6 then
 		local pitch = math.asin(math.clamp(camera.CFrame.LookVector.Y, -1, 1))
 		local up = math.clamp(turn.X, math.rad(-79) - pitch, math.rad(79) - pitch)
@@ -113,6 +162,10 @@ local function step(dt: number)
 			* CFrame.Angles(0, turn.Y, 0)
 			* camera.CFrame.Rotation
 			* CFrame.Angles(up, 0, 0)
+	end
+	-- The roll and the height it forgets by itself.
+	if camera and (math.abs(hit.look.Z) > 1e-5 or math.abs(hit.drop) > 1e-4) then
+		camera.CFrame = (camera.CFrame - Vector3.new(0, hit.drop, 0)) * CFrame.Angles(0, 0, hit.look.Z)
 	end
 end
 

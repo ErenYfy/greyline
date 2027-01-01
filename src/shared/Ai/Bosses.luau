@@ -81,11 +81,22 @@ local list: { Party } = {
 		built = true,
 		boss = false,
 	},
+	{
+		id = "moles",
+		kinds = { "mole", "mole" },
+		place = "mole", -- a cellar or a way down into the old mine
+		chance = 0.3,
+		at = { 4 * 60, 12 * 60 },
+		roams = true,
+		built = false,
+		boss = false,
+	},
 }
 
 local Bosses = {}
 
 Bosses.MOST = 3 -- bosses in one raid
+Bosses.SMALL = { most = 2, chance = 0.7 } -- in the new town, and how much rarer each one is
 Bosses.LOOKOUT = 0.55 -- how often someone sits in a place made for it
 Bosses.LOOKOUTS = 3
 Bosses.CUTTER = 0.14 -- how often a drifter has only a blade
@@ -118,14 +129,18 @@ function Bosses.there(kind: string): boolean
 end
 
 -- Who comes into this raid. `has` says whether the map has places of a kind.
-function Bosses.roll(has: (place: string) -> boolean, random: () -> number): { Arrival }
+function Bosses.roll(has: (place: string) -> boolean, random: () -> number, small: boolean?): { Arrival }
+	local most, share = Bosses.MOST, 1
+	if small then
+		most, share = Bosses.SMALL.most, Bosses.SMALL.chance
+	end
 	local coming: { Arrival } = {}
 	local bosses = 0
 	-- Starts somewhere else each time, so nobody is always the one left out.
 	local first = math.floor(random() * #list)
 	for i = 1, #list do
 		local party = list[(first + i) % #list + 1]
-		if random() < party.chance and has(party.place) and not (party.boss and bosses >= Bosses.MOST) then
+		if random() < party.chance * share and has(party.place) and not (party.boss and bosses >= most) then
 			bosses += if party.boss then 1 else 0
 			table.insert(coming, { party = party, at = party.at[1] + (party.at[2] - party.at[1]) * random() })
 		end

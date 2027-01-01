@@ -19,6 +19,9 @@ function Worn.list(item: Types.Item): { string }
 		end
 	end
 	visit(item.parts)
+	for _, id in item.stays or {} do
+		table.insert(ids, id)
+	end
 	table.sort(ids)
 	return ids
 end

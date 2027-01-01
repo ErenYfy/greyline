@@ -55,12 +55,16 @@ async function soldier(film) {
   const boot = new THREE.MeshStandardMaterial({ color: 0x3a342b, roughness: 0.9 });
   const glove = new THREE.MeshStandardMaterial({ color: 0x2f3029, roughness: 0.9 });
   const looks = { Head: skin, LeftFoot: boot, RightFoot: boot, LeftHand: glove, RightHand: glove };
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8d8578, roughness: 1 }));
+  wall.castShadow = wall.receiveShadow = true;
+  scene.add(wall);
   const body = {};
   for (const [name, size] of Object.entries(data.body)) {
     const ob = new THREE.Mesh(new THREE.BoxGeometry(...size), looks[name] || cloth);
     ob.castShadow = ob.receiveShadow = true;
     ob.matrixAutoUpdate = false;
     scene.add(ob);
+    if (name === "Head" && Object.values(film.worn).some((w) => w.item.startsWith("head_"))) ob.visible = false;
     body[name] = ob;
   }
   const worn = [];
@@ -80,7 +84,16 @@ async function soldier(film) {
   for (const id of new Set(film.frames.map((f) => f.item?.id).filter(Boolean))) items[id] = await build(scene, models.items[id]);
   const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffd890 }));
   scene.add(flash);
+  const bigger = new THREE.Matrix4().makeScale(...Array(3).fill(film.scale || 1)); // Guns/Size
   const pivot = film.gun ? new THREE.Matrix4().makeTranslation(...film.pivot).invert() : null;
+  const props = (film.props || []).map((p) => {
+    const ob = new THREE.Mesh(new THREE.BoxGeometry(...p.size), new THREE.MeshStandardMaterial({ color: p.colour || 0x8d8578, roughness: 0.95 }));
+    ob.castShadow = ob.receiveShadow = true;
+    scene.add(ob);
+    // `frame`: where it stands seen from the body's middle, turned as well.
+    if (p.frame) ob.applyMatrix4(matrix(p.frame));
+    return [ob, p.at];
+  });
   return (i) => {
     const f = film.frames[Math.min(i, film.frames.length - 1)];
     for (const [name, ob] of Object.entries(body)) ob.matrix.copy(matrix(f.body[name]));
@@ -91,6 +104,7 @@ async function soldier(film) {
       if (!ob.visible) continue;
       if (name === "Magazine") ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
       else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
+      ob.matrix.multiply(bigger);
     }
     for (const [id, set] of Object.entries(items))
       for (const ob of Object.values(set)) (ob.visible = f.item?.id === id) && ob.matrix.copy(matrix(f.item.at));
@@ -99,10 +113,23 @@ async function soldier(film) {
     // The floor goes by; the sun and the camera stay with the soldier.
     floor.material.map.offset.set((f.ground[0] / 4) % 1, (-f.ground[1] / 4) % 1);
     floor.position.y = -3 - f.height;
+    wall.visible = !!f.wall;
+    if (f.wall) {
+      const [ahead, thick, high] = f.wall;
+      wall.scale.set(4, high, thick);
+      wall.position.set(0, floor.position.y + high / 2, -ahead - thick / 2);
+    }
     const turn = ((film.view ?? 215) * Math.PI) / 180, lift = 0.22;
     const middle = new THREE.Vector3(0, -0.55 - f.height * 0.6, 0);
     camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(17).add(middle);
     camera.lookAt(middle);
+    for (const [ob, at] of props) if (at) ob.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
+    if (film.fixed) {
+      // A camera that stands still while they go by.
+      const [at, to] = film.fixed;
+      camera.position.set(at[0] - f.ground[0], at[1] - 3, at[2] - f.ground[1]);
+      camera.lookAt(to[0] - f.ground[0], to[1] - 3, to[2] - f.ground[1]);
+    }
     return [scene, f.name];
   };
 }

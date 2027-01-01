@@ -1,6 +1,6 @@
 --!strict
 -- Fires on the map: a part tagged `Fire` burns from its middle upwards. Its
--- attribute `Size` is 1 for one in a drum.
+-- attribute `Size` is 1 for one in a drum. With `Lit` the map has a lamp there already.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +17,7 @@ type Fire = {
 	light: PointLight,
 	size: number,
 	seed: number,
+	lit: boolean,
 	on: boolean,
 }
 
@@ -42,6 +43,7 @@ local function add(part: Instance)
 	local light = Instance.new("PointLight")
 	light.Color = COLOUR
 	light.Range = math.min(60, 26 * size)
+	local lit = part:GetAttribute("Lit") == true
 	light.Parent = above
 	fires[part] = {
 		part = part,
@@ -50,6 +52,7 @@ local function add(part: Instance)
 		light = light,
 		size = size,
 		seed = Flicker.seed(part.Position.X, part.Position.Y, part.Position.Z),
+		lit = lit,
 		on = false,
 	}
 	part:SetAttribute("Sound", "fire")
@@ -85,7 +88,7 @@ function Fires.start()
 				end
 				emitter.Enabled = on
 			end
-			fire.light.Enabled = on
+			fire.light.Enabled = on and not fire.lit
 			fire.light.Shadows = Speed.now().shadows > 0
 			fire.light.Brightness = 1.7 * Flicker.fire(now, fire.seed)
 		end

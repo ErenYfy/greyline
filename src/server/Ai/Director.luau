@@ -4,11 +4,15 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Beats = require("../Beats")
 local Bosses = require(ReplicatedStorage.Shared.Ai.Bosses)
+local Clashes = require(ReplicatedStorage.Shared.Ai.Clashes)
 local Enemy = require("./Enemy")
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Eyes = require("./Eyes")
 local Rooms = require(ReplicatedStorage.Shared.Ai.Rooms)
 local Squad = require(ReplicatedStorage.Shared.Ai.Squad)
+local Mind = require(ReplicatedStorage.Shared.Ai.Mind)
 local Places = require(ReplicatedStorage.Shared.Ai.Places)
 local Waves = require(ReplicatedStorage.Shared.Ai.Waves)
 
@@ -22,11 +26,13 @@ type Group = {
 	radio: boolean,
 	to: Vector3?, -- where it was called to
 	near: Vector3?, -- and it comes from not too far away
+	seeks: Squad.Squad?, -- a patrol that is about to run into these
 	dead: number?, -- gives up looking for a place then
+	camps: boolean, -- for the night
 }
 
 -- `next` is when it may get more drifters, `came` how many it had.
-type Area = { next: number?, came: number }
+type Area = { next: number?, came: number, fresh: boolean? }
 
 local Director = {}
 
@@ -38,6 +44,7 @@ local SETTLED = 45 -- seconds before someone with a long gun watches the map
 local ALONE = 10 -- studs around a place for one
 local HELP_FROM = 420 -- studs: help comes from somewhere in the area
 local HELP_WAITS = 40 -- seconds
+local HAIL = 45 -- studs at which he tells them
 local WAITS = 90 -- seconds a group waits for a place nobody watches
 
 local MAP: Rooms.Walls = { places = Places.near, clear = Eyes.clear }
@@ -46,6 +53,10 @@ local startedAt: number? = nil
 local invited = false
 local areas: { [string]: Area } = {}
 local waiting: { Group } = {}
+local clashes: { Clashes.Clash } = {}
+local camps = 0 -- so far in this raid
+local meeting: { patrol: Squad.Squad, found: Squad.Squad, since: number, fell: Vector3, most: number }? = nil
+local leaving: { { squad: Squad.Squad, from: number } } = {}
 
 local function group(kinds: { string }, place: string): Group
 	return {
@@ -58,7 +69,9 @@ local function group(kinds: { string }, place: string): Group
 		radio = false,
 		to = nil,
 		near = nil,
+		seeks = nil,
 		dead = nil,
+		camps = false,
 	}
 end
 
@@ -101,7 +114,7 @@ local function invite(places: { Waves.Point })
 	end
 	local coming = Bosses.roll(function(kind)
 		return kinds[kind] == true
-	end, Enemy.random)
+	end, Enemy.random, Marks.small())
 	for _, arrival in coming do
 		local party = arrival.party
 		local new = group(party.kinds, party.place)
@@ -109,6 +122,7 @@ local function invite(places: { Waves.Point })
 		new.roams, new.radio = party.roams, party.help ~= nil
 		table.insert(waiting, new)
 	end
+	clashes = Clashes.plan(Enemy.random)
 	local count = 0
 	for _ = 1, #lookouts do
 		if count < Bosses.LOOKOUTS and Enemy.random() < Bosses.LOOKOUT then
@@ -120,11 +134,17 @@ local function invite(places: { Waves.Point })
 	end
 end
 
+-- No bosses and no lookouts: they had their turn in this raid.
+function Director.quiet()
+	invited = true
+end
+
 local function plan(time: number, players: number, alive: { Enemy.Enemy }, places: { Waves.Point })
 	if not invited then
 		invited = true
 		invite(places)
 	end
+	local small = Marks.small()
 	local all, there = 0, {} :: { [string]: number }
 	local function count(zone: string, more: number)
 		all += more
@@ -146,20 +166,40 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 		if point.kind ~= "drifter" then
 			continue
 		end
-		local area = areas[zone] or { next = 0, came = 0 } :: Area
-		local first = areas[zone] == nil
+		local calm = Waves.SMALL.calm
+		local begins = if small then calm[1] + (calm[2] - calm[1]) * Enemy.random() else 0
+		local area = areas[zone] or { next = begins, came = 0, fresh = true } :: Area
+		local first = area.fresh == true
 		areas[zone] = area
 		local at = area.next
 		if at == nil or time < at then
 			continue
 		end
+		area.fresh = nil
 		area.next = Waves.again(time, Enemy.random)
-		local size = Waves.size(Waves.crowd(zone, players), first, there[zone] or 0, area.came, all)
+		local size = Waves.size(
+			Waves.crowd(zone, players),
+			first,
+			there[zone] or 0,
+			area.came,
+			all,
+			if small then Waves.SMALL.most else nil
+		)
+		local camp = first
+			and small
+			and size > 0
+			and camps < Waves.CAMPS.most
+			and workspace:GetAttribute("Dark") == true
+			and Enemy.random() < Waves.CAMPS.chance
+		if camp then
+			camps += 1
+			size = Waves.CAMPS.size
+		end
 		area.came += size
 		count(zone, size)
-		for _, some in Waves.groups(size, Enemy.random) do
+		for _, some in if camp then { size } else Waves.groups(size, Enemy.random) do
 			local new = group(Bosses.drifters(some, Enemy.random), "drifter")
-			new.zone, new.from, new.first = zone, time, first
+			new.zone, new.from, new.first, new.camps = zone, time, first, camp
 			new.dead = os.clock() + WAITS
 			table.insert(waiting, new)
 		end
@@ -167,11 +207,17 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 end
 
 local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
-	local keep = {}
-	for _, p in prey do
-		table.insert(keep, { position = p.root.Position, distance = Waves.CLEAR })
+	local keep, small = {}, Marks.small()
+	local clear = if not small then Waves.CLEAR elseif new.first then Waves.SMALL.start else Waves.SMALL.clear
+	-- A boss and his men never stand next to where somebody begins: they come once
+	-- there is room, or as soon as those have gone elsewhere.
+	if small and #new.kinds > 1 and new.place ~= "drifter" then
+		clear = Waves.SMALL.boss
 	end
-	if new.first then
+	for _, p in prey do
+		table.insert(keep, { position = p.root.Position, distance = clear })
+	end
+	if new.first and not small then
 		for _, part in CollectionService:GetTagged("PlayerSpawn") do
 			if part:IsA("BasePart") then
 				table.insert(keep, { position = part.Position, distance = Waves.QUIET_START })
@@ -179,6 +225,7 @@ local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, 
 		end
 	end
 	local near, zone = new.near, new.zone
+	local seeks = new.seeks ~= nil
 	if zone then
 		local inside = {}
 		for _, point in places do
@@ -191,7 +238,11 @@ local function place(new: Group, places: { Waves.Point }, prey: { Enemy.Prey }, 
 	if near then
 		local around = {}
 		for _, point in places do
-			if (point.position - near).Magnitude < HELP_FROM then
+			if
+				if seeks
+					then Clashes.from(point.position, near)
+					else (point.position - near).Magnitude < HELP_FROM
+			then
 				table.insert(around, point)
 			end
 		end
@@ -229,6 +280,155 @@ function Director.help(e: Enemy.Enemy, to: Vector3)
 	table.insert(waiting, 1, new)
 end
 
+-- Everybody of this squad who lives, and where the first of them is.
+local function living(squad: Squad.Squad, alive: { Enemy.Enemy }): ({ Enemy.Enemy }, Vector3?)
+	local list = {}
+	for _, e in alive do
+		if e.squad == squad then
+			table.insert(list, e)
+		end
+	end
+	return list, if list[1] then list[1].root.Position else nil
+end
+
+-- A patrol of the cordon sets out for people who are somewhere near a player.
+local function clash(now: number, time: number, prey: { Enemy.Prey }, alive: { Enemy.Enemy })
+	local next = clashes[1]
+	if next == nil or time < next.at or meeting then
+		return
+	end
+	local free = Beats.free(next.at, Clashes.APART)
+	if time < free then
+		return
+	elseif time > free + Clashes.WAITS then
+		table.remove(clashes, 1)
+		return
+	end
+	local squads: { Squad.Squad }, groups: { Clashes.Group } = {}, {}
+	for _, e in alive do
+		local fine = e.kind.folk == "drifter" and e.kind.nature ~= "post"
+		if fine and not table.find(squads, e.squad) and not Mind.inFight(e.mind, now) then
+			table.insert(squads, e.squad)
+			table.insert(groups, { at = e.root.Position, size = #e.squad.members })
+		end
+	end
+	local players = {}
+	for _, p in prey do
+		table.insert(players, p.root.Position)
+	end
+	local found = Clashes.pick(groups, players, time > free + Clashes.WAITS / 2, Enemy.random)
+	if found then
+		table.remove(clashes, 1)
+		Beats.add(time)
+		local new = group(table.create(Clashes.size(groups[found].size), "cordon"), "drifter")
+		new.roams, new.seeks, new.near = true, squads[found], groups[found].at
+		new.dead = now + HELP_WAITS
+		table.insert(waiting, 1, new)
+	end
+end
+
+-- Until they have met, the patrol goes where the others are. The last one of
+-- those who were found doesn't stay there: he gets the next group to come along.
+local function meet(now: number, alive: { Enemy.Enemy })
+	local m = meeting
+	if m == nil then
+		return
+	end
+	local patrol = living(m.patrol, alive)
+	local found, at = living(m.found, alive)
+	local fought = #patrol < m.patrol.most or #found < m.most
+	if at and not fought then
+		m.fell = at
+	end
+	local last = found[1]
+	if fought and #found == 1 and #patrol > 0 and last then
+		local best: Enemy.Enemy?, least = nil, Clashes.FETCHES
+		for _, e in alive do
+			local away = (e.root.Position - last.root.Position).Magnitude
+			local friend = e.kind.side == last.kind.side
+				and e.kind.folk == "drifter"
+				and e.kind.nature ~= "post"
+			if friend and e.squad ~= m.found and away < least then
+				best, least = e, away
+			end
+		end
+		if best and least > HAIL then
+			Mind.seek(last.mind, now, best.root.Position)
+		elseif best then
+			Mind.joins(last.mind, best.squad)
+			last.squad = best.squad
+			for _, e in living(best.squad, alive) do
+				Mind.sent(e.mind, Enemy.world(e), m.fell)
+			end
+			found = {}
+		end
+	elseif not fought and at and now - m.since < Clashes.SEEKS then
+		for _, e in patrol do
+			Mind.seek(e.mind, now, at)
+		end
+		return
+	end
+	if #patrol == 0 or #found == 0 or now - m.since > Clashes.SEEKS * 2 then
+		meeting = nil
+		if #patrol > 0 then
+			table.insert(leaving, { squad = m.patrol, from = now + (if fought then Clashes.STAYS else 0) })
+		end
+	end
+end
+
+-- Where soldiers come from and go back to: the nearest gap in the fence round the town.
+local function post(at: Vector3): Vector3
+	local best, least = at, math.huge
+	for _, part in CollectionService:GetTagged("Extract") do
+		if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
+			local away = (part.Position - at).Magnitude
+			if away < least then
+				best, least = part.Position, away
+			end
+		end
+	end
+	return best
+end
+
+local function watched(at: Vector3, prey: { Enemy.Prey }): boolean
+	for _, p in prey do
+		local eye = p.head.Position
+		local away = (eye - at).Magnitude
+		if away < Clashes.NEAR or away < WATCHED and Eyes.clear(eye, at + Vector3.new(0, 4, 0)) then
+			return true
+		end
+	end
+	return false
+end
+
+-- A patrol that is done walks home with what it took. Returns who is out of
+-- sight there, or has been on the way for too long: they are gone.
+function Director.left(now: number, prey: { Enemy.Prey }, alive: { Enemy.Enemy }): { Enemy.Enemy }
+	local left = {}
+	for i = #leaving, 1, -1 do
+		local one = leaving[i]
+		local squad, at = living(one.squad, alive)
+		if at == nil then
+			table.remove(leaving, i)
+		elseif now >= one.from then
+			local home = post(at)
+			for _, e in squad do
+				local here = e.root.Position
+				Mind.seek(e.mind, now, Eyes.ground(home) or home)
+				local arrived = ((here - home) * Vector3.new(1, 0, 1)).Magnitude < Clashes.HOME
+				if
+					(arrived or now > one.from + Clashes.LONG)
+					and not Mind.inFight(e.mind, now)
+					and not watched(here, prey)
+				then
+					table.insert(left, e)
+				end
+			end
+		end
+	end
+	return left
+end
+
 -- The next group whose time has come. One that finds no place now goes to the end.
 local function nextUp(now: number, time: number): Group?
 	for i, new in waiting do
@@ -262,6 +462,8 @@ function Director.step(
 		return {}
 	end
 	plan(now - started, #prey, alive, places)
+	clash(now, now - started, prey, alive)
+	meet(now, alive)
 	-- One group at a time, so a wave never costs a whole frame.
 	local new = nextUp(now, now - started)
 	if new == nil then
@@ -274,15 +476,28 @@ function Director.step(
 		return {}
 	end
 	local squad = Squad.new(new.radio)
+	squad.camps = new.camps
 	-- Some have settled in the building they were in.
 	squad.holds = new.place == "drifter"
 		and not new.roams
+		and not new.camps
 		and new.to == nil
 		and Rooms.inside(MAP, spot.position)
 		and Enemy.random() < HOLDS
 	local walk = patrol(if new.roams then nil else spot.zone)
 	if #walk == 0 then
 		walk = { spot.position }
+	end
+	local seeks = new.seeks
+	if seeks then
+		squad.strips = true
+		meeting = {
+			patrol = squad,
+			found = seeks,
+			since = now,
+			fell = new.near or spot.position,
+			most = #seeks.members,
+		}
 	end
 	local joined = {}
 	for i, kind in new.kinds do
@@ -293,13 +508,14 @@ function Director.step(
 			joined,
 			Enemy.new({
 				kind = kind,
-				danger = spot.danger,
+				danger = if seeks then 0 else spot.danger, -- plain soldiers, not the best
 				zone = spot.zone,
 				at = at,
 				squad = squad,
 				patrol = walk,
 				parent = folder,
 				to = new.to,
+				green = seeks ~= nil,
 			})
 		)
 	end

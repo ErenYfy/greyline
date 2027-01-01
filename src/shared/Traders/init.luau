@@ -16,7 +16,7 @@ export type Offer = {
 	id: string,
 	trader: string,
 	level: number, -- needed to buy it
-	quest: string?, -- has to be finished first
+	quests: { string }?, -- one of these has to be finished first
 	item: string,
 	count: number, -- how many you get for the price
 	worth: number, -- of one, in Marks
@@ -32,7 +32,10 @@ local Traders = {}
 
 Traders.list = People.list
 Traders.RESTOCK = 3 * 60 * 60 -- seconds
-Traders.LEVELS = { 0, 200, 700, 1800 } -- reputation for each level
+-- What each level asks for, all of it: how far you are yourself, what you did for
+-- them (only quests earn trust) and what went over the table (`traded` in People).
+Traders.PLAYER = { 1, 5, 14, 24 }
+Traders.TRUST = { 0, 100, 300, 600 }
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
 -- Of the new price, for something broken; less when it's less worn. More than a
@@ -69,18 +72,30 @@ function Traders.kind(def: Types.Def): string
 	return LootRoll.sort(def)
 end
 
-function Traders.level(rep: number): number
+-- What finishing this quest puts on the shelves: a trader and an item each.
+function Traders.opens(quest: string): { { trader: string, item: string } }
+	local list = {}
+	for _, trader in People.list do
+		local told: { [string]: boolean } = {}
+		for _, offer in Traders.offers(trader.id) do
+			-- Some things are there for money and for a swap.
+			if offer.quests and table.find(offer.quests, quest) and not told[offer.item] then
+				told[offer.item] = true
+				table.insert(list, { trader = trader.id, item = offer.item })
+			end
+		end
+	end
+	return list
+end
+
+function Traders.level(id: string, player: number, trust: number, traded: number): number
 	local level = 1
-	for i, needed in Traders.LEVELS do
-		if rep >= needed then
+	for i, marks in (byId[id] :: Trader).traded do
+		if player >= Traders.PLAYER[i] and trust >= Traders.TRUST[i] and traded >= marks then
 			level = i
 		end
 	end
 	return level
-end
-
-function Traders.repFor(id: string, marks: number): number
-	return marks / (byId[id] :: Trader).per
 end
 
 -- Which restock it is now, and when the next one comes.
@@ -146,7 +161,7 @@ function Traders.offers(id: string): { Offer }
 					id = def.id,
 					trader = id,
 					level = level,
-					quest = quests[def.id],
+					quests = quests[def.id],
 					worth = marks,
 					item = def.id,
 					count = 1,
@@ -165,7 +180,7 @@ function Traders.offers(id: string): { Offer }
 					id = `swap_{swap.gives.id}`,
 					trader = id,
 					level = swap.level,
-					quest = quests[swap.gives.id],
+					quests = quests[swap.gives.id],
 					worth = Traders.value(Traders.make(swap.gives.id, function()
 						return ""
 					end)),

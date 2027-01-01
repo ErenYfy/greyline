@@ -9,6 +9,7 @@ local Health = require("./Health")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Rewind = require("./Rewind")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local Weapons = require(ReplicatedStorage.Shared.Melee)
@@ -35,18 +36,28 @@ local function worn(player: Player): Weapons.Weapon?
 end
 
 -- Hits the first person in a small fan around `direction`. Enemies use it too.
-function Melee.strike(by: Model, weapon: Weapons.Weapon, attack: Weapons.Attack, direction: Vector3): boolean
+-- `back` is how many seconds ago a player saw the others.
+function Melee.strike(
+	by: Model,
+	weapon: Weapons.Weapon,
+	attack: Weapons.Attack,
+	direction: Vector3,
+	back: number
+): boolean
 	local head = by:FindFirstChild("Head")
 	if head == nil or not head:IsA("BasePart") then
 		return false
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { by }
+	local ignored: { Instance } = Rewind.bodies()
+	table.insert(ignored, by)
+	params.FilterDescendantsInstances = ignored
 	local look = CFrame.lookAt(Vector3.zero, direction)
 	for _, turn in Weapons.FAN do
 		local way = (look * CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), 0)).LookVector
-		local result = workspace:Raycast(head.Position, way * weapon.reach, params)
+		local eye, reach = head.Position, way * weapon.reach
+		local result = Rewind.cast(by, eye, eye, reach, back, params)
 		if
 			result
 			and Health.hit(result.Instance, result.Position, way, {
@@ -93,7 +104,7 @@ local function onSwing(player: Player, heavy: unknown)
 	end)
 end
 
-local function onStrike(player: Player, direction: unknown)
+local function onStrike(player: Player, direction: unknown, seen: unknown, place: unknown)
 	local swing = swings[player]
 	if swing == nil or not Validate.direction(direction) then
 		return
@@ -103,7 +114,13 @@ local function onStrike(player: Player, direction: unknown)
 		return
 	end
 	swings[player] = nil -- one hit per swing
-	Melee.strike(swing.character, swing.weapon, swing.attack, direction :: Vector3)
+	Melee.strike(
+		swing.character,
+		swing.weapon,
+		swing.attack,
+		direction :: Vector3,
+		Rewind.back(player, seen, place)
+	)
 end
 
 function Melee.start()

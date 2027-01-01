@@ -10,23 +10,33 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ai = require("./Ai")
 local Characters = require("./Characters")
 local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
+local Haul = require(ReplicatedStorage.Shared.Raid.Haul)
 local Health = require("./Health")
-local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Injuries = require("./Injuries")
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Kills = require(ReplicatedStorage.Shared.Raid.Kills)
+local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Loot = require("./Loot")
+local Map = require(ReplicatedStorage.Shared.Map)
+local Marks = require("./Marks")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Rosters = require("./Rosters")
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
 local Saves = require("./Saves")
+local Sleepers = require("./Sleepers")
 local Spawns = require(ReplicatedStorage.Shared.Raid.Spawns)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
+local Story = require(ReplicatedStorage.Shared.Raid.Story)
+local Town = require(ReplicatedStorage.Shared.Map.Marks)
 local Travel = require("./Travel")
+local Soldiers = require("./Soldiers")
 local Uniforms = require("./Uniforms")
 local Wear = require("./Wear")
 local Weather = require("./Weather")
@@ -57,7 +67,11 @@ export type Result = {
 	time: number, -- seconds in the raid
 	players: number, -- kills
 	enemies: number,
+	kills: { Kills.Kill }, -- and who they were, in order
 	found: number, -- Marks worth of things found and brought out
+	haul: { Haul.Find }, -- and what they were
+	loss: Haul.Loss?, -- what dying cost; not on a drifter run, those things aren't theirs
+	place: string?, -- where on the map it ended, if that has a name
 	backAt: number,
 	mates: number, -- of the squad, still in the raid: they can be watched
 	standing: number?, -- after a drifter run: what the drifters think of you
@@ -74,10 +88,12 @@ type Runner = {
 	outAt: number,
 	players: number,
 	enemies: number,
+	kills: { Kills.Kill },
 	exit: string?, -- the way out they stand in
 	since: number?, -- how long already
 	told: string?, -- the last RaidExit they got
 	watching: Player?, -- the mate whose eyes they look through
+	back: Sleepers.Sleeper?, -- their soldier was waiting for them; until they stand again
 }
 
 type Zone = { id: string, at: CFrame, size: Vector3 }
@@ -92,6 +108,11 @@ local startedAt, endsAt = 0, 0
 local firstAt: number? = nil -- when the first one was ready
 local roster: Queue.Raid? = nil
 local runners: { [Player]: Runner } = {}
+local continued = false -- this raid was in another server before, see Rosters.claim
+local waits: { [string]: string } = {} -- and who can still come from there, see Queue.Raid
+local claiming = false
+local closing = false -- the server goes down: nobody comes back into this one
+local refused: { [Player]: boolean } = {} -- they have no place here
 local finished: { [number]: boolean } = {} -- user ids whose raid is over
 local places: { Spawns.Place } = {}
 local starts: { number } = {} -- place of each squad
@@ -133,7 +154,14 @@ function RaidFlow.sameSquad(a: Player, b: Player): boolean
 	return one ~= nil and two ~= nil and one.squad == two.squad
 end
 
+-- The same for somebody whose connection is gone.
+function RaidFlow.mateOf(player: Player, id: number): boolean
+	local runner = runners[player]
+	return runner ~= nil and roster ~= nil and Queue.squadOf(roster, id) == runner.squad
+end
+
 local function readMap()
+	Marks.lay()
 	local points: { { at: CFrame, group: string? } } = {}
 	for _, part in CollectionService:GetTagged("PlayerSpawn") do
 		if part:IsA("BasePart") then
@@ -246,18 +274,6 @@ local function goBack(player: Player, runner: Runner)
 	finished[player.UserId] = nil
 end
 
-local function found(person: Items.Item): number
-	local worth = 0
-	Inventory.walk(person, function(item)
-		local def = Items.get(item.id)
-		if item.found and def then
-			worth += def.price * Inventory.count(item)
-		end
-		return false
-	end)
-	return math.floor(worth)
-end
-
 local function alive(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -290,7 +306,14 @@ local function watchNext(player: Player, runner: Runner): boolean
 	return mate ~= nil
 end
 
-local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Extracts.Def?, worth: number)
+local function finish(
+	player: Player,
+	runner: Runner,
+	outcome: Outcome,
+	exit: Extracts.Def?,
+	haul: { Haul.Find }?,
+	fell: { loss: Haul.Loss?, at: Vector3 }?
+)
 	if runner.state ~= "in" then
 		return
 	end
@@ -304,7 +327,11 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 		time = time - runner.startedAt,
 		players = runner.players,
 		enemies = runner.enemies,
-		found = worth,
+		kills = runner.kills,
+		found = if haul then Haul.worth(haul) else 0,
+		haul = haul or {},
+		loss = fell and fell.loss,
+		place = fell and (if Town.small() then Town.where(fell.at) else Map.where(fell.at)),
 		backAt = time + Rules.RESULT,
 		mates = #matesOf(player, runner),
 		standing = Drifters.finish(player, outcome == "extracted"),
@@ -322,13 +349,19 @@ local function finish(player: Player, runner: Runner, outcome: Outcome, exit: Ex
 	end)
 end
 
+-- Before the body is made: after that nothing of it is theirs.
+local function lossOf(player: Player, runner: Runner): Haul.Loss?
+	local person = InventoryServer.person(player)
+	return if person and not runner.drifter then Haul.loss(person, player.UserId) else nil
+end
+
 local function extract(player: Player, runner: Runner, exit: Extracts.Exit)
 	local person = InventoryServer.person(player)
-	local worth = if person then found(person) else 0
+	local haul = if person then Haul.of(person) else nil
 	InventoryServer.extract(player)
 	-- Nothing of them may stay behind, or a body would drop when they leave.
 	Characters.remove(player)
-	finish(player, runner, "extracted", exit.def, worth)
+	finish(player, runner, "extracted", exit.def, haul)
 end
 
 -- The place to start that is furthest from everybody.
@@ -350,11 +383,8 @@ local function quietPlace(): number
 	return best
 end
 
-function deploy(player: Player, runner: Runner)
-	runner.state = "in"
-	runner.startedAt = now()
-	runner.players, runner.enemies = 0, 0
-	runner.exit, runner.since, runner.told = nil, nil, nil
+-- Where they start, for the first time in this raid.
+local function firstPlace(runner: Runner): CFrame
 	local place = starts[runner.squad]
 	if runner.drifter then
 		place = quietPlace()
@@ -364,7 +394,18 @@ function deploy(player: Player, runner: Runner)
 		starts[runner.squad] = place
 	end
 	placed[place] = (placed[place] or 0) + 1
-	local at = onGround(Spawns.spot(places[place], (placed[place] - 1) % 16 + 1))
+	return Spawns.spot(places[place], (placed[place] - 1) % 16 + 1)
+end
+
+function deploy(player: Player, runner: Runner)
+	local back = runner.back
+	runner.state = "in"
+	if back == nil then
+		runner.startedAt = now()
+		runner.players, runner.enemies, runner.kills = 0, 0, {}
+	end
+	runner.exit, runner.since, runner.told = nil, nil, nil
+	local at = onGround(if back then back.at else firstPlace(runner))
 	local character = Characters.spawn(player, at)
 	if runners[player] ~= runner then
 		return
@@ -375,6 +416,9 @@ function deploy(player: Player, runner: Runner)
 	local person: Items.Item?, uniform: string? = nil, nil
 	if character and runner.drifter then
 		person, uniform = Drifters.begin(player)
+	elseif character and back then
+		person, uniform = Saves.carried(player), Uniforms.of(player)
+		Health.setBody(character, back.body)
 	elseif character then
 		Drifters.stop(player)
 		person, uniform = Saves.enter(player), Uniforms.of(player)
@@ -385,13 +429,18 @@ function deploy(player: Player, runner: Runner)
 		return
 	end
 	local gear = person :: Items.Item
+	if back then
+		runner.back = nil
+		Sleepers.done(player.UserId)
+	end
 	InventoryServer.wear(player, gear)
-	Wear.follow(character, gear, uniform)
+	Wear.follow(character, gear, uniform, if runner.drifter then nil else Soldiers.look(player))
 	tell(player, runner)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart
 	humanoid.Died:Once(function()
 		local position = root.Position
+		local fell = { loss = lossOf(player, runner), at = position }
 		local body = InventoryServer.die(player, function()
 			if root.Parent then
 				position = root.Position
@@ -401,7 +450,7 @@ function deploy(player: Player, runner: Runner)
 		if body then
 			Wear.follow(character, body)
 		end
-		finish(player, runner, "died", nil, 0)
+		finish(player, runner, "died", nil, nil, fell)
 	end)
 end
 
@@ -499,12 +548,17 @@ local function runOut()
 		if runner.state == "in" then
 			local root = alive(player)
 			local position = if root then root.Position else Vector3.zero
+			local fell = { loss = lossOf(player, runner), at = position }
 			InventoryServer.die(player, function()
 				return position
 			end)
 			Characters.remove(player)
-			finish(player, runner, "missing", nil, 0)
+			finish(player, runner, "missing", nil, nil, fell)
 		end
+	end
+	Sleepers.over()
+	if roster then
+		task.spawn(Rosters.over, roster.id, nil)
 	end
 	tellAll()
 end
@@ -556,7 +610,13 @@ local function step()
 	local tooLate = over or endsAt - time < Standing.LEAST
 	local busy = false
 	for player, runner in table.clone(runners) do
+		local back = runner.back
 		local missed = if runner.drifter then tooLate else late
+		if back then
+			missed = over or (isReady(player) and not back.awake)
+		elseif continued then
+			missed = over or isReady(player) -- they weren't in it
+		end
 		if runner.state == "waiting" and missed and Travel.possible() then
 			goBack(player, runner)
 		elseif runner.state == "waiting" and not missed and isReady(player) then
@@ -603,6 +663,34 @@ local function onLeave(player: Player)
 	end
 end
 
+-- Goes on with a raid that everybody had lost the connection to. The time went on,
+-- what there was to find is gone, and it works only once for each soldier: pulling
+-- the plug must never be a way to more loot or out of a fight for good.
+local function proceed(id: string): boolean
+	while claiming do
+		task.wait(TICK)
+	end
+	if roster then
+		return continued and roster.id == id
+	end
+	claiming = true
+	local raid = Rosters.claim(id)
+	claiming = false
+	local left = if raid and raid.endsAt then raid.endsAt - os.time() else 0
+	if raid == nil or left <= 0 then
+		return false
+	end
+	roster, continued, waits = raid, true, raid.waits or {}
+	Weather.setLate(raid.late == true)
+	Loot.empty()
+	Ai.quiet()
+	phase = "running"
+	endsAt = now() + left
+	startedAt = endsAt - Rules.LENGTH
+	newExits()
+	return true
+end
+
 -- Which squad this player belongs to, or nil when they have no place here.
 local function admit(player: Player): (number?, string, boolean)
 	if not Travel.possible() then
@@ -613,6 +701,10 @@ local function admit(player: Player): (number?, string, boolean)
 	if ticket == nil or finished[player.UserId] then
 		return nil, "", false
 	end
+	local back = Sleepers.of(player.UserId)
+	if back and roster and ticket == roster.id then
+		return back.runner.squad, back.runner.home, false
+	end
 	-- The first one with a real place decides which raid this server is.
 	local raid = roster or Rosters.read(ticket)
 	raid = roster or raid -- someone else may have been faster
@@ -620,11 +712,18 @@ local function admit(player: Player): (number?, string, boolean)
 		-- Drifters are added to the list while the raid runs.
 		raid = Rosters.read(ticket)
 	end
-	if raid == nil or raid.id ~= ticket then
+	if raid == nil or raid.id ~= ticket or Queue.lost(raid, player.UserId) then
 		return nil, "", false
 	end
 	local squad = Queue.squadOf(raid, player.UserId)
 	local drifter = squad ~= nil and raid.squads[squad].drifter == true
+	if squad and (continued or (roster == nil and raid.endsAt)) then
+		-- It ran already, in a server that is gone. Only for who was in it.
+		if drifter or not proceed(ticket) then
+			return nil, "", false
+		end
+		return squad, raid.squads[squad].home, false
+	end
 	if not drifter and os.time() > raid.leavesAt + Rules.TICKET then
 		return nil, "", false
 	end
@@ -644,7 +743,15 @@ local function join(player: Player)
 		return
 	end
 	if squad == nil then
+		refused[player] = true
 		Travel.toLobby(player)
+		return
+	end
+	local back = Sleepers.of(player.UserId)
+	if back then
+		local runner: Runner = table.clone(back.runner)
+		runner.state, runner.back = "waiting", back
+		runners[player] = runner
 		return
 	end
 	runners[player] = {
@@ -656,11 +763,97 @@ local function join(player: Player)
 		outAt = 0,
 		players = 0,
 		enemies = 0,
+		kills = {},
 		exit = nil,
 		since = nil,
 		told = nil,
 	}
 	tellAll()
+end
+
+-- Whether the soldier of this save waits here for its player. Yields until they
+-- are let in or not.
+local function returning(player: Player, away: Saves.Away): boolean
+	while runners[player] == nil and not refused[player] and player.Parent do
+		task.wait(TICK)
+	end
+	local runner = runners[player]
+	if runner == nil then
+		return false
+	end
+	local back = Sleepers.of(player.UserId)
+	if closing then
+		return false
+	end
+	if back == nil and phase == "running" and waits[tostring(player.UserId)] == away.id then
+		Sleepers.revive(player.UserId, away)
+		back = Sleepers.of(player.UserId)
+		if back then
+			local new: Runner = table.clone(back.runner)
+			new.state, new.back = "waiting", back
+			runners[player], runner = new, new
+		end
+	end
+	if back and back.id == away.id and runner.back == back and phase == "running" then
+		return true
+	end
+	-- Killed in the last moment: there is nobody to come back to.
+	finished[player.UserId] = true
+	goBack(player, runner)
+	return false
+end
+
+-- Their connection is gone in the middle of the raid. The soldier stays; the
+-- save is told that they died, for as long as nobody comes back.
+local function lose(player: Player): boolean
+	local runner, raid = runners[player], roster
+	if not Rules.RETURN or raid == nil or runner == nil or runner.drifter or phase ~= "running" then
+		return false
+	end
+	local back = runner.back
+	if not (if back then back.awake else runner.state == "in") then
+		return false
+	end
+	local before: Runner = table.clone(runner)
+	before.back, before.kills = nil, table.clone(runner.kills)
+	local till = os.time() + math.ceil(endsAt - now())
+	if not Sleepers.rest(player, raid.id, till, before, back) then
+		return false
+	end
+	runner.state = "in"
+	finish(player, runner, "died")
+	runners[player], finished[player.UserId] = nil, nil
+	return true
+end
+
+-- How a kill is told on the page after the raid.
+local function killOf(killer: Player, runner: Runner, character: Model, death: Health.Death): Kills.Kill
+	local other, kind = death.player, character:GetAttribute("Enemy")
+	local soldier = death.sleeper ~= nil or (other ~= nil and not Drifters.is(other))
+	local who = if soldier then "player" elseif type(kind) == "string" then kind else "drifter"
+	local counts = not runner.drifter
+		and not (other and RaidFlow.sameSquad(killer, other))
+		and not (death.sleeper and RaidFlow.mateOf(killer, death.sleeper))
+	local from, to = alive(killer), character:FindFirstChild("HumanoidRootPart")
+	local near = death.cause == "shot" or death.cause == "melee" or death.cause == "blast"
+	return {
+		name = if other
+			then Story.player(other)
+			elseif death.sleeper then Sleepers.name(death.sleeper)
+			else Story.enemy(kind),
+		who = who,
+		player = other ~= nil or death.sleeper ~= nil,
+		at = now() - runner.startedAt,
+		weapon = death.weapon,
+		zone = death.zone,
+		metres = if near
+				and from
+				and to
+				and to:IsA("BasePart")
+			then math.floor((to.Position - from.Position).Magnitude / Story.METRE + 0.5)
+			else nil,
+		xp = if counts then Levels.kill(who, death.zone == "head") else 0,
+	}
 end
 
 -- Start this last: the map and every other system have to be there.
@@ -674,16 +867,43 @@ function RaidFlow.start()
 			tellAll()
 		end
 	end)
-	Health.onDeath(function(_, death)
+	Health.onDeath(function(character, death)
+		if death.sleeper then
+			finished[death.sleeper] = true
+		end
 		local killer = death.by and Players:GetPlayerFromCharacter(death.by)
 		local runner = killer and runners[killer]
 		if runner and killer ~= death.player then
-			if death.player then
+			if death.player or death.sleeper then
 				runner.players += 1
 			else
 				runner.enemies += 1
 			end
+			table.insert(runner.kills, killOf(killer :: Player, runner, character, death))
 		end
+	end)
+	Sleepers.start()
+	Saves.onLosing(lose)
+	Saves.setReturning(returning)
+	Saves.onWoken(function(player)
+		waits[tostring(player.UserId)] = nil
+	end)
+	game:BindToClose(function()
+		if roster == nil or phase ~= "running" then
+			return
+		end
+		closing = true
+		local left = if continued then waits else Sleepers.waiting()
+		Sleepers.over() -- first: from here on nobody can be killed any more
+		for _, runner in runners do
+			-- Whoever is still in it gets what they came with, as the server quit. The
+			-- others can't go on then: they could have things of theirs.
+			if runner.state == "in" or (runner.back and runner.back.awake) then
+				Rosters.over(roster.id)
+				return
+			end
+		end
+		Rosters.close(roster.id, left)
 	end)
 	Travel.onFailed(function(player)
 		player:Kick("Your gear is saved. Join again to get back to the lobby.")
@@ -694,7 +914,7 @@ function RaidFlow.start()
 		if runner and runner.state ~= "waiting" then
 			finished[player.UserId] = true -- quitting in a raid is dying in it
 		end
-		runners[player] = nil
+		runners[player], refused[player] = nil, nil
 		limit:forget(player)
 		watchLimit:forget(player)
 		if phase == "waiting" then

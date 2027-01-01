@@ -54,6 +54,20 @@ local function carry(inventory: any, player: any, id: string): any
 end
 
 return {
+	["a body that stays up against a wall slides down it, then lies still"] = function()
+		local world, health, _, victim = start()
+		local body = victim.Character
+		while health.alive(body) do
+			shoot(health, body, "Head")
+		end
+		local chest = body:FindFirstChild("UpperTorso")
+		world.pass(0.5)
+		assert(chest.CustomPhysicalProperties == nil, "nobody slides while they fall")
+		world.pass(0.7)
+		assert(chest.CustomPhysicalProperties.Friction < 0.1, "stuck to the wall")
+		world.pass(2)
+		assert(chest.CustomPhysicalProperties == nil, "would slide for ever")
+	end,
 	["one player shoots another dead with real bullets and loot stays"] = function()
 		local world, _, inventory, victim = start()
 		local killer = world.join(2, Vector3.new(0, 3, 30))
@@ -75,7 +89,11 @@ return {
 		local death = world.deaths[1].death
 		assert(death.by == killer.Character and death.player == victim and death.zone == "thorax")
 		assert(death.cause == "shot" and string.find(death.weapon, "AR%-556"))
-		assert(world.last(victim, "HealthDied")[1] == "shot")
+		local told = world.last(victim, "HealthDied")
+		local tale = told[4]
+		assert(told[1] == "shot" and tale.name == "Player2" and tale.weapon == death.weapon)
+		assert(tale.metres == 8 and string.find(tale.from, "south"), `{tale.metres} {tale.from}`)
+		assert(tale.you.thorax >= 1 and next(tale.them) == nil and tale.others == 0)
 		assert(inventory.person(victim) == nil and world.last(victim, "InventoryRoot")[1] == uid)
 		-- A new life, while the body stays.
 		world.pass(3)
@@ -150,7 +168,7 @@ return {
 		carry(inventory, player, "bandage")
 		world.ask(player, "HealthUse", "test_bandage")
 		assert(player.Character:GetAttribute("HandsBusy") == "health")
-		world.pass(1.5)
+		world.pass(2.5)
 		assert(body(world, player).parts.leftArm.light)
 		world.pass(1)
 		assert(not body(world, player).parts.leftArm.light)
@@ -241,6 +259,7 @@ return {
 		shoot(health, player.Character, "LeftLowerLeg")
 		local soldier = player.Character
 		assert(soldier:GetAttribute("HurtSpeed") < 1 and soldier:GetAttribute("HurtNoSprint"))
+		assert(math.abs(soldier:GetAttribute("Limp")) > 0.5 and soldier:GetAttribute("Wound"))
 		assert(soldier:GetAttribute("HurtShake") > 1)
 	end,
 	["falling off a roof hurts the legs"] = function()

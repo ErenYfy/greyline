@@ -5,42 +5,59 @@ local Keys = {}
 
 export type Custom = { [string]: string } -- only what a player changed
 
-type Action = { id: string, name: string, keys: { string } }
+-- `group` is the list the settings show it in.
+type Action = { id: string, name: string, keys: { string }, group: "gun" | "body" | "squad" }
 
 -- In the order the settings show them. The first key is the one that can be changed.
 Keys.ACTIONS = {
-	{ id = "fire", name = "Fire", keys = { "MouseButton1" } },
-	{ id = "aim", name = "Aim", keys = { "MouseButton2" } },
-	{ id = "reload", name = "Reload", keys = { "R" } },
-	{ id = "check", name = "Check the magazine", keys = { "X" } },
-	{ id = "mode", name = "Fire mode", keys = { "B" } },
-	{ id = "primary", name = "First gun", keys = { "One" } },
-	{ id = "secondary", name = "Second gun", keys = { "Two" } },
-	{ id = "holster", name = "Pistol", keys = { "Three" } },
-	{ id = "melee", name = "Melee", keys = { "V" } },
-	{ id = "grenade", name = "Grenade", keys = { "G" } },
-	{ id = "nextGrenade", name = "Next grenade", keys = { "T" } },
-	{ id = "sprint", name = "Run", keys = { "LeftShift" } },
-	{ id = "crouch", name = "Crouch", keys = { "C", "LeftControl" } },
-	{ id = "prone", name = "Lie down", keys = { "Z" } },
-	{ id = "leanLeft", name = "Lean left", keys = { "Q" } },
-	{ id = "leanRight", name = "Lean right", keys = { "E" } },
-	{ id = "aside", name = "Step aside", keys = { "LeftAlt" } },
-	{ id = "interact", name = "Take, open, search", keys = { "F" } },
-	{ id = "inventory", name = "Gear", keys = { "Tab" } },
-	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "M" } },
-	{ id = "heal", name = "Treat wounds", keys = { "H" } },
-	{ id = "lamps", name = "Gun lights", keys = { "L" } },
-	{ id = "headLight", name = "Helmet light", keys = { "I" } },
-	{ id = "nightVision", name = "Night vision", keys = { "N" } },
-	{ id = "visor", name = "Visor", keys = { "J" } },
-	{ id = "raid", name = "Time and ways out", keys = { "O" } },
-	{ id = "point", name = "Point (twice: enemy)", keys = { "MouseButton3" } },
-	{ id = "callHelp", name = "Ask the squad for help", keys = { "Y" } },
-	{ id = "callCome", name = "Call the squad over", keys = { "U" } },
-	{ id = "callout", name = "Say something", keys = { "K" } },
-	{ id = "settings", name = "Settings", keys = { "P" } },
+	{ id = "fire", name = "Fire", keys = { "MouseButton1" }, group = "gun" },
+	{ id = "aim", name = "Aim", keys = { "MouseButton2" }, group = "gun" },
+	{ id = "reload", name = "Reload", keys = { "R" }, group = "gun" },
+	{ id = "check", name = "Magazine (hold: chamber)", keys = { "X" }, group = "gun" },
+	{ id = "mode", name = "Fire mode", keys = { "B" }, group = "gun" },
+	{ id = "primary", name = "First gun", keys = { "One" }, group = "gun" },
+	{ id = "secondary", name = "Second gun", keys = { "Two" }, group = "gun" },
+	{ id = "holster", name = "Pistol", keys = { "Three" }, group = "gun" },
+	{ id = "melee", name = "Melee", keys = { "V" }, group = "gun" },
+	{ id = "grenade", name = "Grenade", keys = { "G" }, group = "gun" },
+	{ id = "nextGrenade", name = "Next grenade", keys = { "T" }, group = "gun" },
+	{ id = "sprint", name = "Run, hold breath aiming", keys = { "LeftShift" }, group = "body" },
+	{ id = "crouch", name = "Crouch", keys = { "C", "LeftControl" }, group = "body" },
+	{ id = "prone", name = "Lie down", keys = { "Z" }, group = "body" },
+	{ id = "leanLeft", name = "Lean left", keys = { "Q" }, group = "body" },
+	{ id = "leanRight", name = "Lean right", keys = { "E" }, group = "body" },
+	{ id = "aside", name = "Step aside", keys = { "LeftAlt" }, group = "body" },
+	{ id = "interact", name = "Take, open, search", keys = { "F" }, group = "body" },
+	{ id = "inventory", name = "Gear", keys = { "Tab" }, group = "body" },
+	{ id = "map", name = "Map", keys = { "M" }, group = "body" },
+	{ id = "dropPack", name = "Drop the backpack (twice)", keys = { "Comma" }, group = "body" },
+	{ id = "heal", name = "Treat wounds", keys = { "H" }, group = "body" },
+	{ id = "lamps", name = "Gun lights", keys = { "L" }, group = "squad" },
+	{ id = "headLight", name = "Helmet light", keys = { "I" }, group = "squad" },
+	{ id = "nightVision", name = "Night vision", keys = { "N" }, group = "squad" },
+	{ id = "visor", name = "Visor", keys = { "J" }, group = "squad" },
+	{ id = "raid", name = "Time and ways out", keys = { "O" }, group = "squad" },
+	{ id = "point", name = "Point (twice: enemy)", keys = { "MouseButton3" }, group = "squad" },
+	{ id = "callHelp", name = "Ask the squad for help", keys = { "Y" }, group = "squad" },
+	{ id = "callCome", name = "Call the squad over", keys = { "U" }, group = "squad" },
+	{ id = "callout", name = "Say something", keys = { "K" }, group = "squad" },
+	{ id = "settings", name = "Settings", keys = { "P" }, group = "squad" },
 } :: { Action }
+
+Keys.GROUPS = {
+	{ id = "gun", name = "Guns" },
+	{ id = "body", name = "Moving and gear" },
+	{ id = "squad", name = "Lights and squad" },
+}
+
+-- Keys that stay as they are, for whoever looks for them on the settings page.
+Keys.FIXED = {
+	{ name = "Use a quick item", key = "4 to 9", group = "gun" },
+	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
+	{ name = "Walk", key = "W A S D", group = "body" },
+	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
+	{ name = "Jump, climb", key = "Space", group = "body" },
+}
 
 -- Every key an action can be on. Walking, jumping, the chat and the keys 4 to 9
 -- are missing on purpose.
@@ -75,6 +92,10 @@ for letter in string.gmatch("BCEFGHIJKLMNOPQRTUVXYZ", ".") do
 	NAMES[letter] = letter
 end
 
+-- Clicking is what menus are for, so what opens one can't be on a click.
+local OPENS: { [string]: boolean } = { inventory = true, map = true, settings = true }
+local CLICKS: { [string]: boolean } = { MouseButton1 = true, MouseButton2 = true }
+
 local byId: { [string]: Action } = {}
 local byLabel: { [string]: string } = {} -- "F" is "interact"
 for _, action in Keys.ACTIONS do
@@ -82,8 +103,13 @@ for _, action in Keys.ACTIONS do
 	byLabel[NAMES[action.keys[1]]] = action.id
 end
 
-function Keys.can(key: string): boolean
-	return NAMES[key] ~= nil
+function Keys.can(key: string, id: string?): boolean
+	return NAMES[key] ~= nil and not (id ~= nil and OPENS[id] and CLICKS[key])
+end
+
+-- Whether a line may name it, as in "[F]  Open".
+function Keys.known(label: string): boolean
+	return byLabel[label] ~= nil
 end
 
 function Keys.name(key: string): string
@@ -111,13 +137,16 @@ end
 -- Puts an action on a key. Whatever was there gets the old key, so nothing is
 -- ever without one. Returns the new keys, or nil when the key can't be used.
 function Keys.set(custom: Custom, id: string, key: string): Custom?
-	if byId[id] == nil or not Keys.can(key) then
+	if byId[id] == nil or not Keys.can(key, id) then
 		return nil
 	end
 	local new = table.clone(custom)
 	local old = Keys.of(custom, id)
 	for _, action in Keys.ACTIONS do
 		if action.id ~= id and Keys.of(custom, action.id) == key then
+			if not Keys.can(old, action.id) then
+				return nil
+			end
 			new[action.id] = old
 		end
 	end
@@ -139,7 +168,7 @@ function Keys.clean(raw: unknown): Custom
 	end
 	for _, action in Keys.ACTIONS do
 		local key = (raw :: any)[action.id]
-		if type(key) == "string" and Keys.can(key) and key ~= action.keys[1] then
+		if type(key) == "string" and Keys.can(key, action.id) and key ~= action.keys[1] then
 			new[action.id] = key
 		end
 	end

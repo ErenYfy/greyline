@@ -11,6 +11,7 @@ local Flight = {}
 local STEP = 1 / 60
 local GRAVITY = Vector3.new(0, -35, 0) -- 9.81 m/s², the same as bullets
 local SIZE = 0.13 -- studs from its middle to what it touches
+Flight.OVER = SIZE
 local SPRING = 0.34 -- share of the speed it bounces back with
 local GRIP = 0.68 -- share of the speed along the ground it keeps per bounce
 local SLOW = 3.2 -- studs per second; slower than this on the ground it stays
