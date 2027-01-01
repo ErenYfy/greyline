@@ -6,6 +6,7 @@ export type Call = { kind: Kind, who: number, position: Vector3, at: number }
 
 local Calls = {}
 
+Calls.HAND = 8 -- studs: near enough to hand something over
 Calls.REACH = 1200 -- studs, as far as anyone can point
 Calls.STAYS = { enemy = 6, help = 15, come = 10, loot = 12, look = 8 } :: { [Kind]: number }
 Calls.WORDS = {
@@ -50,9 +51,15 @@ function Calls.pass(list: { Call }, now: number)
 	end
 end
 
-function Calls.text(call: Call, name: string, me: Vector3): (string, string)
-	local metres = math.floor((call.position - me).Magnitude / METRE + 0.5)
-	return `{name}: {Calls.WORDS[call.kind]}`, `{metres} m`
+-- Without a name it's your own.
+function Calls.words(call: Call, name: string?): string
+	local word = Calls.WORDS[call.kind]
+	return if name then `{name}: {word}` else word
+end
+
+-- Metres for so many studs.
+function Calls.far(studs: number): number
+	return math.floor(studs / METRE + 0.5)
 end
 
 -- Where on the screen the marker goes. `at` is the point seen from the camera

@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Errand = require(ReplicatedStorage.Shared.Traders.Errand)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local CareDesk = require("./CareDesk")
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -17,7 +19,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
-local Traders = require(ReplicatedStorage.Shared.Traders)
+local TraderServer = require(ServerScriptService.Common.TraderServer)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local HideoutDesk = {}
@@ -31,8 +33,7 @@ local function who(ask: Ask): Hideout.Who
 	return {
 		skills = ask.data.progress.skills,
 		trust = function(trader)
-			local record = ask.data.traders[trader]
-			return Traders.level(if record then record.rep else 0)
+			return Deals.level(ask.data.traders[trader], ask.data.progress, trader)
 		end,
 	}
 end
@@ -61,7 +62,7 @@ end
 -- `id` is a station, or what the action needs.
 local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 	build = function(ask, id)
-		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask))
+		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask), ask.data.person)
 	end,
 	finish = function(ask, id)
 		local why = Hideout.finish(ask.state, ask.stash, id, ask.now)
@@ -69,11 +70,39 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return why
 	end,
 	make = function(ask, id)
-		return Hideout.make(ask.state, ask.stash, id, ask.now)
+		return Hideout.make(ask.state, ask.stash, id, ask.now, ask.data.person)
 	end,
 	collect = collect,
+	-- Everything that is finished, from all rooms. What doesn't fit stays there.
+	all = function(ask)
+		local first: string? = nil
+		Hideout.pass(ask.state, ask.now)
+		for _, id in Hideout.finished(ask.state, ask.now) do
+			local why = collect(ask, id)
+			first = first or why
+		end
+		return first
+	end,
+	-- "room/<id>" or "make/<id>": what is missing for it, from whoever sells it.
+	errand = function(ask, id)
+		local kind, of = string.match(id, "^(%a+)/([%w_]+)$")
+		local step = if kind == "room" and of then Hideout.next(ask.state, of) else nil
+		local recipe = if kind == "make" and of then Hideout.recipe(of) else nil
+		local needs = if step then step.goods elseif recipe then recipe.needs else nil
+		local account = TraderServer.account(ask.player)
+		if needs == nil or account == nil then
+			return nil
+		end
+		local why = Errand.go(account, needs, ask.now, Saves.newUid)
+		TraderServer.tell(ask.player)
+		return if why == nil
+			then nil
+			elseif why == "money" then "Not enough Marks"
+			elseif why == "space" then "No room for it in your stash"
+			else "Nobody sells it right now"
+	end,
 	fuel = function(ask)
-		return Hideout.fuel(ask.state, ask.stash, ask.now)
+		return Hideout.fuel(ask.state, ask.stash, ask.now, ask.data.person)
 	end,
 	switch = function(ask)
 		return Hideout.switch(ask.state, ask.now)

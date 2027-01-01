@@ -25,6 +25,7 @@ export type Def = {
 	grenade: string?, -- id in Grenades
 	melee: string?, -- id in Melee
 	part: string?, -- goes on a gun: id in Gunsmith
+	guns: { string }?, -- gun parts: every gun it can end up on
 	magazine: { caliber: string, size: number, fits: { string } }?,
 	-- Guns loaded round by round: what goes in, besides the one in the chamber.
 	holds: { caliber: string, size: number }?,
@@ -35,7 +36,8 @@ export type Def = {
 	bangs: number?, -- headsets: share of a bang that still deafens
 	shade: number?, -- eyewear and gas masks: share of a flash kept out of the eyes
 	food: { energy: number, water: number, time: number }?,
-	key: { uses: number }?,
+	key: { uses: number, part: string? }?, -- `part` of the map its door is in (Map/Here)
+	quest: boolean?, -- good for nothing but quests (Items/There)
 	money: boolean?,
 	special: boolean?, -- goes in the special slots, which are kept after dying
 	trophy: boolean?, -- only bosses have one: never loot, in no shop
@@ -105,6 +107,20 @@ export type Medical = {
 
 export type Trouble = "lightBleed" | "heavyBleed" | "fracture" | "pain" | "destroyed"
 
+-- The thing somebody is just getting out of what they search: where and how big,
+-- not what.
+export type Finding = {
+	holder: string,
+	slot: Slot?,
+	grid: number?,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	time: number, -- seconds it takes
+	till: number, -- server time
+}
+
 -- One real item that somebody has. Plain data only, because it is saved.
 export type Item = {
 	uid: string, -- unique for ever; two items with one uid means a cheat or a bug
@@ -119,7 +135,11 @@ export type Item = {
 	issued: boolean?, -- from the free start kit; traders don't pay for it
 	insured: number?, -- user id of who paid for it
 	tag: { name: string, level: number }?, -- a soldier's tag: who they were
+	label: number?, -- what its owner wrote on it, see Inventory/Labels
+	locked: boolean?, -- its owner keeps it: not sold, swapped or built with
+	stays: { string }?, -- a body: what is seen on it but can't be taken
 	searching: boolean?, -- only on a client: there is more in it to find
+	finding: Finding?, -- only on a client: what turns up next in it
 	parts: { [string]: Item }?, -- guns and helmets: what is fitted, by slot
 	grids: { { Placed } }?, -- what is inside, one list per grid
 }

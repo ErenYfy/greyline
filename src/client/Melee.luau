@@ -5,6 +5,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Aimed = require("./Aimed")
+local Arms = require("./Arms")
+local Contact = require(ReplicatedStorage.Shared.View.Contact)
 local Effects = require("./Effects")
 local GunController = require("./GunController")
 local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
@@ -18,6 +21,7 @@ local Weapons = require(ReplicatedStorage.Shared.Melee)
 
 local Melee = {}
 
+local NEAR = 0.4 -- or the rifle of the person you hit covers your blade
 local HOLD = 0.22 -- seconds of holding that make it a heavy swing
 
 type Swing = {
@@ -26,14 +30,34 @@ type Swing = {
 	move: string,
 	view: ItemView.ItemView,
 	startedAt: number,
-	landed: boolean,
+	landedAt: number?,
+	on: Contact.Kind, -- what it landed on
 }
 
 local AGAIN = 0.7 -- seconds after a slash in which the next one comes back the other way
 
 local swing: Swing? = nil
+local things: { (from: Vector3, to: Vector3) -> boolean } = {}
+local arms = Arms.new()
 local slashedAt = -10 -- when the last slash from the right was over
 local pressedAt: number? = nil
+
+local BIGGER = 1.25 -- a knife next to the guns, which are larger in the own hands as well
+
+-- How much larger it is drawn; long ones fill the view as they are.
+local function bigger(weapon: Weapons.Weapon): number
+	return if weapon.twoHands then 1 else BIGGER
+end
+
+local function pointsOf(weapon: Weapons.Weapon): any
+	local size, points = bigger(weapon), weapon.points
+	return {
+		grip = points.grip * size,
+		front = points.front * size,
+		edge = points.edge * size,
+		length = points.length * size,
+	}
+end
 
 local function putAway()
 	if swing then
@@ -43,18 +67,36 @@ local function putAway()
 	GunController.stow("melee", false)
 end
 
-local function land(s: Swing)
+local function person(hit: RaycastResult?): boolean
+	local model = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	return model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
+end
+
+-- What it meets, in the same fan the server looks in.
+local function land(s: Swing): Contact.Kind
 	local camera = workspace.CurrentCamera
-	local from, look = camera.CFrame.Position, camera.CFrame.LookVector
-	Net.event("MeleeStrike"):FireServer(look)
-	local hit = workspace:Raycast(from, look * s.weapon.reach, Own.ray())
-	if hit then
-		local model = hit.Instance:FindFirstAncestorOfClass("Model")
-		if model == nil or model:FindFirstChildOfClass("Humanoid") == nil then
-			Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
-			Effects.impact(hit, look, 0.5, false)
+	local from, look = camera.CFrame.Position, arms:look(camera)
+	Net.event("MeleeStrike"):FireServer(look, Aimed.at(from, look))
+	local params = Own.ray()
+	local ahead = CFrame.lookAt(Vector3.zero, look)
+	for _, turn in Weapons.FAN do
+		local way = (ahead * CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), 0)).LookVector
+		if person(workspace:Raycast(from, way * s.weapon.reach, params)) then
+			return "person" -- the server tells everybody what that sounds like
 		end
 	end
+	local hit = workspace:Raycast(from, look * s.weapon.reach, params)
+	if hit == nil then
+		for _, meets in things do
+			if meets(from, from + look * s.weapon.reach) then
+				return "hard"
+			end
+		end
+		return "air"
+	end
+	Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
+	Effects.impact(hit, look, 0.5, false)
+	return "hard"
 end
 
 local function ask(heavy: boolean)
@@ -65,8 +107,8 @@ local function ask(heavy: boolean)
 	end
 end
 
-local function step()
-	local now = os.clock()
+local function step(dt: number)
+	local now, camera = os.clock(), workspace.CurrentCamera
 	if pressedAt then
 		if now - pressedAt >= HOLD then
 			ask(true)
@@ -75,19 +117,38 @@ local function step()
 		end
 	end
 	local s = swing
-	if s == nil then
+	if camera == nil then
+		return
+	elseif s == nil then
+		arms:rest(camera, dt)
 		return
 	end
 	local progress = (now - s.startedAt) / s.attack.time
-	if progress >= Weapons.IMPACT and not s.landed then
-		s.landed = true
-		land(s)
+	if progress >= Weapons.IMPACT and s.landedAt == nil then
+		s.landedAt, s.on = now, land(s)
 	end
-	if progress >= 1 then
+	local landedAt = s.landedAt
+	local hit = if landedAt then Contact.solve(s.on, s.move, now - landedAt, s.attack.time) else nil
+	if hit and hit.over then
 		putAway()
 		return
 	end
-	s.view:show(HandPose.swing(s.move, progress, s.weapon.points, s.weapon.twoHands))
+	local pose =
+		HandPose.swing(s.move, if hit then hit.at else progress, pointsOf(s.weapon), s.weapon.twoHands, hit)
+	if hit and pose.head then
+		pose.head += hit.head
+	end
+	s.view:show(pose, arms:step(camera, dt, pose.head))
+end
+
+-- A quick swing, as if the key had been tapped.
+function Melee.quick()
+	ask(false)
+end
+
+-- Something a blade stops at although rays go through it.
+function Melee.onMeet(meets: (from: Vector3, to: Vector3) -> boolean)
+	table.insert(things, meets)
 end
 
 function Melee.start()
@@ -112,10 +173,12 @@ function Melee.start()
 			weapon = weapon,
 			attack = attack,
 			move = move,
-			view = ItemView.held(id),
+			view = ItemView.held(id, NEAR, bigger(weapon)),
 			startedAt = now,
-			landed = false,
+			landedAt = nil,
+			on = "air",
 		}
+		arms:start()
 		GunController.stow("melee", true)
 		Sfx.at(
 			if heavy then HandSounds.swing_heavy else HandSounds.swing_light,

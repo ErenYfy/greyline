@@ -41,13 +41,15 @@ Body.MAX = {
 
 Body.LIGHT_BLEED = 0.4 -- health points per second
 Body.HEAVY_BLEED = 1.2
-Body.ENERGY_USE = 0.03 -- per second; a full raid costs a good half
-Body.WATER_USE = 0.04
+Body.ENERGY_USE = 0.04 -- per second; a full raid takes most of it
+Body.WATER_USE = 0.047 -- just lasts for a full raid, for somebody who starts with all of it
+local EMPTY = 5 -- times as fast with a lost stomach
 local STARVING = 0.12 -- health points per second, over the whole body
 local PARCHED = 0.25
 local SPILL = 0.7 -- share of the damage to a lost limb that reaches the rest
 local FRESH = 180 -- seconds a heavy wound needs to close for good
 local OPENS = 0.012 -- chance for each second of running that it opens before that
+local RUINS = 0.5 -- health points a second a bone that broke takes from a leg that runs on it
 local PAIN_AFTER_HIT = 10 -- seconds
 local SURGERY_LOSS = 0.65 -- share of the limb's health that's left for good
 
@@ -139,8 +141,9 @@ function Body.tick(body: Body, dt: number, needs: Needs?): Cause?
 		end
 	end
 	if needs then
-		body.energy = math.max(0, body.energy - Body.ENERGY_USE * needs.hunger * dt)
-		body.water = math.max(0, body.water - Body.WATER_USE * needs.thirst * dt)
+		local fast = if body.parts.stomach.hp <= 0 then EMPTY else 1
+		body.energy = math.max(0, body.energy - Body.ENERGY_USE * fast * needs.hunger * dt)
+		body.water = math.max(0, body.water - Body.WATER_USE * fast * needs.thirst * dt)
 		if body.water <= 0 then
 			spread(body, PARCHED * dt)
 			if body.dead then
@@ -161,6 +164,20 @@ end
 function Body.close(body: Body, zone: Zone)
 	local part = body.parts[zone]
 	part.heavy, part.fresh = false, FRESH
+end
+
+-- Running on a broken leg, which only a painkiller lets them do. True when that
+-- made it worse.
+function Body.limps(body: Body, seconds: number): boolean
+	local worse = false
+	for _, zone in { "leftLeg", "rightLeg" } :: { Zone } do
+		local part = body.parts[zone]
+		if part.broken and part.hp > 0 then
+			reduce(body, zone, RUINS * seconds)
+			worse = true
+		end
+	end
+	return worse
 end
 
 -- Running with a fresh wound. Returns where it opened, if it did.

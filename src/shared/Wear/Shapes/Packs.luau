@@ -121,6 +121,46 @@ local shapes: { [string]: Types.Shape | string } = {
 	},
 	daypack_bk = "daypack",
 	daypack_vd = "daypack",
+	pack_decon = {
+		kind = "pack",
+		pieces = {
+			{
+				name = "UpperTorso_Fittings_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.0382, -0.2527, 0.9425),
+				size = Vector3.new(1.7352, 2.2755, 1.165),
+			},
+			{
+				name = "UpperTorso_Fittings_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0021, 0.0816, -0.58),
+				size = Vector3.new(1.8643, 1.6069, 0.44),
+			},
+			{
+				name = "UpperTorso_Fittings_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.8757, 0),
+				size = Vector3.new(1.27, 0.0486, 0.72),
+			},
+			{
+				name = "UpperTorso_Hose_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.3219, -0.2, 1.406),
+				size = Vector3.new(1.123, 1.6066, 0.4098),
+			},
+			{
+				name = "UpperTorso_Tank_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.125, 1.075),
+				size = Vector3.new(1.2264, 1.35, 0.7358),
+			},
+		},
+		surface = {
+			frontIn = ".....C.................CD.................EFGG.....0.........FGGGGFD70..........GGGGFD80..................................................................................GGGGFD80.........GGGGGFD70........FGGG.....0.......EE................D............",
+			backIn = ".......................TQPOONMMLL........UUYYYXVY..0......NEDDDDDDEEA0......JDDDDDDDDEA0......HDDDDDDDDHR.......GDDDDDDDDGLW.....uGDDDDDDDDGKX.....tHDDDDDDDDHLW.....rJDDDDDDDDEA0.....pOEDDDDDDEEA0...RSTVVXYYYYWaf.0...RSTUVXZZXbcef......................",
+			topIn = "............LNNNNLKNNNNLLNNNNL........................LNNNNLKNNNNLLNNNNL............",
+		},
+	},
 	pack_medic = {
 		kind = "pack",
 		pieces = {
@@ -295,15 +335,159 @@ local shapes: { [string]: Types.Shape | string } = {
 			topIn = "......LLLLLLNNNNNNLLLLLL....................................LLLLLLNNNNNNLLLLLL......",
 		},
 	},
+	pack_rescue4 = {
+		kind = "pack",
+		pieces = {
+			{
+				name = "UpperTorso_Fittings_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.054, -0.1034, 0.875),
+				size = Vector3.new(1.662, 1.7031, 0.55),
+			},
+			{
+				name = "UpperTorso_Fittings_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.5241, -0.9556),
+				size = Vector3.new(0.34, 0.4026, 0.3113),
+			},
+			{
+				name = "UpperTorso_Hose_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.002, 0.9561, 0.6725),
+				size = Vector3.new(1.7673, 0.5522, 0.625),
+			},
+			{
+				name = "UpperTorso_Hose_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0025, 0.8005, -0.6787),
+				size = Vector3.new(1.8178, 0.7367, 0.6375),
+			},
+			{
+				name = "UpperTorso_Hose_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0025, 1.1104, 0),
+				size = Vector3.new(1.9026, 0.2482, 0.72),
+			},
+			{
+				name = "UpperTorso_Shell_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, -0.035, 0.9175),
+				size = Vector3.new(1.48, 1.53, 0.435),
+			},
+		},
+		surface = {
+			frontIn = "..................................00...............A20..............JGD..............LKL...............KL...............MKK...............MKK................KL................LKL................JFD................A30................00..................",
+			backIn = ".....................MKNJJ.........0...KIFFFFFFFFF..50....AAAAAAAADFFIB8....AAAAAAAAAFFHH.....FFFFFFFFFFFJ......FFFFFFFFFFF.......FFFFFFFFFFF.......FFFFFFFFFFFI......AAAAAAAAAFFHH.....AAAAAAAADFFHB8....FFFFFFFFFF..50......JJ.........0..................",
+			topIn = ".WWWY.TUVWWWU....X................................................V....XTUVWWXWWWXY.",
+		},
+	},
 	pack_ruck_od = "pack_ruck",
 	pack_ruck_wl = "pack_ruck",
 	pack_medic_bk = "pack_medic",
 	pack_medic_vd = "pack_medic",
+	pack_mole_roll = {
+		kind = "pack",
+		pieces = {
+			{
+				name = "UpperTorso_Fabric_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0004, 0.3839, 1.0624),
+				size = Vector3.new(2.2058, 0.8844, 0.9248),
+			},
+			{
+				name = "UpperTorso_Mug_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.4197, -0.2352, 1.1466),
+				size = Vector3.new(0.3135, 0.6371, 0.313),
+			},
+			{
+				name = "UpperTorso_Rope_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0031, 0.3074, 0.915),
+				size = Vector3.new(1.3906, 1.2737, 1.11),
+			},
+			{
+				name = "UpperTorso_Rope_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0011, 0.148, -0.5285),
+				size = Vector3.new(2.1135, 1.5864, 0.337),
+			},
+			{
+				name = "UpperTorso_Rope_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0031, 0.9179, 0),
+				size = Vector3.new(1.4458, 0.0775, 0.72),
+			},
+			{
+				name = "UpperTorso_Tool_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.2445, 0.2979, 1.3741),
+				size = Vector3.new(1.8246, 2.2026, 0.4404),
+			},
+		},
+		surface = {
+			frontIn = "......6A.................ABCCCCD.............CCCCCA00..........................................................................................................................................................BCCCCA00........ABBCCCD..........7A..........",
+			backIn = ".........MGDDFMpp..........MGDDEJpoo..........HCBDH0Tn......UUUTHBABE6nn......VUUZGBABEMoo..........FBABEK............GBBBEJ...........hHBABEK.........eehHBAADL........efe.HCAADM......ccd..OFCABE7.......c....GDBCG0...........PEDDEI.............FDEFM...",
+			topIn = "............NOPPPOPPPPOO....................................OPPPPONOPPPO............",
+		},
+	},
 	pack_patrol_cy = "pack_patrol",
 	pack_patrol_rg = "pack_patrol",
 	pack_assault_bk = "pack_assault",
 	pack_assault_rg = "pack_assault",
 	pack_assault_vd = "pack_assault",
+	pack_miner_sack = {
+		kind = "pack",
+		pieces = {
+			{
+				name = "UpperTorso_Fabric_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0063, -0.0871, 1.0716),
+				size = Vector3.new(1.5511, 1.5264, 0.7296),
+			},
+			{
+				name = "UpperTorso_Leather_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.08, 0.963),
+				size = Vector3.new(1.4357, 1.5957, 1.2061),
+			},
+			{
+				name = "UpperTorso_Leather_Front",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.0989, -0.5825),
+				size = Vector3.new(2.03, 1.5579, 0.445),
+			},
+			{
+				name = "UpperTorso_Leather_Middle",
+				body = "UpperTorso",
+				centre = Vector3.new(0, 0.8715, 0),
+				size = Vector3.new(1.4874, 0.047, 0.72),
+			},
+			{
+				name = "UpperTorso_Mug_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.8671, -0.4694, 1.2563),
+				size = Vector3.new(0.3192, 0.6392, 0.4161),
+			},
+			{
+				name = "UpperTorso_Rope_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(-0.914, -0.1714, 1.06),
+				size = Vector3.new(0.3711, 0.917, 0.5785),
+			},
+			{
+				name = "UpperTorso_Tool_Back",
+				body = "UpperTorso",
+				centre = Vector3.new(0.0272, -0.2236, 1.4751),
+				size = Vector3.new(1.1415, 1.8296, 0.1536),
+			},
+		},
+		surface = {
+			frontIn = ".....EF................EFGGGGGGFB..........GGGGGGFB0.............J.FB0.........................................................................................................................J.FB0.........GGGGGGFB0.......EFGGGGGGFB........EF...........",
+			backIn = "......NKJKMR............NKJJLP..........MKJIIIJJGFA0.....rJIHGGGHHFEB0.....rIHGGGGGGGHI.....rrHGGFFGGGGHI.......HGGFFGGGGHI.......HGGFFGGGGHI.......HGGFFGGGGGI.......IHGGGGGGGHI.......JIHGGHHHFEB0......MKJIIIJKGFA0......ZXRQT..............ZX...........",
+			topIn = "............MNNNNMMNNNNM....................................MNNNNMMNNNNM............",
+		},
+	},
 	pack_strake_hydro = {
 		kind = "pack",
 		pieces = {

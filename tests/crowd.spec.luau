@@ -144,12 +144,26 @@ return {
 				ask = { "fit", a.root.uid, fit.part.uid, fit.on.root.uid, fit.on.item.uid, fit.slot }
 			elseif roll < 0.88 then
 				ask = { "load", a.root.uid, a.item.uid, b.item.uid, 30 }
-			elseif roll < 0.92 then
+			elseif roll < 0.9 then
 				ask = { "unload", a.item.uid }
+			elseif roll < 0.94 then
+				ask = { "send", a.root.uid, a.item.uid, b.root.uid }
+			elseif roll < 0.97 then
+				ask = {
+					"swap",
+					a.root.uid,
+					a.item.uid,
+					b.root.uid,
+					b.root.uid,
+					slots[1 + math.floor(random() * #slots)],
+				}
 			else
 				ask = { "drop", a.item.uid }
 			end
-			world.ask(player, "InventoryAsk", table.unpack(ask, 1, 6))
+			if step % 2 == 0 then
+				table.insert(ask, 1, step) -- the way client/InventoryClient does it
+			end
+			world.ask(player, "InventoryAsk", table.unpack(ask, 1, 7))
 			world.pass(0.1)
 			local rounds, where, now = count()
 			assert(rounds == before, `{before} rounds and coins became {rounds} after {ask[1]}`)
@@ -202,6 +216,8 @@ return {
 			HideoutAsk = {
 				"build",
 				"finish",
+				"errand",
+				"all",
 				"make",
 				"collect",
 				"fuel",
@@ -218,9 +234,42 @@ return {
 			ProgressAsk = { "take", "give", "finish" },
 			InsuranceAsk = { "insure", "collect" },
 			MarketAsk = { "look", "buy", "sell", "close" },
-			LobbyAsk = { "invite", "accept", "leave", "start", "stop", "ready", "kick" },
+			LobbyAsk = {
+				"invite",
+				"accept",
+				"leave",
+				"start",
+				"stop",
+				"ready",
+				"kick",
+				"late",
+				"practice",
+				"drift",
+				"look",
+			},
 			Uniform = { "uniform_combat_multi" },
 			Injuries = { "" },
+			GunBuilds = { "save", "put", "forget" },
+			Outfits = { "save", "over", "forget", "wear", "fill", "mend", "again", "care", "spare" },
+			Mail = { "ilse", "market" },
+			QuickKeys = { "4", "9" },
+			Wanted = { "wrench", "marks" },
+			Boards = { "" },
+			Soldier = { "Somebody" },
+			Settings = { "" },
+			InventoryAsk = {
+				"move",
+				"merge",
+				"send",
+				"empty",
+				"swap",
+				"load",
+				"unload",
+				"unpack",
+				"fit",
+				"examine",
+				"stop",
+			},
 		}
 		local names, ids = {}, {}
 		for name in desks do
@@ -243,7 +292,7 @@ return {
 			table.insert(ids, quest.id)
 		end
 		local bought = 0
-		for _ = 1, 1500 do
+		for round = 1, 3000 do
 			local desk = any(names)
 			local first = if random() < 0.9 then any(desks[desk]) else crowd.junk(self, 0)
 			local args: { any } = { first }
@@ -268,12 +317,15 @@ return {
 					args[i] = crowd.junk(self, 0)
 				end
 			end
+			if desk == "InventoryAsk" and random() < 0.5 then
+				table.insert(args, 1, if random() < 0.7 then round else crowd.junk(self, 0))
+			end
 			if desk == "TraderAsk" and first == "buy" and random() < 0.7 then
 				local trader = any(Traders.list).id
 				args = { "buy", trader, any(Traders.offers(trader)).id, 1 + math.floor(random() * 3) }
 			end
 			local before = #data.stash.grids[1]
-			world.ask(player, desk, table.unpack(args, 1, 4))
+			world.ask(player, desk, table.unpack(args, 1, 5))
 			world.pass(0.2)
 			bought += if desk == "TraderAsk" and #data.stash.grids[1] > before then 1 else 0
 			crowd.storable(data, "save")

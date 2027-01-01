@@ -3,7 +3,6 @@
 local harness = require("./harness")
 local Server = require("./server")
 local Compass = harness.shared("Raid/Compass")
-local Intro = harness.shared("Intro")
 local Keys = harness.shared("Keys")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
@@ -32,7 +31,9 @@ return {
 		sound(custom)
 		custom = Keys.set(custom, "interact", "F")
 		assert(next(custom) == nil, "back to normal is no change at all")
-		for _, key in { "W", "Space", "Escape", "Slash", "Four", "nonsense" } do
+		for _, key in
+			{ "W", "Space", "Escape", "Slash", "BackSlash", "Four", "Up", "Left", "Delete", "nonsense" }
+		do
 			assert(Keys.set({}, "interact", key) == nil, key)
 		end
 		assert(Keys.set({}, "dance", "F") == nil)
@@ -46,7 +47,7 @@ return {
 		local custom = {}
 		for _ = 1, 3000 do
 			local action = Keys.ACTIONS[math.random(1, #Keys.ACTIONS)].id
-			custom = Keys.set(custom, action, names[math.random(1, #names)])
+			custom = Keys.set(custom, action, names[math.random(1, #names)]) or custom
 			sound(custom)
 			local again = Keys.clean(custom)
 			for id, key in custom do
@@ -59,6 +60,59 @@ return {
 		local custom = Keys.set({}, "melee", "LeftControl")
 		assert(Keys.all(custom).LeftControl == "melee" and Keys.all(custom).C == "crouch")
 	end,
+	["keys are called what is printed on them"] = function()
+		local function keyboard(own: { [string]: string })
+			Keys.read(function(key)
+				return own[key] or if #key == 1 then string.lower(key) else ""
+			end)
+		end
+		keyboard({ Y = "z", Z = "y", Semicolon = "ö", Minus = "ß", Comma = "," }) -- German
+		assert(Keys.name("Z") == "Y" and Keys.name("Y") == "Z" and Keys.name("Semicolon") == "Ö")
+		assert(Keys.name("Tab") == "Tab" and Keys.name("One") == "1" and Keys.name("Minus") == "ß")
+		assert(Keys.show({ interact = "Y" }, "[F]  Open") == "[Z]  Open")
+		assert(Keys.show({}, "[Z]  Lie down") == "[Y]  Lie down", "also with no key changed")
+		keyboard({ I = "ı", Quote = "i", Comma = "ö", LeftBracket = "ğ" }) -- Turkish
+		assert(Keys.name("I") == "I" and Keys.name("Quote") == "İ")
+		assert(Keys.name("Comma") == "Ö" and Keys.name("LeftBracket") == "Ğ")
+		keyboard({ W = "z", A = "q", Q = "a", Z = "w" }) -- French
+		assert(Keys.show({}, "[#W #A #S #D]") == "[Z Q S D]" and Keys.plain("#R") == "R")
+		assert(Keys.plain("Ctrl + click") == "Ctrl + click")
+		Keys.read(function()
+			return ""
+		end)
+		assert(Keys.name("Z") == "Z")
+	end,
+	["the settings say what moved, and Ctrl as long as it crouches"] = function()
+		local custom, moved = Keys.set({}, "interact", "R")
+		assert(moved == "Reload" and select(2, Keys.set({}, "interact", "CapsLock")) == nil)
+		assert(Keys.names(custom, "reload") == "F" and Keys.names({}, "crouch") == "C, Ctrl")
+		assert(Keys.names(assert(Keys.set({}, "melee", "LeftControl")), "crouch") == "C")
+		assert(Keys.names(assert(Keys.set({}, "crouch", "LeftControl")), "crouch") == "Ctrl")
+	end,
+	["a controller has a button for everything, and never two things on one"] = function()
+		local Pad = harness.shared("Pad")
+		for _, action in Keys.ACTIONS do
+			assert(Pad.label(action.id) or action.id == "aside", action.id)
+		end
+		local on = {}
+		for _, bind in Pad.BINDS do
+			local key = `{bind.when} {bind.button} {bind.hold}`
+			assert(on[key] == nil, `{bind.action} and {on[key]}`)
+			on[key] = bind.action
+		end
+		assert(Pad.pick("DPadUp", { LB = true, aim = true }) == "lamps" and Pad.pick("DPadUp", {}) == "heal")
+		assert(Pad.pick("ButtonR2", { aim = true }) == "fire" and Pad.pick("ButtonA", {}) == nil)
+		assert(Pad.label("raid") == "LB + Y" and Pad.label("prone") == "Hold B")
+		assert(Pad.label("leanLeft") == "LT + Pad left" and Pad.label("leanLeft", true) == "B")
+		Pad.sony(true)
+		assert(Pad.label("raid") == "L1 + Triangle" and Pad.plain("{ButtonA} twice") == "Cross twice")
+		Pad.sony(false)
+		-- Gently near the middle, nothing from a worn stick.
+		local side, up = Pad.look(0.1, 0.05, 0, 1, 1)
+		assert(side == 0 and up == 0)
+		local little, all = Pad.look(0.4, 0, 0, 1, 1), Pad.look(1, 0, 0, 1, 1)
+		assert(little < 0 and all / little > 4, "no fine aim")
+	end,
 	["lines on screen name the player's own key"] = function()
 		assert(Keys.show({}, "[F]  Open") == "[F]  Open")
 		local custom = { interact = "I", sprint = "CapsLock" }
@@ -67,29 +121,47 @@ return {
 	end,
 	["whatever is sent, only sensible settings are kept"] = function()
 		local usual = Settings.clean(nil)
-		assert(usual.mouse == 1 and usual.all == 1 and usual.cards == false and usual.hints == 0)
-		for _, bad in { 5, "x", { mouse = 0 / 0, all = -4, world = "loud", hints = 1e9 } } :: { any } do
+		assert(usual.mouse == 1 and usual.all == 1 and usual.cards == false)
+		for _, bad in { 5, "x", { mouse = 0 / 0, all = -4, world = "loud" } } :: { any } do
 			local new = Settings.clean(bad)
-			assert(new.mouse == 1 and new.all >= 0 and new.world == 1 and new.hints <= 100)
+			assert(new.mouse == 1 and new.all >= 0 and new.world == 1)
 		end
 		local new =
 			Settings.clean({ mouse = 99, aim = 0.34, keys = { fire = "W", aim = "R", reload = 7 }, x = 1 })
 		assert(new.mouse == 3 and near(new.aim, 0.3) and next(new.keys) == nil and (new :: any).x == nil)
+		assert(Settings.clean({ detail = 2, effects = 7, shadows = 1.5 }).detail == 2)
+		assert(
+			Settings.clean({ effects = 7 }).effects == 0 and Settings.clean({ shadows = 1.5 }).shadows == 0
+		)
 		assert(next(Settings.clean({ keys = { "a", fire = {} } }).keys) == nil)
 	end,
 	["mouse speed counts everywhere, the aiming one only with the gun up"] = function()
 		local s = Settings.clean({ mouse = 2, aim = 0.5 })
 		assert(near(Settings.look(s, 1, 0), 2) and near(Settings.look(s, 0.6, 1), 0.6))
+		-- A speed of its own for irons and dots, scopes, and strong ones.
+		s = Settings.clean({ aim = 0.5, scope = 0.7, far = 0.3 })
+		for times, speed in { [1] = 0.5, [1.5] = 0.5, [2] = 0.7, [4] = 0.7, [6] = 0.3, [25] = 0.3 } do
+			assert(near(Settings.look(s, 1, 1, times), speed), times)
+			assert(near(Settings.look(s, 1, 0, times), 1), "only with the gun up")
+		end
 	end,
 	["every value on the settings page can be clicked, on small screens too"] = function()
 		for _, size in { { 1280, 720 }, { 1920, 1080 }, { 2560, 1080 } } do
-			local sheet = SettingsLayout.solve({
-				width = size[1],
-				height = size[2],
-				settings = Settings.clean(nil),
-			})
 			local seen: { [string]: number } = {}
-			for _, e in sheet do
+			local all: { { sheet: any, e: any } } = {}
+			for _, tab in SettingsLayout.TABS do
+				local sheet = SettingsLayout.solve({
+					width = size[1],
+					height = size[2],
+					settings = Settings.clean(nil),
+					tab = tab.id,
+				})
+				for _, e in sheet do
+					table.insert(all, { sheet = sheet, e = e })
+				end
+			end
+			for _, each in all do
+				local sheet, e = each.sheet, each.e
 				if e.action then
 					local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
 					assert(action == e.action, `{e.action.name} is covered at {size[1]}`)
@@ -99,12 +171,33 @@ return {
 					seen[id] = (seen[id] or 0) + 1
 					if e.action.name == "set" then
 						local new: any = Settings.clean({ [arg.id] = arg.value })
-						assert(near(new[arg.id], arg.value), `{arg.id} {arg.value}`)
+						assert(
+							new[arg.id] == arg.value
+								or type(arg.value) == "number" and near(new[arg.id], arg.value),
+							`{arg.id} {arg.value}`
+						)
 					end
 				end
 			end
-			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 11)
+			assert(seen.mouse == 30 and seen.all == 21 and seen.key == #Keys.ACTIONS and seen.go == 36)
+			assert(seen.detail == 4 and seen.shadows == 4 and seen.grass == nil and seen.speedShown == 2)
 		end
+	end,
+	["a bar can be dragged, past its ends too"] = function()
+		local sheet = SettingsLayout.solve({
+			width = 1920,
+			height = 1080,
+			settings = Settings.clean(nil),
+			tab = "graphics",
+		})
+		assert(SettingsLayout.slide(sheet, "fov", 0) == 60 and SettingsLayout.slide(sheet, "fov", 1900) == 90)
+		for _, e in sheet do
+			if e.action and e.action.name == "set" and type(e.action.arg.value) == "number" then
+				local arg = e.action.arg
+				assert(SettingsLayout.slide(sheet, arg.id, e.x + e.w / 2) == arg.value)
+			end
+		end
+		assert(SettingsLayout.slide(sheet, "aimless", 500) == nil)
 	end,
 	["settings are saved and come back in the next raid"] = function()
 		local together = Server.shared()
@@ -119,16 +212,12 @@ return {
 		end
 		local world, player = visit()
 		assert(world.last(player, "Settings")[1].mouse == 1)
-		world.ask(
-			player,
-			"Settings",
-			{ mouse = 0.5, keys = { interact = "CapsLock" }, cards = true, hints = 3 }
-		)
+		world.ask(player, "Settings", { mouse = 0.5, keys = { interact = "CapsLock" }, cards = true })
 		world.quit(player)
 		world.pass(1)
 		world, player = visit()
 		local got = world.last(player, "Settings")[1]
-		assert(got.mouse == 0.5 and got.keys.interact == "CapsLock" and got.cards and got.hints == 3)
+		assert(got.mouse == 0.5 and got.keys.interact == "CapsLock" and got.cards)
 	end,
 	["the compass points north along -Z and turns the right way"] = function()
 		assert(
@@ -152,33 +241,13 @@ return {
 			end
 		end
 	end,
-	["hints go one by one, away when done or after a while, and never again"] = function()
-		local state = Intro.new(0)
-		local text, over = Intro.step(state, 0.1, {})
-		assert(text == nil and not over)
-		Intro.step(state, 10, {})
-		assert(Intro.step(state, 0.1, {}) == Intro.HINTS[1].text)
-		text, over = Intro.step(state, 0.1, { [Intro.HINTS[1].by[1]] = true })
-		assert(text == nil and over and state.at == 2)
-		local count = 1
-		for _ = 1, 10000 do
-			local _, done = Intro.step(state, 0.1, {})
-			count += if done then 1 else 0
+	["what opens a menu can't be put on a click, not even in a swap"] = function()
+		for _, id in { "inventory", "map", "settings" } do
+			assert(Keys.set({}, id, "MouseButton1") == nil and Keys.set({}, id, "MouseButton2") == nil, id)
+			assert(Keys.set({}, "fire", Keys.of({}, id)) == nil, "it would get the click")
+			assert(Keys.of(Keys.clean({ [id] = "MouseButton1", fire = "G" }), id) ~= "MouseButton1")
 		end
-		assert(count == #Intro.HINTS and Intro.step(Intro.new(count), 100, {}) == nil)
-		-- Every key named in a hint is a real one, and so is every action.
-		local custom = {}
-		for _, action in Keys.ACTIONS do
-			custom[action.id] = "Comma"
-		end
-		for _, hint in Intro.HINTS do
-			for _, action in hint.by do
-				assert(custom[action], action)
-			end
-			assert(
-				not string.find(string.gsub(Keys.show(custom, hint.text), "%[,%]", ""), "[", 1, true),
-				hint.text
-			)
-		end
+		assert(Keys.of(Keys.set({}, "map", "MouseButton3"), "map") == "MouseButton3")
+		sound(Keys.clean({ inventory = "MouseButton1", fire = "Tab" }))
 	end,
 }

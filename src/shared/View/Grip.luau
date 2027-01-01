@@ -16,4 +16,28 @@ function Grip.under(rig: GunTypes.Rig, z: number): Vector3
 	return line[#line]
 end
 
+local FIST = 0.18 -- studs a hand takes up, from its middle
+
+-- The nearest place to `z` where nothing else hangs in the way of the hand: behind
+-- it, or in front of it when there is no room up to the magazine.
+function Grip.free(rig: GunTypes.Rig, z: number, front: number): number
+	local line = rig.grips.under
+	local back = line[#line].Z
+	local free = z
+	for _ = 1, 3 do
+		for _, ends in rig.grips.busy or {} do
+			if free > ends[1] - FIST and free < ends[2] + FIST then
+				free = ends[2] + FIST
+			end
+		end
+	end
+	if free <= back then
+		return free
+	end
+	for _, ends in rig.grips.busy or {} do
+		free = math.min(free, ends[1] - FIST)
+	end
+	return if free >= front then free else math.min(z, back)
+end
+
 return Grip

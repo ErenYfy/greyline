@@ -4,6 +4,7 @@
 -- so most of them have no walls of their own.
 local Draw = require("./Draw")
 local Pegs = require("./Pegs")
+local Papers = require("./Papers")
 local Spots = require("./Spots")
 
 type Room = Draw.Room
@@ -17,13 +18,39 @@ local BEAM = TOP - 1.4 -- the hall's lamps hang from its beams
 local levels: { [string]: { (room: Room) -> () } } = {}
 local bare: { [string]: (room: Room) -> () } = {}
 
+-- Paint, tiles and floors are `coat`: where the rooms come drawn, Cellar puts a
+-- drawn one in their place.
+local function lay(room: Room, surface: string, colour: Colour, from: { number }, to: { number })
+	slab(room, surface, colour, from, to).coat = true
+end
+
 -- Paint or tiles behind a station and, with `sides`, left and right of it.
 local function skin(room: Room, surface: string, colour: Colour, low: number, high: number, sides: boolean?)
 	local wide, deep = Spots.size(room.spot)
-	slab(room, surface, colour, { -wide, low, deep - 0.08 }, { wide, high, deep })
+	lay(room, surface, colour, { -wide, low, deep - 0.08 }, { wide, high, deep })
 	if sides then
-		slab(room, surface, colour, { -wide, low, 0 }, { -wide + 0.08, high, deep - 0.08 })
-		slab(room, surface, colour, { wide - 0.08, low, 0 }, { wide, high, deep - 0.08 })
+		lay(room, surface, colour, { -wide, low, 0 }, { -wide + 0.08, high, deep - 0.08 })
+		lay(room, surface, colour, { wide - 0.08, low, 0 }, { wide, high, deep - 0.08 })
+	end
+end
+
+-- One of the small scenes of Cellar.camp: turned to the room, with what lies there
+-- while the game has no model of it.
+local function camp(
+	room: Room,
+	id: string,
+	x: number,
+	deep: number,
+	turn: number?,
+	old: { { any } }?,
+	scale: number?
+)
+	local px, pz = Spots.at(room.spot, x, deep)
+	local layer = Draw.layer(room, pz)
+	layer:prop(`cellar_thing_camp_{id}`, px, room.spot.y, pz, (turn or 0) + room.spot.turn, scale).camp = true
+	for _, each in old or {} do
+		local ox, oz = Spots.at(room.spot, each[2], each[3])
+		layer:prop(each[1], ox, room.spot.y, oz, each[4] + room.spot.turn, each[5]).camp = false
 	end
 end
 
@@ -36,7 +63,7 @@ end
 
 local function ground(room: Room, surface: string, colour: Colour)
 	local wide, deep = Spots.size(room.spot)
-	slab(room, surface, colour, { -wide, -0.1, 0 }, { wide, 0.06, deep })
+	lay(room, surface, colour, { -wide, -0.1, 0 }, { wide, 0.06, deep })
 end
 
 local function glow(
@@ -63,13 +90,26 @@ bare.door = function(room: Room)
 	room.part.main:prop("wood_crate", -45.8, 0, -4, 12)
 	room.part.main:prop("wood_crate", -45.7, 2.8, -4, 30, 0.7)
 	room.part.main:prop("oil_drum", -45.6, 0, 4.2, 70)
-	room.part.main:prop("plank_loose", -44, 0, 1, 20, 0.6)
+	-- It doesn't shut, so somebody nailed boards across.
+	for i, tilt in { 7, -5, 4 } do
+		local y = 0.6 + i * 2.5
+		room.part.main:box(
+			"planks",
+			{ 84 + i * 8, 66 + i * 6, 48 + i * 4 },
+			{ -46.5, y, -5.6 },
+			{ -46.2, y + 0.8, 5.6 },
+			{ turn = { tilt, 0, 0 } }
+		)
+	end
 end
 
 levels.door = {
-	function(room: Room)
+	function(room: Room) -- the boards are gone, somebody keeps watch here
 		gate(room)
 		room.part.main:prop("wood_crate", -45.6, 0, -6.6, 8)
+		room.part.fire:prop("lantern", -45.6, 2.82, -6.4, 30)
+		room.part.fire:light(-45.4, 4.4, -6.2, 15, 0.7, FIRE)
+		room.part.main:prop("stool", -43.4, 0, -4.6, 15)
 		room.part.main:prop("fire_extinguisher", -47.9, 3, 5.4, 90)
 	end,
 	function(room: Room)
@@ -223,8 +263,7 @@ levels.vents = {
 -- Stove -----------------------------------------------------------------------
 
 bare.heat = function(room: Room)
-	put(room, "rubble", -1, 3, 30)
-	put(room, "junk_heap", 1, 3.4, 60, 0, 0.8)
+	camp(room, "ashes", 0.4, 3.4, 0, { { "junk_heap", 1.4, 4, 60, 0.7 } }, 0.9)
 end
 
 levels.heat = {
@@ -265,7 +304,9 @@ bare.rest = function(room: Room) -- a camp between what others left behind
 	fire:prop("lantern", -8.4, 2.82, 20.4, 20)
 	fire:light(-8.4, 4.6, 20.4, 22, 1, FIRE)
 	s:prop("carton_pile", -19, 0, 24, 24)
-	s:prop("rubble", 0, 0, 26, 80)
+	s:prop("luggage", -12.6, 0, 26.6, 170, 0.9)
+	s:prop("stool", -4.6, 0, 18.6, 30)
+	s:prop("rubble", 1.4, 0, 27.4, 80, 0.8)
 end
 
 levels.rest = {
@@ -308,7 +349,8 @@ levels.rest = {
 -- Kitchen and still ---------------------------------------------------------------
 
 bare.kitchen = function(room: Room)
-	room.part.main:prop("junk_heap", 15, 0, 26, 160, 1.1)
+	-- Against the south wall, the spot's own axes: see Spots.
+	camp(room, "pantry", -2.4, 6.6, 0, { { "junk_heap", -3.8, 5, -20, 1.1 } })
 	room.part.main:prop("tyre_stack", 6.4, 0, 27.8, 0)
 end
 
@@ -316,10 +358,9 @@ levels.kitchen = {
 	function(room: Room)
 		local s = room.part.main
 		s:prop("ice_chest", 15.4, 0, 28.4, 180)
-		s:prop("wood_crate", 11, 0, 28.2, 6)
-		s:prop("campfire", 9, 0, 24.6, 0, 0.6)
-		room.part.fire:light(9, 2, 24.6, 14, 0.9, FIRE)
-		s:prop("carton_pile", 6.8, 0, 28.8, 190)
+		camp(room, "cooking", 1, 7.2, 0, { { "wood_crate", 0.2, 7.2, 186 }, { "carton_pile", 4.4, 7.8, 10 } })
+		s:prop("campfire", 6.4, 0, 24.6, 0, 0.6)
+		room.part.fire:light(6.4, 2, 24.6, 14, 0.9, FIRE)
 		s:prop("stool", 11.8, 0, 23.6, 80)
 	end,
 	function(room: Room)
@@ -357,9 +398,7 @@ levels.still = {
 -- Bookshelf and map table ---------------------------------------------------------
 
 bare.library = function(room: Room)
-	put(room, "carton_pile", -3, 3.2, 12)
-	put(room, "carton_pile", 2.6, 3, 170, 0, 0.8)
-	put(room, "plank_loose", 0, 1.6, 80, 0, 0.6)
+	camp(room, "reading", 0.6, 3, 0, { { "carton_pile", 4, 3, 170, 0.8 } })
 end
 
 levels.library = {
@@ -376,17 +415,16 @@ local function chart(room: Room, x: number) -- the town, on the front of the dec
 end
 
 bare.intel = function(room: Room)
-	put(room, "junk_heap", -4, 2.4, 30)
+	camp(room, "sweeping", -3, 3, 0, { { "junk_heap", -4, 2.4, 30 } })
 	put(room, "pallet", 4, 3, 8)
 end
 
 levels.intel = {
 	function(room: Room)
-		put(room, "desk", 0, 3.4)
-		put(room, "stool", 0.4, 1, 30)
+		camp(room, "planning", 0, 3, 0, { { "desk", 0, 3.4, 0 }, { "stool", 0.4, 1, 30 } })
 		chart(room, 19)
-		put(room, "carton_pile", -5, 4, 10)
-		lantern(room, 2.2, 3.7, 3.35)
+		put(room, "wood_crate", -5.4, 4, 10)
+		lantern(room, -5.4, 4, 2.82)
 	end,
 	function(room: Room)
 		put(room, "plan_table", 0, 3.4)
@@ -442,19 +480,59 @@ bare.range = function(room: Room)
 	room.part.fire:prop("wall_lamp", x + 5, 8.6, -RANGE.z + 0.1, 0)
 end
 
-local function lane(room: Room, benches: number, targets: number, id: string, bright: number, colour: Colour)
+-- What a paper target hangs on (Papers, client/RangeTargets).
+local function paperStand(room: Room, at: Papers.Paper)
+	local s, x = room.part.main, at.x + 0.1
+	local half, top = Papers.WIDE / 2, at.high + at.tall / 2
+	for _, side in { -half + 0.1, half - 0.1 } do
+		s:box(
+			"planks",
+			{ 128, 100, 66 },
+			{ x, 0, at.z + side - 0.08 },
+			{ x + 0.16, top + 0.1, at.z + side + 0.08 }
+		)
+		s:box(
+			"planks",
+			{ 112, 88, 60 },
+			{ x - 0.7, 0, at.z + side - 0.1 },
+			{ x + 0.9, 0.16, at.z + side + 0.1 }
+		)
+	end
+	s:box(
+		"card",
+		{ 150, 122, 84 },
+		{ x - 0.06, top - at.tall - 0.08, at.z - half - 0.06 },
+		{ x, top + 0.06, at.z + half + 0.06 }
+	)
+end
+
+-- What the screen with the hits hangs on.
+local function screenRods(room: Room)
+	local s, at = room.part.lid, Papers.SCREEN
+	for _, side in { -0.9, 0.9 } do
+		s:box(
+			"steel",
+			STEEL,
+			{ at.x + 0.06, at.y + 0.5, at.z + side - 0.04 },
+			{ at.x + 0.14, HIGH, at.z + side + 0.04 }
+		)
+	end
+end
+
+local function lane(room: Room, level: number, id: string, bright: number, colour: Colour)
 	local s, x0 = room.part.main, RANGE.from
 	s:prop("range_bench", x0 + 7, 0, -2.6, -90)
-	if benches > 1 then
+	if level > 1 then
 		s:prop("range_bench", x0 + 7, 0, 3.2, -90)
 	else
 		s:prop("sandbags", x0 + 7, 0, 3.2, -90, 0.5)
 	end
-	for i, target in { { 29, -3 }, { 49, 2.6 }, { 73, -1 } } do
-		if i <= targets then
-			s:prop("target_man", x0 + target[1], 0, target[2], -90)
+	for _, paper in Papers.list do
+		if level >= paper.level then
+			paperStand(room, paper)
 		end
 	end
+	screenRods(room)
 	s:prop("bullet_trap", RANGE.to - 2.4, 0, 0, -90, 0.74)
 	for x = x0 + 19, RANGE.to - 11, 20 do
 		room.part.lid:prop(id, x, HIGH, 0, 90)
@@ -482,16 +560,16 @@ end
 
 levels.range = {
 	function(room: Room)
-		lane(room, 1, 1, "cord_lamp", 0.9, WARM)
+		lane(room, 1, "cord_lamp", 0.9, WARM)
 		room.part.main:prop("wood_crate", RANGE.from + 3, 0, -4.2, 10)
 	end,
 	function(room: Room)
-		lane(room, 2, 2, "ceiling_light", 1, WARM)
+		lane(room, 2, "ceiling_light", 1, WARM)
 		room.part.main:prop("ammo_boxes", RANGE.from + 2.6, 0, -4.4)
 	end,
 	function(room: Room)
 		local s, x0 = room.part.main, RANGE.from
-		lane(room, 2, 3, "ceiling_light", 1.2, COOL)
+		lane(room, 3, "ceiling_light", 1.2, COOL)
 		s:prop("ammo_boxes", x0 + 2.6, 0, -4.4)
 		s:box(
 			"paint",
@@ -501,7 +579,8 @@ levels.range = {
 			{ solid = false }
 		)
 		for _, z in { -RANGE.z, RANGE.z - 0.06 } do -- quiet walls
-			s:box("ribbed", { 74, 82, 92 }, { x0 + 7, 0, z }, { RANGE.to, 9, z + 0.06 }, { solid = false })
+			s:box("ribbed", { 74, 82, 92 }, { x0 + 7, 0, z }, { RANGE.to, 9, z + 0.06 }, { solid = false }).coat =
+				true
 		end
 	end,
 }
@@ -512,36 +591,44 @@ levels.range = {
 local function buried(room: Room)
 	room.part.main:box(
 		"soil",
-		{ 92, 84, 72 },
+		{ 24, 22, 20 },
 		{ WING.from, 13.1, HALL.north - 1 },
 		{ WING.to + 1, 17, WING.north },
 		{ solid = false }
 	)
 end
 
--- The bricks somebody closed it with. `gone` is the share that is out already.
+-- The bricks somebody closed it with. `gone` is how far they are out already: a hole with a
+-- ragged edge, a little above the middle, that grows.
+local COURSE = 0.5 -- studs a row is high
 local function bricks(room: Room, gone: number)
 	local s, w = room.part.main, HALL.x
-	local COLS, ROWS = 5, 8
-	for row = 0, ROWS - 1 do
-		local from: number? = nil
-		for col = 0, COLS do
-			-- Out from the middle, higher up first, with a ragged edge.
-			local off = math.abs(col - 2) * 0.13 + math.abs(row - 5) * 0.09 + ((col * 7 + row * 5) % 4) * 0.05
-			local there = col < COLS and (off >= gone or row < 3 and gone < 0.9)
-			if there and from == nil then
-				from = col
-			elseif not there and from then
-				local shade = (row * 3 + from) % 3 * 6
+	local wide = BREACH.to - BREACH.from
+	for row = 0, math.ceil(BREACH.high / COURSE) - 1 do
+		local low = row * COURSE
+		local top = math.min(low + COURSE, BREACH.high)
+		local shade = (row * 5) % 3 * 6
+		local function course(from: number, to: number)
+			if to - from > 0.1 then
 				s:box(
 					"brick",
 					{ 150 + shade, 96 + shade, 76 + shade },
-					{ w + 0.15, row, BREACH.from + from },
-					{ w + 0.85, row + 1, BREACH.from + col }
+					{ w + 0.15, low, BREACH.from + from },
+					{ w + 0.85, top, BREACH.from + to }
 				)
-				from = nil
 			end
 		end
+		local across = 1 - ((low + COURSE / 2 - 4.5) / (1 + 3.6 * gone)) ^ 2
+		if gone >= 0.9 then
+			continue
+		elseif gone == 0 or across <= 0 then
+			course(0, wide)
+			continue
+		end
+		local half = (0.5 + 2.7 * gone) * math.sqrt(across)
+		-- Whole and half bricks stick out of the edge, never the same on both sides.
+		course(0, math.max(0, wide / 2 - half - 0.3 + (row * 7 % 4) * 0.2))
+		course(math.min(wide, wide / 2 + half + 0.3 - (row * 5 % 3) * 0.3), wide)
 	end
 	if gone < 0.9 then -- dark behind it, and nobody gets through
 		s:box(
@@ -568,18 +655,9 @@ bare.wall = digging(0, function(room: Room)
 end)
 
 levels.wall = {
-	digging(0.12, function(room: Room) -- a hole to look through
-		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
-		put(room, "rubble", 1, 2.4, 60, 0, 0.6)
-	end),
-	digging(0.24, function(room: Room)
+	digging(0.24, function(room: Room) -- a hole to look through
 		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
 		put(room, "rubble", 0.6, 2.4, 60)
-	end),
-	digging(0.36, function(room: Room)
-		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
-		put(room, "rubble", 0.6, 2.4, 60)
-		put(room, "rubble", 1.6, 1.8, 200, 0, 0.8)
 	end),
 	digging(0.5, function(room: Room)
 		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
@@ -630,8 +708,7 @@ levels.wall = {
 -- Washroom ------------------------------------------------------------------------
 
 bare.washroom = function(room: Room)
-	put(room, "junk_heap", -3, 7, 30)
-	put(room, "rubble", 3, 5, 120)
+	camp(room, "washing", -2.6, 8.4, 8, { { "junk_heap", -5.4, 8.6, 30 } })
 	put(room, "toilet", 4.6, 9.2, 24)
 	stain(room, "dirt", 0, 6, 14, 10)
 	Draw.onWall(room, "leak", "hall", -2, 10.95, 6, 7, 7)
@@ -683,8 +760,8 @@ levels.washroom = {
 -- Air scrubber and hatch --------------------------------------------------------------
 
 bare.filter = function(room: Room)
-	put(room, "rubble", 0, 6, 80)
-	put(room, "junk_heap", 2.6, 7, 200)
+	camp(room, "drips", 3.4, 7.4, 0, { { "junk_heap", 4, 8, 200 } })
+	Draw.plan(room, -1.4, 6, 5, 4)
 	put(room, "oil_drum", -4.2, 8, 20)
 	stain(room, "dirt", 0, 5, 12, 10)
 end
@@ -727,9 +804,9 @@ levels.hatch = {
 -- In the tunnel ---------------------------------------------------------------------------
 
 bare.gym = function(room: Room)
-	put(room, "rubble", -3, 6, 10)
-	put(room, "junk_heap", 4, 8, 100, 0, 1.2)
+	camp(room, "lifting", 1.6, 7.4, 6, { { "junk_heap", 5.4, 9.6, 100, 1.2 } })
 	put(room, "pallet", -4.6, 9.6, 5)
+	lantern(room, -4.6, 9.4, 0.62)
 	stain(room, "dirt", 0, 6, 15, 11)
 end
 
@@ -747,12 +824,13 @@ levels.gym = {
 		put(room, "wall_clock", 0, 11.8, 0, 9.6)
 		lamp(room, "ceiling_light", -4, 6, 1.6, COOL)
 		lamp(room, "ceiling_light", 4, 6, 1.6, COOL)
+		lantern(room, -6.5, 10.9, 0) -- burns without power too, like those below
 	end,
 }
 
 bare.trophies = function(room: Room)
-	put(room, "carton_pile", -1, 4.6, 8)
-	put(room, "rubble", 2, 3.4, 60, 0, 0.8)
+	camp(room, "keepsakes", -0.8, 5.2, 0, { { "carton_pile", -1, 4.6, 8 } })
+	put(room, "rubble", 2.8, 3, 60, 0, 0.8)
 end
 
 local function boards(count: number): (room: Room) -> ()
@@ -766,6 +844,7 @@ local function boards(count: number): (room: Room) -> ()
 			put(room, "armchair", 3, 1, 160, 0, 0.9)
 		end
 		glow(room, 0, 3.6, 6.4, 12, 0.9, WARM)
+		lantern(room, -3.8, 4.6, 0)
 	end
 end
 
@@ -773,7 +852,8 @@ levels.trophies = { boards(1), boards(2), boards(3) }
 
 bare.guns = function(room: Room)
 	put(room, "wood_crate", -4, 5.6, 20)
-	put(room, "junk_heap", 2.4, 5, 70)
+	lantern(room, -4, 5.6, 2.82)
+	camp(room, "cleaning", 1.4, 6, -4, { { "junk_heap", 2.4, 5, 70 } })
 	stain(room, "dirt", 0, 4, 13, 8)
 end
 
@@ -787,8 +867,10 @@ local function racks(count: number): (room: Room) -> ()
 		if count > 2 then
 			put(room, "gun_crate", 0, 2.6)
 			put(room, "ammo_boxes", 0, 2.6, 0, 2.45, 0.8)
+			lantern(room, -1.8, 2.6, 2.45)
 		else
 			put(room, "ammo_boxes", -5.4, 6.4, 20)
+			lantern(room, 5.4, 6.4, 0)
 		end
 		lamp(room, "ceiling_light", 0, 3.6, 1.6, WARM)
 		glow(room, 0, 6, 7.6, 12, 0.8, WARM)
@@ -798,8 +880,8 @@ end
 levels.guns = { racks(1), racks(2), racks(3) }
 
 bare.gear = function(room: Room)
-	put(room, "carton_pile", 2, 5.4, 160)
-	put(room, "pallet", -2.6, 4.6, 80)
+	camp(room, "clothes", 1.8, 5.2, 0, { { "carton_pile", 2, 5.4, 160 } })
+	put(room, "pallet", -3.8, 4.6, 80)
 end
 
 local function stands(count: number): (room: Room) -> ()
@@ -819,6 +901,7 @@ local function stands(count: number): (room: Room) -> ()
 			slab(room, "paint", GOLD, { -0.5, 7.6, 6.84 }, { 5.9, 7.8, 6.92 })
 		end
 		glow(room, 1.6, 2.4, 8, 14, 1.1, WARM)
+		lantern(room, -2, 6, 0)
 		lamp(room, if count > 2 then "ceiling_light" else "cord_lamp", 0, 3, 1.1, WARM)
 	end
 end

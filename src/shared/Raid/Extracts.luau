@@ -2,6 +2,7 @@
 -- The ways out of Halvard, what each one asks for, and whether it lets you go.
 -- Pure: the server runs it for real, the client uses it to know what to show.
 local Inventory = require("../Inventory")
+local Train = require("./Train")
 local Types = require("../Items/Types")
 
 type Item = Types.Item
@@ -9,12 +10,14 @@ type Item = Types.Item
 export type Def = {
 	id: string, -- the Id attribute on the map's Extract parts
 	name: string,
+	part: string?, -- of the map, see Map/Here; the old town when left out
 	stay: number, -- seconds to stand there
 	chance: number?, -- open in this share of the raids; always when left out
 	key: string?, -- item that opens it, for everybody, for the rest of the raid
 	pay: number?, -- Marks, each player for themselves
 	together: boolean?, -- needs everyone of the squad who is still alive, two at least
 	call: { item: string, arrives: number, waits: number }?, -- a pickup that has to be called
+	train: boolean?, -- whoever is on board when it leaves is out (Raid/Train); `stay` doesn't count
 }
 
 export type Exit = {
@@ -23,6 +26,7 @@ export type Exit = {
 	unlocked: boolean,
 	paid: { [number]: boolean }, -- by user id
 	calledAt: number?,
+	plan: Train.Plan?, -- of a train that comes in this raid
 }
 
 export type Status =
@@ -33,6 +37,7 @@ export type Status =
 	| "call"
 	| "squad" -- not everyone is here, or there is nobody else
 	| "coming" -- the pickup is on its way
+	| "away" -- a train that isn't there: nobody is told anything
 
 local Extracts = {}
 
@@ -40,7 +45,7 @@ local list: { Def } = {
 	{ id = "rail_tunnel", name = "Rail Tunnel", stay = 7 },
 	{ id = "logging_road", name = "Logging Road", stay = 7 },
 	{ id = "canal_barge", name = "Canal Barge", stay = 10, chance = 0.5 },
-	{ id = "freight_gate", name = "Freight Gate", stay = 7, key = "key_freight_gate" },
+	{ id = "freight_gate", name = "Freight Gate", part = "station", stay = 7, key = "key_freight_gate" },
 	{ id = "canal_weir", name = "Canal Weir", stay = 8, together = true },
 	{ id = "south_checkpoint", name = "South Checkpoint", stay = 7, pay = 3000 },
 	{
@@ -49,6 +54,11 @@ local list: { Def } = {
 		stay = 5,
 		call = { item = "field_radio", arrives = 60, waits = 45 },
 	},
+	{ id = "bus_stop", name = "Bus Stop", part = "station_street", stay = 7 },
+	{ id = "west_line", name = "Cut Fence", part = "station", stay = 7 },
+	{ id = "smugglers_tunnel", name = "Smuggler's Tunnel", part = "station", stay = 7 },
+	{ id = "army_train", name = "Army Train", part = "station", stay = 0, train = true },
+	{ id = "roadblock", name = "Roadblock", part = "station", stay = 7, pay = 3000 },
 }
 Extracts.list = list
 
@@ -61,14 +71,15 @@ function Extracts.get(id: string): Def?
 	return nil
 end
 
--- A fresh one for each raid.
-function Extracts.new(def: Def, random: () -> number): Exit
+-- A fresh one for each raid, which began at `startedAt`.
+function Extracts.new(def: Def, random: () -> number, startedAt: number?): Exit
 	return {
 		def = def,
 		open = def.chance == nil or random() < def.chance,
 		unlocked = false,
 		paid = {},
 		calledAt = nil,
+		plan = if def.train then Train.plan(startedAt or 0, random) else nil,
 	}
 end
 
@@ -82,7 +93,9 @@ function Extracts.status(
 	alive: number?
 ): (Status, number?)
 	local def = exit.def
-	if not exit.open then
+	if def.train then
+		return if exit.plan and Train.stands(exit.plan, now) then "open" else "away", nil
+	elseif not exit.open then
 		return "closed", nil
 	elseif def.key and not exit.unlocked then
 		return "key", nil
@@ -123,6 +136,14 @@ function Extracts.has(def: Def, person: Item): boolean
 		return Inventory.first(person, def.call.item) ~= nil
 	end
 	return false
+end
+
+-- Whether what it asks for is with them. Nil when it asks for nothing one can carry.
+function Extracts.ready(def: Def, person: Item?): boolean?
+	if not (def.key or def.pay or def.call) then
+		return nil
+	end
+	return person ~= nil and Extracts.has(def, person)
 end
 
 local function pay(person: Item, amount: number)

@@ -6,11 +6,13 @@
 --
 -- Where everything is: Spots. What stands there: Stations (the big ones),
 -- Corners (the small ones) and Shell (the shelter itself), written with Draw.
+local Cellar = require("./Cellar")
 local Corners = require("./Corners")
 local Draw = require("./Draw")
 local Shell = require("./Shell")
 local Spots = require("./Spots")
 local Stations = require("./Stations")
+local Traces = require("./Traces")
 
 export type Part = Draw.Part
 export type Spot = Spots.Spot
@@ -48,10 +50,15 @@ function Place.known(id: string, done: { [string]: number }): boolean
 end
 
 -- One station at a level, 0 for one nobody has touched. `worn` are the gear
--- stands that have something on them.
-function Place.room(id: string, level: number, worn: { [number]: boolean }?): Part
+-- stands that have something on them. `drawn` takes the room as it was drawn in
+-- one piece, where there is one (Cellar).
+function Place.room(id: string, level: number, worn: { [number]: boolean }?, drawn: boolean?): Part
 	local room = { spot = Place.spot(id), part = Draw.part(), worn = worn }
-	local dress = if level > 0 then levels[id][level] else Corners.bare[id] or Draw.abandoned
+	if drawn then
+		Cellar.dress(room, level)
+		return room.part
+	end
+	local dress = if level > 0 then levels[id][level] else Corners.bare[id] or Traces[id] or Draw.abandoned
 	assert(dress, `{id} has no level {level}`)(room)
 	return room.part
 end

@@ -10,11 +10,14 @@ local WORDS: { [string]: string } = {
 	fall = "Fell too far",
 	thirst = "Died of thirst",
 	hunger = "Starved",
+	train = "Run over by the train",
 }
 
-function Cause.words(cause: string, zone: Zones.Zone?, weapon: string?): string
+function Cause.words(cause: string, zone: Zones.Zone?, weapon: string?, hits: number?): string
 	local text = WORDS[cause] or ""
-	if cause == "shot" and zone then
+	if cause == "shot" and hits and hits > 2 then
+		text = `Shot {hits} times` -- the last one alone says little
+	elseif cause == "shot" and zone then
 		text = `Shot in the {string.lower(Zones.name[zone])}`
 	elseif cause == "melee" and zone then
 		text = `Struck in the {string.lower(Zones.name[zone])}`

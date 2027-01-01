@@ -6,12 +6,15 @@ local Record = {}
 
 export type Outcome = "extracted" | "died" | "missing"
 
+export type Thing = { id: string, look: string? } -- `look`: what a gun has on it (Gunsmith/Written)
 export type Raid = {
 	outcome: Outcome,
 	exit: string?, -- name of the way out
 	time: number, -- seconds
 	kills: number, -- enemies and players
 	found: number, -- Marks
+	through: boolean?, -- out too early to count as survived (Raid/Kills)
+	things: { Thing }?, -- the best they brought, only of the newest raid (Hideout/Homecoming)
 }
 
 -- Saved with the player.
@@ -19,8 +22,11 @@ export type State = {
 	raids: number,
 	outs: number,
 	missing: number, -- ran out of time
+	through: number?, -- only ran through; not in old saves
 	seconds: number, -- in raids
 	kills: { [string]: number }, -- by who, see Quests.who
+	guns: { [string]: number }?, -- kills with each gun, by item id; not in old saves
+	kinds: number?, -- of things brought out, see Progress/Collection; not in old saves
 	heads: number,
 	streak: number, -- raids survived in a row, up to now
 	runs: number, -- as a drifter
@@ -43,6 +49,7 @@ function Record.new(): State
 		missing = 0,
 		seconds = 0,
 		kills = {},
+		guns = {},
 		heads = 0,
 		streak = 0,
 		runs = 0,
@@ -54,10 +61,16 @@ function Record.new(): State
 	}
 end
 
--- `studs` is how far away they stood, only for a shot.
-function Record.kill(state: State, who: string, head: boolean, studs: number?)
+-- `studs` is how far away they stood and `gun` what they were shot with, only for
+-- a shot.
+function Record.kill(state: State, who: string, head: boolean, studs: number?, gun: string?)
 	state.kills[who] = (state.kills[who] or 0) + 1
 	state.heads += if head then 1 else 0
+	if gun then
+		local guns = state.guns or {}
+		guns[gun] = (guns[gun] or 0) + 1
+		state.guns = guns
+	end
 	if studs then
 		state.farthest = math.max(state.farthest, math.floor(studs / Record.STUDS))
 	end
@@ -67,7 +80,10 @@ function Record.raid(state: State, raid: Raid)
 	state.raids += 1
 	state.seconds += math.floor(raid.time)
 	state.bestKills = math.max(state.bestKills, raid.kills)
-	if raid.outcome == "extracted" then
+	if raid.outcome == "extracted" and raid.through then
+		-- Neither survived nor lost: the row goes on as it was.
+		state.through = (state.through or 0) + 1
+	elseif raid.outcome == "extracted" then
 		state.outs += 1
 		state.streak += 1
 		state.bestStreak = math.max(state.bestStreak, state.streak)
@@ -75,6 +91,9 @@ function Record.raid(state: State, raid: Raid)
 	else
 		state.streak = 0
 		state.missing += if raid.outcome == "missing" then 1 else 0
+	end
+	if state.last[1] then
+		state.last[1].things = nil
 	end
 	table.insert(state.last, 1, raid)
 	state.last[Record.LAST + 1] = nil

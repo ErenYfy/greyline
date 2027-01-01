@@ -28,11 +28,16 @@ local files: { { Types.Def } } = {
 
 local list: { Types.Def } = {}
 local byId: { [string]: Types.Def } = {}
+-- What a caliber is called: its plain round without the word for the kind, "5.56".
+local calibers: { [string]: string } = {}
 for _, file in files do
 	for _, def in file do
 		assert(byId[def.id] == nil, `item {def.id} is listed twice`)
 		byId[def.id] = def
 		table.insert(list, def)
+		if def.ammo and calibers[def.ammo.caliber] == nil then
+			calibers[def.ammo.caliber] = string.match(def.short, "^(.+) %S+$") or def.short
+		end
 	end
 end
 
@@ -40,5 +45,12 @@ return {
 	list = list,
 	get = function(id: string): Types.Def?
 		return byId[id]
+	end,
+	name = function(id: string): string
+		local def = byId[id]
+		return if def then def.name else id
+	end,
+	caliber = function(id: string): string
+		return calibers[id] or id
 	end,
 }

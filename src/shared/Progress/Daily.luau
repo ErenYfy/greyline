@@ -129,9 +129,28 @@ local function ofDay(day: number, index: number): Quest
 	return build(`day{day}_{index}`, make, 1, "Today only.")
 end
 
+-- The big ones have words of their own: the small one can be offered next to it.
+local WEEKLY: { [string]: { name: string, text: string } } = {
+	["Hunting Season"] = { name = "A Quiet Week", text = "I want to hear birds again. See to it." },
+	["Above the Collar"] = { name = "Straight Through", text = "Aim higher. All week." },
+	["Thin the Field"] = { name = "Bad Neighbors", text = "Others work this town too. Not for long." },
+	["Still Breathing"] = { name = "Long Odds", text = "Nobody else bets on you for a whole week. I do." },
+	["Kitchen Duty"] = { name = "The Big Pot", text = "A whole week of soup. I need more than one can." },
+	["Odds and Ends"] = {
+		name = "The Whole Toolbox",
+		text = "I'm building something. Don't ask. Bring tools.",
+	},
+	["Morning Rounds"] = { name = "Restocking the Ward", text = "The cupboard has to last until Monday." },
+	["Small Treasures"] = { name = "A Buyer in Town", text = "Someone rich is coming. Fill my shelf." },
+	["Spare Springs"] = { name = "Crate of Magazines", text = "One big order, one tired man. Help me out." },
+}
+
 local function ofWeek(number: number): Quest
 	local all: { Make } = { hunt, out, heads, pick(supplies, number * 5), rivals, parts }
-	return build(`week{number}`, pick(all, number), 3, "You have until Monday.")
+	local quest = build(`week{number}`, pick(all, number), 3, "You have until Monday.")
+	local words = WEEKLY[quest.name]
+	quest.name, quest.text[1] = words.name, words.text
+	return quest
 end
 
 function Daily.offered(unix: number): { Quest }

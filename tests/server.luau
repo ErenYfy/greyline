@@ -15,8 +15,8 @@ local wire = require("./wire")
 local signal = instances.signal
 
 local Server = {}
+Server.EPOCH = 1_800_000_000
 
-local EPOCH = 1_800_000_000
 local servers = 0
 
 local function deepCopy(value: any): any
@@ -37,6 +37,7 @@ type Shared = {
 	boards: { [string]: { [string]: number } }, -- the ordered stores, by name
 	messages: { [string]: { any } }, -- to players who aren't there
 	handlers: { [string]: any },
+	counts: { [string]: number }, -- how often each save was opened
 	sessions: { [string]: any }, -- who has whose save open
 	places: { lobby: number, raid: number }?, -- published, so people can travel
 	now: number?, -- the clock of the next server
@@ -44,7 +45,16 @@ type Shared = {
 }
 
 function Server.shared(): Shared
-	return { saved = {}, memory = {}, market = {}, boards = {}, messages = {}, handlers = {}, sessions = {} }
+	return {
+		saved = {},
+		memory = {},
+		market = {},
+		boards = {},
+		messages = {},
+		handlers = {},
+		sessions = {},
+		counts = {},
+	}
 end
 
 -- The names of all messages, from the real file.
@@ -68,10 +78,25 @@ local function netNames(): any
 	return luau.load(fs.readFile(file), { debugName = file, environment = environment })()
 end
 
+-- As it is now: what is on its way doesn't change any more.
+local function copied(value: any): any
+	if type(value) ~= "table" or getmetatable(value) then
+		return value
+	end
+	local made = {}
+	for key, inner in value do
+		made[key] = copied(inner)
+	end
+	return made
+end
+
 function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
-	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
+	harness.shared("Raid/Rules").COUNT = 0 -- a spec about the countdown sets its own
+	local world: any =
+		{ now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {}, lines = {} }
 	world.saved = shares.saved
+	world.messages = shares.messages
 	-- Nobody can travel until a spec fills these in.
 	world.places = shares.places or { lobby = 0, raid = 0 }
 	servers += 1
@@ -105,6 +130,16 @@ function Server.new(together: Shared?): any
 		while world.now < stop - 1e-9 do
 			local dt = world.frame or 1 / 60
 			world.now += dt
+			-- Their screens show the raid at once, but for those with `blind` (client/Curtain).
+			for _, player in world.players do
+				if player.Character ~= player.seen and not player.blind then
+					player.seen = player.Character
+					player.sees = world.now + 0.05
+				elseif player.sees and world.now >= player.sees and not player.blind then
+					player.sees = nil
+					world.ask(player, "RaidSeen")
+				end
+			end
 			if world.physics then
 				world.physics(dt)
 			end
@@ -134,7 +169,8 @@ function Server.new(together: Shared?): any
 						for i = 1, select("#", ...) do
 							wire.check((select(i, ...)), `{name}({i})`)
 						end
-						table.insert(world.sent, { to = player, name = name, args = { ... } })
+						local args = if world.copies then copied({ ... }) else { ... }
+						table.insert(world.sent, { to = player, name = name, args = args, at = world.now })
 					end,
 					FireAllClients = function(_, ...)
 						for i = 1, select("#", ...) do
@@ -196,18 +232,35 @@ function Server.new(together: Shared?): any
 	function teleport.TeleportAsync(_, place, players, options)
 		assert(not world.stuck, "teleport failed")
 		for _, player in players do
-			table.insert(world.trips, { player = player, place = place, options = options })
+			if not world.silent then
+				table.insert(world.trips, { player = player, place = place, options = options })
+			end
 		end
+	end
+	-- Who is in another server of the game: world.playing[id] = { place, job }.
+	function teleport.GetPlayerPlaceInstanceAsync(_, id: number)
+		local at = assert((world.playing or {})[id], "offline")
+		return false, nil, at[1], at[2]
 	end
 	world.teleport = teleport
 	local memory: any = {}
 	function memory.UpdateAsync(_, key, change, expires)
 		assert(not world.noMemory and expires, "memory store failed")
 		local new = change(shares.memory[key])
+		assert(new == nil or #serde.encode("json", new) < 32_000, "too big for the memory store")
 		if new ~= nil then
 			shares.memory[key] = new
 		end
 		return new
+	end
+	function memory.SetAsync(_, key, value, expires)
+		assert(not world.noMemory and expires, "memory store failed")
+		wire.check(value, "memory", true)
+		shares.memory[key] = deepCopy(value)
+	end
+	function memory.RemoveAsync(_, key)
+		assert(not world.noMemory, "memory store failed")
+		shares.memory[key] = nil
 	end
 	function memory.GetAsync(_, key)
 		assert(not world.noMemory, "memory store failed")
@@ -228,15 +281,19 @@ function Server.new(together: Shared?): any
 	end
 
 	local profileStore: any = { IsClosing = false }
+	local counts = shares.counts
 	function profileStore.New(_: string, template: any)
 		return {
 			-- Straight to whoever is there, or kept until they come.
 			MessageAsync = function(_, key: string, message: any)
+				-- It stays until somebody says that it is done.
+				shares.messages[key] = shares.messages[key] or {}
+				local waiting = shares.messages[key]
+				table.insert(waiting, message)
 				if shares.handlers[key] then
-					shares.handlers[key](message, function() end)
-				else
-					shares.messages[key] = shares.messages[key] or {}
-					table.insert(shares.messages[key], message)
+					shares.handlers[key](message, function()
+						table.remove(waiting, table.find(waiting, message))
+					end)
 				end
 				return true
 			end,
@@ -249,23 +306,35 @@ function Server.new(together: Shared?): any
 				end
 				-- Like the real one's Reconcile: what is missing comes from a copy of the template.
 				local profile: any = { Data = deepCopy(world.saved[key] or {}) }
-				for name, value in template do
-					if profile.Data[name] == nil then
-						profile.Data[name] = deepCopy(value)
+				local function fill(data: any, from: any)
+					for name, value in from do
+						if data[name] == nil then
+							data[name] = deepCopy(value)
+						elseif type(data[name]) == "table" and type(value) == "table" then
+							fill(data[name], value)
+						end
 					end
 				end
+				fill(profile.Data, template)
 				world.saved[key] = profile.Data
 				function profile.MessageHandler(_, handler)
 					local waiting = shares.messages[key] or {}
-					for i = #waiting, 1, -1 do
-						local message = table.remove(waiting, 1)
-						handler(message, function() end)
+					for _, message in table.clone(waiting) do
+						handler(message, function()
+							table.remove(waiting, table.find(waiting, message))
+						end)
 					end
 					shares.handlers[key] = handler
 				end
+				counts[key] = (counts[key] or 0) + 1
+				profile.SessionLoadCount = counts[key]
 				profile.OnSessionEnd, profile.OnLastSave = signal(), signal()
-				for _, name in { "AddUserId", "Reconcile" } do
-					profile[name] = function() end
+				function profile.AddUserId() end
+				function profile.Reconcile()
+					fill(profile.Data, template)
+				end
+				function profile.IsActive()
+					return shares.sessions[key] == profile
 				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
@@ -277,6 +346,7 @@ function Server.new(together: Shared?): any
 						wire.check(profile.Data, "save", true)
 						shares.sessions[key], shares.handlers[key] = nil, nil
 						profile.OnSessionEnd.fire()
+						profile.OnAfterSave.fire(profile.Data)
 					end
 				end
 				shares.sessions[key] = profile
@@ -290,16 +360,49 @@ function Server.new(together: Shared?): any
 	lighting.ClockTime = 12
 	world.lighting = lighting
 	local uids = 0
+	local said = signal()
+	world.says = said -- what the server's log hears: text, kind
 	local services: { [string]: any } = {
+		LogService = { MessageOut = said },
+		ReplicatedFirst = {
+			GetAttribute = function(_, name)
+				return if name == "Place" then world.place else nil
+			end,
+		},
+		Stats = {
+			GetTotalMemoryUsageMb = function()
+				return 812.4
+			end,
+		},
 		Players = playersService,
 		TeleportService = teleport,
+		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
+		TextService = {
+			FilterStringAsync = function(_, text: string)
+				assert(not world.noFilter, "filter failed")
+				return {
+					GetNonChatStringForBroadcastAsync = function()
+						return (string.gsub(text, "bad", "###"))
+					end,
+				}
+			end,
+		},
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
 			end,
 		},
 		DataStoreService = {
-			GetDataStore = function()
+			GetDataStore = function(_, name: string)
+				if name == "TestNotes_1" and world.stores then
+					return {
+						SetAsync = function(_, key: string, value: any)
+							assert(#key <= 50, "a store takes 50 letters")
+							world.stores[name] = world.stores[name] or {}
+							world.stores[name][key] = serde.decode("json", serde.encode("json", value))
+						end,
+					}
+				end
 				return market
 			end,
 			-- Like the real one: whole numbers only, the pages come sorted.
@@ -335,6 +438,12 @@ function Server.new(together: Shared?): any
 			GenerateGUID = function()
 				uids += 1
 				return `{world.job}_{uids}`
+			end,
+			JSONEncode = function(_, value: any)
+				return serde.encode("json", value)
+			end,
+			JSONDecode = function(_, text: string)
+				return serde.decode("json", text)
 			end,
 		},
 		PhysicsService = {
@@ -425,7 +534,9 @@ function Server.new(together: Shared?): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
 				if name == "FindFirstChild" then
-					return function() end -- no models here
+					return function(_, model: string)
+						return if world.models then world.models[model] else nil -- none unless a spec brings them
+					end
 				end
 				return path(`{at}/{name}`)
 			end,
@@ -445,6 +556,7 @@ function Server.new(together: Shared?): any
 			if hit then
 				hit.Instance = hit.Instance or floor
 				hit.Material = hit.Material or roblox.Enum.Material.Concrete
+				hit.Distance = hit.Distance or if hit.Position then (hit.Position - from).Magnitude else nil
 			end
 			return hit
 		end
@@ -454,8 +566,24 @@ function Server.new(together: Shared?): any
 			return {
 				Instance = floor,
 				Position = roblox.Vector3.new(from.X, 0, from.Z),
+				Material = roblox.Enum.Material.Concrete,
 				Normal = roblox.Vector3.new(0, 1, 0),
+				Distance = from.Y,
 			}
+		end
+		return nil
+	end
+	-- Many lines next to each other, close enough for thin walls.
+	space.Blockcast = function(_, from: any, size: any, move: any, params: any)
+		local steps = if world.wall then 8 else 1
+		for i = -steps, steps do
+			for k = -steps, steps do
+				local side = roblox.Vector3.new(i / steps * size.X / 2, 0, k / steps * size.Z / 2)
+				local hit = space:Raycast(from.Position + side, move, params)
+				if hit then
+					return hit
+				end
+			end
 		end
 		return nil
 	end
@@ -463,10 +591,11 @@ function Server.new(together: Shared?): any
 		return if world.room then world.room(at, size) else {}
 	end
 	space.GetServerTimeNow = function()
-		return EPOCH + world.now
+		return Server.EPOCH + world.now
 	end
 	-- Specs play on the flat test range, not on the map.
 	space:SetAttribute("TestRange", true)
+	space.Gravity = 196.2
 	world.workspace = space
 	local storage = instances.new("Folder") -- what clients never see
 	services.ServerStorage = storage
@@ -527,9 +656,12 @@ function Server.new(together: Shared?): any
 				return world.now
 			end,
 			time = function()
-				return math.floor(EPOCH + world.now)
+				return math.floor(Server.EPOCH + world.now)
 			end,
 		}, { __index = os }),
+		print = function(text: string)
+			table.insert(world.lines, text)
+		end,
 		warn = function(text: string)
 			world.warned = text
 		end,
@@ -563,7 +695,7 @@ function Server.new(together: Shared?): any
 						return (low or 0) + share * ((high or 1) - (low or 0))
 					end,
 					NextUnitVector = function()
-						return roblox.Vector3.new(0, 1, 0)
+						return world.unit or roblox.Vector3.new(0, 1, 0)
 					end,
 				}
 			end,
@@ -663,10 +795,23 @@ function Server.new(together: Shared?): any
 	function world.join(id: number, at: any?, ticket: any?): any
 		local player: any =
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
+		player.GetNetworkPing = function()
+			return player.ping or 0
+		end
 		player.GetJoinData = function()
-			return { TeleportData = ticket }
+			return { TeleportData = ticket, ReferredByPlayerId = (world.referred or {})[id] }
+		end
+		local attributes: { [string]: any } = {}
+		player.GetAttribute = function(_, name: string)
+			return attributes[name]
+		end
+		player.SetAttribute = function(_, name: string, value: any)
+			attributes[name] = value
 		end
 		player.RequestStreamAroundAsync = function() end
+		player.IsFriendsWithAsync = function(_, other: number)
+			return world.friends ~= nil and world.friends[`{id} {other}`] == true
+		end
 		player.Kick = function(_, why)
 			player.kicked = why
 		end
@@ -720,6 +865,9 @@ function Server.new(together: Shared?): any
 		return found
 	end
 	function world.quit(player: any)
+		if player.Parent == nil then
+			return -- they are gone already
+		end
 		playersService.PlayerRemoving.fire(player)
 		if player.Character and player.Character.Destroy then
 			player.Character:Destroy()

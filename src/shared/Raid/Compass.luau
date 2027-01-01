@@ -7,6 +7,7 @@ export type View = {
 	width: number,
 	look: number, -- degrees, 0 is north and 90 east
 	squad: { number }, -- which way each squad mate is
+	night: number?, -- how dark it is, 0 to 1
 }
 
 local Compass = {}
@@ -67,6 +68,7 @@ function Compass.solve(view: View): Sheet.Sheet
 		sheet[#sheet].round = 3
 	end
 	Sheet.box(sheet, middle - 1, TOP + 30, 2, 6, Style.accent)
+	Sheet.dim(sheet, 1 - 0.3 * (view.night or 0)) -- like everything else, see HudLayout.NIGHT
 	return sheet
 end
 

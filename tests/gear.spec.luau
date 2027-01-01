@@ -136,8 +136,8 @@ return {
 		local function with(id: string): number
 			return Stamina.load(weight + Items.get(id).weight, 1).speed
 		end
-		assert(with("vest_soft") == 1 and with("armor_featherline") == 1)
-		assert(with("armor_rampart") < 0.96 and with("armor_citadel") < with("armor_rampart"))
+		assert(with("vest_soft") > 0.95 and with("armor_featherline") > 0.95, "hardly to be felt")
+		assert(with("armor_rampart") < 0.92 and with("armor_citadel") < with("armor_rampart"))
 	end,
 	["goggles shorten a flash, a headset softens a bang"] = function()
 		local function wears(slot: string, id: string): any
@@ -165,12 +165,20 @@ return {
 				assert(HeadLight.seen(def.id) > 0)
 			end
 			for _, fact in Facts(def) do
-				assert(#fact > 0 and #fact < 60, `{def.id}: {fact}`)
+				assert(#fact.name > 0 and #fact.value > 0 and #fact.value < 80, `{def.id}: {fact.value}`)
 			end
 		end
 		assert(HeadLight.seen(nil) == 0 and HeadLight.seen("nothing") == 0)
-		assert(table.find(Facts(Items.get("armor_slab")), "Covers chest, front only"))
-		assert(table.find(Facts(Items.get("vest_heavy")), "Covers chest, belly and arms, all around"))
-		assert(table.find(Facts(Items.get("rig_strap")), "Space 5 in 3 pouches"))
+		local function says(id: string, name: string): string?
+			for _, fact in Facts(Items.get(id)) do
+				if fact.name == name then
+					return fact.value
+				end
+			end
+			return nil
+		end
+		assert(says("armor_slab", "Covers") == "Chest, front only")
+		assert(says("vest_heavy", "Covers") == "Chest, belly and arms, all around")
+		assert(says("rig_strap", "Space") == "5 in 3 pouches")
 	end,
 }

@@ -7,7 +7,11 @@ local instances = require("./instances")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local Server = require("./server")
+local Fit = harness.shared("Wear/Fit")
+local Guns = harness.shared("Guns")
 local Posture = harness.shared("View/Posture")
+local Size = harness.shared("Guns/Size")
+local Slung = harness.shared("Wear/Slung")
 local Vector3 = harness.Vector3
 
 local FRAME = 1 / 60
@@ -116,8 +120,8 @@ return {
 		carry.add(body)
 		local neck = body:FindFirstChild("Head"):FindFirstChild("Neck")
 		local before = neck.C0
-		body:SetAttribute("Pitch", 6)
-		assert(neck.C0 == before, "sent for 6 degrees")
+		body:SetAttribute("Pitch", 5)
+		assert(neck.C0 == before, "sent for 5 degrees")
 		body:SetAttribute("Pitch", 12)
 		assert(neck.C0 ~= before, "hits would miss")
 	end,
@@ -178,6 +182,61 @@ return {
 			assert(seen.LookVector:Dot(real.LookVector) > 0.99, "the gun points somewhere else")
 		end
 	end,
+	["a gun they don't hold hangs on the body, and leaves it for the hands"] = function()
+		local world = Server.new()
+		local carry = world.load("Carry")
+		local body = instances.character(nil, Vector3.new(0, 3, 0))
+		carry.add(body)
+		local rifle, pistol = { id = "ar556_sentry", uid = "a" }, { id = "p9_warden", uid = "b" }
+		local person = { id = "@person", uid = "p", parts = { primary = rifle, holster = pistol } }
+		local function hanging(): number
+			local count = 0
+			for _, thing in body:GetChildren() do
+				count += if string.find(thing.Name, "^SlungGun") then 1 else 0
+			end
+			return count
+		end
+		carry.arm(body, rifle)
+		body:SetAttribute("Holding", rifle.id)
+		carry.hang(body, person, {})
+		assert(hanging() == 1, `{hanging()} guns on the body with the rifle in the hands`)
+		local first = body:FindFirstChild("SlungGun1")
+		carry.hang(body, person, {})
+		assert(body:FindFirstChild("SlungGun1") == first, "made again though nothing changed")
+		body:SetAttribute("Holding", nil)
+		carry.hang(body, person, {})
+		assert(hanging() == 2, `{hanging()} guns on the body with empty hands`)
+		person.parts = {} :: any
+		carry.hang(body, person, {})
+		assert(hanging() == 0, "still there after somebody took them")
+	end,
+	["a gun on the back lies on the gear, off the ground and beside the head"] = function()
+		for _, worn in { {}, { "armor_slab", "rig_haul4" }, { "armor_slab", "pack_ruck" } } do
+			local back = 0.5
+			for _, piece in Fit.solve(worn, {}) do
+				if piece.body == "UpperTorso" and math.abs(piece.offset.X) - piece.size.X / 2 < 0.4 then
+					back = math.max(back, piece.offset.Z + piece.size.Z / 2)
+				end
+			end
+			for _, gun in Guns.list do
+				local big = Size.gun(gun)
+				local place = Slung.places(worn, { big })[1]
+				if gun.hold == "pistol" then
+					assert(place.body == "RightUpperLeg", gun.id)
+					continue
+				end
+				local low, high, near = math.huge, -math.huge, math.huge
+				for _, x in { big.rig.min.X, big.rig.max.X } do
+					for _, z in { big.rig.min.Z, big.rig.max.Z } do
+						local at = place.at * Vector3.new(x, (big.rig.min.Y + big.rig.max.Y) / 2, z)
+						low, high, near = math.min(low, at.Y), math.max(high, at.Y), math.min(near, at.Z)
+					end
+				end
+				assert(near > back - 0.05, `{gun.id} is {back - near} studs inside the gear`)
+				assert(low > -3 and high < 2.1, `{gun.id} goes from {low} to {high}`)
+			end
+		end
+	end,
 	["everything they can do runs on a screen"] = function()
 		local world = Server.new()
 		local body = instances.character(nil, Vector3.new(0, 3, 0))
@@ -203,7 +262,7 @@ return {
 		body:SetAttribute("Act", nil)
 		body:SetAttribute("Voice", "charge 1")
 		pass(0.5)
-		for _, kind in { "loaded", "empty", "jam" } do
+		for _, kind in { "loaded", "fast", "empty", "dud", "case", "feed", "stuck" } do
 			body:SetAttribute("Reloading", kind)
 			pass(1)
 		end

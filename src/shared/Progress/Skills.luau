@@ -44,7 +44,7 @@ local list: { Def } = {
 	},
 	{
 		id = "recoil",
-		name = "Recoil Control",
+		name = "Recoil control",
 		how = "Hit people with a gun",
 		what = "Less recoil",
 		best = 0.8,
@@ -58,7 +58,7 @@ local list: { Def } = {
 	},
 	{
 		id = "hands",
-		name = "Quick Hands",
+		name = "Quick hands",
 		how = "Load magazines in a raid",
 		what = "Load magazines faster",
 		best = 0.65,
@@ -111,6 +111,20 @@ function Skills.train(saved: Saved, id: Id, points: number, before: number, day:
 	local now = (if old then old.points else 0) + gain
 	saved[id] = { points = math.min(now, Skills.start(Skills.MAX)), day = day }
 	return before + points
+end
+
+-- How many more days it can rest before it gets rusty. Nothing when there is
+-- nothing to lose.
+function Skills.rest(saved: Saved, id: Id, day: number): number?
+	local skill = saved[id]
+	if skill == nil then
+		return nil
+	end
+	local level = Skills.levelOf(skill.points)
+	if skill.points <= Skills.start(level // Skills.KEEP * Skills.KEEP) then
+		return nil
+	end
+	return math.max(0, REST_DAYS - (day - skill.day))
 end
 
 -- Takes off what was forgotten since the last use. Safe to call often.

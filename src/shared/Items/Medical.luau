@@ -12,7 +12,7 @@ local list: { Types.Def } = {
 		price = 2500,
 		stack = 1,
 		slots = {},
-		medical = { time = 2, uses = 1, fixes = { "lightBleed" } },
+		medical = { time = 3, uses = 1, fixes = { "lightBleed" } },
 	},
 	{
 		id = "bandage_elastic",
@@ -27,7 +27,7 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "gauze_clotweave",
-		name = "Clotweave haemostatic gauze",
+		name = "Clotweave hemostatic gauze",
 		short = "Gauze",
 		size = { w = 1, h = 1 },
 		weight = 0.06,
@@ -56,7 +56,7 @@ local list: { Types.Def } = {
 		price = 6500,
 		stack = 1,
 		slots = {},
-		medical = { time = 2, uses = 1, fixes = { "heavyBleed" } },
+		medical = { time = 3, uses = 1, fixes = { "heavyBleed" } },
 	},
 	{
 		id = "splint",
@@ -71,7 +71,7 @@ local list: { Types.Def } = {
 	},
 	{
 		id = "splint_alu",
-		name = "Aluminium ladder splint",
+		name = "Aluminum ladder splint",
 		short = "Alu splint",
 		size = { w = 1, h = 1 },
 		weight = 0.2,
@@ -89,7 +89,7 @@ local list: { Types.Def } = {
 		price = 7000,
 		stack = 1,
 		slots = {},
-		medical = { time = 2, uses = 4, fixes = { "pain" }, relief = 240 },
+		medical = { time = 3, uses = 4, fixes = { "pain" }, relief = 240 },
 	},
 	{
 		id = "painkiller_calmex",
@@ -100,7 +100,7 @@ local list: { Types.Def } = {
 		price = 9000,
 		stack = 1,
 		slots = {},
-		medical = { time = 2.5, uses = 8, fixes = { "pain" }, relief = 180 },
+		medical = { time = 3, uses = 8, fixes = { "pain" }, relief = 180 },
 	},
 	{
 		id = "painkiller_numbra",
@@ -111,7 +111,7 @@ local list: { Types.Def } = {
 		price = 10000,
 		stack = 1,
 		slots = {},
-		medical = { time = 1, uses = 1, fixes = { "pain" }, relief = 600 },
+		medical = { time = 2, uses = 1, fixes = { "pain" }, relief = 600 },
 	},
 	{
 		id = "medkit_pocket",

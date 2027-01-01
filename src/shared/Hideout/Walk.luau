@@ -29,6 +29,14 @@ Walk.CLICK = 5 -- studs before a station that still count as there
 
 local STEP = 0.7 -- lower than this is stepped over
 local HEAD = 5.6
+-- What one looks at counts from further off. Without this the key named the neighbour
+-- of a gun wall one stood six studs before.
+local AHEAD = 16
+local PIT = 3 -- one looks down into the water room from the steps before it
+local EAST = 48 -- the wall the rooms behind the hall begin at, nothing is used through it
+local LOOK = math.rad(10) -- stations this close together in the view: the nearer one
+
+local BESIDE = math.rad(70) -- with its front this close it may be at the edge of the view, not behind
 
 local function solid(
 	x: number,
@@ -182,11 +190,63 @@ function Walk.step(solids: { Solid }, x: number, z: number, dx: number, dz: numb
 	return x, z
 end
 
--- The station you can use from here, or nil.
-function Walk.near(x: number, z: number): string?
-	local id = Place.inside(x, z, Walk.CLICK)
-	-- Not from the floor below its edge.
-	return if id and math.abs(Place.floor(x, z) - Place.spot(id).y) < 1 then id else nil
+-- How far the back of a station is from the middle of the view, in radians, and how far
+-- away it is there.
+local function aside(spot: Place.Spot, x: number, z: number, way: number): (number, number)
+	local wide, deep = Place.size(spot)
+	local least, far = math.huge, 0
+	local from: number? = nil
+	for i = -4, 4 do
+		local px, pz = Place.at(spot, wide * i / 4, deep)
+		local dx, dz = px - x, pz - z
+		local off = (math.atan2(dx, dz) - way + math.pi) % (2 * math.pi) - math.pi
+		local away = math.sqrt(dx * dx + dz * dz)
+		-- The middle of the view lies between this point and the last one.
+		if from and from * off <= 0 and math.abs(from - off) < math.pi then
+			return 0, away
+		end
+		from = off
+		if math.abs(off) < least then
+			least, far = math.abs(off), away
+		end
+	end
+	return least, far
+end
+
+-- The station you can use from here, or nil. Of several the one you look at: `way` is
+-- where to, as atan2(x, z).
+function Walk.near(x: number, z: number, way: number?): string?
+	local best: string?, least = nil, math.huge
+	for _, spot in Place.spots do
+		local wide, deep = Place.size(spot)
+		local dx, dz = Place.at(spot, 0, 0)
+		local sx, sz = Place.at(spot, 1, 0)
+		local bx, bz = Place.at(spot, 0, 1)
+		local side = (x - dx) * (sx - dx) + (z - dz) * (sz - dz)
+		local into = (x - dx) * (bx - dx) + (z - dz) * (bz - dz)
+		-- Not from the floor below its edge.
+		local over = Place.floor(x, z) - spot.y
+		if
+			(x > EAST) == (spot.x > EAST)
+			and math.abs(side) < wide
+			and into < deep
+			and -into < (if way then AHEAD else Walk.CLICK)
+			and (math.abs(over) < 1 or way ~= nil and spot.y < 0 and over > 0 and over < PIT)
+		then
+			local bad = math.max(0, -into)
+			if way then
+				local off, far = aside(spot, x, z, way)
+				if off >= (if -into >= Walk.CLICK then LOOK elseif into < 0 then BESIDE else math.huge) then
+					continue
+				end
+				bad = math.floor(off / LOOK) * 100 + far
+			end
+			if bad < least then
+				best, least = spot.id, bad
+			end
+		end
+	end
+	return best
 end
 
 -- The station a click from above lands in. `from` is the eye, `way` where it

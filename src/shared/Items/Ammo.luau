@@ -84,7 +84,7 @@ local calibers: { [string]: Caliber } = {
 		rounds = {
 			{ id = "ammo_46_fmj", short = "4.6 FMJ", damage = 36, penetration = 34 },
 			{ id = "ammo_46_hp", short = "4.6 HP", damage = 48, penetration = 18 },
-			{ id = "ammo_46_ap", short = "4.6 AP", damage = 32, penetration = 46 },
+			{ id = "ammo_46_ap", short = "4.6 AP", damage = 32, penetration = 49 },
 		},
 	},
 	["57"] = {
@@ -128,7 +128,7 @@ local calibers: { [string]: Caliber } = {
 			{ id = "ammo_545_fmj", short = "5.45 FMJ", damage = 40, penetration = 30 },
 			{ id = "ammo_545_hp", short = "5.45 HP", damage = 56, penetration = 12 },
 			{ id = "ammo_545_sub", short = "5.45 SUB", damage = 38, penetration = 16, speed = 0.35 },
-			{ id = "ammo_545_ap", short = "5.45 AP", damage = 36, penetration = 46 },
+			{ id = "ammo_545_ap", short = "5.45 AP", damage = 36, penetration = 50 },
 		},
 	},
 	["556"] = {
@@ -137,7 +137,7 @@ local calibers: { [string]: Caliber } = {
 		rounds = {
 			{ id = "ammo_556_fmj", short = "5.56 FMJ", damage = 42, penetration = 32 },
 			{ id = "ammo_556_sp", short = "5.56 SP", damage = 54, penetration = 16 },
-			{ id = "ammo_556_ap", short = "5.56 AP", damage = 38, penetration = 48 },
+			{ id = "ammo_556_ap", short = "5.56 AP", damage = 38, penetration = 52 },
 		},
 	},
 	["300"] = {
@@ -146,7 +146,7 @@ local calibers: { [string]: Caliber } = {
 		rounds = {
 			{ id = "ammo_300_fmj", short = ".300 FMJ", damage = 48, penetration = 30 },
 			{ id = "ammo_300_sub", short = ".300 SUB", damage = 54, penetration = 20, speed = 0.38 },
-			{ id = "ammo_300_ap", short = ".300 AP", damage = 43, penetration = 46 },
+			{ id = "ammo_300_ap", short = ".300 AP", damage = 43, penetration = 50 },
 		},
 	},
 	["762x39"] = {
@@ -156,7 +156,7 @@ local calibers: { [string]: Caliber } = {
 			{ id = "ammo_762x39_fmj", short = "7.62x39 FMJ", damage = 52, penetration = 34 },
 			{ id = "ammo_762x39_hp", short = "7.62x39 HP", damage = 68, penetration = 18 },
 			{ id = "ammo_762x39_sub", short = "7.62x39 SUB", damage = 54, penetration = 22, speed = 0.42 },
-			{ id = "ammo_762x39_ap", short = "7.62x39 AP", damage = 47, penetration = 50 },
+			{ id = "ammo_762x39_ap", short = "7.62x39 AP", damage = 47, penetration = 53 },
 		},
 	},
 	["65"] = {
@@ -165,7 +165,7 @@ local calibers: { [string]: Caliber } = {
 		rounds = {
 			{ id = "ammo_65_fmj", short = "6.5 FMJ", damage = 64, penetration = 44 },
 			{ id = "ammo_65_sp", short = "6.5 SP", damage = 78, penetration = 26 },
-			{ id = "ammo_65_ap", short = "6.5 AP", damage = 57, penetration = 58 },
+			{ id = "ammo_65_ap", short = "6.5 AP", damage = 57, penetration = 62 },
 		},
 	},
 	["762x51"] = {
@@ -175,7 +175,7 @@ local calibers: { [string]: Caliber } = {
 			{ id = "ammo_308_fmj", short = "7.62x51 FMJ", damage = 68, penetration = 44 },
 			{ id = "ammo_308_sp", short = "7.62x51 SP", damage = 98, penetration = 24 },
 			{ id = "ammo_308_sub", short = "7.62x51 SUB", damage = 64, penetration = 26, speed = 0.38 },
-			{ id = "ammo_308_ap", short = "7.62x51 AP", damage = 62, penetration = 60 },
+			{ id = "ammo_308_ap", short = "7.62x51 AP", damage = 62, penetration = 64 },
 		},
 	},
 	["762x54"] = {
@@ -184,7 +184,7 @@ local calibers: { [string]: Caliber } = {
 		rounds = {
 			{ id = "ammo_762x54_fmj", short = "7.62x54 FMJ", damage = 70, penetration = 44 },
 			{ id = "ammo_762x54_sp", short = "7.62x54 SP", damage = 98, penetration = 26 },
-			{ id = "ammo_762x54_ap", short = "7.62x54 AP", damage = 64, penetration = 60 },
+			{ id = "ammo_762x54_ap", short = "7.62x54 AP", damage = 64, penetration = 64 },
 		},
 	},
 	["9x39"] = {
@@ -192,7 +192,7 @@ local calibers: { [string]: Caliber } = {
 		stack = 50,
 		rounds = {
 			{ id = "ammo_9x39_sub", short = "9x39 SUB", damage = 58, penetration = 38 },
-			{ id = "ammo_9x39_ap", short = "9x39 AP", damage = 52, penetration = 52 },
+			{ id = "ammo_9x39_ap", short = "9x39 AP", damage = 52, penetration = 54 },
 		},
 	},
 	["300wm"] = {
@@ -249,7 +249,7 @@ local calibers: { [string]: Caliber } = {
 local function price(round: Round): number
 	local pellets = round.pellets or 1
 	local through = 0.0017 * round.penetration ^ 3 * math.sqrt(pellets)
-	return math.floor((through + 0.8 * round.damage * pellets) / 5 + 0.5) * 5
+	return math.floor((through + 0.8 * round.damage * math.sqrt(pellets)) / 5 + 0.5) * 5
 end
 
 local used: { [string]: boolean } = {}
@@ -298,7 +298,7 @@ for _, name in names do
 		local plain = caliber.rounds[1]
 		table.insert(list, {
 			id = box.id,
-			name = `Box of {box.count} {plain.short}`,
+			name = `Box of {plain.short}, {box.count} rounds`,
 			short = plain.short,
 			size = { w = 1, h = 1 },
 			weight = caliber.weight * box.count + 0.05,

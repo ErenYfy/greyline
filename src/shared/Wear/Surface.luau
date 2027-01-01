@@ -12,6 +12,9 @@ local CELL = 0.15
 -- Gear lies on most of what is under it, not on the highest pocket: a strap that
 -- crosses a magazine pouch goes behind it instead of standing off the chest.
 local IGNORED = 0.3
+-- But when a little more clears nearly all of it, it goes out that far.
+-- The straps of a bag may go less far, they would hang in the air.
+local NEARLY, LITTLE, STRAPS = 0.05, 0.17, 0.1
 
 local ROWS = { front = 18, back = 18, top = 6 }
 
@@ -50,7 +53,7 @@ local function raised(face: Face, i: number, up: number): number?
 end
 
 -- How far `inside` has to move out to clear what is already worn.
-function Surface.push(face: Face, worn: Map, inside: Map, up: number): number
+function Surface.push(face: Face, worn: Map, inside: Map, up: number, straps: boolean?): number
 	local gaps = {}
 	for i, height in inside do
 		local at = raised(face, i, up)
@@ -63,7 +66,10 @@ function Surface.push(face: Face, worn: Map, inside: Map, up: number): number
 		return 0
 	end
 	table.sort(gaps)
-	return math.max(gaps[math.ceil(#gaps * (1 - IGNORED))], 0)
+	local most, all = gaps[math.ceil(#gaps * (1 - IGNORED))], gaps[math.ceil(#gaps * (1 - NEARLY))]
+	-- Not upwards: on high shoulders it would stand off the whole back.
+	local little = if face == "top" then 0 elseif straps then STRAPS else LITTLE
+	return math.max(if all - math.max(most, 0) <= little then all else most, 0)
 end
 
 -- Adds gear that was moved `out` and `up` to the map of what is worn.

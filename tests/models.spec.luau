@@ -20,13 +20,16 @@ local function shelf(library: any, name: string, models: { [string]: number })
 	end
 end
 
-local function start(first: { string }): any
+local function start(first: { string }, sleeves: boolean?): any
 	local world: any = { now = 0, sent = {}, warned = {} }
 	local up, down, beat = instances.signal(), instances.signal(), instances.signal()
 	local replicated, storage = instances.new("Folder", "Everyone"), instances.new("Folder", "Server")
 	local library = instances.new("Folder", "Assets", storage)
 	shelf(library, "Guns", { rifle = 3, pistol = 2 })
 	shelf(library, "Items", { soap = 1 })
+	if sleeves then
+		shelf(library, "Sleeves", { uniform = 6 })
+	end
 	local function path(at: string): any
 		return setmetatable({ path = at }, {
 			__index = function(_, name)
@@ -106,6 +109,14 @@ local function start(first: { string }): any
 end
 
 return {
+	["everyone knows whether there are sleeves of their own for first person"] = function()
+		local without, with = start({}), start({}, true)
+		assert(without.replicated:FindFirstChild("Assets"):GetAttribute("Sleeves") == false)
+		assert(with.replicated:FindFirstChild("Assets"):GetAttribute("Sleeves") == true)
+		with.client.with({ "Sleeves/uniform" }, function() end)
+		with.pass(0.2)
+		assert(with.client.find("Sleeves", "uniform"), "the sleeves never came")
+	end,
 	["only what is asked for is sent"] = function()
 		local world = start({ "Items/soap" })
 		local out = world.replicated:FindFirstChild("Assets")
@@ -189,5 +200,73 @@ return {
 		harness.near(height(bottle, true), 1, 1e-4)
 		-- The vest lies on its back: what was in front looks up.
 		assert((Lying.solve(vest, false) * CFrame.new()).LookVector.Y > 0.99)
+	end,
+	["a rifle leans on stairs and slopes, and doesn't hang over an edge"] = function()
+		local size = Vector3.new(4, 0.3, 1)
+		local function lay(height: (any) -> number?, normal: any?): any
+			local at = CFrame.new(0, height(Vector3.new(0, 0, 0)) :: number, 0)
+			return Lying.rest(at, size, normal or Vector3.new(0, 1, 0), height)
+		end
+		local flat = lay(function()
+			return 0
+		end)
+		harness.near(flat.Position.Y, 0, 1e-4)
+		harness.near(flat.UpVector.Y, 1, 1e-4)
+		-- A slope of 1 in 4: along it.
+		local slope = lay(function(at)
+			return at.X / 4
+		end)
+		harness.near(slope.RightVector.Y / slope.RightVector.X, 0.25, 1e-3)
+		harness.near(slope.Position.Y, 0, 1e-3)
+		-- Steps, one stud long and half as high: both ends at the steps' height, nothing in them.
+		local function steps(at: any): number
+			return math.floor(at.X) * 0.5
+		end
+		local stairs = lay(steps)
+		assert(stairs.RightVector.Y > 0.35, "lies flat in the stairs")
+		for i = -4, 4 do
+			local under = stairs * Vector3.new(i * 0.45, 0, 0)
+			assert(under.Y > steps(under) - 0.3, `{under.Y} in the step at {steps(under)}`)
+		end
+		-- What one walks on there is a smooth ramp under the steps' edges.
+		local function ramp(at: any): (number, number)
+			local under = at.X * 0.5 - 0.5
+			return under, Lying.tread("0,0.1,0.2,0.3,0.4,0.5", (at.X + 8) % 1) -- not real steps, but their edges
+		end
+		local soft = CFrame.new(0, -0.5, 0)
+		local gun = Lying.rest(soft, size, Vector3.new(-0.447, 0.894, 0), ramp)
+		harness.near(gun.RightVector.Y / gun.RightVector.X, 0.5, 1e-3)
+		assert(gun.Position.Y > -0.05 and gun.Position.Y < 0.05, `{gun.Position.Y}`)
+		local tin = Lying.rest(soft, Vector3.new(0.4, 0.4, 0.4), Vector3.new(-0.447, 0.894, 0), ramp)
+		harness.near(tin.UpVector.Y, 1, 1e-4) -- level on its step
+		-- Gravel over the ground: on it, not in it. Two places along X, three along Z.
+		harness.near(Lying.rise("2:01234f", 0.9, 0.9), 0.9, 1e-4)
+		harness.near(Lying.rise("2:01234f", 0.1, 0.5), 0.06, 1e-4)
+		harness.near(Lying.rise("2:01234f", 1, 0), 0.18, 1e-4)
+		assert(Lying.rise("", 0.5, 0.5) == 0 and Lying.rise("3:0", 0.5, 0.5) == 0)
+		local gravel = lay(function(at)
+			return if at.X == 0 and at.Z == 0 then 0 else Lying.rise("1:4", 0.5, 0.5)
+		end)
+		harness.near(gravel.Position.Y, 0.24, 1e-3)
+		-- Half over a deep hole, or beside a crate: it stays flat.
+		for _, side in { -9, 2.5 } do
+			local edge = lay(function(at)
+				return if at.X > 0.5 then side else 0
+			end)
+			harness.near(edge.UpVector.Y, 1, 1e-4)
+			harness.near(edge.Position.Y, 0, 1e-4)
+		end
+	end,
+	["what falls starts in the hand, never goes through the floor and ends where it lies"] = function()
+		local hand, on = CFrame.new(0, 3.4, 0) * Lying.HELD, CFrame.new(0, 0, -2)
+		harness.near((Lying.fall(hand, on, 0).Position - hand.Position).Magnitude, 0, 1e-4)
+		assert(Lying.fall(hand, on, 1) == on)
+		local last = 3.4
+		for i = 1, 100 do
+			local y = Lying.fall(hand, on, i / 100).Position.Y
+			assert(y > -1e-6 and y < last + 0.15)
+			last = y
+		end
+		assert(Lying.lasts(3.4) < 0.5)
 	end,
 }

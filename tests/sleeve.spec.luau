@@ -42,6 +42,12 @@ return {
 			end
 		end
 	end,
+	["the upper sleeve reaches the elbow, so a straight arm shows no bare block"] = function()
+		for _, uniform in Uniforms.list do
+			local low = reach(ARM.upper, Sleeve.solve(uniform.id, "Left", "upper", ARM.upper))
+			assert(low.Z < 0.001 - ARM.upper.size.Z / 2, `{uniform.id}: {low.Z + ARM.upper.size.Z / 2} short`)
+		end
+	end,
 	["the glove is at the hand's end and the sleeve at the elbow"] = function()
 		for _, piece in Sleeve.solve(Uniforms.DEFAULT, "Left", "fore", ARM.fore) do
 			local along = ARM.fore.cframe:PointToObjectSpace(piece.cframe.Position).Z

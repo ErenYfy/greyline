@@ -1,12 +1,16 @@
 --!strict
 -- What traders sell, what they pay, and how a trader gets to know you. Pure, so
 -- the client shows exactly the prices the server will use.
+local Features = require("./Features")
 local GunWear = require("./Guns/Wear")
 local Gunsmith = require("./Gunsmith")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
+local Here = require("./Map/Here")
+local Labels = require("./Inventory/Labels")
 local LootRoll = require("./Inventory/LootRoll")
 local People = require("@self/People")
+local There = require("./Items/There")
 local Types = require("./Items/Types")
 
 type Item = Types.Item
@@ -16,7 +20,7 @@ export type Offer = {
 	id: string,
 	trader: string,
 	level: number, -- needed to buy it
-	quest: string?, -- has to be finished first
+	quests: { string }?, -- one of these has to be finished first
 	item: string,
 	count: number, -- how many you get for the price
 	worth: number, -- of one, in Marks
@@ -32,7 +36,10 @@ local Traders = {}
 
 Traders.list = People.list
 Traders.RESTOCK = 3 * 60 * 60 -- seconds
-Traders.LEVELS = { 0, 200, 700, 1800 } -- reputation for each level
+-- What each level asks for, all of it: how far you are yourself, what you did for
+-- them (only quests earn trust) and what went over the table (`player` and `traded`
+-- in People).
+Traders.TRUST = { 0, 100, 300, 600 }
 local STAGGER = 45 * 60 -- so not everyone restocks at once
 local WORN_OUT = 0.3 -- what's left of the value when it's broken
 -- Of the new price, for something broken; less when it's less worn. More than a
@@ -51,7 +58,7 @@ end
 
 -- A little finer than the sort on an inventory tile.
 function Traders.kind(def: Types.Def): string
-	if def.special and def.goods then
+	if def.special and def.goods and Features.quests then
 		return "quest"
 	elseif def.goods then
 		return def.goods
@@ -69,18 +76,32 @@ function Traders.kind(def: Types.Def): string
 	return LootRoll.sort(def)
 end
 
-function Traders.level(rep: number): number
+-- What finishing this quest puts on the shelves: a trader and an item each.
+function Traders.opens(quest: string): { { trader: string, item: string } }
+	local list = {}
+	for _, trader in People.list do
+		local told: { [string]: boolean } = {}
+		for _, offer in Traders.offers(trader.id) do
+			-- Some things are there for money and for a swap.
+			if offer.quests and table.find(offer.quests, quest) and not told[offer.item] then
+				told[offer.item] = true
+				table.insert(list, { trader = trader.id, item = offer.item })
+			end
+		end
+	end
+	return list
+end
+
+function Traders.level(id: string, player: number, trust: number, traded: number): number
 	local level = 1
-	for i, needed in Traders.LEVELS do
-		if rep >= needed then
+	local trusted = not Features.quests -- nothing else earns trust
+	local trader = byId[id] :: Trader
+	for i, marks in trader.traded do
+		if player >= trader.player[i] and (trusted or trust >= Traders.TRUST[i]) and traded >= marks then
 			level = i
 		end
 	end
 	return level
-end
-
-function Traders.repFor(id: string, marks: number): number
-	return marks / (byId[id] :: Trader).per
 end
 
 -- Which restock it is now, and when the next one comes.
@@ -117,15 +138,22 @@ local function most(def: Types.Def, marks: number): number
 	return if marks <= 50000 then 3 else 1
 end
 
-local shelves: { [string]: { Offer } } = {}
+local shelves: { [string]: { Offer } } = {} -- by trader and by what the game has now
 
--- Everything a trader has, for every level, cheapest level first.
+-- Everything a trader has, for every level, cheapest level first. Nobody sells a key
+-- to a door that isn't there.
 function Traders.offers(id: string): { Offer }
-	if shelves[id] then
-		return shelves[id]
+	local key = `{id} {Here.version} {Features.quests}`
+	if shelves[key] then
+		return shelves[key]
 	end
 	local trader = assert(byId[id], `no trader {id}`)
-	local quests = People.quests[id] or {}
+	local waits: { [string]: { string } } = People.quests[id] or {}
+	local quests: { [string]: { string } } = if Features.quests then waits else {}
+	-- Without quests, what waited for one comes a level later instead.
+	local function from(level: number, item: string): number
+		return if Features.quests or waits[item] == nil then level else math.min(level + 1, #Traders.TRUST)
+	end
 	local list: { Offer } = {}
 	for _, def in Items.list do
 		local steps: { number } = trader.sells[Traders.kind(def)] or {}
@@ -138,15 +166,15 @@ function Traders.offers(id: string): { Offer }
 				level = i
 			end
 		end
-		if level and def.id ~= "marks" and not def.trophy then
+		if level and def.id ~= "marks" and not def.trophy and There.is(def) then
 			local currency = if def.money then "marks" else trader.currency
 			table.insert(
 				list,
 				{
 					id = def.id,
 					trader = id,
-					level = level,
-					quest = quests[def.id],
+					level = from(level, def.id),
+					quests = quests[def.id],
 					worth = marks,
 					item = def.id,
 					count = 1,
@@ -158,14 +186,14 @@ function Traders.offers(id: string): { Offer }
 		end
 	end
 	for _, swap in People.swaps do
-		if swap.trader == id then
+		if swap.trader == id and There.is(Items.get(swap.gives.id) :: Types.Def) then
 			table.insert(
 				list,
 				{
 					id = `swap_{swap.gives.id}`,
 					trader = id,
-					level = swap.level,
-					quest = quests[swap.gives.id],
+					level = from(swap.level, swap.gives.id),
+					quests = quests[swap.gives.id],
 					worth = Traders.value(Traders.make(swap.gives.id, function()
 						return ""
 					end)),
@@ -190,7 +218,7 @@ function Traders.offers(id: string): { Offer }
 		end
 		return place[a] < place[b]
 	end)
-	shelves[id] = list
+	shelves[key] = list
 	return list
 end
 
@@ -266,6 +294,16 @@ export type No =
 	"unwanted" -- not their kind of thing
 	| "issued"
 	| "filled" -- there is something in it
+	| "locked" -- its owner keeps it
+
+-- Quests paid for more than half of what a player owns. While there are none the
+-- traders give this much more of the price (tools/career), but only for what was
+-- found in a raid: else buying, swapping and crafting in circles would pay.
+Traders.ALONE = 0.08
+-- The share of that price for what was not found in a raid: bought, or carried out by
+-- somebody who only ran through. Grabbing a few things near the start and leaving
+-- would otherwise pay more than any real raid.
+Traders.BARE = 0.7
 
 -- What a trader gives for an item, in Marks, or why they don't want it.
 -- Traders.pays turns a total into their own money.
@@ -274,18 +312,39 @@ function Traders.worth(trader: Trader, item: Item): (number?, No?)
 	if def == nil or def.id == "marks" or table.find(def.slots, "secure" :: Types.Slot) then
 		return nil, "unwanted"
 	end
-	local share = trader.buys[Traders.kind(def)] or trader.buys.any
+	local kind = Traders.kind(def)
+	local share = trader.buys[kind] or trader.buys.any
 	if share == nil then
 		return nil, "unwanted"
 	elseif item.issued then
 		return nil, "issued"
+	elseif Labels.locked(item) then
+		return nil, "locked"
 	end
 	for _, grid in item.grids or {} do
 		if #grid > 0 then
 			return nil, "filled"
 		end
 	end
+	if kind ~= "money" then
+		share = if not item.found
+			then share * Traders.BARE
+			elseif Features.quests then share
+			else share + Traders.ALONE
+	end
 	return Traders.value(item) * share, nil
+end
+
+-- The trader who gives most for it, and how much that is in Marks.
+function Traders.best(item: Item): (Trader?, number)
+	local best: Trader?, most = nil, 0
+	for _, trader in Traders.list do
+		local worth = Traders.worth(trader, item)
+		if worth and worth > most then
+			best, most = trader, worth
+		end
+	end
+	return best, most
 end
 
 function Traders.pays(currency: string, marks: number): number

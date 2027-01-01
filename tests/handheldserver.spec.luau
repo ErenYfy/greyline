@@ -5,7 +5,8 @@ local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Vector3 = harness.Vector3
 
-local PULLED = harness.shared("Grenades").PULL + 0.1 -- seconds until the pin is out
+local Grenades = harness.shared("Grenades")
+local PULLED = Grenades.PULL + 0.1 -- seconds until the pin is out
 
 local HERE = Vector3.new(0, 3, 0)
 local FORWARD = Vector3.new(0, 0, -1)
@@ -67,7 +68,12 @@ local function start(): (any, any, any)
 	local world = Server.new()
 	world.roll = 0.99
 	world.boot({ Range = { build = function() end, hit = function() end } })
-	world.ground = { Name = "Ground", Parent = nil, FindFirstAncestorOfClass = function() end }
+	world.ground = {
+		Name = "Ground",
+		Parent = nil,
+		FindFirstAncestorOfClass = function() end,
+		GetAttribute = function() end,
+	}
 	world.wall = rays(world)
 	local player = world.join(1, HERE)
 	world.pass(0.3)
@@ -180,6 +186,56 @@ return {
 		world.ask(player, "RaidLeave")
 		world.pass(5)
 		assert(player.Character:GetAttribute("HandsBusy") == nil)
+	end,
+	["a flare burns in the hand, flies and is a lamp where it lies"] = function()
+		local world, player, person = start()
+		pocket(person, { "light_flare" })
+		local kind = Grenades.get("light_flare")
+		local heard = {}
+		world.load("Grenades").onBang(function(sort, position)
+			table.insert(heard, { sort = sort, at = position })
+		end)
+		world.ask(player, "GrenadePull")
+		world.pass(kind.ready * 0.5)
+		assert(not player.Character:GetAttribute("HoldsLight"), "burns before it's struck")
+		world.pass(kind.ready * 0.4)
+		assert(player.Character:GetAttribute("HoldsLight"), "nobody sees who holds it")
+		world.ask(player, "GrenadeThrow", FORWARD, true)
+		assert(world.last(player, "GrenadeFly") == nil, "thrown too early")
+		world.pass(kind.ready * 0.2)
+		world.ask(player, "GrenadeThrow", FORWARD, true)
+		assert(world.last(player, "GrenadeFly")[2] == "light_flare")
+		world.pass(0.1)
+		assert(not player.Character:GetAttribute("HoldsLight"), "still in the hand")
+		assert(#world.tagged("MapLamp") == 0, "a lamp while it flies")
+		world.pass(8)
+		local lamps = world.tagged("MapLamp")
+		assert(#lamps == 1 and #heard == 1 and heard[1].sort == "flare", `{#lamps} lamps, {#heard} heard`)
+		assert((lamps[1].Position - heard[1].at).Magnitude < 1 and lamps[1].Position.Z < -5)
+		assert(#world.deaths == 0)
+		world.pass(kind.light.seconds)
+		assert(#world.tagged("MapLamp") == 0, "burns forever")
+	end,
+	["a flare nobody throws burns down in the hand"] = function()
+		local world, player, person = start()
+		pocket(person, { "light_flare" })
+		local kind = Grenades.get("light_flare")
+		world.ask(player, "GrenadePull")
+		world.pass(kind.ready + kind.light.seconds + 1)
+		assert(not player.Character:GetAttribute("HoldsLight"))
+		assert(player.Character:GetAttribute("HandsBusy") == nil, "hands never free again")
+		world.ask(player, "GrenadeThrow", FORWARD, false)
+		assert(world.last(player, "GrenadeFly") == nil, "threw an empty one")
+	end,
+	["getting out with a burning flare leaves no light behind"] = function()
+		local world, player, person = start()
+		pocket(person, { "light_flare" })
+		world.ask(player, "GrenadePull")
+		world.pass(Grenades.get("light_flare").ready + 0.5)
+		assert(#world.tagged("Lit") == 1)
+		world.load("Characters").remove(player)
+		world.pass(0.2)
+		assert(#world.tagged("Lit") == 0, "it hangs in the air")
 	end,
 	["the key goes through the kinds someone carries"] = function()
 		local world, player, person = start()

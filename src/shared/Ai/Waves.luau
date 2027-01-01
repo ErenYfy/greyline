@@ -14,6 +14,26 @@ local Waves = {}
 Waves.MOST = 26 -- drifters alive at once
 Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
+-- The same in the new town; distances from players only. `full` players get the numbers
+-- below, one alone gets the share `alone` of them: its streets must not be empty for him.
+-- Measured with pretend players who play carefully:
+-- two in five get out alone or with a friend, three in ten in a full raid.
+Waves.SMALL = {
+	most = 18,
+	clear = 70,
+	start = 140,
+	boss = 200,
+	pull = 120, -- studs from which a shot calls them over
+	calm = { 45, 280 },
+	early = 120, -- seconds: until then `start` counts for the first ones
+	full = 10,
+	alone = 0.8,
+}
+
+-- At night in the new town so many areas begin with a full group instead of one or
+-- two alone. They camp: at a fire or in a house with beds (Outings). Who came early
+-- is missing later, so a raid has no more of them.
+Waves.CAMPS = { most = 2, chance = 0.5, size = 3 }
 
 local AGAIN = { 4 * 60, 7 * 60 } -- seconds until an area may get more
 local LAST = 28 * 60 -- nobody new so close to the end
@@ -38,14 +58,28 @@ Waves.areas = {
 	["Field farm"] = { start = 0, most = 1, raid = 2 },
 	["Evacuation point"] = { start = 0, most = 1, raid = 2 },
 	["South line"] = { start = 0, most = 1, raid = 2 },
+	-- The new town.
+	["Railway station"] = { start = 2, most = 3, raid = 7 },
+	["Goods yard"] = { start = 2, most = 3, raid = 6 },
+	["Station square"] = { start = 1, most = 2, raid = 4 },
+	["Miners' flats"] = { start = 2, most = 3, raid = 7 },
+	["Upper street"] = { start = 2, most = 3, raid = 6 },
+	["Old street"] = { start = 2, most = 3, raid = 6 },
+	["Number 9"] = { start = 1, most = 2, raid = 4 },
+	["Allotments"] = { start = 0, most = 1, raid = 2 },
+	["Listening post"] = { start = 0, most = 1, raid = 2 },
 } :: { [string]: Crowd }
 
 -- A place no area is named for, a test range for example.
 local ANYWHERE: Crowd = { start = 16, most = 18, raid = 50 }
 
-function Waves.crowd(zone: string, players: number): Crowd
+function Waves.crowd(zone: string, players: number, small: boolean?): Crowd
 	local full = Waves.areas[zone] or ANYWHERE
-	local share = ALONE + (1 - ALONE) * math.clamp((players - 1) / (FULL - 1), 0, 1)
+	local alone, all = ALONE, FULL
+	if small then
+		alone, all = Waves.SMALL.alone, Waves.SMALL.full
+	end
+	local share = alone + (1 - alone) * math.clamp((players - 1) / (all - 1), 0, 1)
 	local function part(count: number): number
 		return if count == 0 then 0 else math.max(1, math.floor(count * share + 0.5))
 	end
@@ -54,9 +88,16 @@ end
 
 -- How many should join an area now. `there` are alive in it, `came` have been in
 -- it so far, `alive` are on the whole map.
-function Waves.size(crowd: Crowd, first: boolean, there: number, came: number, alive: number): number
+function Waves.size(
+	crowd: Crowd,
+	first: boolean,
+	there: number,
+	came: number,
+	alive: number,
+	most: number?
+): number
 	local wanted = (if first then crowd.start else crowd.most) - there
-	return math.max(0, math.min(wanted, crowd.raid - came, Waves.MOST - alive))
+	return math.max(0, math.min(wanted, crowd.raid - came, (most or Waves.MOST) - alive))
 end
 
 -- Seconds into the raid when the area is looked at again; nil when that's it.

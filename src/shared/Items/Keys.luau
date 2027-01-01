@@ -1,9 +1,17 @@
 --!strict
 -- Keys to locked doors. A door's mark on the map names its key; the freight
 -- gate's own key is in Items/Raid.
+local Here = require("../Map/Here")
 local Types = require("./Types")
 
-local function key(id: string, name: string, short: string, uses: number, price: number): Types.Def
+local function key(
+	id: string,
+	name: string,
+	short: string,
+	uses: number,
+	price: number,
+	part: string?
+): Types.Def
 	return {
 		id = id,
 		name = name,
@@ -13,7 +21,7 @@ local function key(id: string, name: string, short: string, uses: number, price:
 		price = price,
 		stack = 1,
 		slots = {},
-		key = { uses = uses },
+		key = { uses = uses, part = part or Here.OLD },
 	}
 end
 
@@ -26,5 +34,7 @@ return {
 	key("key_town_archive", "Town archive key", "Archive", 12, 32000),
 	key("key_yard_office", "Rail yard office key", "Yard office", 15, 26000),
 	key("key_garage_locker", "Petrol station garage key", "Garage", 15, 20000),
+	key("key_flat_1_right", "Miners' flats key, first floor right", "Flat 1R", 10, 34000, "miners_flats"),
+	key("key_n9_workroom", "Number 9 work room key", "No. 9", 12, 30000, "station_street"),
 	key("key_sawmill_shed", "Sawmill shed key", "Shed", 20, 15000),
 }

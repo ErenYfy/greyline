@@ -18,6 +18,7 @@ local HandPose = harness.shared("View/HandPose")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local Reloads = harness.shared("View/Reloads")
+local Size = harness.shared("Guns/Size")
 local Soldier = harness.shared("Wear/Soldier")
 local Spots = harness.shared("Progress/Spots")
 local UsePose = harness.shared("View/UsePose")
@@ -63,7 +64,7 @@ end
 
 -- The first-person arm: its forearm is the hand.
 local function fore(arm: any, hand: any): Block
-	return ArmPose.solve(arm.shoulder, hand, arm.pole).fore
+	return ArmPose.solve(arm.shoulder, hand, arm.pole, arm.back, arm.wide).fore
 end
 
 -- The soldier's arm in chest space. The block is the lower arm and the hand together.
@@ -82,10 +83,20 @@ local function lower(side: string, hand: any): Block
 end
 
 -- Places next to the gun, where a hand touches nothing unless it brings something.
-local AIR = { below = true, pouch = true, peek = true, rocked = true, over = true, chamber = true }
+local AIR = {
+	mouth = true,
+	below = true,
+	pouch = true,
+	peek = true,
+	shown = true,
+	rocked = true,
+	over = true,
+	chamber = true,
+}
 local LOADED = { port = true, pushed = true, rod = true, struck = true, wheel = true }
 
-local function gunFrames(gun: any)
+local function gunFrames(real: any)
+	local gun, own = Size.own(real)
 	local rig = gun.rig
 	local function first(name: string, input: any, on: string?, trigger: string?, only: string?)
 		input.aim, input.sprint, input.wall = input.aim or 0, input.sprint or 0, input.wall or 0
@@ -112,6 +123,7 @@ local function gunFrames(gun: any)
 			table.insert(hands, { side = "left", block = fore(pose.left, pose.support), on = on })
 		end
 		add("gun", gun.id, "first person", name, pose.gun, hands, {
+			scale = own,
 			parts = parts,
 			magazine = if pose.magazine
 				then numbers(pose.magazine * CFrame.new(-rig.pivots.Magazine))
@@ -133,7 +145,13 @@ local function gunFrames(gun: any)
 	for kind, timeline in Reloads[gun.reload] do
 		local done = {}
 		local function sample(p: number, hand: "left" | "right", place: string)
+			local stowed, tossed = timeline.stowed, timeline.tossed
 			local inHand = p >= timeline.carry[1] and p < timeline.carry[2]
+			if stowed and p >= stowed[1] and p < stowed[2] then
+				inHand = false
+			elseif tossed and p >= tossed[1] and p < tossed[2] then
+				inHand = true
+			end
 			if done[place] or (not inHand and AIR[place]) then
 				return -- an empty hand on its way
 			end
@@ -164,15 +182,17 @@ local function gunFrames(gun: any)
 		end
 	end
 
+	-- Seen from outside it is bigger (Guns/Size).
+	local big = Size.gun(real).rig
 	local function third(name: string, how: string, pitch: number, prone: boolean)
-		local frame = CarryPose.gun(rig, body, math.rad(pitch), how, prone)
+		local frame = CarryPose.gun(big, body, math.rad(pitch), how, prone)
 		add("gun", gun.id, "soldier", name, frame, {
-			{ side = "right", block = lower("right", frame * CarryPose.trigger(rig)) },
+			{ side = "right", block = lower("right", frame * CarryPose.trigger(big, how)) },
 			{
 				side = "left",
-				block = lower("left", frame * CarryPose.support(rig, body, frame, how)),
+				block = lower("left", frame * CarryPose.support(big, body, frame, how)),
 			},
-		})
+		}, { scale = Size.SCALE })
 	end
 	third("idle", "low", 0, false)
 	third("aim", "aimed", 0, false)
@@ -231,16 +251,21 @@ local MOMENTS: { [string]: { { at: number, right: string?, left: string? } } } =
 	strap = { { at = 0.75, right = "any" }, { at = 1.5, right = "piece" } },
 	splint = { { at = 1.2, right = "any" }, { at = 1.9, right = "any" } },
 	inject = { { at = 0.45, right = "any" }, { at = 0.7, right = "any" } },
-	kit = { { at = 1.2, right = "any", left = "any" }, { at = 1.8, left = "any" } },
-	sew = { { at = 0.56, right = "any" } },
+	kit = { { at = 0.4, left = "any" }, { at = 0.8, left = "any" } }, -- it lies on that forearm
+	sew = { { at = 0.98, right = "any" } },
 	set = { { at = 0.7, right = "any", left = "any" }, { at = 1.1, right = "any", left = "any" } },
 	photo = { { at = 0.9, right = "any", left = "any" } },
 }
 
 local function useFrames(id: string, seconds: number, shape: any)
 	local use = Using.get(id)
+	local times = Using.size(id) -- in the own hands
+	local larger = { size = shape.size * times, pieces = {} }
+	for name, piece in shape.pieces do
+		larger.pieces[name] = { middle = piece.middle * times, size = piece.size * times }
+	end
 	for _, moment in MOMENTS[use.move] do
-		local pose = UsePose.solve(use, moment.at, seconds, shape)
+		local pose = UsePose.solve(use, moment.at, seconds, larger)
 		local pieces = {}
 		for piece, at in pose.pieces do
 			pieces[piece] = if at then numbers(at) else false
@@ -259,7 +284,7 @@ local function useFrames(id: string, seconds: number, shape: any)
 			})
 		end
 		local title = `{use.move} {moment.at}`
-		add("item", id, "first person", title, pose.item, hands, { pieces = pieces })
+		add("item", id, "first person", title, pose.item, hands, { pieces = pieces, scale = Using.size(id) })
 		local seen = ActPose.use(use.move, moment.at)
 		local held = if seen.bag then Vector3.zero else Vector3.new(0, shape.size.Y / 2, 0)
 		act("item", id, title, seen, held, false)
@@ -276,13 +301,29 @@ return function(shapes: Shapes): { any }
 		for _, p in { 0.3, 0.55, 0.8, 1 } do
 			local pose = HandPose.pull(p, middle)
 			local on = if p == 0.55 then "Item_Ring" else nil
-			add("grenade", grenade.id, "first person", `pull {p}`, pose.item, handsOf(pose, on))
+			add(
+				"grenade",
+				grenade.id,
+				"first person",
+				`pull {p}`,
+				pose.item,
+				handsOf(pose, on),
+				{ scale = HandPose.LARGER }
+			)
 		end
 		for _, toss in { false, true } do
 			local name = if toss then "toss" else "throw"
 			for _, p in { 0.16, 0.3 } do
 				local pose = HandPose.throw(p, middle, toss)
-				add("grenade", grenade.id, "first person", `{name} {p}`, pose.item, handsOf(pose))
+				add(
+					"grenade",
+					grenade.id,
+					"first person",
+					`{name} {p}`,
+					pose.item,
+					handsOf(pose),
+					{ scale = HandPose.LARGER }
+				)
 			end
 			local held = Vector3.new(0, middle, 0)
 			act("grenade", grenade.id, name, ActPose.throw(ActPose.THROW * 0.3, toss), held, false)

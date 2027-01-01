@@ -8,6 +8,7 @@
 --   scrolled   wheel          swipe                right stick
 --   turned     R              second finger        Y
 --   back       Tab            (tabs at the top)    B
+--   flipped    (clicks)       (taps)               LT, RT
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +27,7 @@ local Pointer = {}
 
 local SPEED = 1.1 -- screen heights per second, with the stick all the way
 local SLOW = 0.18 -- the stick doesn't count below this
+local STICKY, STICKS = 3, 0.5 -- frames it stays slow, and how slow
 local SCROLL = 1400 -- pixels per second
 local WHEEL = 90 -- pixels for one step of the wheel
 local ACTION = "MenuPointer"
@@ -38,6 +40,7 @@ local resting = false -- a controller walks now, there is nothing to point at
 local active = false -- the controller moves the cursor now
 local at = Vector2.zero -- of the cursor or the finger
 local pan = Vector2.zero
+local sticky = 0
 local finger: Touch.Finger? = nil
 local left, right = Vector2.zero, Vector2.zero -- the two sticks
 
@@ -47,6 +50,10 @@ local scrolled: { (pixels: number) -> boolean? } = {}
 local moved: { (by: Vector2) -> () } = {}
 local turned: { () -> () } = {}
 local back: { () -> () } = {}
+local confirmed: { () -> () } = {}
+local typed = 0 -- when something was last typed into a box
+local flipped: { (by: number) -> () } = {}
+local covers: { (at: Vector2) -> boolean } = {}
 
 -- `more` is the right button; `used` means that Roblox gave the press to a
 -- button of its own already.
@@ -72,8 +79,30 @@ function Pointer.onTurned(callback: () -> ())
 	table.insert(turned, callback)
 end
 
+-- Enter: whatever the one light button of the page does.
+function Pointer.onConfirmed(callback: () -> ())
+	table.insert(confirmed, callback)
+end
+
 function Pointer.onBack(callback: () -> ())
 	table.insert(back, callback)
+end
+
+-- The page before or the next one.
+function Pointer.onFlipped(callback: (by: number) -> ())
+	table.insert(flipped, callback)
+end
+
+-- There is something to click under it in this frame: a stick gets slower there, so
+-- that it stops on a button.
+function Pointer.over()
+	sticky = STICKY
+end
+
+-- Something that lies over every page: when it says that a press was for it,
+-- nobody else hears of that press.
+function Pointer.onCovered(callback: (at: Vector2) -> boolean)
+	table.insert(covers, callback)
 end
 
 -- In the lobby there is always a menu.
@@ -121,6 +150,13 @@ local function call(list: { () -> () })
 end
 
 local function press(more: boolean, how: Press, used: boolean)
+	if not more and how ~= "hold" then
+		for _, callback in covers do
+			if callback(Pointer.at()) then
+				return
+			end
+		end
+	end
 	for _, callback in pressed do
 		callback(more, how, used)
 	end
@@ -161,6 +197,29 @@ end
 -- Touches come without the bar at the top and the notch, our screens with them.
 local function place(input: InputObject): Vector2
 	return Vector2.new(input.Position.X, input.Position.Y) - gui.AbsolutePosition
+end
+
+-- Backspace goes back and Enter presses the light button, as long as there is a menu
+-- and nobody types.
+local function keyboard()
+	UserInputService.TextBoxFocusReleased:Connect(function()
+		typed = os.clock()
+	end)
+	UserInputService.InputBegan:Connect(function(input, used)
+		if
+			used
+			or UserInputService:GetFocusedTextBox()
+			or os.clock() - typed < 0.3
+			or resting
+			or not (always or Input.inMenu())
+		then
+			return
+		elseif input.KeyCode == Enum.KeyCode.Backspace then
+			call(back)
+		elseif input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
+			call(confirmed)
+		end
+	end)
 end
 
 local function touches()
@@ -239,6 +298,10 @@ local function button(_: string, state: Enum.UserInputState, input: InputObject)
 		call(turned)
 	elseif begun and key == Enum.KeyCode.ButtonB then
 		call(back)
+	elseif begun and (key == Enum.KeyCode.ButtonL2 or key == Enum.KeyCode.ButtonR2) then
+		for _, callback in flipped do
+			callback(if key == Enum.KeyCode.ButtonL2 then -1 else 1)
+		end
 	end
 	return Enum.ContextActionResult.Sink -- or the soldier walks and jumps along
 end
@@ -259,7 +322,9 @@ local function wake(on: boolean)
 			Enum.KeyCode.ButtonA,
 			Enum.KeyCode.ButtonB,
 			Enum.KeyCode.ButtonX,
-			Enum.KeyCode.ButtonY
+			Enum.KeyCode.ButtonY,
+			Enum.KeyCode.ButtonL2,
+			Enum.KeyCode.ButtonR2
 		)
 	else
 		ContextActionService:UnbindAction(ACTION)
@@ -279,7 +344,8 @@ local function step(dt: number)
 		return
 	end
 	local size = gui.AbsoluteSize
-	local by = left * SPEED * size.Y * dt
+	local by = left * SPEED * size.Y * dt * (if sticky > 0 then STICKS else 1)
+	sticky = math.max(0, sticky - 1)
 	local to = at + by
 	at = Vector2.new(math.clamp(to.X, 0, size.X - 1), math.clamp(to.Y, 0, size.Y - 1))
 	-- Pushing against the edge moves a page that is bigger than the screen.
@@ -312,12 +378,13 @@ function Pointer.start()
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = cursor
 	local edge = Instance.new("UIStroke")
-	edge.Color = colour(Style.ink)
+	edge.Color = colour(Style.back)
 	edge.Thickness = 2
 	edge.Parent = cursor
 	cursor.Parent = gui
 	touches()
 	mouse()
+	keyboard()
 	RunService.RenderStepped:Connect(step)
 end
 

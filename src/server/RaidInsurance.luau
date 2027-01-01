@@ -25,7 +25,17 @@ function RaidInsurance.start()
 	Saves.onSettled(function(player, data, out)
 		local before = covered[player] or {}
 		covered[player] = nil
+		for _, uid in data.taken or {} do
+			carriedOut[uid] = true
+		end
+		data.taken = nil
+		-- What they lost earlier in this raid and fetched themselves isn't sent as well.
+		local fetched: { [string]: boolean } = {}
 		for _, item in out do
+			Inventory.walk(item, function(inner)
+				fetched[inner.uid] = true
+				return false
+			end)
 			for owner, uids in Insurance.takeOver(item, player.UserId) do
 				for _, uid in uids do
 					carriedOut[uid] = true
@@ -33,15 +43,7 @@ function RaidInsurance.start()
 				task.spawn(Post.note, owner, { kind = "taken", uids = uids })
 			end
 		end
-		-- What they lost in an earlier life and fetched themselves doesn't come back too.
-		local own: { [string]: boolean } = {}
-		for _, item in out do
-			Inventory.walk(item, function(inner)
-				own[inner.uid] = true
-				return false
-			end)
-		end
-		Parcels.without(data.parcels, own)
+		Parcels.without(data.parcels, fetched)
 		Parcels.tidy(data.parcels, os.time())
 		if #before == 0 then
 			return

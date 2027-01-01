@@ -4,6 +4,7 @@
 local fs = require("@lune/fs")
 local harness = require("./harness")
 local instances = require("./instances")
+local Legs = require("./legs")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
 local Suspicion = harness.shared("Suspicion")
@@ -11,8 +12,9 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local HERE = Vector3.new(0, 3, 0)
 
-local function start(at: any?): (any, any)
+local function start(at: any?, places: string?): (any, any)
 	local world = Server.new()
+	world.workspace:SetAttribute("Places", places)
 	world.roll = 0.99
 	world.boot({ Range = { build = function() end, hit = function() end } })
 	local player = world.join(1, at or HERE)
@@ -69,6 +71,15 @@ local function files(folder: string, list: { string })
 end
 
 return {
+	["every message is there once"] = function()
+		-- Of two with one name a client may find the one the server doesn't use.
+		local seen = {}
+		local list = string.match(fs.readFile("src/shared/Net.luau"), "local NAMES: { Name } = (%b{})")
+		for name in string.gmatch(assert(list, "no list"), '"(%w+)"') do
+			assert(not seen[name], `{name} is there twice`)
+			seen[name] = true
+		end
+	end,
 	["what clients send is on the list, and the servers listen to all of it"] = function()
 		local list = {}
 		files("src/client", list)
@@ -89,6 +100,50 @@ return {
 		for name in names do
 			assert(used[name], `no client sends {name}`)
 		end
+	end,
+	["who falls through a gap in the map stands on its edge again, unhurt"] = function()
+		local world, player = start()
+		local wide, deep = 8, false
+		world.wall = function(from: any, move: any)
+			local over = math.abs(from.X) < wide
+			local level = if over then (if deep then -60 else nil) else 0
+			if move.Y >= 0 or level == nil or from.Y < level or from.Y + move.Y > level then
+				return nil
+			end
+			return { Instance = wall, Position = Vector3.new(from.X, level, from.Z), Normal = Vector3.yAxis }
+		end
+		local function fall(): any
+			local y, speed = 3, 0
+			instances.move(player.Character, CFrame.new(20, 3, 0))
+			world.load("Characters").moved(player, at(player))
+			world.pass(0.5)
+			for x = 19, 7, -1 do
+				instances.move(player.Character, CFrame.new(x, 3, 0))
+				world.pass(0.1)
+			end
+			local lowest = 3
+			for _ = 1, 24 do
+				speed += 196.2 * 0.05
+				y = at(player).Y - speed * 0.05
+				if at(player).X > 7.5 or deep and y < -57 then
+					break
+				end
+				instances.move(player.Character, CFrame.new(7, y, 0))
+				world.pass(0.05)
+				lowest = math.min(lowest, y)
+			end
+			world.pass(1)
+			return lowest
+		end
+		assert(fall() < -35)
+		harness.near(at(player).Y, 3, 0.1)
+		assert(at(player).X >= 8 and at(player).X < 10, `at {at(player)}`)
+		assert(world.load("Health").condition(player.Character).health == 1, "hurt")
+		assert(count(world, player, "air") + count(world, player, "speed") == 0, "no cheat")
+		-- A deep shaft with a floor is a fall like any other.
+		deep = true
+		fall()
+		assert(at(player).Y < -40, "a real fall ends where it ends")
 	end,
 	["a message only the server sends gets them removed"] = function()
 		local world, player = start()
@@ -145,6 +200,19 @@ return {
 		end
 		assert(count(world, player, "air") > 0 and at(player).Y < 25 and not player.kicked)
 	end,
+	["the canal of the old map helps nobody fly in the lower streets of the new town"] = function()
+		for _, places in { "station_street,miners_flats,station", "" } do
+			local world, player = start(Vector3.new(0, -12, 0), if places ~= "" then places else nil)
+			for i = 1, 60 do
+				instances.move(player.Character, CFrame.new(at(player).X, -12, 0))
+				world.pass(0.05)
+			end
+			assert(
+				(count(world, player, "air") > 0) == (places ~= ""),
+				`{places}: {count(world, player, "air")}`
+			)
+		end
+	end,
 	["a connection that hangs for two seconds costs an honest runner nothing"] = function()
 		local world, player = start()
 		local x = 0
@@ -168,6 +236,60 @@ return {
 			world.pass(0.05)
 		end
 		assert(at(player).Z < 5.01 and count(world, player, "wall") > 0, `at {at(player)}`)
+	end,
+	["whoever climbs or vaults a wall is not pulled back"] = function()
+		local Climb, Movement = harness.shared("Climb"), harness.shared("Movement")
+		for _, height in { 1.8, 3, 3.6, 4.4, 5.6 } do
+			for _, speed in { 0, Movement.WALK, Movement.SPRINT } do
+				for _, thick in { 0.5, 8 } do
+					for late = 0, 4 do
+						local world, player = start()
+						local boxes = {
+							Legs.box(-200, -1, -200, 400, 1, 400),
+							Legs.box(-50, 0, -30 - thick, 100, height, thick),
+						}
+						local cast = Legs.caster(boxes)
+						world.wall = function(from: any, move: any)
+							local hit = cast(from, move)
+							return if hit then { Position = hit.at, Normal = hit.normal } else nil
+						end
+						local hip = Vector3.new(0, 3, 0)
+						local z = -20
+						local function put(feet: any)
+							instances.move(player.Character, CFrame.new(feet + hip))
+							world.pass(0.05)
+						end
+						instances.move(player.Character, CFrame.new(0, 3, z))
+						world.load("Characters").moved(player, Vector3.new(0, 3, z))
+						world.pass(0.05 * late) -- the checks fall somewhere else each time
+						while z > -29 do
+							z = math.max(-29, z - math.max(speed, 6) * 0.05)
+							put(Vector3.new(0, 0, z))
+						end
+						local way = Climb.find(cast, Vector3.new(0, 0.05, z), Vector3.new(0, 0, -1), speed, 0)
+						assert(way, `no way over {height}`)
+						local t = 0
+						while t < way.time do
+							t = math.min(way.time, t + 0.05)
+							put(Climb.at(way, t / way.time))
+						end
+						local feet, fell = way.to, 0
+						local floor = if thick > 1 then height else 0
+						for _ = 1, 30 do
+							fell += 196.2 * 0.05
+							feet = Vector3.new(0, math.max(floor, feet.Y - fell * 0.05), feet.Z)
+							put(feet)
+						end
+						local away = (at(player) - feet - hip).Magnitude
+						local what = `{way.kind} over {height} x {thick} at {speed}, {late}`
+						assert(away < 0.1, `{what}: {away} studs off`)
+						for _, kind in { "wall", "air", "speed" } do
+							assert(count(world, player, kind) == 0, `{what}: {kind}`)
+						end
+					end
+				end
+			end
+		end
 	end,
 	["nobody loots through a wall or from afar"] = function()
 		local world, player = start()
@@ -243,6 +365,47 @@ return {
 		world.pass(0.5)
 		world.ask(player, "GunFire", head + Vector3.new(5, 0, -1), Vector3.new(0, 0, -1))
 		assert((from - head).Magnitude < 0.01)
+	end,
+	["a head that is far from its body sees, hears and shoots nothing there"] = function()
+		local world, player = start()
+		local other = world.join(2, Vector3.new(600, 3, 0))
+		world.pass(1)
+		rifle(world, player)
+		local from
+		world.load("GunServer").onShot(function(_, _, origin)
+			from = origin
+		end)
+		local head = player.Character:FindFirstChild("Head")
+		head.CFrame, head.Position = CFrame.new(595, 4.5, 0), Vector3.new(595, 4.5, 0)
+		world.ask(player, "GunFire", Vector3.new(595, 4.5, 0), Vector3.new(1, 0, 0))
+		assert(from == nil, "a shot from where only the head is")
+		world.ask(player, "GunFire", at(player) + Vector3.new(0, 1.5, -2), Vector3.new(0, 0, -1))
+		assert(from and (from - at(player)).Magnitude < 6)
+		world.ask(other, "Callout", "medic")
+		world.ask(other, "Callout", "contact")
+		assert(#world.told(player, "Callout") == 0, "the ears are where the head is")
+	end,
+	["nobody far away is told where a light lies, a mine clicks or a bang really was"] = function()
+		local world, player = start()
+		local near, far = world.join(2, Vector3.new(0, 3, 60)), world.join(3, Vector3.new(2000, 3, 0))
+		world.pass(1)
+		world.unit = Vector3.xAxis
+		local grenades = world.load("Grenades")
+		grenades.throw(player.Character, "light_stick", HERE, Vector3.zero)
+		grenades.throw(player.Character, "grenade_frag", HERE, Vector3.zero)
+		grenades.throw(player.Character, "grenade_smoke", HERE, Vector3.zero)
+		world.pass(8)
+		local function heard(who: any): { [string]: number }
+			local list = {}
+			for _, told in world.told(who, "GrenadeBang") do
+				list[told[2]] = (told[3] - HERE).Magnitude
+			end
+			return list
+		end
+		local close, off = heard(near), heard(far)
+		assert(close.light_stick and close.grenade_frag and close.grenade_smoke)
+		assert(close.grenade_frag < 5)
+		assert(off.light_stick == nil and off.grenade_frag > 50 and off.grenade_smoke < 5)
 	end,
 	["hitting people without looking at them, or without any recoil, is written down"] = function()
 		local world, player = start()

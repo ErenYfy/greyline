@@ -77,6 +77,29 @@ return {
 		-- A clock that runs behind on another server.
 		assert(Injuries.now(state, 900, 1).parts.leftLeg.share == state.parts.leftLeg.share)
 	end,
+	["hunger and thirst go home too, a meal is part of the treatment"] = function()
+		local body = Body.new()
+		body.water, body.energy = 30, 90
+		local state = Injuries.after(body, 20, 1000)
+		assert(Injuries.words(state)[1] == "Thirsty" and Injuries.price(state) > 0)
+		assert(math.abs(Injuries.left(state, 1000, 1) - 600) < 1, "until it's no trouble any more")
+		local later = Injuries.now(state, 1000 + 10 * 60, 1)
+		assert(later.water == 60 and later.energy == nil)
+		assert(#Injuries.words(later) == 0 and Injuries.price(later) == 0)
+		assert(Injuries.body(later).water == 60 and Injuries.body(later).energy == 100)
+		assert(Injuries.body({ at = 0, parts = {}, water = 5 }).water == 50)
+		assert(Injuries.after(body, Injuries.FREE, 0).water == nil, "not for a beginner")
+		assert(Injuries.after(nil, 20, 0).water == 70)
+	end,
+	["a lost stomach makes thirsty five times as fast"] = function()
+		local fine, hit = Body.new(), Body.new()
+		hit.parts.stomach.hp = 0
+		for _, body in { fine, hit } do
+			Body.tick(body, 60, { hunger = 1, thirst = 1 })
+		end
+		assert(math.abs((100 - hit.water) / (100 - fine.water) - 5) < 1e-6)
+		assert(math.abs((100 - hit.energy) / (100 - fine.energy) - 5) < 1e-6)
+	end,
 	["nobody starts a raid half dead"] = function()
 		local body =
 			Injuries.body({ at = 0, parts = { thorax = { share = 0.3 }, leftLeg = { share = 0.3 } } })
@@ -90,7 +113,9 @@ return {
 			.damage(player.Character, "leftArm", { damage = 30, penetration = 99, armorDamage = 0, bleed = 0 })
 		local share = hurtIn(world, player).parts.leftArm.hp / Body.MAX.leftArm
 		assert(share < 0.9)
+		hurtIn(world, player).water = 50
 		getOut(world, player)
+		assert(saved.injuries.water < 50 and saved.injuries.water > 45)
 		assert(math.abs(saved.injuries.parts.leftArm.share - share) < 0.01)
 	end,
 	["after dying everything hurts a bit, and not below level 6"] = function()
@@ -127,6 +152,17 @@ return {
 		assert(Money.has(saved.stash) == before - price and next(saved.injuries.parts) == nil)
 		world.ask(player, "Injuries")
 		assert(Money.has(saved.stash) == before - price)
+		-- Or only one part, for its own price. The other goes on healing.
+		world.pass(3)
+		saved.injuries = { at = 2e9, parts = { rightLeg = { share = 0.5 }, head = { share = 0.4 } } }
+		local leg, all = Injuries.price(saved.injuries, "rightLeg"), Injuries.price(saved.injuries)
+		assert(leg + Injuries.price(saved.injuries, "head") == all and leg > 0)
+		before = Money.has(saved.stash)
+		world.ask(player, "Injuries", "tail")
+		assert(Money.has(saved.stash) == before)
+		world.ask(player, "Injuries", "rightLeg")
+		assert(Money.has(saved.stash) == before - leg)
+		assert(saved.injuries.parts.rightLeg == nil and saved.injuries.parts.head.share == 0.4)
 		-- Without the money nothing happens.
 		saved.injuries = injuries
 		Money.take(saved.stash, Money.has(saved.stash))

@@ -7,7 +7,10 @@ local GunPose = harness.shared("View/GunPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Inventory = harness.shared("Inventory")
 local Kit = harness.shared("Inventory/Kit")
+local Fit = harness.shared("Gunsmith/Fit")
+local Parts = harness.shared("Gunsmith/Parts")
 local Reticle = harness.shared("View/Reticle")
+local Scopes = harness.shared("View/Scopes")
 
 local function first(): any
 	local uids = 0
@@ -75,9 +78,41 @@ return {
 		)
 		assert(Reticle.place(gun, glass, GunPose.solve(gun, { aim = 0, sprint = 0, wall = 0 }).gun) == nil)
 	end,
-	["every sight has a mark, scopes a crosshair"] = function()
-		assert(Reticle.mark("optic_holo_box", 1).ring and Reticle.mark("optic_dot_micro", 1).dot)
-		local scope = Reticle.mark("optic_4x_tube", 4)
-		assert(#scope.lines > 4 and not scope.lit)
+	["every sight has a mark, everything that magnifies a scope's picture"] = function()
+		assert(Reticle.mark("optic_holo_box").ring and Reticle.mark("optic_dot_micro").dot)
+		for _, part in Parts.list do
+			if part.kind == "optic" then
+				local look = Scopes.get(part.id)
+				local zooms = Fit.zoom(part.id) > 1
+				assert(
+					(look ~= nil) == zooms,
+					`{part.id}: {if zooms then "no picture" else "a scope's picture"}`
+				)
+				if look then
+					local cross = Scopes.cross(look.style)
+					assert(#cross.bars > 3, `{part.id}: nothing to aim with`)
+					for _, bar in cross.bars do
+						local far = math.sqrt(bar.x ^ 2 + bar.y ^ 2)
+						assert(far < 1, `{part.id}: a line outside the picture`)
+					end
+					assert(Scopes.WIDE[look.kind] * Scopes.outer(look.kind) < 1, "wider than the screen")
+				end
+			end
+		end
+		assert(Scopes.get("optic_holo_box", true), "a holo sight behind a magnifier")
+	end,
+	["the picture of a scope hangs on what will be hit"] = function()
+		local gun = Gunsmith.gun(first())
+		local still = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0 }).gun
+		local x, y = Reticle.onScreen(gun, still, 14)
+		near(x, 0, 1e-3)
+		near(y, 0, 1e-3)
+		-- One degree to the right is a fourteenth of a view that is 14 degrees high.
+		local right = Reticle.onScreen(gun, CFrame.Angles(0, math.rad(-1), 0) * still, 14)
+		near(right, 1 / 14, 2e-3)
+	end,
+	["a scope only shows with the gun all the way up"] = function()
+		assert(Scopes.shown(0.5) == 0 and Scopes.shown(1) == 1)
+		assert(Scopes.dark(1) < 0.2 and Scopes.dark(8) == 1 and Scopes.dark(1, true) == 1)
 	end,
 }

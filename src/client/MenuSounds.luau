@@ -8,13 +8,16 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
+local Furniture = require(ReplicatedStorage.Shared.Map.Furniture)
 local Heard = require(ReplicatedStorage.Shared.Hideout.Heard)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Pointer = require("./Pointer")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -22,6 +25,13 @@ local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
 
 local MenuSounds = {}
 
+-- What hands sound like in each piece of furniture.
+local SEARCH: { [string]: string } = {}
+for _, kind in Furniture do
+	SEARCH[kind.root] = kind.search
+end
+
+local RUMMAGE = 0.4 -- seconds: what turns up quicker needs no digging
 local GAP = 0.06 -- seconds, so sorting a whole bag isn't a rattle
 local loudness = 1 -- how loud the player wants menus
 local last: { [string]: number } = {}
@@ -120,6 +130,15 @@ local function hideout()
 	end)
 end
 
+-- Hands that move things aside, until the next one turns up.
+local function rummage(before: Items.Item?, now: Items.Item)
+	local next, last = now.finding, before and before.finding
+	if next and next.time > RUMMAGE and (last == nil or last.till ~= next.till) then
+		local own = SEARCH[now.id]
+		MenuSounds.play(if own and #Sounds.takes(own) > 0 then own else "loot/search", 0.16)
+	end
+end
+
 function MenuSounds.start()
 	local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui.DescendantAdded:Connect(button)
@@ -138,10 +157,15 @@ function MenuSounds.start()
 
 	local before: WorldSounds.Held? = nil
 	local owner: string? = nil
+	local worn: Items.Item? = nil
+	local views: { [string]: Items.Item } = {} -- the same, as it was before
 	local open: { [string]: string } = {} -- what is being searched, and its id
 	InventoryClient.onChanged(function()
 		local person, stash = InventoryClient.person(), InventoryClient.stash()
 		if person then
+			-- A bag on one's own back that wasn't gone through yet.
+			rummage(worn, person)
+			worn = person
 			local now = if stash then WorldSounds.held(person, stash) else WorldSounds.held(person)
 			local whose = if stash then `{person.uid} {stash.uid}` else person.uid
 			if before and owner == whose then
@@ -168,8 +192,20 @@ function MenuSounds.start()
 				end
 			end
 		end
+		for uid in open do
+			local root, view = roots[uid], views[uid]
+			if root and root ~= view then
+				views[uid] = root
+				local new = view and Search.found(view, root)
+				if new then
+					MenuSounds.play(WorldSounds.item(new.id), 0.45)
+				end
+				rummage(view, root)
+			end
+		end
 		for uid, id in open do
 			if roots[uid] == nil then
+				views[uid] = nil
 				open[uid] = nil
 				if id == "@crate" then
 					MenuSounds.play("loot/crate_close")

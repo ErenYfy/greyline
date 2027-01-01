@@ -496,7 +496,71 @@ def pane_runs(r):
     return water(high)
 
 
-SHEETS = [pane_drops, pane_runs]
+def relief(value):
+    """Only light and shadow, laid over cloth of any colour: below 0 darker, above 0 lighter."""
+    return rgba(np.where(value[..., None] > 0, 1.0, 0.03) * np.ones(3), np.clip(np.abs(value), 0, 0.85))
+
+
+def folds(r, along, across, strong):
+    """Soft creases, repeating along x, which is the way round the arm."""
+    grain = r.normal(size=(SHEET, SHEET))
+    soft = gaussian_filter(grain, (across, along), mode=("reflect", "wrap"))
+    return soft / np.abs(soft).max() * strong
+
+
+def edges(y, wide):
+    """The two woven edges of a strip: a raised line and the shadow beside it."""
+    d = np.minimum(y, 1 - y)
+    return 0.16 * np.exp(-((d - wide * 0.5) / (wide * 0.3)) ** 2) - 0.34 * np.exp(-((d - wide * 1.5) / (wide * 0.4)) ** 2)
+
+
+def cloth_weave(r):
+    y, x = np.mgrid[0:SHEET, 0:SHEET] / SHEET
+    y = y + folds(r, 60, 60, 0.006)
+    n = 64  # threads
+    over = (np.floor(x * n) + np.floor(y * n)) % 2
+    thread = np.abs(np.sin(math.pi * x * n)) * over + np.abs(np.sin(math.pi * y * n)) * (1 - over)
+    holes = np.abs(np.sin(math.pi * x * n)) * np.abs(np.sin(math.pi * y * n))
+    value = 0.22 * (thread - 0.75) - 0.2 * (1 - holes) ** 4
+    value += folds(r, 70, 7, 0.3) + folds(r, 24, 40, 0.14)
+    return relief(value + edges(np.clip(y, 0, 1), 0.018) - 0.03)
+
+
+def cloth_web(r):
+    y, x = np.mgrid[0:SHEET, 0:SHEET] / SHEET
+    rib = np.sin(math.pi * y * 26) ** 2
+    twill = np.sin(2 * math.pi * (x * 40 + np.where(np.floor(y * 26) % 2 > 0, 1, -1) * y * 20))
+    value = 0.3 * (rib - 0.6) + 0.12 * twill + folds(r, 60, 30, 0.1)
+    return relief(value + edges(y, 0.03))
+
+
+def cloth_foam(r):
+    """A padded splint: fine pores, dents where it was bent, and its printed ruler and name."""
+    from PIL import ImageDraw, ImageFont
+
+    y, x = np.mgrid[0:SHEET, 0:SHEET] / SHEET
+    pores = gaussian_filter(r.normal(size=(SHEET, SHEET)), 1.0, mode="wrap")
+    value = 0.05 * pores / pores.std() + folds(r, 14, 90, 0.3)
+    for at in r.uniform(size=4):  # creased across where it was bent
+        d = (x - at - 0.012 * np.sin(y * 7 + at * 9) + 0.5) % 1 - 0.5
+        value += -0.3 * np.exp(-((d / 0.006) ** 2)) + 0.16 * np.exp(-(((d - 0.014) / 0.008) ** 2))
+    d = np.minimum(y, 1 - y)
+    value -= 0.35 * np.exp(-((d / 0.02) ** 2))
+    print_ = Image.new("L", (SHEET, SHEET), 0)
+    pen = ImageDraw.Draw(print_)
+    unit = SHEET / 32
+    for i in range(32):
+        long = 0.075 if i % 4 == 0 else 0.045
+        pen.rectangle([i * unit, SHEET * (0.965 - long), i * unit + SHEET * 0.005, SHEET * 0.965], fill=255)
+    font = ImageFont.load_default(size=SHEET * 0.12)
+    small = ImageFont.load_default(size=SHEET * 0.055)
+    pen.text((SHEET * 0.08, SHEET * 0.12), "SPLINT", font=font, fill=255)
+    pen.text((SHEET * 0.08, SHEET * 0.27), "PADDED ALUMINIUM  90 cm", font=small, fill=255)
+    ink = np.asarray(print_, float) / 255 * (0.8 + 0.2 * np.tanh(pores / pores.std()))
+    return relief(value * (1 - ink) - 0.75 * ink)
+
+
+SHEETS = [pane_drops, pane_runs, cloth_weave, cloth_web, cloth_foam]
 PUFFS = [flash, jet, glow, smoke, dust, fire, spark, chips, splinters, shards, mist, drops, ripple, mote]
 MARKS = {
     hole_stone: 3, hole_brick: 2, hole_plaster: 2, hole_wood: 3, hole_metal: 3, hole_soil: 2,

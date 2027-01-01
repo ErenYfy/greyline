@@ -12,7 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Screen = require(script:WaitForChild("Screen")) :: any
 
 local SKIP = 12 -- seconds before one can go on without waiting
-local FADE = 0.4
+local FADE = 0.7
 local TIP = 7 -- seconds
 local SPEED = 6 -- how fast the bar catches up with what is done
 
@@ -34,6 +34,7 @@ local function draw(dt: number)
 	if goal - shown < 0.005 then
 		shown = goal
 	end
+	local news = ReplicatedFirst:GetAttribute("News")
 	local size = screen.gui.AbsoluteSize
 	screen:draw({
 		width = size.X,
@@ -41,16 +42,20 @@ local function draw(dt: number)
 		place = ReplicatedFirst:GetAttribute("Place"),
 		step = if type(step) == "string" then step else "Connecting",
 		share = shown,
+		passed = os.clock() - since,
 		tip = tip + (os.clock() - since) // TIP,
 		skip = can(),
+		news = if type(news) == "string" then news else nil,
 	})
 end
 
+-- The same screen came along from the other place.
+local arriving = TeleportService:GetArrivingTeleportGui()
+local before = arriving and arriving:GetAttribute("Tip")
+tip = if type(before) == "number" then before else tip
 screen.gui.Parent = player:WaitForChild("PlayerGui")
 draw(0)
 ReplicatedFirst:RemoveDefaultLoadingScreen()
--- The same screen came along from the other place.
-local arriving = TeleportService:GetArrivingTeleportGui()
 if arriving then
 	arriving:Destroy()
 end

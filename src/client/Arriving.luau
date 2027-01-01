@@ -12,6 +12,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
+local Returning = require("./Returning")
 
 local Arriving = {}
 
@@ -24,7 +25,7 @@ local FLOOR = Vector3.new(0, -12, 0)
 type Step = { words: string, upTo: number, longest: number, done: () -> number }
 
 local function gear(): number
-	return if InventoryClient.person() then 1 else 0
+	return if InventoryClient.person() or Returning.asked() then 1 else 0
 end
 
 local function models(): () -> number
@@ -97,8 +98,9 @@ local function ground(): number
 	return if root and workspace:Raycast(root.Position, FLOOR, Own.ray()) then 1 else 0
 end
 
--- `waiting` is whether nobody is in the raid yet; then there is no ground.
-function Arriving.start(waiting: (() -> boolean)?)
+-- `waiting` is whether nobody is in the raid yet; then there is no ground. `lit`
+-- is for the hideout: whether the menu is there behind this screen.
+function Arriving.start(waiting: (() -> boolean)?, lit: (() -> boolean)?)
 	local steps: { Step } = {
 		{ words = "Getting your gear", upTo = 0.35, longest = 20, done = gear },
 		{ words = "Unpacking", upTo = 0.65, longest = 15, done = models() },
@@ -114,11 +116,22 @@ function Arriving.start(waiting: (() -> boolean)?)
 			end,
 		})
 	end
+	if lit then
+		table.insert(steps, {
+			words = "Turning on the lights",
+			upTo = 1,
+			longest = 8,
+			done = function()
+				return if lit() then 1 else 0
+			end,
+		})
+	end
 	local function say(words: string, share: number)
 		ReplicatedFirst:SetAttribute("Step", words)
 		ReplicatedFirst:SetAttribute("Share", share)
 	end
 	task.spawn(function()
+		local late = false
 		local from = 0.2 -- everything Roblox sends by itself is here
 		if not game:IsLoaded() then
 			say("Connecting", from / 2)
@@ -130,14 +143,16 @@ function Arriving.start(waiting: (() -> boolean)?)
 			while true do
 				most = math.max(most, step.done())
 				say(step.words, from + (step.upTo - from) * most)
-				if most >= 1 or os.clock() - since > step.longest then
+				local over = os.clock() - since > step.longest
+				if most >= 1 or over then
+					late = late or most < 1
 					break
 				end
 				task.wait(LOOK)
 			end
 			from = step.upTo
 		end
-		say("Ready", 1)
+		say(if late then "The rest comes while you play" else "Ready", 1)
 		ReplicatedFirst:SetAttribute("Ready", true)
 	end)
 end

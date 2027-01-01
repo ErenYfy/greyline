@@ -7,6 +7,8 @@ local instances = {}
 
 local CLASSES: { [string]: { string } } = {
 	Part = { "BasePart" },
+	MeshPart = { "BasePart" },
+	SurfaceAppearance = {},
 	SpawnLocation = { "BasePart" },
 	Motor6D = {},
 	AnimationConstraint = { "Constraint" },
@@ -64,6 +66,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 	local tags: { [string]: boolean } = {}
 	local values: { [string]: any } =
 		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
+	if class == "Part" then
+		values.Material = require("@lune/roblox").Enum.Material.Plastic
+	end
 	local self: any = {}
 	local methods: { [string]: any } = {
 		IsA = function(_, other)
@@ -141,6 +146,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 		GetAttribute = function(_, key)
 			return attributes[key]
 		end,
+		GetAttributes = function()
+			return table.clone(attributes)
+		end,
 		CanSetNetworkOwnership = function()
 			return true
 		end,
@@ -156,6 +164,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return tags[tag] == true
 		end,
 		ApplyImpulse = function() end,
+		GetMass = function()
+			return 10
+		end,
 		SetTeleportData = function(me, data)
 			me.data = data
 		end,
@@ -179,9 +190,30 @@ function instances.new(class: string, name: string?, parent: any?): any
 		end,
 		children = children,
 	}
+	function methods.Clone(me: any): any
+		local copy = instances.new(class, me.Name)
+		for key, value in values do
+			if key ~= "Parent" and not (type(value) == "table" and value.listeners) then
+				copy[key] = value
+			end
+		end
+		for key, value in attributes do
+			copy:SetAttribute(key, value)
+		end
+		for tag in tags do
+			copy:AddTag(tag)
+		end
+		for _, child in children do
+			child:Clone().Parent = copy
+		end
+		return copy
+	end
 	setmetatable(self, {
 		__index = function(_, key)
 			local value = values[key]
+			if key == "WorldPosition" and values.Parent and values.Parent.CFrame then
+				return values.Parent.CFrame * (values.Position or harness.Vector3.zero)
+			end
 			return if value ~= nil then value else methods[key]
 		end,
 		__newindex = function(me, key, value)
@@ -193,7 +225,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 				if value then
 					table.insert(value.children, me)
 				end
-			elseif key == "Health" and value <= 0 and values.Health > 0 then
+			elseif key == "Health" and value <= 0 and (values.Health or 0) > 0 then
 				values.Health = 0
 				values.Died.fire()
 				return
@@ -211,6 +243,7 @@ function instances.new(class: string, name: string?, parent: any?): any
 	})
 	if class == "Part" then
 		self.Transparency = 0
+		self.CFrame = harness.CFrame.new()
 	end
 	self.Parent = parent
 	return self

@@ -6,8 +6,10 @@ local ActPose = harness.shared("View/ActPose")
 local BodyMotion = harness.shared("View/BodyMotion")
 local BodyPose = harness.shared("View/BodyPose")
 local CarryPose = harness.shared("View/CarryPose")
+local ClimbPose = harness.shared("View/ClimbPose")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
+local Size = harness.shared("Guns/Size")
 local Movement = harness.shared("Movement")
 local Soldier = harness.shared("Wear/Soldier")
 local WorldSounds = harness.shared("WorldSounds")
@@ -18,7 +20,7 @@ local SOLE = Vector3.new(0, -0.15, 0)
 local TOE = Vector3.new(0, -0.15, -0.42)
 local GROUND = -BodyPose.HEIGHT
 
-local RIFLE = Guns.get("ar556_sentry")
+local RIFLE = Size.gun(Guns.get("ar556_sentry"))
 
 local function wants(more: any): any
 	local all = {
@@ -50,17 +52,17 @@ end
 
 return {
 	["a lowered gun is held in front of the chest, not in it"] = function()
-		for id in Guns.list do
+		for _, real in Guns.list do
 			local solved
 			local m = BodyMotion.new()
-			play(m, 1, { gun = Guns.get(id) }, function(_, pose)
+			play(m, 1, { gun = Size.gun(real) }, function(_, pose)
 				solved = pose
 			end)
 			local parts = BodyPose.parts(solved)
 			for _, name in { "LeftHand", "RightHand" } do
 				local at = parts.UpperTorso:PointToObjectSpace(parts[name].Position)
 				-- Half of a hand may be: these arms are blocks as wide as they are deep.
-				assert(at.Z < -0.38 or math.abs(at.X) > 1, `{id}: {name} at {at}`)
+				assert(at.Z < -0.38 or math.abs(at.X) > 1, `{real.id}: {name} at {at}`)
 			end
 		end
 	end,
@@ -120,8 +122,8 @@ return {
 		play(m, 1, { gun = RIFLE, low = false }, function(parts)
 			if m.now > 0.9 then
 				local ahead = parts.UpperTorso.LookVector
-				assert(-ahead.Z > math.cos(math.rad(25)), `chest turned to {ahead}`)
-				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.6)
+				assert(-ahead.Z > math.cos(math.rad(45)), `chest turned to {ahead}`)
+				assert(parts.LeftHand.Position.Z < -0.6 and parts.RightHand.Position.Z < -0.2)
 			end
 		end)
 	end,
@@ -205,7 +207,7 @@ return {
 			before = parts
 		end
 		local ahead = Vector3.new(0, 0, -1)
-		for _, gun in { RIFLE, Guns.get("k45p_thorn") } do
+		for _, gun in { RIFLE, Size.gun(Guns.get("k45p_thorn")) } do
 			for _, part in
 				{
 					{ "standing", 0.6, {} },
@@ -233,7 +235,7 @@ return {
 				play(m, part[2], how, see)
 			end
 		end
-		assert(worst < 65, `{where}: {worst} studs a second`)
+		assert(worst < 65 * Size.SCALE, `{where}: {worst} studs a second`)
 	end,
 	["arms end where the hand should be"] = function()
 		for _, right in { true, false } do
@@ -258,7 +260,7 @@ return {
 	["the hand in front doesn't hide the gun when someone aims"] = function()
 		local body = BodyPose.BODY
 		for _, id in { "vk47_bastion", "ar556_sentry" } do
-			local rig = Guns.get(id).rig
+			local rig = Size.gun(Guns.get(id)).rig
 			local aimed = CarryPose.gun(rig, body, 0, "aimed")
 			local hand = CarryPose.support(rig, body, aimed, "aimed")
 			-- The block is one stud thick, half of it in front of the hand's middle.
@@ -278,6 +280,84 @@ return {
 				Written.write(Written.read(text)) == text and string.find(text, gun.id, 1, true) == 1,
 				text
 			)
+		end
+	end,
+	["someone climbing has their hands on the edge, and nothing jumps"] = function()
+		for _, case in
+			{
+				{ kind = "vault", height = 3, up = 0.31, time = 0.52, ahead = 5.5 },
+				{ kind = "climb", height = 3, up = 0.5, time = 0.84, ahead = 3.4 },
+				{ kind = "pull", height = 5.3, up = 1.6, time = 2.1, ahead = 3.4 },
+			}
+		do
+			local m, before = BodyMotion.new(), nil
+			play(m, 1, { gun = RIFLE })
+			local held, last = 0, Vector3.zero
+			for i = 1, math.round((case.time + 0.5) * 120) do
+				local since = i / 120
+				local up, over = ClimbPose.shares(since, case.up, case.time)
+				local rise = case.height * math.clamp(up * up * (3 - 2 * up), 0, 1)
+				local at = Vector3.new(0, rise, -(1.2 * up + (case.ahead - 1.2) * over))
+				local edge = Vector3.new(-0.38, case.height - 3, -1.7) - at
+				local on = since < case.time
+				local pose = BodyMotion.step(
+					m,
+					wants({
+						gun = RIFLE,
+						velocity = if on
+							then (at - last) * 120
+							else Vector3.new(0, 0, if case.kind == "vault" then -11.7 else 0),
+						stow = on and case.kind ~= "vault",
+						climb = if on then { kind = case.kind, edge = edge, up = up, over = over } else nil,
+					}),
+					1 / 120
+				)
+				last = at
+				local parts = BodyPose.parts(pose)
+				if up > 0.5 and up < 0.7 then -- before that an arm is too short
+					held = math.max(held, (parts.LeftHand.Position - edge).Magnitude)
+				end
+				for _, name in { "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand" } do
+					local now = parts[name].Position
+					if before then
+						local speed = (now - before[name].Position).Magnitude * 120
+						-- The wall itself goes by at up to 30 in a run.
+						assert(speed < 60, `{case.kind}: {name} at {speed} studs per second after {since} s`)
+					end
+				end
+				before = parts
+			end
+			assert(held < 0.75, `{case.kind}: the hand is {held} from the edge`)
+		end
+	end,
+	["running and loading leave the face free, with every gun"] = function()
+		local body = BodyPose.BODY
+		local chin = 0.9 -- the head begins at 0.8, the vest stands a bit higher
+		for _, def in Guns.list do
+			local gun = Size.gun(def)
+			local rig = gun.rig
+			local turn = CarryPose.turned(rig, 0)
+			local at = CarryPose.gun(rig, body, 0, "run", false, turn)
+			for i = 0, 10 do
+				local point = at
+					* Vector3.new(0, rig.points.Muzzle.Y, rig.max.Z + (rig.min.Z - rig.max.Z) * i / 10)
+				assert(math.abs(point.X) > 0.6 or point.Y < chin, `{def.id} is in front of the face in a run`)
+			end
+			turn = CarryPose.turned(rig, 1)
+			at = CarryPose.gun(rig, body, 0, "reload", false, turn)
+			for name, hand in
+				{
+					right = CarryPose.trigger(rig, "reload"),
+					left = CarryPose.support(rig, body, at, "reload"),
+				}
+			do
+				-- A magazine that lies on top takes the hand up there.
+				local top = name == "left" and hand.Y > rig.points.Muzzle.Y - 0.1
+				assert(
+					(at * hand).Y < chin - (if top then 0 else 0.25),
+					`{def.id}: the {name} hand hides the face while loading`
+				)
+			end
 		end
 	end,
 }

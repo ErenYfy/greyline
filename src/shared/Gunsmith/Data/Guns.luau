@@ -82,7 +82,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "T556", "RAIL", "TUBE", "ARGRIP", "ARUP", "STANAG", "ARCH", "ARGAS", "ar556" },
-				at = Vector3.new(0, 0.1053, -1.1981),
+				at = Vector3.new(0, 0.1053, -1.0424),
 				mark = Vector3.new(0, 0.2228, -1.1981),
 			},
 			{
@@ -139,6 +139,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_sentry_std",
 			["stock"] = "stock_sentry_std",
 		},
+		post = 0.2228,
 		art = {
 			barrel = { "Barrel" },
 			ch_sentry_std = { "ChargingHandle" },
@@ -209,7 +210,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "T308", "RAIL", "ARGRIP", "TUBE", "LONGRUNMAG", "ARCH", "sr308", "LONGTUBE" },
-				at = Vector3.new(0, 0.1221, -1.6311),
+				at = Vector3.new(0, 0.1221, -1.5565),
 				mark = Vector3.new(0, 0.2399, -1.6311),
 			},
 			{
@@ -266,6 +267,8 @@ local guns: { [string]: Types.GunSlots } = {
 			["stock"] = "stock_ar_fixed",
 		},
 		tube = true,
+		post = 0.2399,
+		shift = { ["stock/buttpad"] = Vector3.new(0, 0, -0.0571) },
 		art = {
 			barrel_heavy_20 = { "Barrel" },
 			ch_sentry_std = { "ChargingHandle" },
@@ -536,6 +539,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_vk_std",
 			["stock"] = "stock_vk_poly",
 		},
+		post = 0.1735,
 		art = {
 			brake_vk74 = { "Muzzle", "Brake" },
 			dc_vk_std = { "DustCover" },
@@ -806,6 +810,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_vk_std",
 			["stock"] = "stock_vk_wood",
 		},
+		post = 0.1735,
 		art = {
 			dc_vk_std = { "DustCover" },
 			fh_vk47_slant = { "Muzzle" },
@@ -904,13 +909,13 @@ local guns: { [string]: Types.GunSlots } = {
 			["irons"] = "irons_hornet_low",
 			["stock"] = "stock_hornet_fixed",
 		},
+		post = 0.1814,
 		art = {
 			barrel = { "Barrel" },
 			charging = { "ChargingHandle" },
 			hg_hornet_slim = { "Handguard_Poly" },
 			irons_hornet_low = { "SightRear", "SightFront" },
 			muzzle = { "Muzzle" },
-			receiver = { "Receiver" },
 			stock_hornet_fixed = { "Stock_Poly" },
 		},
 	},
@@ -942,7 +947,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "QDBRAMBLE", "RAIL", "k45" },
-				at = Vector3.new(0, 0.1949, -0.9803),
+				at = Vector3.new(0, 0.1949, -0.3677),
 				mark = Vector3.new(0, 0.2263, -0.9803),
 			},
 			{
@@ -1001,6 +1006,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["irons"] = "irons_sentry_flip", ["stock"] = "stock_k45_fold" },
+		post = 0.2263,
 		art = {
 			irons_sentry_flip = { "SightFront", "SightRear" },
 			muzzle = { "Muzzle" },
@@ -1195,6 +1201,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["irons"] = "irons_ghost_alder",
 			["stock"] = "stock_m12_std",
 		},
+		post = 0.1057,
 		art = {
 			barrel_m12_20 = { "Barrel", "Muzzle" },
 			hg_m12_std = { "Pump" },
@@ -1275,6 +1282,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["muzzle"] = "brake_ridge", ["stock"] = "stock_ridge_std" },
+		post = 0.2213,
 		art = {
 			brake_ridge = { "Muzzle" },
 			irons = { "SightRear", "SightFront" },
@@ -1362,6 +1370,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["handguard"] = "hg_vs9_std", ["stock"] = "stock_vs9_skel" },
+		post = 0.1213,
 		art = { hg_vs9_std = { "Handguard_Poly" }, stock_vs9_skel = { "Stock_Wood" } },
 	},
 	vd54_steppe = {
@@ -1417,6 +1426,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["handguard"] = "hg_vd54_wood", ["muzzle"] = "fh_vd54", ["stock"] = "stock_vd54_thumb" },
+		post = 0.141,
 		art = {
 			fh_vd54 = { "FlashHider", "Muzzle" },
 			hg_vd54_wood = { "Handguard_Wood" },
@@ -1476,6 +1486,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["handguard"] = "hg_vs12_std", ["pistolgrip"] = "pg_vk_std", ["stock"] = "stock_vk_poly" },
+		post = 0.1489,
 		art = {
 			hg_vs12_std = { "Handguard_Poly" },
 			muzzle = { "Muzzle" },
@@ -1540,6 +1551,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["bipod"] = "bipod_vp54",
 			["stock"] = "stock_vp54_skel",
 		},
+		post = 0.2213,
 		art = {
 			barrel_vp54_std = { "Barrel" },
 			bipod_vp54 = { "Bipod" },
@@ -1797,7 +1809,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "SABLE9", "RAIL", "pp9" },
-				at = Vector3.new(0, 0.1118, -0.5098),
+				at = Vector3.new(0, 0.1118, 0.1428),
 				mark = Vector3.new(0, 0.1294, -0.5098),
 			},
 			{
@@ -1823,6 +1835,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["foregrip"] = "grip_sable9", ["stock"] = "stock_pp9_fold" },
+		post = 0.1294,
 		art = {
 			grip_sable9 = { "Foregrip_Poly" },
 			irons = { "SightRear", "SightFront" },
@@ -1913,6 +1926,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["barrel/muzzle"] = "fh_falke",
 			["foregrip"] = "grip_falke",
 		},
+		post = 0.1856,
 		art = {
 			barrel_falke_16 = { "Barrel" },
 			fh_falke = { "Muzzle" },
@@ -1978,6 +1992,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_talon_std",
 			["stock"] = "stock_talon_fixed",
 		},
+		post = 0.1778,
 		art = {
 			fh_talon = { "Muzzle" },
 			hg_talon_std = { "Handguard_Poly" },
@@ -2014,7 +2029,8 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "irons",
 				kinds = { "irons" },
 				codes = { "T308", "VANTAGE", "hn308", "STUD" },
-				at = Vector3.new(0, 0.0757, -1.1424),
+				at = Vector3.new(0, 0.0757, -0.1271),
+				mark = Vector3.new(0, 0.0757, -1.1424),
 			},
 			{
 				name = "sling",
@@ -2035,24 +2051,19 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "optic", "mount" },
 				codes = { "RAIL", "T308", "VANTAGE", "hn308", "STUD" },
 				at = Vector3.new(0, 0.0757, -0.3356),
+				rail = { -0.0771, -0.5944 },
 			},
 			{
 				name = "magnifier",
 				kinds = { "magnifier", "magbase" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.1471, -0.1499),
+				at = Vector3.new(0, 0.0757, -0.1499),
 			},
 			{
 				name = "offset",
 				kinds = { "offset" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.0757, -0.3356),
-			},
-			{
-				name = "clipon",
-				kinds = { "clipon" },
-				codes = { "RAIL" },
-				at = Vector3.new(0, 0.0757, -0.3356),
+				at = Vector3.new(0, 0.0757, -0.5569),
 			},
 		},
 		factory = { ["barrel"] = "barrel_vantage_22", ["stock"] = "stock_vantage_hunt" },
@@ -2103,6 +2114,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_vm91_wood" },
+		post = 0.0864,
 		art = { muzzle = { "Muzzle" }, stock_vm91_wood = { "Stock_Wood" } },
 	},
 	b20_coach = {
@@ -2133,6 +2145,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["barrel"] = "barrel_b20_28", ["stock"] = "stock_b20_wood" },
+		post = 0.0461,
 		art = { barrel_b20_28 = { "Barrel", "Muzzle" }, stock_b20_wood = { "Stock_Wood" } },
 	},
 	lmg556_anvil = {
@@ -2170,14 +2183,14 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "irons",
 				kinds = { "irons" },
 				codes = { "T556", "RAIL", "ANVIL", "lmg556" },
-				at = Vector3.new(0, 0.1757, 0.3753),
+				at = Vector3.new(0, 0.1757, 0.1714),
 				mark = Vector3.new(0, 0.1904, 0.3753),
 			},
 			{
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "T556", "RAIL", "ANVIL", "lmg556" },
-				at = Vector3.new(0, 0.1757, -1.5041),
+				at = Vector3.new(0, 0.1757, -0.3748),
 				mark = Vector3.new(0, 0.1838, -1.5041),
 			},
 			{
@@ -2199,24 +2212,19 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "optic", "mount" },
 				codes = { "RAIL", "T556", "ANVIL", "lmg556" },
 				at = Vector3.new(0, 0.1757, -0.0734),
+				rail = { 0.2253, -0.427 },
 			},
 			{
 				name = "magnifier",
 				kinds = { "magnifier", "magbase" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.2471, 0.1123),
+				at = Vector3.new(0, 0.1757, 0.1123),
 			},
 			{
 				name = "offset",
 				kinds = { "offset" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.1757, -0.0734),
-			},
-			{
-				name = "clipon",
-				kinds = { "clipon" },
-				codes = { "RAIL" },
-				at = Vector3.new(0, 0.1757, -0.0734),
+				at = Vector3.new(0, 0.1757, -0.2947),
 			},
 		},
 		factory = {
@@ -2226,6 +2234,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["handguard"] = "hg_anvil_std",
 			["stock"] = "stock_anvil_fixed",
 		},
+		post = 0.1838,
 		art = {
 			barrel_anvil_std = { "Barrel" },
 			bipod_anvil = { "Bipod" },
@@ -2280,6 +2289,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["bipod"] = "bipod_carillon" },
+		post = 0.2731,
 		art = { bipod_carillon = { "Bipod" }, muzzle = { "Muzzle" } },
 	},
 	hn16_meridian = {
@@ -2325,7 +2335,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "T556", "RAIL", "MERIDIAN", "STANAG", "hn16" },
-				at = Vector3.new(0, 0.172, -1.19),
+				at = Vector3.new(0, 0.172, -1.0853),
 				mark = Vector3.new(0, 0.3034, -1.19),
 			},
 			{
@@ -2387,11 +2397,12 @@ local guns: { [string]: Types.GunSlots } = {
 			["irons"] = "irons_meridian",
 			["stock"] = "stock_meridian_std",
 		},
+		post = 0.3034,
 		art = {
-			barrel_meridian_14 = { "Barrel", "SightFront" },
+			barrel_meridian_14 = { "Barrel" },
 			charging = { "ChargingHandle" },
 			fh_cage = { "Muzzle" },
-			irons_meridian = { "SightRear" },
+			irons_meridian = { "SightRear", "SightFront" },
 			stock_meridian_std = { "Stock_Poly" },
 		},
 	},
@@ -2423,7 +2434,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "irons",
 				kinds = { "irons" },
 				codes = { "T556GRANIT", "RAIL", "GRANIT", "dw36" },
-				at = Vector3.new(0, 0.2405, 0.0885),
+				at = Vector3.new(0, 0.2405, -0.0143),
 				mark = Vector3.new(0, 0.2579, 0.0885),
 			},
 			{
@@ -2452,24 +2463,25 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "optic", "mount" },
 				codes = { "RAIL", "T556GRANIT", "GRANIT", "dw36" },
 				at = Vector3.new(0, 0.2405, -0.3927),
+				rail = { 0.0357, -0.9 },
 			},
 			{
 				name = "magnifier",
 				kinds = { "magnifier", "magbase" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.3119, -0.2071),
+				at = Vector3.new(0, 0.2405, -0.2071),
 			},
 			{
 				name = "offset",
 				kinds = { "offset" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.2405, -0.3927),
+				at = Vector3.new(0, 0.2405, -0.614),
 			},
 			{
 				name = "clipon",
 				kinds = { "clipon" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.2405, -0.3927),
+				at = Vector3.new(0, 0.2405, -0.7318),
 			},
 		},
 		factory = {
@@ -2477,6 +2489,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["barrel/muzzle"] = "fh_granit",
 			["stock"] = "stock_granit_std",
 		},
+		post = 0.2579,
 		art = {
 			barrel_granit_k = { "Barrel" },
 			fh_granit = { "Muzzle" },
@@ -2578,11 +2591,12 @@ local guns: { [string]: Types.GunSlots } = {
 			["handguard"] = "hg_alder_poly",
 			["stock"] = "stock_alder_skel",
 		},
+		post = 0.1892,
 		art = {
-			barrel_alder_552 = { "Barrel", "SightFront" },
+			barrel_alder_552 = { "Barrel" },
 			fh_alder = { "Muzzle" },
 			hg_alder_poly = { "Handguard_Poly" },
-			irons = { "SightRear" },
+			irons = { "SightRear", "SightFront" },
 			stock_alder_skel = { "Stock_Poly" },
 		},
 	},
@@ -2664,6 +2678,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["foregrip"] = "grip_flint", ["muzzle"] = "comp_flint", ["stock"] = "stock_flint" },
+		post = 0.3084,
 		art = {
 			comp_flint = { "Muzzle" },
 			grip_flint = { "Foregrip_Poly" },
@@ -2728,6 +2743,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_vk_std",
 			["stock"] = "stock_thistle",
 		},
+		post = 0.1806,
 		art = {
 			fh_thistle = { "Muzzle" },
 			hg_thistle_std = { "Handguard", "Handguard_Wood" },
@@ -2798,11 +2814,12 @@ local guns: { [string]: Types.GunSlots } = {
 			["barrel/muzzle"] = "fh_cage",
 			["handguard"] = "hg_rampart_quad",
 		},
+		post = 0.3084,
 		art = {
-			barrel_rampart_std = { "Barrel", "SightFront" },
+			barrel_rampart_std = { "Barrel" },
 			fh_cage = { "Muzzle" },
 			hg_rampart_quad = { "Handguard" },
-			irons = { "SightRear" },
+			irons = { "SightRear", "SightFront" },
 		},
 	},
 	va9_murmur = {
@@ -2844,6 +2861,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["handguard"] = "hg_vs9_std", ["stock"] = "stock_murmur" },
+		post = 0.1213,
 		art = { hg_vs9_std = { "Handguard_Poly" }, stock_murmur = { "Stock" } },
 	},
 	bh9_cicada = {
@@ -2920,6 +2938,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["foregrip"] = "grip_cicada", ["stock"] = "stock_cicada" },
+		post = 0.1264,
 		art = {
 			grip_cicada = { "Foregrip_Poly" },
 			irons = { "SightRear", "SightFront" },
@@ -2949,7 +2968,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "RAIL", "SHRIKE", "vp20" },
-				at = Vector3.new(0, 0.1192, -0.4498),
+				at = Vector3.new(0, 0.1192, 0.1428),
 				mark = Vector3.new(0, 0.1178, -0.4498),
 			},
 			{
@@ -2975,6 +2994,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_shrike_wire" },
+		post = 0.1178,
 		art = { irons = { "SightRear", "SightFront" }, stock_shrike_wire = { "Stock" } },
 	},
 	sw20_tanager = {
@@ -3074,10 +3094,10 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["muzzle"] = "fh_cage", ["stock"] = "stock_tanager_std" },
+		post = 0.2699,
 		art = {
 			barrel = { "Barrel" },
 			fh_cage = { "Muzzle" },
-			handguard = { "Handguard" },
 			irons = { "SightRear", "SightFront" },
 			stock_tanager_std = { "Stock_Poly" },
 		},
@@ -3129,7 +3149,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "magnifier",
 				kinds = { "magnifier", "magbase" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.1121, -0.1428),
+				at = Vector3.new(0, 0.0407, -0.1428),
 			},
 			{
 				name = "offset",
@@ -3317,14 +3337,14 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "irons",
 				kinds = { "irons" },
 				codes = { "TPALADIN", "RAIL", "PALADIN", "hn76" },
-				at = Vector3.new(0, 0.1714, 0.3499),
+				at = Vector3.new(0, 0.1714, 0.2321),
 				mark = Vector3.new(0, 0.1803, 0.3499),
 			},
 			{
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "TPALADIN", "RAIL", "PALADIN", "hn76" },
-				at = Vector3.new(0, 0.1714, -1.5886),
+				at = Vector3.new(0, 0.1714, -0.4462),
 				mark = Vector3.new(0, 0.1799, -1.5886),
 			},
 			{
@@ -3353,26 +3373,32 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "optic", "mount" },
 				codes = { "RAIL", "TPALADIN", "PALADIN", "hn76" },
 				at = Vector3.new(0, 0.1714, -0.1),
+				rail = { 0.2835, -0.4837 },
 			},
 			{
 				name = "magnifier",
 				kinds = { "magnifier", "magbase" },
 				codes = { "RAIL" },
-				at = Vector3.new(0, 0.2428, 0.0857),
+				at = Vector3.new(0, 0.1714, 0.0857),
 			},
-			{ name = "offset", kinds = { "offset" }, codes = { "RAIL" }, at = Vector3.new(0, 0.1714, -0.1) },
-			{ name = "clipon", kinds = { "clipon" }, codes = { "RAIL" }, at = Vector3.new(0, 0.1714, -0.1) },
+			{
+				name = "offset",
+				kinds = { "offset" },
+				codes = { "RAIL" },
+				at = Vector3.new(0, 0.1714, -0.3213),
+			},
 		},
 		factory = {
 			["barrel"] = "barrel_paladin_16",
 			["barrel/muzzle"] = "fh_paladin_short",
 			["stock"] = "stock_paladin_fixed",
 		},
+		post = 0.1799,
 		art = {
-			barrel_paladin_16 = { "Barrel", "SightFront" },
+			barrel_paladin_16 = { "Barrel" },
 			fh_paladin_short = { "Muzzle" },
 			handguard = { "Handguard_Poly" },
-			irons = { "SightRear" },
+			irons = { "SightRear", "SightFront" },
 			stock_paladin_fixed = { "Stock_Poly" },
 		},
 	},
@@ -3422,7 +3448,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "RAIL", "T12B", "MARL", "cs12" },
-				at = Vector3.new(0, 0.0942, -2.1634),
+				at = Vector3.new(0, 0.0942, -0.5998),
 				mark = Vector3.new(0, 0.1142, -2.1634),
 			},
 			{
@@ -3460,6 +3486,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_marl_fix" },
+		post = 0.1142,
 		art = {
 			barrel = { "Barrel", "SightFront" },
 			handguard = { "Handguard_Poly" },
@@ -3545,6 +3572,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["barrel/muzzle"] = "brake_50_colossus",
 			["bipod"] = "bipod_colossus",
 		},
+		post = 0.1831,
 		art = {
 			barrel_colossus_29 = { "Barrel" },
 			bipod_colossus = { "Bipod" },
@@ -3647,6 +3675,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_sentry_std",
 			["stock"] = "stock_vigil_fold",
 		},
+		post = 0.1514,
 		art = {
 			barrel_vigil_11 = { "Barrel" },
 			ch_sentry_std = { "ChargingHandle" },
@@ -3708,7 +3737,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "T556", "RAIL", "TUBE", "ARGRIP", "LANCER", "STANAG", "dw556" },
-				at = Vector3.new(0, 0.1299, -1.3013),
+				at = Vector3.new(0, 0.1299, -1.2566),
 				mark = Vector3.new(0, 0.2406, -1.3013),
 			},
 			{
@@ -3751,6 +3780,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_sentry_std",
 			["stock"] = "stock_ar_lancer_curve",
 		},
+		post = 0.2406,
 		art = {
 			barrel_lancer_10 = { "Barrel" },
 			fh_lancer = { "Muzzle" },
@@ -3876,6 +3906,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["pistolgrip"] = "pg_sentry_std",
 			["stock"] = "stock_stratus_prec",
 		},
+		post = 0.2892,
 		art = {
 			barrel_stratus_20 = { "Barrel" },
 			charging = { "ChargingHandle" },
@@ -3961,6 +3992,7 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "foregrip", "bipod", "tactical" },
 				codes = { "BOTTOM", "RAIL", "SIDE" },
 				at = Vector3.new(0, -0.1285, -1.91),
+				near = Vector3.new(0, -0.1, -1.35),
 				roll = 180,
 			},
 			{
@@ -3979,6 +4011,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_sable_std", ["stock/pistolgrip"] = "pg_sentry_std" },
+		post = 0.257,
 		art = {
 			irons = { "SightRear", "SightFront" },
 			muzzle = { "Muzzle" },
@@ -4082,6 +4115,7 @@ local guns: { [string]: Types.GunSlots } = {
 		},
 		factory = { ["muzzle"] = "fh_cage", ["pistolgrip"] = "pg_sentry_std", ["stock"] = "stock_marshal" },
 		tube = true,
+		post = 0.252,
 		art = {
 			fh_cage = { "Muzzle" },
 			irons = { "SightRear", "SightFront" },
@@ -4253,6 +4287,7 @@ local guns: { [string]: Types.GunSlots } = {
 			["muzzle"] = "brake_50_menhir",
 			["stock"] = "stock_menhir_tube",
 		},
+		post = 0.2606,
 		art = {
 			bipod_menhir = { "Bipod" },
 			brake_50_menhir = { "Muzzle" },
@@ -4333,6 +4368,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["bipod"] = "bipod_verdict", ["stock"] = "stock_verdict_tube" },
+		post = 0.2428,
 		art = {
 			bipod_verdict = { "Bipod" },
 			irons = { "SightRear", "SightFront" },
@@ -4400,6 +4436,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_tundra_pad" },
+		post = 0.2449,
 		art = { stock_tundra_pad = { "Stock_Poly" } },
 	},
 	vd98_boreal = {
@@ -4437,7 +4474,7 @@ local guns: { [string]: Types.GunSlots } = {
 				name = "frontsight",
 				kinds = { "frontsight" },
 				codes = { "TBOREAL", "RAIL", "BOREAL", "vd98" },
-				at = Vector3.new(0, 0.0685, -2.6582),
+				at = Vector3.new(0, 0.0685, -0.5176),
 				mark = Vector3.new(0, 0.1057, -2.6582),
 			},
 			{
@@ -4475,6 +4512,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["bipod"] = "bipod_boreal", ["stock"] = "stock_boreal_lam" },
+		post = 0.1057,
 		art = {
 			bipod_boreal = { "Bipod" },
 			irons = { "SightRear", "SightFront" },
@@ -4585,6 +4623,7 @@ local guns: { [string]: Types.GunSlots } = {
 				kinds = { "foregrip", "bipod", "tactical" },
 				codes = { "BOTTOM", "RAIL", "SIDE" },
 				at = Vector3.new(0, -0.1121, -2.0349),
+				near = Vector3.new(0, -0.09, -1.35),
 				roll = 180,
 			},
 			{
@@ -4596,6 +4635,7 @@ local guns: { [string]: Types.GunSlots } = {
 			},
 		},
 		factory = { ["stock"] = "stock_crest_std" },
+		post = 0.1014,
 		art = {
 			barrel = { "Barrel" },
 			irons = { "SightRear", "SightFront" },

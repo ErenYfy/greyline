@@ -6,6 +6,7 @@
 -- Each action checks everything first and changes things only when it can finish.
 -- It returns nil when it worked, or the reason it didn't.
 local Gunsmith = require("./Gunsmith")
+local Grown = require("@self/Grown")
 local Items = require("./Items")
 local Roots = require("@self/Roots")
 local Types = require("./Items/Types")
@@ -17,6 +18,7 @@ type Placed = Types.Placed
 export type Problem =
 	"gone" -- the item or bag isn't there any more
 	| "space"
+	| "grow" -- a gun would get bigger with it, and there is no room around it
 	| "slot" -- can't be worn there
 	| "inside" -- a bag can't go inside itself
 	| "armor" -- an armored rig and body armor don't go together
@@ -147,14 +149,27 @@ end
 
 function Inventory.size(item: Item, turned: boolean): (number, number)
 	local def = assert(Items.get(item.id), `no item {item.id}`)
+	local longer, higher = Grown.by(item)
+	local w, h = def.size.w + longer, def.size.h + higher
 	if turned then
-		return def.size.h, def.size.w
+		return h, w
 	end
-	return def.size.w, def.size.h
+	return w, h
 end
 
 function Inventory.count(item: Item): number
 	return item.count or 1
+end
+
+-- What it costs new, with everything on and in it.
+function Inventory.price(item: Item): number
+	local total = 0
+	Inventory.walk(item, function(inner)
+		local def = Items.get(inner.id)
+		total += if def then def.price * Inventory.count(inner) else 0
+		return false
+	end)
+	return total
 end
 
 -- kg, with everything inside.
@@ -210,10 +225,16 @@ function Inventory.kept(holder: Item, item: Item): boolean
 	return false
 end
 
+-- Whether this is somebody's own stash in the lobby, of whatever level. What
+-- lies hidden in a raid has a name like it, but isn't one.
+function Inventory.home(root: Item): boolean
+	return string.sub(root.id, 1, 6) == "@stash" and root.id ~= "@stash_ground"
+end
+
 -- Whether a case with something in it would leave the stash.
 function Inventory.leavesHome(root: Item, holder: Item, item: Item): boolean
 	-- A root that is a thing itself is only looked at from the inside.
-	if string.sub(root.id, 1, 6) == "@stash" or string.sub(root.id, 1, 1) ~= "@" then
+	if Inventory.home(root) or string.sub(root.id, 1, 1) ~= "@" then
 		return false
 	end
 	local function big(inner: Item): boolean
@@ -268,6 +289,50 @@ local function gunWith(root: Item, holder: string): Item?
 	return found
 end
 
+-- Whether a gun as it is now has the cells it needs where it lies. `skip` is
+-- something on its way out of there.
+local function tooBig(root: Item, gun: Item, skip: string?): boolean
+	local place = Inventory.find(root, gun.uid)
+	if place == nil or place.grid == nil then
+		return false -- on somebody, or on the rack
+	end
+	local grid = (place.holder.grids :: { { Placed } })[place.grid]
+	local at = grid[place.index :: number]
+	local shape = space(place.holder).grids[place.grid]
+	local w, h = Inventory.size(gun, at.turned)
+	if at.x + w > shape.w or at.y + h > shape.h then
+		return true
+	end
+	for _, other in under(grid, at.x, at.y, w, h, gun.uid) do
+		if other.item.uid ~= skip then
+			return true
+		end
+	end
+	return false
+end
+
+Inventory.tooBig = tooBig
+
+-- The same for a gun that gets this part.
+local function outgrows(root: Item, gun: Item, holder: string, slot: string, item: Item): boolean
+	if not (Grown.long(item.id) or item.parts or slot == "magazine") then
+		return false
+	end
+	local place = Inventory.find(root, gun.uid)
+	if place == nil or place.grid == nil then
+		return false
+	end
+	-- Tried on a copy: only what is on the gun matters.
+	local grid = (place.holder.grids :: { { Placed } })[place.grid]
+	local at = grid[place.index :: number]
+	local trial = Inventory.copy(gun)
+	Gunsmith.swap(trial, holder, slot, Inventory.copy(item))
+	at.item = trial
+	local result = tooBig(root, trial, item.uid)
+	at.item = gun
+	return result
+end
+
 -- Ids of everything worn on the body and fitted to it, leaving out one item.
 local function wornIds(worn: { [string]: Item }, skip: string, into: { string })
 	for _, item in worn do
@@ -294,8 +359,8 @@ end
 -- quest tools and surgery kits. What may go in says `special` in its Def.
 local SPECIAL: { Types.Slot } = { "special1", "special2", "special3" }
 Inventory.SPECIAL = SPECIAL
--- Never lost.
-local KEPT: { Types.Slot } = { "secure", table.unpack(SPECIAL) }
+-- Never lost, and never on a body for others to take.
+local KEPT: { Types.Slot } = { "secure", "melee", "armband", table.unpack(SPECIAL) }
 Inventory.KEPT = KEPT
 
 -- `root` is the whole inventory the holder is in.
@@ -309,6 +374,8 @@ local function checkSlot(root: Item, holder: Item, slot: Types.Slot, item: Item,
 		local problem = Gunsmith.check(gun, holder.uid, slot, item)
 		if problem then
 			return problem
+		elseif outgrows(root, gun, holder.uid, slot, item) then
+			return "grow"
 		end
 	elseif slot == "magazine" then
 		if def.magazine == nil or table.find(def.magazine.fits, holder.id) == nil then
@@ -536,6 +603,153 @@ function Inventory.quickSpot(person: Item, item: Item): Target?
 	return nil
 end
 
+-- A quick move, without saying where: into stacks of the same kind first, then
+-- where a person would put it or to the first free place. When only a part of a
+-- stack fits, the rest stays where it is.
+function Inventory.send(from: Item, uid: string, to: Item): Problem?
+	local place = Inventory.find(from, uid)
+	if place == nil then
+		return "gone"
+	end
+	local item, some = place.item, false
+	local def = Items.get(item.id)
+	if def and def.stack > 1 then
+		local worn: { [string]: Item } = to.parts or {}
+		for _, holder in if to.id == "@person" then { worn.rig or to, to, worn.backpack or to } else { to } do
+			for _, grid in holder.grids or {} do
+				for _, placed in table.clone(grid) do
+					local there = placed.item
+					-- What was found in a raid stays apart: only that can go on the market.
+					if
+						there.id == item.id
+						and there.found == item.found
+						and Inventory.count(there) < def.stack
+					then
+						if Inventory.merge(from, uid, to, there.uid) == nil then
+							some = true
+							if Inventory.find(from, uid) == nil then
+								return nil
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	local spot = if to.id == "@person" then Inventory.quickSpot(to, item) else Inventory.spot(to, item)
+	local problem: Problem? = if spot == nil
+		then "space"
+		else Inventory.move(from, uid, to, spot, nil, function()
+			return uid
+		end)
+	return if some then nil else problem
+end
+
+-- Whether nothing lies in it.
+function Inventory.bare(bag: Item): boolean
+	for _, grid in bag.grids or {} do
+		if #grid > 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Everything in a bag to wherever it fits, the biggest first. How many things stayed.
+function Inventory.empty(from: Item, uid: string, to: Item): number
+	local bag = Inventory.holder(from, uid)
+	local all: { Item } = {}
+	for _, grid in if bag then bag.grids or {} else {} do
+		for _, placed in grid do
+			table.insert(all, placed.item)
+		end
+	end
+	local function cells(item: Item): number
+		local w, h = Inventory.size(item, false)
+		return w * h
+	end
+	table.sort(all, function(a: Item, b: Item): boolean
+		local first, second = cells(a), cells(b)
+		return if first == second then a.uid < b.uid else first > second
+	end)
+	local stayed = 0
+	for _, item in all do
+		stayed += if Inventory.send(from, item.uid, to) then 1 else 0
+	end
+	return stayed
+end
+
+-- Puts something on in the place of what is worn there. The old thing goes where
+-- the new one was, or else to the next free place there.
+function Inventory.swap(from: Item, uid: string, to: Item, holder: string, slot: Types.Slot): Problem?
+	local function go(source: Item, target: Item): Problem?
+		local place, on = Inventory.find(source, uid), Inventory.holder(target, holder)
+		local old = on and on.parts and on.parts[slot]
+		if place == nil or on == nil or old == nil or old.uid == uid then
+			return "gone"
+		elseif Inventory.contains(place.item, holder) then
+			return "inside"
+		end
+		local problem: Problem? = stuck(source, place)
+		if problem == nil then
+			problem = stuck(target, { item = old, holder = on, slot = slot })
+		end
+		if problem then
+			return problem
+		end
+		local back: Target = if place.slot
+			then { holder = place.holder.uid, slot = place.slot :: Types.Slot }
+			else { holder = place.holder.uid, grid = place.grid :: number, x = 0, y = 0, turned = false }
+		if place.grid then
+			local lay = ((place.holder.grids :: { { Placed } })[place.grid])[place.index :: number]
+			local at = back :: { x: number, y: number, turned: boolean }
+			at.x, at.y, at.turned = lay.x, lay.y, lay.turned
+		end
+		take(source, place)
+		take(target, { item = old, holder = on, slot = slot })
+		problem = Inventory.put(target, place.item, { holder = holder, slot = slot })
+		if problem then
+			return problem
+		elseif Inventory.put(source, old, back) == nil then
+			return nil
+		elseif place.grid then
+			local at = back :: { turned: boolean }
+			at.turned = not at.turned
+			if Inventory.put(source, old, back) == nil then
+				return nil
+			end
+		end
+		local left = if source.id == "@person"
+			then Inventory.stow(source, old)
+			else Inventory.add(source, old)
+		return if left then "space" else nil
+	end
+	-- Tried on a copy first, so nothing is half done.
+	local trial = Inventory.copy(from)
+	return go(trial, if from == to then trial else Inventory.copy(to)) or go(from, to)
+end
+
+-- Takes the top round out of a magazine and puts it with the others here.
+function Inventory.pressOut(root: Item, magazine: string, newUid: NewUid): Problem?
+	local place = Inventory.find(root, magazine)
+	if place == nil or place.item.rounds == nil then
+		return "gone"
+	end
+	local round, problem = Inventory.unloadMagazine(root, magazine, newUid, 1)
+	if round == nil then
+		return problem
+	end
+	if Inventory.stow(root, round) then
+		-- No room: it goes back in.
+		table.insert(place.item.rounds, round.id)
+		if round.issued then
+			place.item.freeRounds = Inventory.freeRounds(place.item) + 1
+		end
+		return "space"
+	end
+	return nil
+end
+
 -- Puts a new item into a holder, filling stacks first. What doesn't fit comes
 -- back, so the caller has to decide about it. Nothing disappears.
 function Inventory.add(holder: Item, item: Item): Item?
@@ -595,9 +809,16 @@ local function setFree(mag: Item, count: number)
 	mag.freeRounds = if count > 0 then count else nil
 end
 
--- Presses rounds from a stack into a magazine.
-function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, count: number): Problem?
-	local mag, stack = Inventory.find(root, magazine), Inventory.find(root, ammo)
+-- Presses rounds from a stack into a magazine. The stack may lie somewhere else.
+function Inventory.loadMagazine(
+	root: Item,
+	magazine: string,
+	ammo: string,
+	count: number,
+	from: Item?
+): Problem?
+	local other = from or root
+	local mag, stack = Inventory.find(root, magazine), Inventory.find(other, ammo)
 	if mag == nil or stack == nil then
 		return "gone"
 	end
@@ -623,7 +844,7 @@ function Inventory.loadMagazine(root: Item, magazine: string, ammo: string, coun
 	end
 	mag.item.rounds = rounds
 	if count == have then
-		take(root, stack)
+		take(other, stack)
 	else
 		stack.item.count = have - count
 	end
@@ -698,6 +919,8 @@ function Inventory.fit(from: Item, uid: string?, to: Item, holder: string, slot:
 		local old, problem = Gunsmith.swap(gun, holder, slot, place and place.item)
 		if problem then
 			return problem
+		elseif tooBig(target, gun) then
+			return "grow"
 		elseif old == nil then
 			return if uid then nil else "gone"
 		end
@@ -754,11 +977,13 @@ function Inventory.unpack(root: Item, uid: string, newUid: NewUid): Problem?
 end
 
 -- What a dead player keeps, and what lies on the body. Only the secure
--- container and the special slots go home.
+-- container, the blade, the armband and the special slots go home.
 function Inventory.death(person: Item, newUid: NewUid): (Item, Item)
 	local kept = Inventory.new("@person", newUid())
 	local worn: { [string]: Item } = person.parts or {}
 	local safe: { [string]: Item } = {}
+	local band: Item? = worn.armband
+	person.stays = if band then { band.id } else nil
 	for _, slot in KEPT do
 		safe[slot], worn[slot] = worn[slot], nil :: any
 	end
@@ -818,12 +1043,29 @@ function Inventory.copy(item: Item): Item
 	return copy
 end
 
+local PILES = 100 -- at most made of one stack that is too big
+
+-- What is directly in or on it.
+function Inventory.within(item: Item): { Item }
+	local list: { Item } = {}
+	for _, part in item.parts or {} do
+		table.insert(list, part)
+	end
+	for _, grid in item.grids or {} do
+		for _, placed in grid do
+			table.insert(list, placed.item)
+		end
+	end
+	return list
+end
+
 -- Reads a saved inventory. Anything broken is taken out and handed back, never
 -- silently deleted: two items with one uid, unknown ids, or items on top of
--- each other.
-function Inventory.repair(root: Item): { Item }
+-- each other. `newUid` makes several stacks of one that is too big, and `known`
+-- holds the uids of another inventory of theirs.
+function Inventory.repair(root: Item, newUid: (() -> string)?, known: { [string]: boolean }?): { Item }
 	local loose: { Item } = {}
-	local seen: { [string]: boolean } = {}
+	local seen = known or {}
 
 	-- Read before a parent is judged, so good items inside a bad one survive.
 	local function clean(holder: Item)
@@ -853,6 +1095,8 @@ function Inventory.repair(root: Item): { Item }
 		for g = 1, #shape.grids do
 			kept[g] = {}
 		end
+		local probe: Item = { uid = holder.uid, id = holder.id, grids = kept }
+		local grown: { Placed }, from: { [Placed]: number } = {}, {}
 		for g, grid in grids or {} do
 			for _, placed in grid do
 				local item = placed.item
@@ -860,18 +1104,58 @@ function Inventory.repair(root: Item): { Item }
 				if known then
 					clean(item)
 				end
-				local probe: Item = { uid = holder.uid, id = holder.id, grids = kept }
-				if known and checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
+				local longer, higher = Grown.by(item)
+				if known and longer + higher > 0 then
+					-- Guns didn't always take more cells with parts on them. The
+					-- others keep their place, and these look for one below.
+					table.insert(grown, placed)
+					from[placed] = g
+				elseif known and checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
 					table.insert(kept[g], placed)
 				else
 					table.insert(loose, item)
 				end
 			end
 		end
+		for _, placed in grown do
+			local g, item = from[placed], placed.item
+			if checkGrid(probe, g, item, placed.x, placed.y, placed.turned, nil) == nil then
+				table.insert(kept[g], placed)
+				continue
+			end
+			local spot: any = Inventory.spot(probe, item)
+			if spot then
+				placed.x, placed.y, placed.turned = spot.x, spot.y, spot.turned
+				table.insert(kept[spot.grid], placed)
+			else
+				table.insert(loose, item)
+			end
+		end
 		holder.grids = if #shape.grids > 0 then kept else nil
 		if holder.count then
 			local def = Items.get(holder.id)
-			holder.count = math.clamp(holder.count, 1, if def then def.stack else 1)
+			local most = if def then def.stack else 1
+			-- Stacks may have been bigger once. The rest is theirs all the same.
+			local over, piles = holder.count - most, 0
+			local plain = holder.parts == nil and holder.grids == nil and holder.rounds == nil
+			while newUid and def and plain and over >= 1 and piles < PILES do
+				local rest = table.clone(holder)
+				rest.uid, rest.count = (newUid :: () -> string)(), math.min(over, most)
+				table.insert(loose, rest)
+				over -= most
+				piles += 1
+			end
+			holder.count = math.clamp(math.floor(holder.count), 1, most)
+		end
+		-- A kind of round that is gone can't be fired.
+		if holder.chamber and Items.get(holder.chamber) == nil then
+			holder.chamber = nil
+		end
+		local rounds = holder.rounds
+		for i = #(rounds or {}), 1, -1 do
+			if Items.get((rounds :: { string })[i]) == nil then
+				table.remove(rounds :: { string }, i)
+			end
 		end
 	end
 

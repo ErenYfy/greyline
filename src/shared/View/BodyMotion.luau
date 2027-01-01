@@ -4,6 +4,7 @@
 -- it what somebody is doing right now, and it answers with BodyPose's pose.
 local ActPose = require("./ActPose")
 local BodyPose = require("./BodyPose")
+local ClimbPose = require("./ClimbPose")
 local Cycles = require("./Cycles")
 local Ease = require("../Core/Ease")
 local GunTypes = require("../Guns/Types")
@@ -20,18 +21,24 @@ export type Wants = {
 	gun: GunTypes.Gun?,
 	low: boolean, -- carried, not aimed
 	reload: GunTypes.ReloadKind?,
+	reloadTime: number?, -- seconds, when it isn't the gun's usual
 	act: ActPose.Pose?,
 	stow: boolean, -- both hands are needed for the act
 	limp: number?, -- 0 to 1
+	climb: ClimbPose.Climbing?, -- getting over a wall
+	boot: number?, -- seconds since they began to kick a door
+	mood: string?, -- of an enemy (Ai/Mood): where the head looks
 }
 
 export type Motion = {
 	now: number,
 	phase: number,
 	steps: number, -- footfalls so far
+	rightFoot: boolean, -- the last one was the right foot's
 	velocity: Vector3,
 	moving: number,
 	crouch: number,
+	bend: number, -- 1 on the way down, -1 on the way up
 	prone: number,
 	lean: number,
 	aside: number,
@@ -40,6 +47,7 @@ export type Motion = {
 	low: number,
 	armed: number,
 	away: number,
+	drawn: boolean, -- it comes from the back
 	doing: number,
 	gun: GunTypes.Gun?,
 	act: ActPose.Pose?,
@@ -53,6 +61,7 @@ export type Motion = {
 	push: Vector3, -- speed gained each second
 	lead: number, -- radians the head is ahead of a turning body
 	glance: number, -- and looks around by itself
+	nod: number, -- radians further down
 	seed: number, -- so not everybody looks around at once
 	hurt: Vector3,
 	shuffle: number?, -- 0 to 1 while the feet step around to where the body looks
@@ -76,8 +85,12 @@ local TIMES = {
 local STOW, DRAW = 0.3, 0.4 -- seconds
 local TWIST = math.rad(35) -- how far the body turns before the feet follow
 local SHUFFLE = 0.4 -- seconds for both of them
-local LEAD, MOST_LEAD = 0.16, math.rad(32) -- seconds the eyes are ahead of a turning body
+local LEAD, MOST_LEAD = 0.24, math.rad(50) -- seconds the eyes are ahead of a turning body
+local NECK = math.rad(62) -- further than this no head turns
 local GLANCE, SPELL = math.rad(48), 2.7 -- how far they look around, and for how long at a time
+-- Somebody at ease looks at the road ahead, no further down than the collar lets
+-- the chin (client/Lamps tilts a miner's beam the rest of the way); somebody who heard a noise sweeps.
+local DOWN, SWEEP, SWEEPS = math.rad(8), math.rad(38), 1.9
 local HURT = 9 -- how quickly a hit wears off
 local KICK = 0.12 -- seconds until the gun is back after a shot
 
@@ -86,9 +99,11 @@ function BodyMotion.new(): Motion
 		now = 0,
 		phase = 0,
 		steps = 0,
+		rightFoot = false,
 		velocity = Vector3.zero,
 		moving = 0,
 		crouch = 0,
+		bend = 0,
 		prone = 0,
 		lean = 0,
 		aside = 0,
@@ -97,6 +112,7 @@ function BodyMotion.new(): Motion
 		low = 0,
 		armed = 0,
 		away = 0,
+		drawn = false,
 		doing = 0,
 		gun = nil,
 		act = nil,
@@ -110,6 +126,7 @@ function BodyMotion.new(): Motion
 		push = Vector3.zero,
 		lead = 0,
 		glance = 0,
+		nod = 0,
 		seed = 0,
 		hurt = Vector3.zero,
 		shuffle = nil,
@@ -176,15 +193,27 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 	m.push = m.push:Lerp((m.velocity - was) / math.max(dt, 1e-3), 1 - math.exp(-dt * CATCH))
 	m.hurt *= math.exp(-dt * HURT)
 	m.lead += (math.clamp(wants.turned / math.max(dt, 1e-3) * LEAD, -MOST_LEAD, MOST_LEAD) - m.lead) * (1 - math.exp(
-		-dt * 8
+		-dt * 13
 	))
 	local free = wants.low and wants.act == nil and wants.reload == nil and not wants.prone
 	local looks = if free then around(m) * (if m.velocity.Magnitude > 13 then 0.25 else 1) else 0
+	local down = 0
+	if wants.act == nil and wants.reload == nil and not wants.prone then
+		if wants.mood == "calm" then
+			looks, down = looks * 0.5, DOWN
+		elseif wants.mood == "wary" then
+			looks = math.sin(m.now * SWEEPS + m.seed) * SWEEP
+		elseif wants.mood == "on" then
+			looks = 0
+		end
+	end
 	m.glance += (looks - m.glance) * (1 - math.exp(-dt * (if free then 5 else 12)))
+	m.nod += (down - m.nod) * (1 - math.exp(-dt * 7))
 	local before = m.phase
 	m.phase += flat.Magnitude * dt / (2 * WorldSounds.stride(m.velocity.Magnitude))
 	if math.floor(before * 2) ~= math.floor(m.phase * 2) then
 		m.steps += 1
+		m.rightFoot = math.floor(m.phase * 2) % 2 == 1
 	end
 
 	plant(m, wants.turned, dt)
@@ -193,11 +222,15 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		return Ease.approach(value, goal, dt / time)
 	end
 	m.moving = toward(m.moving, if m.velocity.Magnitude > 1 then 1 else 0, TIMES.moving)
+	local down = m.crouch
 	m.crouch = toward(m.crouch, if wants.prone then 1 else wants.crouch, TIMES.crouch)
+	local bends = (m.crouch - down) / math.max(dt, 1e-3) * TIMES.crouch
+	m.bend += (bends - m.bend) * (1 - math.exp(-dt * 14))
 	m.prone = toward(m.prone, if wants.prone then 1 else 0, TIMES.prone)
 	m.lean = toward(m.lean, wants.lean, TIMES.lean)
 	m.aside = toward(m.aside, wants.aside, TIMES.aside)
-	m.air = toward(m.air, if math.abs(wants.velocity.Y) > FALLING then 1 else 0, TIMES.air)
+	m.air =
+		toward(m.air, if math.abs(wants.velocity.Y) > FALLING and wants.climb == nil then 1 else 0, TIMES.air)
 	m.pitch += (wants.pitch - m.pitch) * (1 - math.exp(-dt * CATCH))
 	m.low = toward(m.low, if wants.low then 1 else 0, TIMES.low)
 	m.doing = toward(m.doing, if wants.act then 1 else 0, TIMES.act)
@@ -205,24 +238,29 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 
 	local swapped = false
 	if wants.gun and m.gun == nil or wants.gun and m.gun and wants.gun.id ~= m.gun.id then
-		m.away = 1 -- a new one is taken up
+		m.away, m.drawn = 1, true -- a new one is taken up
 		swapped = m.gun ~= nil
 	end
 	m.gun = wants.gun
 	m.away = toward(m.away, if wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
+	m.drawn = m.drawn and m.away > 0 and not wants.stow
 
 	m.armed =
 		toward(m.armed, if wants.gun and not wants.stow then 1 else 0, if wants.stow then STOW else DRAW)
 
 	local gun = m.gun
 	if wants.reload ~= m.reload then
-		m.reload, m.reloadAt = wants.reload, m.now
+		-- Made a fast one while it runs, it goes on from where it is.
+		if not (wants.reload == "fast" and m.reload == "loaded") then
+			m.reloadAt = m.now
+		end
+		m.reload = wants.reload
 	end
 	local reload: { kind: GunTypes.ReloadKind, progress: number }? = nil
 	local cycle: number? = nil
 	if gun then
 		local kind = m.reload
-		local length = if kind then gun.reloadTime[kind] else nil
+		local length = if kind and gun.reloadTime[kind] then wants.reloadTime or gun.reloadTime[kind] else nil
 		if kind and length then
 			-- Rounds put in one after the other are the same move again.
 			if kind == "round" and m.now - m.reloadAt >= length then
@@ -242,6 +280,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		moving = m.moving,
 		phase = m.phase % 1,
 		crouch = Ease.smooth(m.crouch),
+		bend = m.bend,
 		prone = m.prone,
 		lean = Ease.smooth(math.abs(m.lean)) * math.sign(m.lean),
 		aside = Ease.smooth(math.abs(m.aside)) * math.sign(m.aside),
@@ -251,6 +290,7 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		low = m.low,
 		armed = m.armed,
 		away = m.away,
+		drawn = m.drawn,
 		reload = reload,
 		cycle = cycle,
 		kick = math.max(0, 1 - (m.now - m.shotAt) / KICK),
@@ -259,10 +299,13 @@ function BodyMotion.step(m: Motion, wants: Wants, dt: number): BodyPose.Output
 		breath = m.now,
 		planted = m.planted,
 		push = m.push,
-		glance = m.glance + m.lead,
+		glance = math.clamp(m.glance + m.lead, -NECK, NECK),
+		nod = m.nod,
 		hurt = m.hurt,
 		limp = wants.limp,
 		shift = m.shift,
+		climb = wants.climb,
+		boot = wants.boot,
 	}
 	local pose = BodyPose.solve(input)
 	if swapped then

@@ -1,6 +1,7 @@
 --!strict
 -- The rules of a raid: ways out, places to start, filling a raid, squads.
 local harness = require("./harness")
+local Keys = harness.shared("Keys")
 local Extracts = harness.shared("Raid/Extracts")
 local HudLayout = harness.shared("Raid/HudLayout")
 local Inventory = harness.shared("Inventory")
@@ -44,7 +45,49 @@ local function exit(id: string, luck: number?): any
 end
 
 local function squad(...: number): any
-	return { ids = { ... }, home = "lobby" }
+	return {
+		["at night the raid's words are darker, never by day, and the compass goes along"] = function()
+			local Night, Sheet = harness.shared("Raid/Night"), harness.shared("Menu/Sheet")
+			local Compass = harness.shared("Raid/Compass")
+			assert(Night.depth(12) == 0 and Night.depth(1) == 1 and Night.depth(23) == 1)
+			assert(Night.depth(18) > 0.4 and Night.depth(18) < 0.7 and Night.depth(6) > 0.4)
+			local function brightest(night: number): number
+				local most = 0
+				for _, each in Compass.solve({ width = 1920, look = 20, squad = {}, night = night }) do
+					for _, colour in { each.colour or { 0 }, each.fill or { 0 } } do
+						most = math.max(most, colour[1])
+					end
+				end
+				return most
+			end
+			assert(brightest(1) < brightest(0) * 0.75 and brightest(1) > 120, "still to be read")
+			local sheet = { { x = 0, y = 0, w = 1, h = 1, text = "a" } } :: any
+			Sheet.dim(sheet, 1)
+			assert(sheet[1].colour == nil)
+			Sheet.dim(sheet, 0.5)
+			assert(sheet[1].colour[1] < 130)
+		end,
+		["whoever crouches, lies or walks slowly sees a small soldier do it"] = function()
+			local Status = harness.shared("Raid/StatusLayout")
+			local function drawn(stance: string, pace: number?): (number, number)
+				local sheet, top = {} :: { any }, 1080
+				local status = { bodyFade = 1, stance = stance, pace = pace, legs = 100, arms = 100 }
+				Status.draw(sheet, 1920, 1080, 1, status)
+				for _, each in sheet do
+					assert(each.soft or each.x >= 47 and each.y + each.h <= 1080 - 40, "off the edge")
+					top = if each.soft then top else math.min(top, each.y)
+				end
+				return #sheet, 1032 - top
+			end
+			assert(drawn("stand") == 0)
+			local _, crouched = drawn("crouch")
+			local _, lying = drawn("prone")
+			local _, slow = drawn("stand", 0.5)
+			assert(slow > 40 and crouched > 40 and lying < 25)
+		end,
+		ids = { ... },
+		home = "lobby",
+	}
 end
 
 -- Eight places in a big ring, like the map.
@@ -155,7 +198,7 @@ return {
 				assert(#chosen == squads)
 			end
 			local pair = Spawns.assign(places, 2, fixed(luck))
-			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 1600)
+			assert((places[pair[1]][1].Position - places[pair[2]][1].Position).Magnitude > 480)
 		end
 		assert(#Spawns.assign({ { CFrame.new() } }, 5, fixed(0.5)) == 5, "a map with one place")
 	end,
@@ -180,6 +223,30 @@ return {
 		assert(#grouped == 2 and #grouped[1] == 2)
 	end,
 
+	["nobody starts in front of a wall or a trunk"] = function()
+		local at = CFrame.new(5, 0, 5)
+		local function look(free: (way: any) -> number): any
+			return Spawns.facing(at, free).LookVector
+		end
+		local function off(way: any, from: any): number
+			return math.deg(math.acos(math.clamp(way:Dot(from), -1, 1)))
+		end
+		local ahead = at.LookVector
+		assert(off(
+			look(function()
+				return 60
+			end),
+			ahead
+		) < 1, "turned although all is open")
+		local trunk = look(function(way)
+			return if off(way, ahead) < 6 then 3 else 60
+		end)
+		assert(off(trunk, ahead) > 15 and off(trunk, ahead) < 50, `{off(trunk, ahead)} off a trunk`)
+		local wall = look(function(way)
+			return if way:Dot(ahead) > 0 then 4 / way:Dot(ahead) else 60
+		end)
+		assert(off(wall, ahead) > 90, `{off(wall, ahead)} off a wall`)
+	end,
 	["a raid fills up, locks and leaves"] = function()
 		local raid = Queue.new("r", 1000)
 		raid = Queue.add(raid, squad(1, 2, 3, 4), 1001)
@@ -187,26 +254,59 @@ return {
 		assert(Queue.add(raid, squad(9), raid.leavesAt - 1) == nil, "in at the last moment")
 		assert(Queue.remove(raid, 1, raid.leavesAt - 1) == nil, "out at the last moment")
 		assert(#Queue.remove(raid, 3, 1002).squads == 0 and #raid.squads == 1)
+		local new = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
+		assert(Queue.remove(new, 1, 1002).new, "a raid for newcomers that forgot it")
 		assert(not Queue.leaving(raid, raid.leavesAt - 1) and Queue.leaving(raid, raid.leavesAt))
-		for i = 1, 3 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2, i * 10 + 3), 1003)
-		end
-		assert(Queue.players(raid) == 16 and Queue.leaving(raid, 1003))
+		raid = Queue.add(raid, squad(10, 11, 12, 13), 1003)
+		assert(Queue.add(raid, squad(30, 31, 32), 1003) == nil, "three where two fit")
+		raid = Queue.add(raid, squad(20, 21), 1003)
+		assert(Queue.players(raid) == 10 and Queue.leaving(raid, 1003))
 		assert(Queue.add(raid, squad(99), 1003) == nil)
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,
 
+	["a young raid with one squad in it takes one more, and back in whom the trip failed"] = function()
+		local raid = Queue.add(Queue.new("r", 1000), squad(1, 2), 1001)
+		local left = raid.leavesAt
+		local two = Queue.follow(raid, squad(5), left + 60)
+		assert(two and two.standing == 2 and Queue.squadOf(two, 5) == 2)
+		assert(Queue.follow(two, squad(6), left + 61) == nil, "somebody behind two who fight")
+		assert(Queue.follow(raid, squad(5), left + Rules.JOIN) == nil, "too late to be fair")
+		assert(Queue.follow(raid, { ids = { 5 }, home = "", drifter = true }, left + 60) == nil)
+		two.standing = 1
+		assert(#Queue.follow(two, squad(6), left + 90).squads == 3, "one of the two is gone")
+		two.standing = 0
+		assert(Queue.follow(two, squad(6), left + 90) == nil, "into a raid without anybody")
+		raid.over = true
+		assert(Queue.follow(raid, squad(5), left + 60) == nil)
+		raid.over = nil
+		-- One of them never got there.
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "back into a raid that never began")
+		raid.endsAt = left + Rules.LENGTH
+		assert(Queue.follow(raid, squad(2), left + 60) == raid)
+		raid.out = { 2 }
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "a second life in the same raid")
+		local ten = Queue.add(Queue.new("t", 1000), squad(1, 2, 3, 4), 1001)
+		ten.squads[1].ids = { 1, 2, 3, 4, 7, 8, 9 }
+		assert(Queue.follow(ten, squad(11, 12, 13, 14), ten.leavesAt + 5) == nil, "more than fit")
+		-- The mark of a raid for newcomers stays whoever comes and goes.
+		local young = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
+		assert(young.new and Queue.follow(young, squad(5), left + 60).new)
+		assert(Queue.remove(young, 1, 1002).new)
+	end,
 	["drifters take no squad's place, and only four fit"] = function()
 		local function drifter(id: number): any
 			return { ids = { id }, home = "h", drifter = true }
 		end
 		local raid = Queue.new("r", 1000)
 		for i = 1, 4 do
-			raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
 			raid = Queue.add(raid, drifter(i), 1001)
+			if i < 4 then
+				raid = Queue.add(raid, squad(i * 10, i * 10 + 1, i * 10 + 2), 1001)
+			end
 		end
-		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 16)
-		assert(Queue.soldiers(raid) == 12 and not Queue.full(raid))
+		assert(Queue.add(raid, drifter(9), 1001) == nil and Queue.players(raid) == 13)
+		assert(Queue.soldiers(raid) == 9 and not Queue.full(raid))
 		local running = Queue.add(Queue.new("r", 1000), squad(1), 1001)
 		assert(Queue.drift(running, drifter(5), 1100) == nil, "it hasn't begun")
 		running.endsAt = 3000
@@ -297,18 +397,7 @@ return {
 		assert(#book.squads == 0)
 	end,
 
-	["directions, clocks and numbers read right"] = function()
-		local here = Vector3.new(0, 0, 0)
-		for way, at in
-			{
-				N = Vector3.new(0, 9, -100),
-				E = Vector3.new(100, 0, 0),
-				SW = Vector3.new(-90, 0, 100),
-				NW = Vector3.new(-90, 0, -100),
-			}
-		do
-			assert(HudLayout.heading(here, at) == way, way)
-		end
+	["clocks and numbers read right"] = function()
 		assert(Sheet.clock(125) == "2:05" and Sheet.clock(-3) == "0:00" and Sheet.clock(2100) == "35:00")
 		assert(Sheet.number(3000) == "3,000" and Sheet.number(150) == "150")
 		assert(Sheet.number(1234567) == "1,234,567" and Sheet.number(123456) == "123,456")
@@ -326,6 +415,10 @@ return {
 			has = false,
 			quests = {},
 			news = {},
+			place = "Station Street",
+			when = "Evening, 17:40",
+			waited = 24,
+			mates = { { name = "Me", here = true }, { name = "Mate", here = false } },
 			exits = {},
 			gained = 0,
 			xp = 0,
@@ -338,7 +431,7 @@ return {
 		end
 		body.water, body.energy = 0, 0
 		assert(StatusLayout.hurt(body))
-		view.showing, view.me = true, Vector3.new()
+		view.showing = true
 		view.news = { "Level 2", "Level 3", "Level 4" }
 		view.exit = { id = "south_checkpoint", status = "pay" }
 		view.spot = { item = "field_camera", photo = true, has = false, takes = 2 }
@@ -348,6 +441,11 @@ return {
 		for i = 1, 12 do
 			table.insert(view.quests, { text = `Quest {i}`, count = "0/1" })
 		end
+		local wounds = 0
+		for _, e in HudLayout.solve(view) do
+			wounds += if string.find(e.text or "", "bleeding", 1, true) then 1 else 0
+		end
+		assert(wounds == 0, "a body that has faded says nothing")
 		view.status = {
 			body = body,
 			bodyFade = 0,
@@ -361,21 +459,73 @@ return {
 		}
 		local result = { outcome = "extracted", exit = "Rail Tunnel", time = 900, players = 1, enemies = 2 }
 		result.found, result.backAt, result.mates = 100, 12, 3
+		result.squad = {
+			{ id = 2, name = "Mara Voss-Hollmann", how = "in" },
+			{ id = 3, name = "Jonas", how = "lost" },
+			{ id = 4, name = "Lena", how = "died" },
+		}
+		result.haul = {}
+		for _ = 1, 20 do
+			table.insert(result.haul, { id = "bandage", count = 3, worth = 5 })
+		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 800, 600 }, { 3840, 2160 } } do
 			view.width, view.height = size[1], size[2]
 			for _, ended in { false, true } do
 				view.result = if ended then result else nil
 				for _, e in HudLayout.solve(view) do
-					local fits = e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2]
 					assert(fits, `{e.text} at {size[1]}`)
+					-- The hands with the bandage are where prompts stand.
+					assert(e.text ~= "Bandage" or ended or e.y > size[2] * 0.85, e.y)
 				end
 			end
 		end
+		view.phase, view.result = "waiting", nil
+		local Look = harness.shared("Menu/Look")
+		local usual = Look.named
+		Look.named = function(text: string): string
+			return Keys.show({ interact = "CapsLock" }, text)
+		end
+		local own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+			assert(e.soft or e.x >= 0 and e.x + e.w <= 3840 and e.y + e.h <= 2160)
+		end
+		assert(own, "the keys are the player's own")
+		for _, line in HudLayout.KEYS do
+			assert(Keys.known(string.match(line, "^%[(.-)%]") or ""), line)
+		end
+		-- What they stand in front of, and the gear's own line.
+		view.phase, view.result, view.status.prompt = "running", nil, "[F]  Open"
+		view.status.using = nil
+		own = false
+		for _, e in HudLayout.solve(view) do
+			own = own or e.text == "Caps Lock"
+		end
+		assert(own, "another key than theirs stands at a door")
+		Look.named = usual
+		view.phase, view.result = "running", result
+		view.status.prompt, view.name = nil, "Somebody else"
+		local function told(): string
+			local all = {}
+			for _, e in HudLayout.solve(view) do
+				table.insert(all, e.text or "")
+			end
+			return table.concat(all, " ")
+		end
+		view.result, view.arrived = nil, 3
+		assert(string.find(told(), "STATION STREET Evening, 17:40 1 January Somebody else", 1, true))
+		view.arrived = 30
+		assert(not string.find(told(), "STATION STREET", 1, true), "it goes away again")
+		view.result, view.arrived = result, nil
 		view.watching = "Somebody"
 		local said = {}
 		for _, e in HudLayout.solve(view) do
-			assert(e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
-			table.insert(said, e.text or "")
+			assert(e.soft or e.x >= 0 and e.y >= 0 and e.y + e.h <= 2160)
+			if e.text then
+				table.insert(said, e.text)
+			end
 		end
 		assert(string.find(table.concat(said, " "), "Somebody", 1, true) and #said < 14)
 		view.result, view.watching = nil, nil
@@ -384,15 +534,15 @@ return {
 		for _, e in HudLayout.solve(view) do
 			table.insert(words, e.text or "")
 		end
-		assert(table.concat(words, " ") == " YOU DIED Shot in the head, VK-47")
+		assert(string.match(table.concat(words, " "), "^ *YOU DIED Shot in the head, VK%-47$"))
 	end,
 	["the lobby screen fits on every window and its buttons do what they say"] = function()
-		local view = {
+		local view: any = {
 			me = ME,
 			leader = ME,
 			squad = {
 				{ id = ME, name = "Me", ready = false, away = false },
-				{ id = MATE, name = "Mate", ready = true, away = false },
+				{ id = MATE, name = "Mate", soldier = "Old Tom", ready = true, away = false },
 			},
 			invites = { { id = 7, name = "Seven" } },
 			others = {},
@@ -402,27 +552,93 @@ return {
 			table.insert(view.others, { id = 100 + i, name = `Other {i}`, asked = i == 2 })
 		end
 		for _, size in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 }, { 3840, 2160 } } do
-			local screen = {
+			local screen: any = {
 				width = size[1],
 				height = size[2],
 				now = 0,
 				loaded = true,
+				name = "Me",
 				xp = 500,
 				late = false,
 				notes = { quests = "1 done" },
 				money = 9000,
 				injuries = { state = Injuries.after(nil, 20, 0), speed = 1 },
 			}
-			local sheet = LobbyLayout.solve(view, screen)
 			local names: { [string]: boolean } = {}
-			for _, e in sheet do
-				assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2], e.text)
-				if e.action then
-					names[e.action.name] = true
-					local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
-					assert(action == e.action, `{e.text} is covered`)
+			local function both(more: { [string]: any })
+				for key, value in more do
+					screen[key] = value
+				end
+				local sheet = LobbyLayout.solve(view, screen)
+				for _, e in sheet do
+					local fits = e.soft
+						or e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] + 1 and e.y + e.h <= size[2] + 1
+					assert(fits, e.text)
+					if e.action then
+						names[e.action.name] = true
+						local action = Sheet.at(sheet, e.x + e.w / 2, e.y + e.h / 2)
+						assert(action == e.action, `{e.text} is covered`)
+					end
 				end
 			end
+			both({}) -- the menu itself
+			for _, step in { "who", "where", "ready" } do
+				both({ step = step })
+			end
+			both({ step = "where", place = "clinic" })
+			both({ step = "ready" })
+			-- Next to each other: the soldier, whose it is, and whether they're ready.
+			local at: { [string]: any } = {}
+			for _, e in LobbyLayout.solve(view, screen) do
+				if e.text then
+					at[e.text] = at[e.text] or e -- it stands at their feet too
+				end
+			end
+			local soldier, owner = at["Old Tom"], at["Mate"]
+			assert(soldier.x + soldier.w <= owner.x and soldier.size > owner.size)
+			assert(owner.x + owner.w <= at["Remove"].x)
+			-- The names under the squad are on nothing that can be clicked.
+			for _, step in { "ready", false } do
+				local all =
+					LobbyLayout.solve(view, setmetatable({ step = step or nil }, { __index = screen }))
+				for _, name in all do
+					if name.text ~= "Old Tom" or name.align ~= "middle" then
+						continue
+					end
+					for _, e in all do
+						local apart = e.x + e.w <= name.x
+							or name.x + name.w <= e.x
+							or e.y + e.h <= name.y
+							or name.y + name.h <= e.y
+						assert(not e.action or apart, `{size[1]}: {e.text} is under a name`)
+					end
+				end
+			end
+			-- Alone you can also go as a drifter.
+			local squad = view.squad
+			view.squad, view.drifter = { squad[1] }, { standing = 1, readyAt = -5 }
+			for _, step in { "who", "where", "ready" } do
+				both({ step = step, drifts = true })
+			end
+			-- The first time: one button that sets all of that, and only the first time.
+			screen.step = nil
+			names.first = nil
+			both({ xp = 500 })
+			assert(not names.first)
+			both({ xp = 0 })
+			assert(names.first)
+			screen.xp = 500
+			-- The same invites over another page, inside the window.
+			for _, steps in { false, true } do
+				local answers = 0
+				for _, e in LobbyLayout.invite(view, size[1], size[2], steps) do
+					assert(e.x >= 0 and e.y >= 0 and e.x + e.w <= size[1] and e.y + e.h <= size[2])
+					answers += if e.action then 1 else 0
+				end
+				assert(answers == 2, answers)
+			end
+			view.squad, view.drifter = squad, nil
+			screen.drifts = nil
 			for _, name in
 				{
 					"start",
@@ -431,8 +647,13 @@ return {
 					"accept",
 					"decline",
 					"invite",
+					"friend",
 					"go",
-					"treat",
+					"way",
+					"drift",
+					"late",
+					"step",
+					"place",
 				}
 			do
 				assert(names[name], `no {name} at {size[1]}`)

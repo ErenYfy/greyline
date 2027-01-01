@@ -10,6 +10,7 @@ local harness = require("./harness")
 local screens = require("./screens")
 local Server = require("./server")
 local Boards = harness.shared("Progress/Boards")
+local Deals = harness.shared("Traders/Deals")
 local Extras = harness.shared("Hideout/Extras")
 local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
@@ -18,6 +19,8 @@ local Levels = harness.shared("Progress/Levels")
 local Market = harness.shared("Economy/Market")
 local Quests = harness.shared("Progress/Quests")
 local Traders = harness.shared("Traders")
+local Looks = harness.shared("Wear/Looks")
+local Uniforms = harness.shared("Wear/Uniforms")
 
 local journey = {}
 
@@ -28,6 +31,7 @@ for _, board in Boards.list do
 	boards[board.id] = board
 end
 local PLACES = { lobby = 1, raid = 2 }
+local UNPLUG = 0.004 -- how likely someone in a raid loses the connection, each step
 local POOR = 5 -- things in the stash; below that somebody gives them Marks
 
 local allQuests: { any } = {}
@@ -150,6 +154,11 @@ local function trade(self: any, player: any, data: any)
 	for _, placed in data.stash.grids[1] do
 		if self.random() < 0.15 and placed.item.id ~= "marks" then
 			table.insert(uids, placed.item.uid)
+		end
+	end
+	for _, item in Deals.carried(data.person) do
+		if self.random() < 0.05 and item.id ~= "marks" then
+			table.insert(uids, item.uid)
 		end
 	end
 	self.lobby.ask(player, "TraderAsk", pick(self, { "sell", "repair" }), trader, uids)
@@ -291,8 +300,10 @@ end
 
 local function squad(self: any, player: any)
 	local lobby = self.lobby
-	local what =
-		pick(self, { "invite", "accept", "ready", "ready", "start", "start", "drift", "leave", "stop" })
+	local what = pick(
+		self,
+		{ "invite", "accept", "ready", "ready", "start", "start", "drift", "leave", "stop", "follow" }
+	)
 	local arg: any = nil
 	if what == "invite" then
 		arg = 1 + math.floor(self.random() * self.count)
@@ -308,12 +319,87 @@ local function squad(self: any, player: any)
 	lobby.ask(player, "LobbyAsk", what, arg)
 end
 
+local TYPED =
+	{ "Mara Voss", " J.  O'Neil ", "Jörg-7", "a bad one", "x", "1234", "<b>Max</b>", string.rep("n", 40) }
+
+-- Who they are and what they wear, now and then as a broken client.
+local function dress(self: any, player: any, data: any)
+	if self.random() < 0.5 then
+		local uniform = if self.random() < 0.8
+			then pick(self, Uniforms.list).id
+			else pick(self, { "", "uniform_nobody", 7, {} } :: { any })
+		self.lobby.ask(player, "Uniform", uniform)
+		journey.note(self, "uniforms picked")
+		return
+	end
+	local before = data.soldier
+	local look: any = Looks.write(Looks.random(function(most)
+		return 1 + math.floor(self.random() * most)
+	end))
+	if self.random() < 0.2 then
+		look = pick(self, { "calm,1", "calm,99,crew,1,none", "calm,1,crew,1,none,x", 5, {} } :: { any })
+	end
+	self.lobby.ask(player, "Soldier", pick(self, TYPED), look)
+	if before then
+		assert(data.soldier == before, "somebody is made twice")
+	elseif data.soldier then
+		journey.note(self, "soldiers made")
+	end
+end
+
+-- The last page before a raid: everything full, whole and there with one click, sets,
+-- labels and locks, and what mates lost back to them.
+local function prepare(self: any, player: any, data: any)
+	local lobby = self.lobby
+	local roll = self.random()
+	if roll < 0.5 then
+		local what =
+			pick(self, { "fill", "fill", "mend", "care", "spare", "again", "again", "save", "forget" })
+		local before = crowd.amount(data.person) + crowd.amount(data.stash)
+		lobby.ask(player, "Outfits", what, 1)
+		local told = lobby.last(player, "Outfits")
+		local after = crowd.amount(data.person) + crowd.amount(data.stash)
+		if what == "save" or what == "forget" or (told and told[2]) then
+			assert(before == after, `{what} changed the rounds or the money`)
+		end
+		journey.note(self, `{what}{if told and told[2] then ": " .. told[2] else ""}`)
+	elseif roll < 0.65 and #data.outfits > 0 then
+		lobby.ask(
+			player,
+			"Outfits",
+			"wear",
+			1 + math.floor(self.random() * #data.outfits),
+			self.random() < 0.7
+		)
+		journey.note(self, "sets put on")
+	elseif roll < 0.9 then
+		local root = if self.random() < 0.7 then data.stash else data.person
+		local item = pick(self, everything(root))
+		if item and self.random() < 0.6 then
+			lobby.ask(player, "InventoryAsk", "label", root.uid, item.uid, self.random() < 0.8)
+			journey.note(self, if item.locked then "things locked" else "things unlocked")
+		elseif item then
+			lobby.ask(player, "InventoryAsk", "label", root.uid, item.uid, math.floor(self.random() * 14))
+		end
+	else
+		lobby.ask(player, "InsuranceAsk", "giveBack", 1 + math.floor(self.random() * self.count))
+	end
+end
+
 local function act(self: any, id: number, at: any)
 	local player = at.player
 	local data = self.lobby.load("Saves").data(player)
 	if data == nil then
+		-- They lost the connection in a raid and are asked about it.
+		local asked = self.lobby.last(player, "RaidReturn")
+		if asked and asked[1] then
+			local yes = self.random() < 0.85
+			self.lobby.ask(player, "RaidReturn", yes)
+			journey.note(self, if yes then "went back in" else "gave up")
+		end
 		return
 	end
+	crowd.age(self.lobby, player)
 	if #data.stash.grids[1] < POOR then
 		give(self, data, "marks", 200000)
 	end
@@ -322,6 +408,10 @@ local function act(self: any, id: number, at: any)
 		local view = self.lobby.last(player, "LobbyState")
 		local now = EPOCH + math.floor(self.lobby.now)
 		screens.all(self.random, data, id, view and view[1], shelves(self), now)
+	elseif roll < 0.08 then
+		dress(self, player, data)
+	elseif roll < 0.15 then
+		prepare(self, player, data)
 	elseif roll < 0.3 then
 		tidy(self, player, data)
 	elseif roll < 0.45 then
@@ -353,9 +443,14 @@ end
 local function raidOf(self: any, id: string): any
 	if self.raids[id] == nil then
 		journey.note(self, "raids")
+		self.ids = self.ids or {}
+		if self.ids[id] then
+			journey.note(self, "gone back into a raid without a server")
+		end
+		self.ids[id] = true
 		self.shared.now = self.lobby.now
 		local raid = crowd.new(0, self.seed + 10 * self.done.raids, self.shared, true)
-		raid.cheats, raid.leave = 0.03, 0.8
+		raid.cheats, raid.leave, raid.quits = 0.03, 0.8, false
 		self.raids[id] = raid
 	end
 	return self.raids[id]
@@ -416,6 +511,10 @@ local function weather(self: any)
 		sky.slow = 5
 	elseif roll < 0.6 then
 		sky.down = true
+		if self.long then
+			self.change += 60 + self.random() * 180
+			journey.note(self, "long outages")
+		end
 	end
 	-- So do the lists of the raids and the teleports.
 	local lists, teleports = self.random() < 0.2, self.random() < 0.2
@@ -438,6 +537,14 @@ function journey.step(self: any)
 		if at.world == lobby and lobby.now >= at.thinkAt then
 			at.thinkAt = lobby.now + 0.3 + self.random() * 0.6
 			act(self, id, at)
+		end
+	end
+	for id, at in table.clone(self.where) do
+		-- Alone too: then the server goes down, and a new one goes on with the raid.
+		local out = at.raid and at.raid.server.person(at.player)
+		if out and self.random() < UNPLUG then
+			journey.note(self, "lost the connection")
+			journey.crash(self, id)
 		end
 	end
 	lobby.pass(FRAME)
@@ -496,10 +603,39 @@ local function calm(self: any, world: any)
 		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Rosters%]") then
 		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Meets%]") then
+		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Travel%]") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Spare%]") then
 		return
 	end
 	assert(text == nil, text)
+end
+
+-- The name and look are ones the game made, and in a raid everybody shows theirs.
+function journey.dressed(self: any, at: any, data: any)
+	local soldier = data.soldier
+	if soldier then
+		assert(
+			Looks.name(soldier.name) == soldier.name and not string.find(soldier.name, "bad"),
+			soldier.name
+		)
+		assert(Looks.write(Looks.read(soldier.look) :: any) == soldier.look, soldier.look)
+	end
+	assert(data.uniform == nil or Uniforms.has(data.uniform), data.uniform)
+	local character = at.raid and at.player.Character
+	if character and at.raid.server.person(at.player) then
+		local drifter = at.raid.world.load("Drifters").is(at.player)
+		local look = if drifter then nil else soldier and soldier.look
+		assert(character:GetAttribute("Soldier") == look, `{character:GetAttribute("Soldier")}, not {look}`)
+		if not drifter then
+			local uniform = Uniforms.pick(data.uniform)
+			local worn = character:GetAttribute("Worn")
+			assert(string.find(worn, uniform, 1, true), `{worn} has no {uniform}`)
+			journey.note(self, "seen in a raid as they are")
+		end
+	end
 end
 
 -- No thing is in two places, over all saves, parcels, offers and hideouts.
@@ -519,6 +655,7 @@ function journey.check(self: any)
 		if data.stash == nil then
 			continue
 		end
+		journey.dressed(self, at, data)
 		look(data.stash, "stash")
 		-- In a raid the save is only what they get back if the server goes down.
 		if at.raid == nil then

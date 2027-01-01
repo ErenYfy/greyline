@@ -8,7 +8,11 @@ local Effects = require("./Effects")
 local GunController = require("./GunController")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
+local Lamps = require("./Lamps")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
+local RangeTargets = require("./RangeTargets")
+local Trying = require("./Trying")
+local Vision = require("./Vision")
 
 local HideoutRange = {}
 
@@ -22,22 +26,25 @@ local function guns(): { Items.Item }
 	return list
 end
 
-local function name(item: Items.Item): string
-	local def = Items.get(item.id)
-	return if def then def.name else item.id
-end
-
 -- What the key does here, in words.
 function HideoutRange.offer(): string
 	local list = guns()
 	if #list == 0 then
 		return "You have no gun that can fire"
 	elseif index == 0 then
-		return `Try the {name(list[1])}`
+		return `Try the {Items.name(list[1].id)}`
 	elseif #list == 1 then
 		return "Put it down"
 	end
-	return `Next: {name(list[index % #list + 1])}`
+	return `Next: {Items.name(list[index % #list + 1].id)}`
+end
+
+local function hold(list: { Items.Item }, at: number)
+	index = at
+	RangeTargets.clear()
+	GunController.practise(Practice.copy(list[at], function()
+		return HttpService:GenerateGUID(false)
+	end))
 end
 
 function HideoutRange.next()
@@ -46,10 +53,29 @@ function HideoutRange.next()
 		HideoutRange.putDown()
 		return
 	end
-	index = index % #list + 1
-	GunController.practise(Practice.copy(list[index], function()
-		return HttpService:GenerateGUID(false)
-	end))
+	hold(list, index % #list + 1)
+end
+
+-- Whether this gun has all it needs to fire.
+function HideoutRange.ready(uid: string): boolean
+	for _, item in guns() do
+		if item.uid == uid then
+			return true
+		end
+	end
+	return false
+end
+
+-- This very gun, from the gunsmith. False when it isn't there or can't fire.
+function HideoutRange.take(uid: string): boolean
+	local list = guns()
+	for i, item in list do
+		if item.uid == uid then
+			hold(list, i)
+			return true
+		end
+	end
+	return false
 end
 
 function HideoutRange.putDown()
@@ -63,18 +89,36 @@ function HideoutRange.holding(): boolean
 	return index > 0
 end
 
+-- While they stand behind the bench. What they wear works here too.
+function HideoutRange.stand(there: boolean)
+	if there then
+		Trying.start(InventoryClient.person())
+	elseif Trying.on() then
+		Trying.stop()
+	end
+end
+
+-- What can be switched on here, for the keys that are shown.
+function HideoutRange.has(): { lamps: boolean, light: boolean, tubes: boolean }
+	local held, worn = GunController.view(), Trying.has()
+	return { lamps = held ~= nil and #held.lamps > 0, light = worn.light, tubes = worn.tubes }
+end
+
 -- After the camera is where the eyes are. The kick turns it.
 function HideoutRange.frame(dt: number)
 	local gun, state = GunController.current()
 	if gun and state then
 		Practice.refill(gun, state)
-		GunController.step(dt)
 	end
+	GunController.step(dt) -- also for a hand that goes to the helmet
 end
 
 function HideoutRange.start()
 	Effects.start()
 	GunController.keys()
+	RangeTargets.start()
+	Lamps.start()
+	Vision.start()
 	InventoryClient.onChanged(function()
 		owned = nil
 	end)

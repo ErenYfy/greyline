@@ -33,8 +33,9 @@ server.listen(0, async () => {
   await page.waitForFunction("window.ready", null, { timeout: 90000 });
   const count = await page.evaluate("window.count");
   const step = Number(every) || 1;
-  for (const old of fs.readdirSync(folder)) if (/^\d+\.jpg$/.test(old)) fs.unlinkSync(path.join(folder, old));
-  for (let i = 0, n = 0; i < count; i += step, n++) {
+  if (!process.env.PART) for (const old of fs.readdirSync(folder)) if (/^\d+\.jpg$/.test(old)) fs.unlinkSync(path.join(folder, old));
+  const [part, parts] = (process.env.PART || "1/1").split("/").map(Number), each = Math.ceil(count / step / parts);
+  for (let n = each * (part - 1), i = n * step; i < count && n < each * part; i += step, n++) {
     const url = await page.evaluate(`window.draw(${i}, ${step > 1})`);
     fs.writeFileSync(path.join(folder, String(n).padStart(5, "0") + ".jpg"), Buffer.from(url.split(",")[1], "base64"));
   }

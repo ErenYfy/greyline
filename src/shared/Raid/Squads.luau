@@ -5,7 +5,7 @@
 local Rules = require("./Rules")
 
 export type Member = { id: number, ready: boolean, awaySince: number? }
-export type Squad = { members: { Member }, raid: string? } -- raid: waiting for this one to leave
+export type Squad = { members: { Member }, raid: string?, late: boolean?, practice: boolean? } -- raid: waiting for this one to leave; late: the time of day they go
 
 export type Book = {
 	squads: { Squad },
@@ -15,7 +15,7 @@ export type Book = {
 local Squads = {}
 
 local KEEP = Rules.LENGTH + 10 * 60 -- seconds a place in the squad is kept
-local INVITE = 60 -- seconds an invite stays
+local INVITE = 3 * 60 -- seconds an invite stays; somebody new makes their soldier first
 
 function Squads.new(): Book
 	return { squads = {}, invites = {} }
@@ -95,7 +95,49 @@ function Squads.depart(book: Book, id: number, toRaid: boolean, now: number)
 	end
 end
 
-function Squads.sweep(book: Book, now: number)
+-- Puts somebody who came in back with those they were in a squad with. Those who
+-- aren't here keep a place, like after leaving for a raid. `order` is who leads first.
+function Squads.gather(book: Book, id: number, mates: { number }, order: { number }, now: number): boolean
+	local mine = Squads.of(book, id)
+	if mine == nil or #mine.members > 1 or mine.raid or #mates == 0 then
+		return false
+	end
+	local squad = mine
+	for _, mate in mates do
+		local theirs = Squads.of(book, mate)
+		if theirs then
+			squad = theirs
+			break
+		end
+	end
+	if squad ~= mine then
+		if squad.raid or #squad.members >= Rules.SQUAD then
+			return false
+		end
+		remove(book, id)
+		table.insert(squad.members, { id = id, ready = false })
+	end
+	for _, mate in mates do
+		if Squads.of(book, mate) == nil and #squad.members < Rules.SQUAD then
+			table.insert(squad.members, { id = mate, ready = false, awaySince = now })
+		end
+	end
+	table.sort(squad.members, function(a: Member, b: Member): boolean
+		return (table.find(order, a.id) or a.id + #order) < (table.find(order, b.id) or b.id + #order)
+	end)
+	return true
+end
+
+-- Somebody who is away isn't in the squad any more.
+function Squads.lose(book: Book, id: number)
+	local _, member = Squads.of(book, id)
+	if member and member.awaySince then
+		remove(book, id)
+	end
+end
+
+-- Returns the invites that nobody answered.
+function Squads.sweep(book: Book, now: number): { { from: number, to: number } }
 	local late: { number } = {}
 	for _, squad in book.squads do
 		for _, member in squad.members do
@@ -107,11 +149,13 @@ function Squads.sweep(book: Book, now: number)
 	for _, id in late do
 		remove(book, id)
 	end
+	local unanswered: { { from: number, to: number } } = {}
 	for i = #book.invites, 1, -1 do
 		if now - book.invites[i].at > INVITE then
-			table.remove(book.invites, i)
+			table.insert(unanswered, table.remove(book.invites, i) :: any)
 		end
 	end
+	return unanswered
 end
 
 function Squads.invite(book: Book, from: number, to: number, now: number): string?
@@ -121,6 +165,8 @@ function Squads.invite(book: Book, from: number, to: number, now: number): strin
 		return "They aren't here"
 	elseif squad.raid then
 		return "You're already on your way"
+	elseif theirs.raid then
+		return "They are about to leave for a raid"
 	elseif theirs == squad then
 		return "Already in your squad"
 	elseif #squad.members >= Rules.SQUAD then
@@ -197,6 +243,40 @@ function Squads.ready(book: Book, id: number, ready: boolean): string?
 		return "You're already on your way"
 	end
 	member.ready = ready
+	return nil
+end
+
+-- The leader picks the other time of day. Who was ready for a raid by day may have
+-- no light with them, so everybody is asked again.
+function Squads.plan(book: Book, id: number, late: boolean): string?
+	local squad = Squads.of(book, id)
+	if squad == nil or Squads.leader(squad) ~= id then
+		return "Only the leader can do that"
+	elseif squad.raid then
+		return "You're already on your way"
+	elseif (squad.late == true) ~= late then
+		squad.late = late
+		for _, member in squad.members do
+			member.ready = false
+		end
+	end
+	return nil
+end
+
+-- The leader turns a practice raid on or off. Who was ready for the other kind may
+-- carry what they wouldn't want to lose, so everybody is asked again.
+function Squads.practise(book: Book, id: number, on: boolean): string?
+	local squad = Squads.of(book, id)
+	if squad == nil or Squads.leader(squad) ~= id then
+		return "Only the leader can do that"
+	elseif squad.raid then
+		return "You're already on your way"
+	elseif (squad.practice == true) ~= on then
+		squad.practice = on or nil
+		for _, member in squad.members do
+			member.ready = false
+		end
+	end
 	return nil
 end
 

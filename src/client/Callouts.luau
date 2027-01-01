@@ -7,8 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
+local Chooser = require("./Chooser")
 local Compass = require(ReplicatedStorage.Shared.Raid.Compass)
+local Dusk = require("./Dusk")
 local Input = require("./Input")
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Callouts)
@@ -50,7 +53,7 @@ local function who(userId: number, position: Vector3): string
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	if player and table.find(squad, userId) then
-		return player.DisplayName
+		return Names.of(player)
 	end
 	local camera = workspace.CurrentCamera
 	local way = if camera then position - camera.CFrame.Position else Vector3.zero
@@ -61,6 +64,20 @@ function Callouts.start()
 	local gui = Own.screen("Callouts")
 	local view = SheetView.new(gui)
 	Input.onPressed("callout", function()
+		if Input.device() == "pad" then
+			local lines = {} :: { Rules.Line }
+			for _, each in Rules.PAGES do
+				table.move(each, 1, #each, #lines + 1, lines)
+			end
+			local words = {}
+			for i, line in lines do
+				words[i] = line.text
+			end
+			Chooser.open(words, function(i)
+				Net.event("Callout"):FireServer(lines[i].id)
+			end)
+			return
+		end
 		page = if Rules.PAGES[page + 1] then page + 1 else 0
 		closesAt = os.clock() + STAY
 		Input.grab(if page > 0 then pick else nil)
@@ -80,7 +97,7 @@ function Callouts.start()
 			close()
 		end
 		Rules.pass(said, os.clock())
-		view:draw(CalloutLayout.solve(page, gui.AbsoluteSize.Y, said))
+		view:draw(Dusk.dim(CalloutLayout.solve(page, gui.AbsoluteSize.Y, said)))
 	end)
 end
 

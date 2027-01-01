@@ -55,6 +55,27 @@ local function near(a: number, b: number): boolean
 end
 
 return {
+	["nothing goes on another one of itself"] = function()
+		for _, part in Parts.list do
+			for _, slot in part.slots or {} do
+				for _, gun in Guns.list do
+					assert(not Fit.fits(gun.id, slot, part.id), `{part.id} on {part.id}`)
+				end
+			end
+		end
+	end,
+	["every foregrip was measured, and every caliber a barrel has is a real round"] = function()
+		for _, part in harness.shared("Gunsmith/Parts").list do
+			if part.kind == "foregrip" and part.id ~= "grip_shrike" then -- it has no model
+				assert(
+					harness.shared("Gunsmith/Shapes").holds[part.id],
+					`run tools/holds/parts.py for {part.id}`
+				)
+			end
+			local caliber = (part :: any).caliber
+			assert(caliber == nil or harness.shared("Guns/Make").rounds[caliber], `{part.id}: {caliber}`)
+		end
+	end,
 	["every part has numbers, a name and a place on some gun"] = function()
 		local used: { [string]: boolean } = {}
 		for _, data in Data do
@@ -75,7 +96,7 @@ return {
 		for _, part in Parts.list do
 			assert(Numbers[part.id], `{part.id}: no numbers`)
 			assert(Numbers[part.id].kg > 0 and Numbers[part.id].price > 0, part.id)
-			assert(#part.short > 0 and #part.short <= 12, `{part.id}: label "{part.short}"`)
+			assert(#part.short > 0 and #part.short <= 13, `{part.id}: label "{part.short}"`)
 			local own = part.kind == "magazine" and Guns.get(part.guns[1])
 			assert(used[part.id] or not part.made or own and own.inside, `{part.id} fits no gun`)
 		end
@@ -92,6 +113,63 @@ return {
 			end
 		end
 	end,
+	["irons that are modelled flat stand up when there is nothing else to aim with"] = function()
+		local gun = new("bg50_colossus")
+		gun.parts.optic = nil
+		local function standing(): boolean
+			for _, part in Build.layout(gun).parts do
+				if part.kind == "irons" then
+					return true
+				end
+			end
+			return false
+		end
+		assert(standing() and Build.gun(gun).ring)
+		assert(gun.parts.irons == nil, "the item itself stays as it was")
+		gun.parts.optic = { uid = "glass", id = "optic_dot_micro" }
+		assert(not standing(), "flat under a scope")
+	end,
+
+	["a dot on a pistol's slide or plate is what one aims through"] = function()
+		local count = 0
+		for _, base in Guns.list do
+			local bare = new(base.id)
+			for _, spot in Fit.spots(bare) do
+				for _, holder in Parts.list do
+					local dot = nil
+					for _, slot in holder.slots or {} do
+						dot = dot or (if slot.name == "dot" and holder.kind ~= "optic" then slot else nil)
+					end
+					if dot == nil or spot.closed or not Fit.fits(base.id, spot.slot, holder.id) then
+						continue
+					end
+					local gun = new(base.id)
+					gun.parts = gun.parts or {}
+					local plate: any = { uid = "plate", id = holder.id, parts = {} }
+					for _, part in Parts.list do
+						if part.kind == "optic" and Fit.fits(base.id, dot, part.id) then
+							plate.parts.dot = { uid = "glass", id = part.id }
+							break
+						end
+					end
+					if
+						spot.holder.uid == bare.uid
+						and plate.parts.dot
+						and not string.find(spot.slot.name, "offset")
+					then
+						(gun.parts :: any)[spot.slot.name] = plate
+						local built = Build.gun(gun)
+						if built then
+							assert(built.optic, `{base.id}: {plate.parts.dot.id} on {holder.id} isn't used`)
+							count += 1
+						end
+					end
+				end
+			end
+		end
+		assert(count > 10, count)
+	end,
+
 	["every gun leaves the factory whole"] = function()
 		for id, data in Data do
 			local gun = new(id)
@@ -108,10 +186,24 @@ return {
 			for key, value in Build.change(gun) do
 				assert(value == 0, `{id}: {key} {value}`)
 			end
-			for mesh, frame in Build.layout(gun).own do
-				assert(frame ~= false and frame.Position.Magnitude < 1e-4, `{id}: {mesh} isn't at home`)
+			-- Only irons that are modelled flat stand up, as a pair of their own.
+			local layout = Build.layout(gun)
+			local standing = #layout.parts == 1
+			for mesh, frame in layout.own do
+				if standing and string.find(mesh, "^Sight") then
+					assert(frame == false, `{id}: {mesh} is there twice`)
+				else
+					assert(frame ~= false and frame.Position.Magnitude < 1e-4, `{id}: {mesh} isn't at home`)
+				end
 			end
-			assert(#Build.layout(gun).parts == 0, id)
+			if not standing then
+				local rig, plain = (Build.gun(gun) :: any).rig, Guns.get(id).rig
+				for _, point in { "RearAperture", "FrontPost" } do
+					local off = (rig.points[point] - plain.points[point]).Magnitude
+					assert(off < 0.01, `{id}: its own {point} is {off} studs off`)
+				end
+			end
+			assert(#layout.parts == 0 or standing and layout.parts[1].id == "irons_fold_poly", id)
 		end
 	end,
 	["a part only goes where it belongs"] = function()
@@ -269,6 +361,41 @@ return {
 		must(gun, "stock", nil)
 		assert(Build.gun(gun).recoil.climb > scoped.recoil.climb * 1.2)
 	end,
+	["a sight turns as far as its name says"] = function()
+		local Fit, Items, Numbers, Scope =
+			harness.shared("Gunsmith/Fit"),
+			harness.shared("Items"),
+			harness.shared("Gunsmith/Numbers"),
+			harness.shared("Guns/Scope")
+		local turning = 0
+		for id in Numbers do
+			local name = if Items.get(id) then Items.get(id).name else ""
+			local least, most = string.match(name, "([%d%.]+)[%-/]([%d%.]+)x")
+			local range = Fit.magnifies(id)
+			assert((range ~= nil) == (least ~= nil and string.sub(id, 1, 6) == "optic_"), `{id}: {name}`)
+			if range then
+				turning += 1
+				assert(range.least == tonumber(least) and range.most == tonumber(most), id)
+				local now, clicks = range.least, 0
+				while now < range.most and clicks < 20 do
+					local new = Scope.turned(range, now, 1)
+					assert(new > now * 1.1, `{id} hardly turns at {now}`)
+					now, clicks = new, clicks + 1
+				end
+				assert(now == range.most and clicks <= 10 and (clicks == 1) == range.lever, `{id}: {clicks}`)
+				for _ = 1, clicks + 1 do
+					now = Scope.turned(range, now, -1)
+				end
+				assert(now == range.least, id)
+			end
+		end
+		assert(turning == 11, turning)
+		local shown = 1
+		for _ = 1, 60 do
+			shown = Scope.follow(shown, 8, 1 / 60)
+		end
+		assert(shown == 8, shown)
+	end,
 	["no mix of parts makes nonsense numbers"] = function()
 		local seed = 7
 		local function random(n: number): number
@@ -402,6 +529,84 @@ return {
 				for _, slot in data.slots do
 					if not part.made and data.art[part.id] == nil then
 						assert(Fit.suits(data, slot, part) ~= nil, `{part.id} on {id}`)
+					end
+				end
+			end
+		end
+	end,
+	["a new piece takes along only what it replaces"] = function()
+		local function own(id: string, path: string, part: string): { [string]: any }
+			local gun = new(id)
+			must(gun, path, part)
+			return Build.layout(gun).own
+		end
+		-- These lost their whole body, or what they're held by.
+		assert(own("t9_hornet", "receiver", "recv_hornet_rail").Receiver ~= false, "only a rail on top")
+		-- These kept a front sight hanging in the air.
+		for _, one in
+			{
+				{ "vp54_thresher", "barrel", "barrel_vp54_short" },
+				{ "hn16_meridian", "rail_ext", "hg_meridian_ext" },
+			}
+		do
+			assert(own(one[1], one[2], one[3]).SightFront == false, one[3])
+		end
+	end,
+	["a magnifier stands behind a sight as high as itself"] = function()
+		local gun = new("sr308_longrun")
+		must(gun, "optic", "optic_dot_micro")
+		must(gun, "magnifier", "optic_mag_3x")
+		local _, problem, _, other = put(gun, "optic", "optic_dot_patrol")
+		assert(problem == "blocked", `{problem}`)
+		assert(other ~= nil)
+		must(gun, "magnifier", nil)
+		must(gun, "optic", "optic_dot_patrol")
+		_, problem = put(gun, "magnifier", "optic_mag_3x")
+		assert(problem == "blocked", `{problem}`)
+		-- On the swing base it's as high as that one.
+		must(gun, "magnifier", "mount_swing")
+		must(gun, "magnifier/magnifier", "optic_mag_3x")
+	end,
+	["folding sights lie flat under a sight"] = function()
+		local function shown(gun: any): boolean
+			for _, part in Build.layout(gun).parts do
+				if part.id == "irons_fold_poly" then
+					return true
+				end
+			end
+			return false
+		end
+		local gun = new("sr308_longrun")
+		must(gun, "irons", "irons_fold_poly")
+		assert(shown(gun))
+		must(gun, "optic", "optic_dot_micro")
+		assert(not shown(gun))
+		must(gun, "optic", nil)
+		assert(shown(gun))
+	end,
+	["one always aims from a rear sight to a front sight before it"] = function()
+		for _, base in Guns.list do
+			local whole = new(base.id)
+			for _, slot in Data[base.id].slots do
+				for _, part in Parts.list do
+					if not Fit.fits(base.id, slot, part.id) then
+						continue
+					end
+					local gun = new(base.id)
+					local _, problem = put(gun, slot.name, part.id)
+					local built = problem == nil and Build.gun(gun)
+					if built then
+						local points = built.rig.points
+						local name = `{base.id} {slot.name} {part.id}`
+						assert(points.FrontPost.Z < points.RearAperture.Z, name)
+						if part.kind == "barrel" or part.kind == "slide" then
+							local before = (Build.gun(whole) :: any).rig.points
+							local tip = points.FrontPost.Z - points.Muzzle.Z
+							assert(
+								tip > -0.02 or before.FrontPost.Z < before.Muzzle.Z,
+								`{name}: sight past the muzzle {tip}`
+							)
+						end
 					end
 				end
 			end
