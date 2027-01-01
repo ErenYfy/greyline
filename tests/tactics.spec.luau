@@ -212,7 +212,7 @@ return {
 		end
 		local spots = { Vector3.zero }
 		for i = 2, 4 do
-			table.insert(spots, Squad.place(squad, minds[i]))
+			table.insert(spots, (Squad.place(squad, minds[i])))
 		end
 		for i = 2, 4 do
 			for j = i + 1, 4 do

@@ -28,10 +28,16 @@ local Walker = {}
 
 local SAME = 2.5 -- studs: this close to the old goal is the same goal
 local AGAIN = 1 -- and this close once it has got there
+-- Further off it needn't be that exact: a goal that moves would mean a new way all
+-- the time, and every new one starts with a step aside.
+local ROUGHLY, MOST = 0.3, 8 -- of the studs still to go, and studs
 local REACHED = 2.2
 local BRAKE = 0.18 -- seconds of their speed it still takes them to stop
-local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between the flights
+local EXACT = 1.3 -- on stairs and landings, where cutting a corner ends at the wall between the flights
+local STEEP = 0.2 -- of a stud up for every one ahead: stairs
 local CHECK = 1.2 -- seconds
+local OFF = 3.2 -- studs from the goal at the end of the way: then it can't be reached
+local HIP = 3 -- studs from the ground to the middle of the body
 local RESEND = 5 -- Humanoid:MoveTo gives up by itself after 8 seconds
 local DOORS = 0.15 -- seconds between looks for a door in the way
 local FALL = 7 -- studs down from one point of a path to the next; stairs go down 5
@@ -142,10 +148,25 @@ function Walker.stop(w: Walker)
 	end
 end
 
+-- Whether somebody who stands here is not where they wanted to be.
+function Walker.off(root: Vector3, goal: Vector3): boolean
+	return flat(root, goal) > OFF or math.abs(root.Y - HIP - goal.Y) > OFF
+end
+
 -- Studs left to the end of the way when that is near, or nil.
 function Walker.left(w: Walker): number?
 	local last = w.points[#w.points]
 	return if last and w.index >= #w.points then flat(w.root.Position, last.Position) else nil
+end
+
+-- Whether the way goes up or down to this point from the one before.
+local function climbs(w: Walker, index: number): boolean
+	local before, point = w.points[index - 1], w.points[index]
+	if before == nil or point == nil then
+		return false
+	end
+	local up = math.abs(point.Position.Y - before.Position.Y)
+	return up > 0.3 and up > flat(point.Position, before.Position) * STEEP
 end
 
 -- Call often. Keeps going to the same goal until it's told another.
@@ -156,7 +177,11 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 	end
 	local old = w.goal
 	local there = #w.points > 0 and w.points[w.index] == nil
-	if old == nil or (old - goal).Magnitude > (if there then AGAIN else SAME) then
+	local slack = if there or old == nil
+		then AGAIN
+		elseif w.stuck then SAME
+		else math.clamp(flat(w.root.Position, old) * ROUGHLY, SAME, MOST)
+	if old == nil or (old - goal).Magnitude > slack then
 		w.goal, w.stuck, w.tries = goal, false, 0
 		w.points, w.index = {}, 0
 		w.asked += 1
@@ -173,7 +198,11 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 	end
 	local point = w.points[w.index]
 	if point == nil then
-		return -- there
+		-- There, or as near as the way went: behind the wall or under the floor of it.
+		if now >= w.checkAt and Walker.off(w.root.Position, w.goal :: Vector3) then
+			w.stuck = true
+		end
+		return
 	end
 	if now >= w.doorsAt then
 		w.doorsAt = now + DOORS
@@ -183,8 +212,8 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 			if w.storms then w.root.Parent :: Model else nil
 		)
 	end
-	local after = w.points[w.index + 1]
-	local stairs = after ~= nil and math.abs(after.Position.Y - point.Position.Y) > 0.8
+	-- A landing may have a hole beside it: the turn before the stairs counts too.
+	local stairs = climbs(w, w.index) or climbs(w, w.index + 1) or climbs(w, w.index + 2)
 	if flat(w.root.Position, point.Position) <= (if stairs then EXACT else REACHED) then
 		w.index += 1
 		w.checkAt, w.checkFrom = now + CHECK, w.root.Position
