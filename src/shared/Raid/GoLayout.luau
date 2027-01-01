@@ -30,6 +30,7 @@ local STEPS: { { id: Step, text: string } } = {
 }
 GoLayout.FOOT = 108 -- how high the strip with the buttons is
 local LEFT, RIGHT = 500, 520 -- the two columns beside your soldier
+local PRACTICE = 76 -- and the tick for a practice raid
 local TIMES, BLIND = 152, 76 -- how high a time of day is, and the warning over it
 local SHADES = 60 -- steps in the strip of the sky
 
@@ -243,6 +244,29 @@ local function blind(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, 
 	})
 end
 
+-- Going in to learn: who else is in there, and what it costs.
+local function practice(sheet: Sheet.Sheet, area: Page.Area, x: number, y: number, w: number, on: boolean)
+	local s, px = area.s, area.px
+	local h, box = px(PRACTICE), px(30)
+	Look.choice(sheet, x, y, w, h, s, on, { name = "practice", arg = not on })
+	Page.tick(sheet, area, x + px(22), y + (h - box) // 2, box, on)
+	local left, room = x + px(70), w - px(86)
+	Page.fit(sheet, left, y + px(8), room, px(32), s, "Practice raid", { bold = true })
+	Page.fit(
+		sheet,
+		left,
+		y + px(40),
+		room,
+		px(28),
+		s,
+		"No other players. You lose nothing and keep nothing",
+		{
+			size = Look.small,
+			colour = if on then Look.text else Look.dim,
+		}
+	)
+end
+
 -- The two times of day.
 local function times(sheet: Sheet.Sheet, area: Page.Area, screen: Screen, x: number, y: number, w: number)
 	local s, px = area.s, area.px
@@ -339,7 +363,12 @@ local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		Page.word(sheet, x, y, w, row, s, name, { colour = Look.dim })
 		Page.word(sheet, x, y, w, row, s, value, { bold = true, align = "right" })
 	end
-	for _, each in Grounds.facts(ground) do
+	local practised = Going.practice(view, screen)
+	for _, fixed in Grounds.facts(ground) do
+		local each = fixed
+		if practised and each.name == "Players" then
+			each = { name = "Players", value = if Going.alone(view) then "Only you" else "Only your squad" }
+		end
 		-- What is too long for one line goes on under it.
 		local room = w - Look.width(each.name, Look.body, s) - px(30)
 		local lines = Look.lines(each.value, room, Look.body * 1.06, s)
@@ -375,7 +404,7 @@ local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	local dark = warning(view, screen)
 	local under = bottom
 		- px(TIMES + 44 + (if dark then BLIND + 16 else 0))
-		- (if Going.drifts(view, screen) then px(36) else 0)
+		- (if Going.drifts(view, screen) then px(36) else px(PRACTICE + 10))
 	y = math.max(y + px(24), under)
 	if dark then
 		blind(sheet, area, x, y, w, dark)
@@ -388,6 +417,8 @@ local function where(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 			size = Look.small,
 			colour = Look.dim,
 		})
+	else
+		practice(sheet, area, x, y + px(10), w, practised)
 	end
 	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "ready" } })
 end
@@ -458,8 +489,10 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		bold = true,
 		align = "right",
 	})
-	local words = if view.leader == view.me
-		then `{Rules.LENGTH // 60} min, up to {Rules.PLAYERS} players`
+	local practised = Going.practice(view, screen)
+	local words = if practised
+		then "Practice raid, nothing counts"
+		elseif view.leader == view.me then `{Rules.LENGTH // 60} min, up to {Rules.PLAYERS} players`
 		else "Your leader starts it"
 	Look.words(sheet, x + px(18), top + px(60), w * 0.62, s, words, { colour = Look.dim })
 	Look.words(sheet, x + px(18), top + px(60), w - px(36), s, Going.sky(leaves), {
@@ -477,13 +510,43 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	foot(sheet, area, view, screen, start(view, screen))
 end
 
+-- What is waited for, and for how long.
+local function waits(view: View, queue: any, going: boolean, now: number): ArriveLayout.Wait
+	local left = math.max(0, queue.leavesAt - now)
+	local others = queue.players > #view.squad
+	local count = `{queue.players} of {Rules.PLAYERS} are going`
+	if queue.running then
+		return {
+			doing = "Going into a raid that has begun",
+			note = count,
+			clock = math.max(0, now - queue.leavesAt),
+			clockNote = "since it began",
+			share = 1,
+		}
+	elseif view.practice then
+		return {
+			doing = if going then "Leaving now" else "Practice raid",
+			note = "Nobody else comes, nothing counts",
+			clock = left,
+			clockNote = "until it leaves",
+			share = 1 - left / Rules.PRACTICE,
+		}
+	end
+	return {
+		doing = if going then "Leaving now" else "Waiting for players",
+		note = if others then count else "Nobody else yet. It leaves anyway",
+		clock = left,
+		clockNote = "until it leaves, sooner when full",
+		share = 1 - left / Rules.GATHER,
+	}
+end
+
 -- After Start: the place, big, the squad, and how long it still takes.
 local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen)
 	local s, px = area.s, area.px
 	local queue = view.queue :: any
 	local ground = Grounds.get(Grounds.NOW) :: Grounds.Ground
 	local going = Going.leaving(view, screen.now)
-	local left = math.max(0, queue.leavesAt - screen.now)
 	local x = area.x
 	local clock = Sky.clock(Sky.hour(queue.leavesAt, queue.late))
 	local sky = string.lower(Going.sky(queue.leavesAt))
@@ -496,13 +559,8 @@ local function waiting(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: 
 		main = false,
 		action = if leads and not going then { name = "stop", arg = nil } else nil,
 	})
-	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, {
-		doing = if going then "Leaving now" else "Waiting for players",
-		note = `{queue.players} of {Rules.PLAYERS} are going`,
-		clock = left,
-		clockNote = "until it leaves, sooner when full",
-		share = 1 - left / Rules.GATHER,
-	})
+	local wait = waits(view, queue, going, screen.now)
+	ArriveLayout.wait(sheet, x, area.x + area.w, screen.height - px(GoLayout.FOOT), screen.width, s, wait)
 end
 
 function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet

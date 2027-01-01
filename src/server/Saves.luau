@@ -27,6 +27,7 @@ local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
+local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
@@ -73,6 +74,7 @@ export type Data = {
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	builds: { Builds.Build }, -- how they had their guns, see server/Builds
 	outfits: { Outfits.Thing }, -- gear sets, see server/Outfits
@@ -83,6 +85,7 @@ export type Data = {
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
+	before: any?, -- on a practice raid: the whole save as it was, see Saves.rehearse
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	aside: Items.Item?, -- while in a raid: was in things of theirs that somebody else got out with
 	raid: boolean?, -- went into a raid with this gear, and nobody has said how it ended
@@ -111,6 +114,7 @@ local TEMPLATE: Data = {
 	injuries = Injuries.new(),
 	known = {},
 	keys = {},
+	drawn = {},
 	wanted = {},
 	builds = {},
 	outfits = {},
@@ -352,6 +356,23 @@ local function deepCopy(value: any): any
 	return copy
 end
 
+-- A practice raid is behind them: everything is as it was before. What they set in
+-- the settings meanwhile stays.
+local function unrehearse(data: Data)
+	local all, before = data :: any, data.before :: any
+	if before == nil then
+		return
+	end
+	local stamp, settings = data.stamp, data.settings
+	for key in all do
+		all[key] = nil
+	end
+	for key, value in before do
+		all[key] = value
+	end
+	data.stamp, data.settings = stamp, settings
+end
+
 -- They are back where their soldier stands: everything is as it was.
 local function wake(player: Player, data: Data): Items.Item?
 	local away = data.away
@@ -501,6 +522,7 @@ local function join(player: Player)
 		player:Kick("The game was just updated. Please join again")
 		return
 	end
+	unrehearse(profile.Data)
 	profile:Reconcile()
 	local data: Data = profile.Data
 	local away = data.away
@@ -584,6 +606,9 @@ local function join(player: Player)
 		task.spawn(callback, player, profile.Data)
 	end
 	profile:MessageHandler(function(message: any, processed: () -> ())
+		if profile.Data.before then
+			return -- it would be forgotten with the practice raid; it comes again after it
+		end
 		for _, callback in messages do
 			callback(player, profile.Data, message)
 		end
@@ -888,6 +913,15 @@ function Saves.flush(player: Player): boolean
 	return profiles[player] == profile and done()
 end
 
+-- From here on nothing counts for them: the whole save is kept as it is now, and the
+-- next server that loads it puts it back (`unrehearse`), however this one ends.
+function Saves.rehearse(player: Player)
+	local data = Saves.data(player)
+	if data and data.before == nil then
+		data.before = deepCopy(data)
+	end
+end
+
 -- Goes into a raid with a copy of the saved gear.
 function Saves.enter(player: Player): Items.Item?
 	local data = Saves.data(player)
@@ -896,6 +930,13 @@ function Saves.enter(player: Player): Items.Item?
 	end
 	local person = Inventory.copy(data.person)
 	Inventory.unfind(person)
+	if data.before then
+		-- Or what stays there would be sent home, beside the real one.
+		Inventory.walk(person, function(item)
+			item.insured = nil
+			return false
+		end)
+	end
 	raids[player], borrowed[player] = person, nil
 	brought[player] = amounts({ person })
 	data.taken, data.raid, data.aside = nil, true, nil

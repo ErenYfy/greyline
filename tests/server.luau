@@ -280,11 +280,14 @@ function Server.new(together: Shared?): any
 		return {
 			-- Straight to whoever is there, or kept until they come.
 			MessageAsync = function(_, key: string, message: any)
+				-- It stays until somebody says that it is done.
+				shares.messages[key] = shares.messages[key] or {}
+				local waiting = shares.messages[key]
+				table.insert(waiting, message)
 				if shares.handlers[key] then
-					shares.handlers[key](message, function() end)
-				else
-					shares.messages[key] = shares.messages[key] or {}
-					table.insert(shares.messages[key], message)
+					shares.handlers[key](message, function()
+						table.remove(waiting, table.find(waiting, message))
+					end)
 				end
 				return true
 			end,
@@ -310,9 +313,10 @@ function Server.new(together: Shared?): any
 				world.saved[key] = profile.Data
 				function profile.MessageHandler(_, handler)
 					local waiting = shares.messages[key] or {}
-					for i = #waiting, 1, -1 do
-						local message = table.remove(waiting, 1)
-						handler(message, function() end)
+					for _, message in table.clone(waiting) do
+						handler(message, function()
+							table.remove(waiting, table.find(waiting, message))
+						end)
 					end
 					shares.handlers[key] = handler
 				end

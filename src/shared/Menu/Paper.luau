@@ -28,6 +28,7 @@ Paper.house = { 98, 88, 77 } :: Colour
 Paper.open = { 201, 146, 112 } :: Colour -- a house one can go into
 Paper.pen = { 14, 98, 52 } :: Colour -- by hand: a way out
 Paper.pencil = { 172, 32, 26 } :: Colour -- by hand: a quest, or where to go
+Paper.blue = { 34, 66, 140 } :: Colour -- by hand of somebody else
 
 export type Words = {
 	size: number?, -- Look.small

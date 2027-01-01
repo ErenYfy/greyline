@@ -192,6 +192,13 @@ hud("hud-counting", {
 		{ name = "Jonas", here = true },
 	},
 }, "#000 url(outlook.png) center/cover")
+hud("hud-practice", {
+	arrived = 3,
+	practice = true,
+	name = "ErenYfy",
+	now = 1_798_646_000,
+	endsAt = 1_798_648_096,
+}, "#000 url(street.png) center/cover")
 hud("hud-arrived", {
 	arrived = 3,
 	name = "ErenYfy",
@@ -436,6 +443,26 @@ for page = 1, 4 do
 		grown = grown,
 	})
 end
+hud("hud-practised", {
+	open = 1,
+	page = 1,
+	name = "ErenYfy",
+	result = {
+		outcome = "extracted",
+		exit = "Bus Stop",
+		time = 914,
+		players = 0,
+		enemies = 4,
+		kills = {},
+		found = 21300,
+		haul = {},
+		practice = true,
+		backAt = 62,
+		mates = 0,
+		squad = { { id = 2, name = "Mika", how = "out" } },
+	},
+	gained = 800,
+})
 hud("hud-through", {
 	open = 1,
 	page = 1,
@@ -596,6 +623,11 @@ local function go(name: string, view: any, more: { [string]: any })
 end
 go("go-who", two, { step = "who" })
 go("go-where", two, { step = "where" })
+two.practice = true
+go("go-where-practice", two, { step = "where" })
+go("go-where-practice-dark", two, { step = "where", late = true })
+go("go-ready-practice", two, { step = "ready" })
+two.practice = nil
 go("go-closed", two, { step = "where", place = "clinic", drifts = true })
 two.squad = {
 	two.squad[1],

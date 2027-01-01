@@ -218,6 +218,11 @@ local function press(action: Sheet.Action)
 		if action.name == "back" or PAGES[page].click(action) == false then
 			off()
 		end
+	elseif action.name == "practice" then
+		if view then
+			view.practice = action.arg -- at once; the server's word comes after it
+		end
+		Net.event("LobbyAsk"):FireServer("practice", action.arg)
 	elseif action.name == "late" then
 		late = action.arg
 		Net.event("LobbyAsk"):FireServer("late", late) -- the squad sees it too
