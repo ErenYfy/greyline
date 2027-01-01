@@ -76,6 +76,23 @@ function Lying.tread(treads: string, share: number): number
 	return list[math.clamp(math.ceil(share * #list), 1, #list)]
 end
 
+-- Gravel, high turf and heaps stand out of the flat pieces of ground people walk on. Such a
+-- piece can say how far, in its attribute Rises: "5:0012..." is five places along X, and
+-- for each of them one digit per place along Z, 0 to f. `x` and `z` are where on it, 0 to 1.
+local RISE = 0.06 -- studs for every one of them
+function Lying.rise(rises: string, x: number, z: number): number
+	local many, digits = string.match(rises, "^(%d+):(%x+)$")
+	local wide = tonumber(many) or 0
+	local deep = if digits and wide > 0 then #digits // wide else 0
+	if digits == nil or deep == 0 then
+		return 0
+	end
+	local i = math.clamp(math.floor(x * wide), 0, wide - 1) * deep
+		+ math.clamp(math.floor(z * deep), 0, deep - 1)
+		+ 1
+	return (tonumber(string.sub(digits, i, i), 16) or 0) * RISE
+end
+
 -- Lays something on the ground. `at` is a point of the floor and how it's turned, `size` how big it is
 -- then. `height` gives the floor at another point, nil over a hole, and how far a step stands out of it there.
 -- It rests on what is highest under it: a rifle across two steps leans on both edges.

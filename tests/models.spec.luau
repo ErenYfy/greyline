@@ -239,6 +239,15 @@ return {
 		assert(gun.Position.Y > -0.05 and gun.Position.Y < 0.05, `{gun.Position.Y}`)
 		local tin = Lying.rest(soft, Vector3.new(0.4, 0.4, 0.4), Vector3.new(-0.447, 0.894, 0), ramp)
 		harness.near(tin.UpVector.Y, 1, 1e-4) -- level on its step
+		-- Gravel over the ground: on it, not in it. Two places along X, three along Z.
+		harness.near(Lying.rise("2:01234f", 0.9, 0.9), 0.9, 1e-4)
+		harness.near(Lying.rise("2:01234f", 0.1, 0.5), 0.06, 1e-4)
+		harness.near(Lying.rise("2:01234f", 1, 0), 0.18, 1e-4)
+		assert(Lying.rise("", 0.5, 0.5) == 0 and Lying.rise("3:0", 0.5, 0.5) == 0)
+		local gravel = lay(function(at)
+			return if at.X == 0 and at.Z == 0 then 0 else Lying.rise("1:4", 0.5, 0.5)
+		end)
+		harness.near(gravel.Position.Y, 0.24, 1e-3)
 		-- Half over a deep hole, or beside a crate: it stays flat.
 		for _, side in { -9, 2.5 } do
 			local edge = lay(function(at)
