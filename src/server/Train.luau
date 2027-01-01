@@ -96,6 +96,9 @@ local function step()
 	end
 	local away = Rules.away(plan, now)
 	if away then
+		if now >= plan.leaves then
+			RaidFlow.depart()
+		end
 		for _, body in Health.within(Rules.body(part.CFrame, part.Size, away)) do
 			Health.damage(body, "thorax", HIT)
 		end

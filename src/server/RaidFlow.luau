@@ -646,7 +646,14 @@ local function stepExit(player: Player, runner: Runner, time: number)
 	local root = Near.standing(player)
 	local id: string? = if root then standingIn(root.Position) else nil
 	if id and Extracts.status(exits[id], player.UserId, time) == "away" then
-		id = nil -- where a train will stand, or stood
+		-- Where a train will stand, or stood. Whoever was on board when it left is
+		-- out, also when the server didn't get to it in time.
+		local plan = exits[id].plan
+		if plan and runner.exit == id and time >= plan.leaves then
+			extract(player, runner, exits[id])
+			return
+		end
+		id = nil
 	end
 	if id ~= runner.exit then
 		runner.exit, runner.since = id, nil
@@ -691,6 +698,20 @@ local function stepExit(player: Player, runner: Runner, time: number)
 		local message: Exit =
 			{ id = id, status = status, changesAt = changesAt, leaveAt = leaveAt, early = soon }
 		Net.event("RaidExit"):FireClient(player, message)
+	end
+end
+
+-- Lets everybody out who is on board of a train that has left. Server/Train calls
+-- it before anyone is run over.
+function RaidFlow.depart()
+	if phase ~= "running" then
+		return
+	end
+	for player, runner in table.clone(runners) do
+		local exit = runner.exit and exits[runner.exit]
+		if runner.state == "in" and exit and exit.plan and now() >= exit.plan.leaves then
+			stepExit(player, runner, now())
+		end
 	end
 end
 
