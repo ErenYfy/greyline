@@ -184,6 +184,44 @@ end
 -- The top sight is the one to look through, not the small one next to it.
 local main = Fit.main
 
+-- Guns whose own irons are modelled folded flat: nobody can aim with those, so with
+-- no other sight on the gun a standing pair is drawn in their place. Looks and the
+-- line of sight only, it isn't an item and changes no number.
+local FOLDED: { [string]: true } = {
+	b300_crest = true,
+	b338_ridge = true,
+	bg50_colossus = true,
+	dg556_falke = true,
+	hn300_sable = true,
+	kx556_vigil = true,
+	ov50_menhir = true,
+	ov762_verdict = true,
+}
+local STANDING = "irons_fold_poly"
+-- Irons that go on any rail and have a small hole to look through, not a notch.
+local RING: { [string]: true } = { irons_fix_rear = true, irons_fold_poly = true }
+
+local function raised(gun: Item): Item
+	if not FOLDED[gun.id] or (gun.parts and gun.parts.irons) then
+		return gun
+	end
+	for _, spot in Fit.spots(gun) do
+		local part = spot.part
+		if
+			part
+			and not spot.closed
+			and (part.kind == "frontsight" or part.kind == "optic" and main(spot))
+		then
+			return gun
+		end
+	end
+	local up = table.clone(gun)
+	up.parts = table.clone(gun.parts or {})
+	local own: any = up.parts
+	own.irons = { uid = `{gun.uid}+irons`, id = STANDING }
+	return up
+end
+
 -- The gun to shoot with. Nil when a part it can't do without is missing.
 function Build.gun(item: Item): Guns.Gun?
 	local base = Guns.get(item.id)
@@ -191,7 +229,7 @@ function Build.gun(item: Item): Guns.Gun?
 	if base == nil or data == nil or #Fit.missing(item) > 0 then
 		return nil
 	end
-	local spots = Fit.spots(item)
+	local spots = Fit.spots(raised(item))
 	local c = Build.change(item)
 	local points, pivots = table.clone(base.rig.points), base.rig.pivots
 	local legs: string? = nil
@@ -199,6 +237,7 @@ function Build.gun(item: Item): Guns.Gun?
 	local grips, max = table.clone(base.rig.grips), base.rig.max
 	local busy: { { number } } = {}
 	local zoom, sighted, ironed = 1, false, false
+	local ring: true? = nil
 	local magnifies: Guns.Magnifies? = nil
 	local sight: string?, magnified, clip: string? = nil, false, nil
 	local caliber = base.caliber
@@ -220,7 +259,11 @@ function Build.gun(item: Item): Guns.Gun?
 			-- Half a pair: the other half is the gun's own, or a part of its own.
 			if rear then
 				ironed = true
-				points.RearAperture = spot.frame * rear
+				ring = RING[part.id]
+				-- The sight the gun came with is part of its model: that one knows where its hole is.
+				points.RearAperture = if data.art[part.id]
+					then base.rig.points.RearAperture
+					else spot.frame * rear
 			else
 				points.FrontPost = spot.frame * (front :: Vector3)
 			end
@@ -241,6 +284,7 @@ function Build.gun(item: Item): Guns.Gun?
 			clip = part.id
 		elseif part.kind == "irons" and not sighted and rear and front and math.abs(rear.X) < 0.02 then
 			ironed = true
+			ring = RING[part.id]
 			points.RearAperture = spot.frame * rear
 			points.FrontPost = spot.frame * (front - Vector3.new(0, 0, spot.stretch))
 		elseif part.kind == "foregrip" then
@@ -298,6 +342,7 @@ function Build.gun(item: Item): Guns.Gun?
 	gun.magnifies = magnifies
 	gun.weight = math.max(0.3, base.weight + c.kg)
 	gun.optic = sighted
+	gun.ring = ring
 	gun.sight, gun.magnified, gun.clip = sight, magnified, clip
 	gun.aimTime = base.aimTime
 		* factor(c.aim, 0.5)
@@ -316,7 +361,8 @@ function Build.gun(item: Item): Guns.Gun?
 end
 
 -- Where every piece sits, in the gun's own space.
-function Build.layout(gun: Item): Layout
+function Build.layout(item: Item): Layout
+	local gun = raised(item)
 	local layout: Layout = { own = {}, parts = {} }
 	local data = Fit.data(gun.id)
 	if data == nil then
