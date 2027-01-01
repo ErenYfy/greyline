@@ -97,7 +97,7 @@ local Bosses = {}
 
 Bosses.MOST = 3 -- bosses in one raid
 -- In the new town: one boss at most, and how much rarer each boss and everybody else is.
-Bosses.SMALL = { most = 1, chance = 0.4, others = 0.7 }
+Bosses.SMALL = { most = 1, chance = 0.55, others = 0.85 }
 Bosses.LOOKOUT = 0.55 -- how often someone sits in a place made for it
 Bosses.LOOKOUTS = 3
 Bosses.CUTTER = 0.14 -- how often a drifter has only a blade
