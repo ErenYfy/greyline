@@ -85,7 +85,8 @@ function ResultLayout.missing(result: Result): string
 	return if result.gaveUp and result.practice then "PRACTICE OVER" else "MISSING"
 end
 
--- `gained` is the experience: a death that brought none has no page about it.
+-- `gained` is the experience: a death that brought none has no page about it. Nobody
+-- clicks through a page with nothing on it: the first one says so in numbers.
 function ResultLayout.pages(result: Result, gained: number?): { Kind }
 	local out, loss = result.outcome == "extracted", result.loss
 	local pages: { Kind } = { "you" }
@@ -96,14 +97,14 @@ function ResultLayout.pages(result: Result, gained: number?): { Kind }
 		end
 		return pages
 	end
-	if out or #(result.kills or {}) > 0 then
+	if #(result.kills or {}) > 0 then
 		table.insert(pages, "kills" :: Kind)
 	end
 	-- A drifter learns nothing.
 	if result.standing == nil and (out or gained ~= 0) then
 		table.insert(pages, "experience" :: Kind)
 	end
-	if out then
+	if out and #result.haul > 0 then
 		table.insert(pages, "haul" :: Kind)
 	elseif loss and #loss.gone + #loss.insured + #loss.kept > 0 then
 		table.insert(pages, "loss" :: Kind)
@@ -430,7 +431,6 @@ end
 
 local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local all = result.kills or {}
-	local none = #all == 0
 	local who = {}
 	for _, count in { { result.players, "player" }, { result.enemies, "enemy" } } :: { any } do
 		if count[1] > 0 then
@@ -438,22 +438,7 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 			table.insert(who, `{count[1]} {if count[1] == 1 then count[2] else many}`)
 		end
 	end
-	title(
-		sheet,
-		view,
-		s,
-		if none then "Kills" else table.concat(who, ", "),
-		if none then "NOBODY" else "KILLS",
-		0
-	)
-	if none then
-		Look.words(sheet, 0, px(HEAD + 60, s), view.width, s, "You got through without killing anybody", {
-			size = Look.head,
-			colour = Look.dim,
-			align = "middle",
-		})
-		return
-	end
+	title(sheet, view, s, table.concat(who, ", "), "KILLS", 0)
 	local room = math.floor((view.height - px(HEAD + FOOT + 30, s)) / px(ROW, s)) - 1
 	local most = if #all > room then room - 1 else #all
 	local rows: { { string } } = {}
@@ -630,16 +615,6 @@ local function haul(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local small = "Found and brought out"
 	if #new > 0 then
 		small ..= if #new == 1 then ", one thing for the first time" else `, {#new} things for the first time`
-	end
-	if #all == 0 then
-		title(sheet, view, s, small, "NOTHING", 0)
-		local words = "Nothing new this time, but you're alive and so is your gear"
-		Look.words(sheet, 0, px(HEAD + 60, s), view.width, s, words, {
-			size = Look.head,
-			colour = Look.dim,
-			align = "middle",
-		})
-		return
 	end
 	local tile, gap, strip = px(TILE, s), px(GAP, s), px(WORTH, s)
 	local high = tile + strip

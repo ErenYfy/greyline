@@ -84,6 +84,7 @@ local ACTIONS = {
 	"unpack",
 	"label",
 	"send",
+	"empty",
 	"swap",
 	"search",
 }

@@ -860,6 +860,19 @@ local actions: { [string]: Action } = {
 		local to = reach(player, args[3])
 		return if to then hand(player, args[1], args[2], to) else "gone"
 	end,
+	-- from root, bag, to root: all that is in the bag goes there, at home. What doesn't
+	-- fit stays.
+	empty = function(player, args)
+		local from, to = reach(player, args[1]), reach(player, args[3])
+		if from == nil or to == nil or type(args[2]) ~= "string" or from == to then
+			return "gone"
+		elseif not (from.safe and to.safe) or Inventory.holder(from.item, args[2]) == nil then
+			return "gone"
+		end
+		Inventory.empty(from.item, args[2], to.item)
+		changed(from, to)
+		return nil
+	end,
 	-- from root, item, to root, holder, slot: goes on instead of what is there
 	swap = function(player, args)
 		local from, to = reach(player, args[1]), reach(player, args[3])

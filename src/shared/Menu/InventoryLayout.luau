@@ -87,9 +87,12 @@ export type Layout = {
 	headings: { Heading },
 	finding: Finding?, -- what is just being found
 	closers: { { column: Column, uid: string, x: number, y: number, w: number, h: number } }, -- shuts an opened bag
+	empties: Place?, -- the name of my backpack, when a click puts all of it in the stash
 	remedies: { HealthSheet.Remedy }?, -- what heals, only with your health
 	seekers: { Seeker },
 }
+
+export type Place = { column: Column, x: number, y: number, w: number, h: number }
 
 -- The name of a pocket, rig or bag that wasn't gone through yet: a click there
 -- has it searched before the others.
@@ -122,6 +125,7 @@ local GAP = 8
 local TOP, FOOT = 84, 72
 local HEAD = 35 -- a heading with the space under it
 local SPACE = 22 -- between two sections
+local EMPTIES = 150 -- the button that empties the backpack
 local NOTED = 294 -- how wide a heading with a note is
 local HOLDER = 120 -- a rig or bag next to what's in it, two cells
 local EDGE = 4 -- a column is this much wider than what's in it, for the outlines
@@ -236,6 +240,7 @@ end
 -- What stands next to the name of pockets, a rig or a bag. Nil when all is found.
 local SEARCH, SEARCHING = "Search", "Searching"
 InventoryLayout.SEARCH = SEARCH
+InventoryLayout.EMPTY = "All to the stash"
 local function progress(root: Item, holder: Item): string?
 	local more = holder.searching == true
 	if holder ~= root then
@@ -726,6 +731,17 @@ function InventoryLayout.solve(input: Input): Layout
 		end
 		y = grids(column, root, root, x, below) + px(SPACE)
 		if own or worn.backpack then
+			local home = own and not input.set and input.others[1] and Inventory.home(input.others[1])
+			local bag: Item? = worn.backpack
+			if home and bag ~= nil and not Inventory.bare(bag) then
+				layout.empties = {
+					column = column,
+					x = x + px(NOTED - EMPTIES),
+					y = y - px(4),
+					w = px(EMPTIES),
+					h = px(HEAD) - 1,
+				}
+			end
 			y = holder(column, root, "backpack", "Backpack", nil, y)
 		end
 		if own and not input.set then
@@ -894,6 +910,11 @@ function InventoryLayout.closerAt(layout: Layout, x: number, y: number): string?
 		end
 	end
 	return nil
+end
+
+-- Whether a click here empties my backpack.
+function InventoryLayout.emptiesAt(layout: Layout, x: number, y: number): boolean
+	return layout.empties ~= nil and reachable(layout, layout.empties, x, y)
 end
 
 -- The pocket, rig or bag to search whose name, or place that wasn't gone through, is

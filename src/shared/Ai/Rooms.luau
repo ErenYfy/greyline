@@ -30,6 +30,7 @@ local APART = 7 -- studs between two who hold the same room
 local BACK = { 11, 8, 14, 6 }
 local ASIDE = { 4, 7 }
 local OTHER_FLOOR = 7
+local OPEN = 10 -- studs that should be free in front of somebody on watch
 local TRIES = 9
 local EDGE = { 3, 6, 10, 15, 22 } -- studs beside someone hidden where they could show up
 local STEPS = 4 -- points of a way that are looked at
@@ -252,6 +253,7 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 			end
 		end
 	end
+	local last: Post?
 	for _ = 1, TRIES do
 		local angle = w.random() * 2 * math.pi
 		local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -259,11 +261,16 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 		if not crowded(spots, at, APART) and not Cover.full(w, at) then
 			local spot = w.ground(at)
 			if spot and w.clear(from + Cover.CHEST, spot + Cover.CHEST) then
-				return { at = spot, look = spot + way * 40 + Cover.CHEST, place = nil, till = 0 }
+				if w.clear(spot + Cover.EYE, spot + Cover.EYE + way * OPEN) then
+					return { at = spot, look = spot + way * 40 + Cover.CHEST, place = nil, till = 0 }
+				end
+				-- A wall behind it: back to the wall, then.
+				local back: Post = { at = spot, look = spot - way * 40 + Cover.CHEST, place = nil, till = 0 }
+				last = back
 			end
 		end
 	end
-	return nil
+	return last
 end
 
 -- Where someone who was last seen `at` could be by now: there first, then the
