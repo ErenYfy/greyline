@@ -47,6 +47,8 @@ Cues.words = {
 	lost = { SLAP, knock(0.5), knock(0.95), knock(1.4) },
 	-- Given up: the safety goes on again and one knock, which a second one answers.
 	clear = { SAFE, knock(0.5) },
+	-- Miners, before all of them come: faster and faster.
+	ready = { knock(0), knock(0.5), knock(0.88), knock(1.16), knock(1.36), knock(1.52), knock(1.66) },
 	-- The same of somebody who has nobody to tell.
 	lostAlone = { SLAP, thing(0.3, "gear/rustle", 0.7) },
 	clearAlone = { SAFE },
@@ -63,6 +65,17 @@ Cues.AGAIN = 12
 
 -- The empty magazine hits the ground, this far into a reload that drops it.
 Cues.DROPS = { fast = 0.3, empty = 0.3 } :: { [string]: number }
+
+-- When somebody who says this knocks on the gun, for the hand that does it.
+function Cues.knocks(word: string): { number }
+	local list = {}
+	for _, cue in Cues.words[word] or {} do
+		if cue.name == "combat/clang" then
+			table.insert(list, cue.after)
+		end
+	end
+	return list
+end
 
 -- The recordings of one of them, for somebody who holds a gun with these sounds.
 function Cues.takes(cue: Cue, set: string?): { string }

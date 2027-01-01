@@ -56,8 +56,16 @@ local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and a
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
-local SIGNALS: { [string]: "wave" | "radio" | "point" } =
-	{ charge = "wave", go = "wave", lost = "wave", here = "wave", call = "radio", there = "point" }
+local SIGNALS: { [string]: ActPose.Signal } = {
+	charge = "wave",
+	go = "wave",
+	ready = "knock",
+	lost = "knock",
+	clear = "knock",
+	here = "wave",
+	call = "radio",
+	there = "point",
+}
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -83,7 +91,8 @@ type Actor = {
 	verb: string?,
 	id: string,
 	since: number,
-	signal: ("wave" | "radio" | "point")?,
+	signal: ActPose.Signal?,
+	beats: { number }, -- of a signal that is knocked
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,
@@ -494,7 +503,7 @@ local function step(a: Actor, now: number, dt: number)
 		putAway(a)
 	end
 	if pose == nil and a.signal then
-		pose = ActPose.signal(a.signal, now - a.signalAt)
+		pose = ActPose.signal(a.signal, now - a.signalAt, a.beats)
 	end
 	local turned = a.last.LookVector:Cross(at.LookVector).Y
 	local moved = at:VectorToObjectSpace(at.Position - a.last.Position) / dt
@@ -600,6 +609,7 @@ local function add(character: Model): boolean
 		id = "",
 		since = 0,
 		signal = nil,
+		beats = {},
 		signalAt = 0,
 		item = nil,
 		reloadAt = 0,
@@ -646,7 +656,7 @@ local function add(character: Model): boolean
 		tells(a, word)
 		local said = SIGNALS[word]
 		if said then
-			a.signal, a.signalAt = said, os.clock()
+			a.signal, a.signalAt, a.beats = said, os.clock(), Cues.knocks(word)
 		end
 	end)
 	table.insert(

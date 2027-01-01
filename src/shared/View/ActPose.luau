@@ -12,6 +12,7 @@ export type Pose = {
 	left: Vector3?,
 	item: CFrame?, -- which way the item in the right hand is turned
 	bag: boolean, -- the item stands on the left hand instead
+	raps: number?, -- the left hand knocks on the gun: how far it is lifted off, 0 to 1
 	elbows: { left: number, right: number }?, -- how far they are lifted out to the sides, in radians
 }
 
@@ -212,8 +213,24 @@ end
 ActPose.SIGNAL = 1.8 -- seconds
 ActPose.POINT = 1.1 -- the same for a hand that only points
 
--- The free hand waves the others on, or holds the radio on the shoulder.
-function ActPose.signal(what: "wave" | "radio" | "point", now: number): Pose?
+export type Signal = "wave" | "radio" | "point" | "knock"
+local LIFTS = 0.16 -- seconds the hand needs to come off the gun for the next knock
+
+-- The free hand waves the others on, holds the radio on the shoulder, or knocks on
+-- the gun at these seconds (`beats`, Cues.knocks).
+function ActPose.signal(what: Signal, now: number, beats: { number }?): Pose?
+	if what == "knock" then
+		local list: { number } = beats or {}
+		local last = list[#list]
+		if last == nil or now >= last + 0.3 then
+			return nil
+		end
+		local off = 1
+		for _, beat in list do
+			off = math.min(off, math.abs(now - beat) / LIFTS)
+		end
+		return { right = nil, left = nil, item = nil, bag = false, raps = Ease.smooth(off) }
+	end
 	if now >= (if what == "point" then ActPose.POINT else ActPose.SIGNAL) then
 		return nil
 	end
