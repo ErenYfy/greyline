@@ -118,10 +118,10 @@ function Wrap.pose(
 	if cloth and t > plan.opened - 0.02 then
 		for i = 1, count do
 			-- Never quite straight, so each turn shows its own edge.
-			local askew = math.rad(if i % 2 == 0 then -4.5 else 5.5) * (if foam then 0.25 else 1)
+			local askew = math.rad(if i % 2 == 0 then -6 else 7) * (if foam then 0.25 else 1)
 			local at = axis * CFrame.new(0, 0, -0.09 + step * (i - 0.5)) * CFrame.Angles(0, askew, 0)
 			for _, bit in Wrap.loop(at, half + Wrap.SLEEVE - 0.004 + 0.005 * i, length, cloth, rise) do
-				bit.shade = if i % 2 == 0 then 1 elseif foam then 0.94 else 0.88 -- the turns tell apart
+				bit.shade = if i % 2 == 0 then 1 elseif foam then 0.94 else 0.82 -- the turns tell apart
 				table.insert(bits, bit)
 			end
 		end

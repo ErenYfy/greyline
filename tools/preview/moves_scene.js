@@ -131,7 +131,7 @@ window.draw = (i, small) => {
     if (name === "Magazine") {
       ob.visible = !!f.magazine;
       if (f.magazine) ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
-    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
+    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1));
   }
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
   // Under the sleeve only its open ends show, as in the game.
@@ -149,7 +149,7 @@ window.draw = (i, small) => {
   for (const [id, set] of Object.entries(given))
     for (const [name, ob] of Object.entries(set)) {
       ob.visible = !!f.given && f.given.id === id && (!f.given.core || f.given.core === name);
-      if (ob.visible) ob.matrix.copy(matrix(f.given.at));
+      if (ob.visible) ob.matrix.copy(matrix(f.given.at)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.given.size || 1));
     }
   const useClip = f.clip && Object.keys(clip).length > 0;
   for (const [set, on] of [[round, !useClip], [clip, useClip]])

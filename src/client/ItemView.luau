@@ -55,6 +55,8 @@ local CLOTH: { [Using.Cloth]: Color3 } = {
 	thread = Color3.fromRGB(28, 28, 34),
 	steel = Color3.fromRGB(150, 153, 156),
 	stew = Color3.fromRGB(84, 50, 32),
+	fish = Color3.fromRGB(150, 112, 62),
+	oat = Color3.fromRGB(128, 88, 48),
 	tablet = Color3.fromRGB(236, 236, 230),
 	coated = Color3.fromRGB(196, 80, 104),
 }
@@ -159,9 +161,9 @@ local function make(id: string, near: number?, size: number?): Hidden
 	return self
 end
 
--- For the world: no arms.
-function ItemView.world(id: string): ItemView
-	local self = make(id)
+-- For the world: no arms. `size` as below, for what comes out of a bag in the hands.
+function ItemView.world(id: string, size: number?): ItemView
+	local self = make(id, nil, size)
 	self.root.Parent = workspace
 	return (setmetatable(self, ItemView) :: any) :: ItemView
 end
