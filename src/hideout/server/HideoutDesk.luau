@@ -84,7 +84,7 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return first
 	end,
 	-- "room/<id>" or "make/<id>": what is missing for it, from whoever sells it.
-	shop = function(ask, id)
+	errand = function(ask, id)
 		local kind, of = string.match(id, "^(%a+)/([%w_]+)$")
 		local step = if kind == "room" and of then Hideout.next(ask.state, of) else nil
 		local recipe = if kind == "make" and of then Hideout.recipe(of) else nil

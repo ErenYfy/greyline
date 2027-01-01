@@ -636,7 +636,7 @@ return {
 		assert(saved.person.parts.secure.id == "secure_box_s" and saved.person.parts.secure.issued)
 		-- What is missing for it is bought with one click.
 		local poor = Deals.has(saved.stash, "marks")
-		world.ask(player, "HideoutAsk", "shop", "room/workbench")
+		world.ask(player, "HideoutAsk", "errand", "room/workbench")
 		local paid = poor - Deals.has(saved.stash, "marks")
 		local plan = Errand.plan(
 			{ stash = saved.stash, traders = saved.traders, progress = saved.progress },
@@ -646,7 +646,7 @@ return {
 		assert(paid > 0 and plan.sold == 0, `{paid} {plan.sold} of {plan.missing}`)
 		for _, bad in { "room/", "make/nothing", "room/medical/x", "x" } do
 			world.pass(0.5)
-			world.ask(player, "HideoutAsk", "shop", bad)
+			world.ask(player, "HideoutAsk", "errand", bad)
 		end
 		assert(poor - Deals.has(saved.stash, "marks") == paid)
 		world.pass(1)

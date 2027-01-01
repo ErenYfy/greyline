@@ -623,7 +623,7 @@ local function upgrade(
 			note = Sheet.number(plan.price),
 			noteSize = Look.body,
 			noteColour = if rich then Look.text else Look.bad,
-			action = if rich then { name = "shop", arg = `room/{id}` } else nil,
+			action = if rich then { name = "errand", arg = `room/{id}` } else nil,
 		})
 		return y + h
 	end
@@ -702,7 +702,7 @@ local function card(
 			size = Look.small,
 			note = Sheet.number(plan.price),
 			noteColour = if rich then Look.text else Look.bad,
-			action = if rich then { name = "shop", arg = `make/{recipe.id}` } else nil,
+			action = if rich then { name = "errand", arg = `make/{recipe.id}` } else nil,
 		})
 		return
 	end
