@@ -242,6 +242,20 @@ return {
 		end
 		assert(Leave.dark("walk", 2.5) == 0 and Leave.dark(nil, Leave.PLAIN) == 1)
 	end,
+	["walking out: never through a car when there is a way around it"] = function()
+		local points = { Vector3.new(0, 0, 0), Vector3.new(10, 0, 0), Vector3.new(20, 0, 0) }
+		local feet = Vector3.new(1, 0, 6)
+		assert(Leave.way(feet, points).points[2].X == 10, "the nearest one lies behind")
+		local way = Leave.way(feet, points, function(_, to)
+			return to.X > 15
+		end)
+		assert(way.points[2].X == 20)
+		-- Nothing is free: as if there was nothing in between.
+		local blocked = Leave.way(feet, points, function()
+			return false
+		end)
+		assert(blocked.points[2].X == 0)
+	end,
 	["dying: the camera stays behind the body and keeps the shot in sight"] = function()
 		local body, way = Vector3.new(10, 1, 5), Vector3.new(0, 0, -1)
 		local turned, free = Fallen.choose(body, way, function(from, to)

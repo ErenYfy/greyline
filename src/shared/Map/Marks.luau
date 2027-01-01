@@ -57,10 +57,10 @@ end
 
 way(TOWN, "west_line", -78, -0.9, -93, Vector3.new(10, 14, 16)) -- through the hole in the army's fence, beside the track
 list[#list].walk = {
-	Vector3.new(-79, -0.4, -95.2),
-	Vector3.new(-84.5, -0.2, -95.6),
-	Vector3.new(-89, -1.1, -91.5),
-	Vector3.new(-95, -3.4, -88),
+	Vector3.new(-79, -0.4, -95.5),
+	Vector3.new(-87.5, -0.6, -95.4),
+	Vector3.new(-92, -2.2, -91.5),
+	Vector3.new(-97, -3.4, -88),
 	Vector3.new(-106, -3.4, -87),
 	Vector3.new(-140, -3.4, -87),
 }
@@ -76,14 +76,17 @@ list[#list].walk = {
 	Vector3.new(-140, -2.2, -57.5),
 }
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
--- Past the tent, to the gap beside the last wall.
+-- Around the lantern and on between the tents.
 list[#list].walk = {
-	Vector3.new(3, -11.8, 421),
-	Vector3.new(-3.6, -11.8, 426),
-	Vector3.new(-4.9, -12, 432),
-	Vector3.new(-5.6, -12.2, 440),
-	Vector3.new(-5.6, -12.5, 449),
-	Vector3.new(-4, -12.9, 462),
+	Vector3.new(13, -11.8, 420),
+	Vector3.new(5, -11.7, 419),
+	Vector3.new(2.2, -11.7, 421.5),
+	Vector3.new(1.5, -11.9, 425.8),
+	Vector3.new(-5.2, -11.8, 426.4),
+	Vector3.new(-5.2, -11.9, 430),
+	Vector3.new(-4.6, -12, 433),
+	Vector3.new(-5, -12.2, 440),
+	Vector3.new(-5, -12.6, 455),
 }
 -- The far end of the smugglers' tunnel. Its hatch is in the shed behind Number 9,
 -- the place in the south furthest from every start: 140 studs on foot, or more.

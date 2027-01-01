@@ -41,6 +41,19 @@ local function below(at: Vector3): RaycastResult?
 	return workspace:Raycast(at, Vector3.new(0, -DEEP, 0), params)
 end
 
+-- Nothing solid between two places on the ground, for a person who goes there.
+local function clear(from: Vector3, to: Vector3): boolean
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	for _, high in { 2, 4.5 } do
+		local up = Vector3.new(0, high, 0)
+		if workspace:Raycast(from + up, to - from, params) then
+			return false
+		end
+	end
+	return true
+end
+
 local function number(part: BasePart, name: string): number?
 	local value = part:GetAttribute(name)
 	return if type(value) == "number" then value else nil
@@ -66,7 +79,7 @@ function WayOut.begin(camera: Camera): Leave.How?
 		local hit = below(from.Position)
 		local start = if hit then hit.Position else feet
 		if #points > 0 and start then
-			local way = Leave.way(start, points)
+			local way = Leave.way(start, points, clear)
 			now = { how = "walk", from = from, way = way, zone = nil, plan = nil, steps = 0 }
 		end
 	end

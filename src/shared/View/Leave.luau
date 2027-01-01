@@ -58,16 +58,23 @@ function Leave.steps(since: number): number
 end
 
 -- The way from where somebody stands: what of it lies behind them is left out.
-function Leave.way(feet: Vector3, points: { Vector3 }): Ride.Road
-	local first, nearest = 1, math.huge
+-- `clear` says whether one can walk straight from one place to another: nobody is
+-- led through a car when another point of the way can be reached without.
+function Leave.way(feet: Vector3, points: { Vector3 }, clear: ((Vector3, Vector3) -> boolean)?): Ride.Road
+	local first, nearest, open = 1, math.huge, false
 	for i, point in points do
 		local far = (point - feet).Magnitude
-		if far < nearest then
-			first, nearest = i, far
+		local free = clear == nil or clear(feet, point)
+		if (free and not open) or (free == open and far < nearest) then
+			first, nearest, open = i, far, free
 		end
 	end
 	local after = points[first + 1]
-	if after and (after - points[first]):Dot(feet - points[first]) > 0 then
+	if
+		after
+		and (after - points[first]):Dot(feet - points[first]) > 0
+		and (clear == nil or clear(feet, after))
+	then
 		first += 1
 	end
 	local list = { feet }
