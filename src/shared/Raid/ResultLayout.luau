@@ -22,6 +22,7 @@ local Zones = require("../Health/Zones")
 
 export type Result = {
 	outcome: "extracted" | "died" | "missing",
+	gaveUp: boolean?,
 	exit: string?,
 	time: number,
 	players: number,
@@ -76,6 +77,11 @@ local NEXT = 60 -- room between two groups of them
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
 local COUNTS = 1.2 -- seconds the experience takes to fill the bar
+
+-- For whoever wasn't out when the raid ended, or didn't want to go on.
+function ResultLayout.missing(result: Result): string
+	return if result.gaveUp and result.practice then "PRACTICE OVER" else "MISSING"
+end
 
 -- `gained` is the experience: a death that brought none has no page about it.
 function ResultLayout.pages(result: Result, gained: number?): { Kind }
@@ -286,7 +292,7 @@ local function you(sheet: Sheet.Sheet, view: View, s: number, result: Result, fa
 		result.exit or result.place or "",
 		if out
 			then (if result.through then "RUN THROUGH" else "SURVIVED")
-			elseif result.outcome == "missing" then "MISSING"
+			elseif result.outcome == "missing" then ResultLayout.missing(result)
 			elseif tale then "KILLED"
 			else "DIED",
 		fade

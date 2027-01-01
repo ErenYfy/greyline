@@ -866,7 +866,7 @@ return {
 			m.step(1 / 30)
 			assert(dark(), "an empty map")
 		end
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
 		wait(m, 8)
 		assert(dark() and says("longer than usual"), "black, and nobody says why")
 		clicker.body(m)
@@ -874,7 +874,33 @@ return {
 		assert(dark())
 		wait(m, 6)
 		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
+	end,
+
+	["a raid is given up with two clicks in the settings, not with one"] = function()
+		local c = clicker.fighter(1, 1920, 1080)
+		c:wait(9)
+		local function quit()
+			for _, button in c:buttons() do
+				if button.action.name == "quit" then
+					c:click(button)
+					c:wait(0.5)
+					return
+				end
+			end
+			error("no such button")
+		end
+		c.m.key("P")
+		c:wait(0.5)
+		quit()
+		assert(string.find(c:state(), "Sure?", 1, true) and c.world.last(c.player, "RaidResult") == nil)
+		c:wait(6) -- too long ago, it asks again
+		quit()
+		assert(c.world.last(c.player, "RaidResult") == nil)
+		quit()
+		c:wait(3)
+		assert(c.world.last(c.player, "RaidResult")[1].gaveUp)
+		assert(string.find(c:state(), "You gave up", 1, true), c:state())
 	end,
 
 	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()

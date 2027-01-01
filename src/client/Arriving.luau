@@ -131,6 +131,7 @@ function Arriving.start(waiting: (() -> boolean)?, lit: (() -> boolean)?)
 		ReplicatedFirst:SetAttribute("Share", share)
 	end
 	task.spawn(function()
+		local late = false
 		local from = 0.2 -- everything Roblox sends by itself is here
 		if not game:IsLoaded() then
 			say("Connecting", from / 2)
@@ -142,14 +143,16 @@ function Arriving.start(waiting: (() -> boolean)?, lit: (() -> boolean)?)
 			while true do
 				most = math.max(most, step.done())
 				say(step.words, from + (step.upTo - from) * most)
-				if most >= 1 or os.clock() - since > step.longest then
+				local over = os.clock() - since > step.longest
+				if most >= 1 or over then
+					late = late or most < 1
 					break
 				end
 				task.wait(LOOK)
 			end
 			from = step.upTo
 		end
-		say("Ready", 1)
+		say(if late then "The rest comes while you play" else "Ready", 1)
 		ReplicatedFirst:SetAttribute("Ready", true)
 	end)
 end

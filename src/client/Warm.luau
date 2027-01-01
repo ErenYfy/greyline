@@ -118,8 +118,11 @@ end
 local function surface(part: BasePart): string?
 	if part:IsA("MeshPart") then
 		local look = part:FindFirstChildOfClass("SurfaceAppearance")
-		local picture = if look then look.ColorMap else part.TextureID
-		return if picture ~= "" then picture else nil
+		if look then
+			-- A running game may not read which pictures it has (Studio, copy 36).
+			return tostring(part:GetAttribute("Look") or `{part.MeshId} {part.Name} {look.Name}`)
+		end
+		return if part.TextureID ~= "" then part.TextureID else nil
 	end
 	return if part.MaterialVariant ~= "" then part.MaterialVariant else nil
 end

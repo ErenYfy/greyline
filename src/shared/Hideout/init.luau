@@ -192,6 +192,18 @@ function Hideout.at(state: State, now: number): State
 	return copy
 end
 
+-- The rooms where finished things wait, not those that were built: each of these is
+-- opened by itself, to see what is new.
+function Hideout.finished(state: State, now: number): { string }
+	local list: { string } = {}
+	for _, room in Hideout.list do
+		if state.work[room.id] == nil and Hideout.ready(state, room.id, now) then
+			table.insert(list, room.id)
+		end
+	end
+	return list
+end
+
 -- Whether a click would bring something: a new level, or things to take out.
 function Hideout.ready(state: State, id: string, now: number): boolean
 	local work, job = state.work[id], state.jobs[id]
