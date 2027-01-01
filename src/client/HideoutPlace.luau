@@ -293,8 +293,14 @@ local function refresh(state: Hideout.State)
 		coming.things = { look = "", names = Cellar.things() }
 		return
 	end
+	local camp = drawn(Cellar.camp())
+	if camp == nil then
+		coming.things = { look = "", names = Cellar.camp() }
+		return
+	end
 	coming.things = nil
 	local function furnish(part: Place.Part, id: string?): Place.Part
+		part = Cellar.settle(part, camp and renewed)
 		return if renewed then Cellar.renew(part, id, id and levels[id]) else part
 	end
 	local hall = drawn(Cellar.shell(stage))

@@ -33,7 +33,7 @@ local function hideout(levels: { [string]: number }, whole: boolean?): { any }
 	for _, room in Hideout.list do
 		local level = levels[room.id] or 0
 		local drawn = whole and Cellar.needs(room.id, level) ~= nil
-		table.insert(parts, Place.room(room.id, level, nil, drawn))
+		table.insert(parts, Cellar.settle(Place.room(room.id, level, nil, drawn), whole == true))
 	end
 	return parts
 end
@@ -97,8 +97,10 @@ return {
 				end
 			end
 		end
-		for _, name in Cellar.things() do
-			assert(Props[string.sub(name, 7)], name)
+		for _, list in { Cellar.things(), Cellar.camp() } do
+			for _, name in list do
+				assert(Props[string.sub(name, 7)], name)
+			end
 		end
 		-- Where the walls come drawn, so does the paint on them.
 		for _, room in Hideout.list do

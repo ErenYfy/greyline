@@ -11,6 +11,10 @@ export type Lamp = { at: { number }, range: number, bright: number, fire: boolea
 -- station finished: at 3 a white wall was ten times too bright, at 0.5 it is
 -- about 190 of 255.
 Glow.MOST = 0.5
+-- And of lanterns and fires: where nothing was built, ten of them made every wall
+-- a bright orange. At this much a fire is a bright place with dark ones between.
+Glow.FIRES = 0.75
+local LEFT = 0.2 -- beside a fire a lamp is still seen to be on
 local LEAST = 0.05 -- a lamp stays one
 local UNDER = 6 -- and is judged this far below itself
 
@@ -29,14 +33,10 @@ function Glow.sum(lamps: { Lamp }, shares: { number }, at: { number }): number
 	return all
 end
 
--- How much of its brightness each may give. Fires burn as they always did.
+-- How much of its brightness each may give. Fires come first, lamps get the rest.
 function Glow.shares(lamps: { Lamp }): { number }
 	local shares = {}
 	for i, lamp in lamps do
-		if lamp.fire then
-			shares[i] = 1
-			continue
-		end
 		local under = { lamp.at[1], lamp.at[2] - UNDER, lamp.at[3] }
 		local fires, others = 0, 0
 		for _, other in lamps do
@@ -47,7 +47,12 @@ function Glow.shares(lamps: { Lamp }): { number }
 				others += here
 			end
 		end
-		shares[i] = if others > 0 then math.clamp((Glow.MOST - fires) / others, LEAST, 1) else 1
+		if lamp.fire then
+			shares[i] = math.clamp(Glow.FIRES / math.max(fires, 1e-3), LEAST, 1)
+		else
+			local left = math.max(Glow.MOST - fires, LEFT)
+			shares[i] = if others > 0 then math.clamp(left / others, LEAST, 1) else 1
+		end
 	end
 	return shares
 end
