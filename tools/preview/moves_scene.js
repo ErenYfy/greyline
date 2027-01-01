@@ -69,7 +69,7 @@ for (const part of Object.values(data.fitted || {}))
   for (const [name, ob] of Object.entries(await build(scene, models.fitted[part.id]))) {
     const at = matrix(part.at);
     if (name === "SightFront") at.multiply(new THREE.Matrix4().makeTranslation(0, 0, -part.stretch));
-    if (!part.without[name]) fitted.push([ob, at]);
+    if (!part.without[name]) fitted.push([ob, at, part.id.startsWith("mag_")]);
     else ob.visible = false;
   }
 const sleeve = new THREE.MeshStandardMaterial({ color: 0x474f38, roughness: 0.95 });
@@ -135,14 +135,18 @@ window.count = data.frames.length;
 window.draw = (i, small) => {
   const f = data.frames[i];
   const base = matrix(f.gun);
+  const big = new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1);
   for (const [name, ob] of Object.entries(gun)) {
     ob.visible = !Object.values(data.off || {}).includes(name);
     if (name === "Magazine") {
-      ob.visible = !!f.magazine;
-      if (f.magazine) ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
-    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).multiply((data.moved || {})[name] ? matrix(data.moved[name]) : new THREE.Matrix4()).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1));
+      ob.visible = !!f.magazine && !fitted.some((part) => part[2]); // a fitted one takes its place
+      if (f.magazine) ob.matrix.copy(matrix(f.magazine)).multiply(pivot).scale(big);
+    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).scale(big).multiply((data.moved || {})[name] ? matrix(data.moved[name]) : new THREE.Matrix4());
   }
-  for (const [ob, at] of fitted) ob.matrix.copy(base).multiply(at);
+  for (const [ob, at, loaded] of fitted) {
+    ob.visible = !loaded || !!f.magazine;
+    if (ob.visible) ob.matrix.copy(loaded ? matrix(f.magazine).multiply(pivot) : base).scale(big).multiply(at);
+  }
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
   // Under the sleeve only its open ends show, as in the game.
   if (dressed) arms.forEach((ob) => ob.material.color.setHex(0x3a3b30));

@@ -109,6 +109,34 @@ end
 
 local MOVE = 0.35 -- studs a gun is held closer or further at most
 
+-- How this gun is held: its kind's way, and for loading the one where its own way of
+-- being loaded can be seen.
+local AT_GRIP, BEHIND_GRIP = -0.12, 0.25 -- studs its magazine is behind the grip
+local held: { [string]: Holds.Hold } = {}
+local function holdOf(gun: Guns.Gun): Holds.Hold
+	local hold = Holds.kinds[gun.hold]
+	local way: string? = nil
+	if Holds.loads[gun.reload] then
+		way = gun.reload
+	elseif hold.reach then
+		local back = gun.rig.pivots.Magazine.Z - gun.rig.points.PistolGrip.Z
+		way = if back > BEHIND_GRIP then "behind" elseif back > AT_GRIP then "inGrip" else nil
+	end
+	local load = if way then Holds.loads[way] else nil
+	if way == nil or load == nil then
+		return hold
+	end
+	local name = `{gun.hold}/{way}`
+	local own = held[name]
+	if own == nil then
+		own = table.clone(hold)
+		own.reload, own.loading = load.pose, load.arms
+		held[name] = own
+	end
+	return own
+end
+GunPose.holdOf = holdOf
+
 -- Gun placed by its grip and turned so its sights meet the middle of the screen.
 local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): CFrame
 	local grip = rig.points.PistolGrip
@@ -132,6 +160,18 @@ local function pointedHold(rig: Guns.Rig, hold: Holds.Hold, pose: Holds.Pose): C
 		end
 	end
 	return CFrame.new(at) * (if leans then rotation else rotation * turn(pose.turn)) * CFrame.new(-grip)
+end
+
+-- While running a short gun would be all but below the view, so it's held higher.
+local LONG, RAISE, RAISED_MOST = 1.55, 0.3, 0.2 -- studs from grip to muzzle, share, studs
+
+local function sprintHold(rig: Guns.Rig, hold: Holds.Hold): CFrame
+	local pose = pointedHold(rig, hold, hold.sprint)
+	if hold.reach == nil then
+		return pose
+	end
+	local ahead = rig.points.PistolGrip.Z - rig.points.Muzzle.Z
+	return pose + Vector3.new(0, math.clamp((LONG - ahead) * RAISE, 0, RAISED_MOST), 0)
 end
 
 local CLOSEST = 0.3 -- studs from the eye to a sight
@@ -318,7 +358,7 @@ local RISES, HELD = 18, 0.13 -- degrees, studs
 
 -- Fed right in front of the eyes: only the fingertips are at it then, so the hand
 -- doesn't hide what it does.
-local BACK: { [string]: number } = { clip = 0.12, cylinder = 0.25, breakOpen = 0.14 } -- studs
+local BACK: { [string]: number } = { clip = 0.12, cylinder = 0.25, breakOpen = 0.08 } -- studs
 local FEEDS: { [string]: boolean } = { port = true, pushed = true }
 
 -- Where rounds go in, in the gun's own space.
@@ -479,7 +519,7 @@ end
 
 function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local rig = gun.rig
-	local hold = Holds[gun.hold]
+	local hold = holdOf(gun)
 	local reload: { kind: Reloads.Kind, progress: number }? = if input.reload
 		then { kind = input.reload.kind :: Reloads.Kind, progress = input.reload.progress }
 		else nil
@@ -495,7 +535,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	local tippedBy = 0
 	local pose = pointedHold(rig, hold, hold.hip)
 	pose = blend(rig, pose, pointedHold(rig, hold, hold.wall), Ease.smooth(input.wall))
-	pose = blend(rig, pose, pointedHold(rig, hold, hold.sprint), Ease.smooth(input.sprint))
+	pose = blend(rig, pose, sprintHold(rig, hold), Ease.smooth(input.sprint))
 	local aim = Ease.smooth(input.aim)
 	pose = blend(rig, pose, aimedHold(gun, hold), aim) * raising(rig, aim)
 	local worked = if input.cycle then Cycles.get(gun.action) else nil
