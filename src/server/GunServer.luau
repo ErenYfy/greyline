@@ -75,7 +75,9 @@ local LAST = 0.15
 -- holds up a whole burst, and then all of it arrives together: every round still
 -- goes, but never faster than the gun.
 local WAITS = 0.6
+local QUIET = 0.6 -- seconds without a shot or a reload until they are told how the gun is
 local holders: { [Player]: Holder } = {}
+local asks: { [Player]: { count: number, at: number, told: boolean } } = {}
 local lines: { [Player]: number } = {} -- until when the shots that wait take
 local fallen: { [Player]: { holder: Holder, character: Model, eye: Vector3, till: number } } = {}
 local flights: { Flight } = {}
@@ -111,10 +113,11 @@ function GunServer.onPath(listener: (from: Vector3, to: Vector3) -> ())
 	table.insert(pathListeners, listener)
 end
 
-local function tell(player: Player)
+-- `heard` is how much of what they did with it is in there, see settle.
+local function tell(player: Player, heard: number?)
 	local holder = holders[player]
 	if holder == nil then
-		Net.event("GunState"):FireClient(player, nil)
+		Net.event("GunState"):FireClient(player, nil, nil, nil, nil, heard)
 		return
 	end
 	local reload = holder.state.reload
@@ -123,7 +126,7 @@ local function tell(player: Player)
 	local state = GunState.copy(holder.state)
 	state.wear.heat = Wear.heat(state.wear, now) -- their clock isn't ours
 	state.nextShotAt = math.max(0, holder.busy - now) -- and here only what is left of it
-	Net.event("GunState"):FireClient(player, holder.gun.id, state, left, holder.item.uid)
+	Net.event("GunState"):FireClient(player, holder.gun.id, state, left, holder.item.uid, heard)
 end
 
 -- Called when shooting or reloading changed what someone carries. `dropped` is
@@ -611,14 +614,41 @@ local function fly(flight: Flight, dt: number): boolean
 	return not Projectile.spent(flight.bullet)
 end
 
+-- Their screen shows a shot or a reload before it is here, and what was said
+-- meanwhile knew nothing of it. So once it is quiet, they are told how it really
+-- is, with the count of all they asked for: if more is on its way, it's old again.
+local function listen(name: "GunFire" | "GunReload" | "GunMode")
+	Net.event(name).OnServerEvent:Connect(function(player: Player)
+		local ask = asks[player] or { count = 0, at = 0, told = false }
+		asks[player] = ask
+		ask.count, ask.at, ask.told = ask.count + 1, os.clock(), false
+	end)
+end
+
+local function settle(player: Player, now: number)
+	local ask, holder = asks[player], holders[player]
+	if ask == nil or ask.told or now - ask.at < QUIET then
+		return
+	elseif
+		holder and (holder.state.reload or now < math.max(holder.state.nextShotAt, lines[player] or 0))
+	then
+		return -- or the move on their screen would jump
+	end
+	ask.told = true
+	tell(player, ask.count)
+end
+
 function GunServer.start()
+	for _, name in { "GunFire", "GunReload", "GunMode" } :: { any } do
+		listen(name)
+	end
 	Net.event("GunFire").OnServerEvent:Connect(onFire)
 	Net.event("GunReload").OnServerEvent:Connect(onReload)
 	Net.event("GunMode").OnServerEvent:Connect(onMode)
 	Net.event("GunLamps").OnServerEvent:Connect(onLamps)
 	Players.PlayerRemoving:Connect(function(player)
 		holders[player] = nil
-		fallen[player], lines[player] = nil, nil
+		fallen[player], lines[player], asks[player] = nil, nil, nil
 		lowered[player] = nil
 		limits.fire:forget(player)
 		limits.other:forget(player)
@@ -633,6 +663,9 @@ function GunServer.start()
 			if player.Character then
 				showReload(player.Character, holder.state.reload)
 			end
+		end
+		for player in asks do
+			settle(player, now)
 		end
 		for i = #flights, 1, -1 do
 			if not fly(flights[i], dt) then

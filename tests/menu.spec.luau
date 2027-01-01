@@ -865,12 +865,13 @@ return {
 		local Letters = harness.shared("Menu/Letters")
 		local short = {}
 		for _, s in { 1, 0.75, 0.57 } do
+			-- Small letters may use a bit of the margin on the right.
 			local room = 52 * s - 1 - 6 * s
 			for _, def in Items.list do
 				local lines, size = Look.name(def.short, room, 17 * s)
 				for _, line in lines do
-					if #lines > 2 or Letters.width(line, math.floor(size + 0.5)) > room + 0.5 then
-						short[def.id] = `{def.short} {def.width}x{def.height}`
+					if #lines > 2 or Letters.width(line, math.floor(size + 0.5)) > room + 1.6 then
+						short[def.id] = `{def.short} {size}`
 					end
 				end
 			end

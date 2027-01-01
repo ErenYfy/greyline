@@ -30,8 +30,8 @@ local HEALS = 0.02 -- of a part's health in a minute
 local BONE = 30 * 60 -- seconds until a broken bone holds again
 local PER_HEALTH = 10 -- Marks for a point of health
 local PER_BONE = 800
-local PER_NEED = 12 -- for a point of energy or water
-local RESTS = 4 -- points of either in a minute at home
+local PER_NEED = 40 -- for a point of energy or water; half of what food costs in the shop
+local RESTS = 3 -- points of either in a minute at home
 Injuries.LOW = 60 -- below this it is worth a word, and a meal
 local FED = 50 -- nobody goes into a raid with less
 

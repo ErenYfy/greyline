@@ -139,9 +139,12 @@ local breath = Steady.new()
 local faced: Vector3? = nil -- where the view was when the last frame was done
 local sway = Sway.new()
 
+local asked = 0 -- shots, reloads and so on that were sent
+
 -- Asks the server, which has the last word everywhere but on the range.
 local function tell(name: "GunFire" | "GunReload" | "GunMode", ...: any)
 	if practice == nil then
+		asked += 1
 		Net.event(name):FireServer(...)
 	end
 end
@@ -932,34 +935,39 @@ end
 function GunController.start()
 	GunController.keys()
 	Net.event("GunState").OnClientEvent
-		:Connect(function(id: string?, state: GunState.State, reloadLeft: number?, uid: string?)
-			local same = uid == heldUid
-			heldUid = uid
-			for _, listener in heldListeners do
-				task.spawn(listener, uid)
+		:Connect(
+			function(id: string?, state: GunState.State, reloadLeft: number?, uid: string?, heard: number?)
+				if heard and heard < asked then
+					return -- from before what was done last; the next one comes
+				end
+				local same = uid == heldUid
+				heldUid = uid
+				for _, listener in heldListeners do
+					task.spawn(listener, uid)
+				end
+				if id == nil then
+					GunController.drop()
+					return
+				end
+				-- The server's clock isn't ours: only what's left of a reload counts.
+				local now = os.clock()
+				state.nextShotAt = if state.nextShotAt > 0 then now + state.nextShotAt else 0
+				state.wear.at = now
+				if state.reload and reloadLeft then
+					local length = state.reload.endsAt - state.reload.startedAt
+					state.reload = {
+						kind = state.reload.kind,
+						startedAt = now + reloadLeft - length,
+						endsAt = now + reloadLeft,
+					}
+				end
+				if held and held.gun.id == id and same then
+					held.state = state
+				else
+					GunController.equip(id, state)
+				end
 			end
-			if id == nil then
-				GunController.drop()
-				return
-			end
-			-- The server's clock isn't ours: only what's left of a reload counts.
-			local now = os.clock()
-			state.nextShotAt = if state.nextShotAt > 0 then now + state.nextShotAt else 0
-			state.wear.at = now
-			if state.reload and reloadLeft then
-				local length = state.reload.endsAt - state.reload.startedAt
-				state.reload = {
-					kind = state.reload.kind,
-					startedAt = now + reloadLeft - length,
-					endsAt = now + reloadLeft,
-				}
-			end
-			if held and held.gun.id == id and same then
-				held.state = state
-			else
-				GunController.equip(id, state)
-			end
-		end)
+		)
 	-- Other parts on the gun in the hands: draw it again.
 	InventoryClient.onChanged(function()
 		local h, item = held, heldItem()

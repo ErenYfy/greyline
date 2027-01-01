@@ -9,6 +9,7 @@ type Item = Types.Item
 local WHY: { [string]: string } = {
 	space = "No room there",
 	packed = "No room in your bags",
+	rest = "Not all of it fits in the stash",
 	grow = "The gun gets bigger with it, make room around it first",
 	clash = "Something you wear is in the way",
 	slot = "Doesn't go there",

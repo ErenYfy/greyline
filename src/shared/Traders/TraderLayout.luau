@@ -121,6 +121,38 @@ local function worthOn(value: number, cells: number): string
 	return if cells < 2 and value >= 100000 then `{value // 1000}k` else Sheet.number(value)
 end
 
+-- What a price is written in: bright when nobody gives more for it.
+local function bright(item: Item, worth: number?): Style.Colour?
+	local _, most = Traders.best(item)
+	return if worth == nil then nil elseif worth >= most - 0.5 then Look.good else Look.dim
+end
+
+-- Who would give more for these than this trader, in a few words.
+local function outbid(trader: Traders.Trader, items: { Item }): string?
+	local who: { [string]: Traders.Trader }, count, more = {}, 0, 0
+	for _, item in items do
+		local best, most = Traders.best(item)
+		local worth = Traders.worth(trader, item)
+		if best and worth and most - worth >= 1 then
+			who[best.id] = best
+			count += 1
+			more += most - worth
+		end
+	end
+	if count == 0 then
+		return nil
+	end
+	local id, buyer = next(who)
+	if buyer == nil or next(who, id) then
+		return `Others pay more for {count} of these`
+	elseif count < #items then
+		return `{buyer.name} pays more for {count} of these`
+	elseif buyer.currency == "crowns" then
+		return `{buyer.name} pays more, in Crowns`
+	end
+	return `{buyer.name} pays {TraderLayout.amount(math.floor(more), "marks")} more`
+end
+
 -- How many are bought with one click on their goods, and one step of plus or minus.
 function TraderLayout.steps(offer: Traders.Offer): (number, number)
 	local def = Items.get(offer.item)
@@ -517,6 +549,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				then worthOn(Traders.pays(TraderLayout.paid(trader, item), worth), thing.w // cell)
 				elseif selling then nil
 				else thing.note,
+			noteColour = bright(item, worth),
 			turned = thing.turned,
 			found = thing.found,
 			wanted = need,
@@ -735,6 +768,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 					note = if worth
 						then worthOn(Traders.pays(TraderLayout.paid(trader, item), worth), sizes[i].w)
 						else "Repair",
+					noteColour = bright(item, worth),
 				},
 				{ name = "give", arg = item.uid }
 			)
@@ -759,7 +793,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 					if trader.repairs
 						then "Click things in your stash to sell or repair them"
 						else "Click things in your stash to sell them",
-					"What is faded they don't take",
+					"Green price: nobody pays more. Faded: they don't take it",
 				}
 			do
 				middle = Look.words(sheet, x, middle, w, s, words, {
@@ -797,7 +831,7 @@ function TraderLayout.solve(view: View): (Sheet.Sheet, Areas)
 				then "They repair it, but don't buy it all"
 				elseif problem then TraderLayout.why(problem)
 				else nil,
-			if def then `Your hideout needs this: {def.name}` else nil
+			if def then `Your hideout needs this: {def.name}` else outbid(trader, given)
 		)
 	else
 		local at = (dealY + noteY) // 2 - px(60)

@@ -111,9 +111,30 @@ local function plain(root: any, uid: string): boolean
 	return false
 end
 
+-- They put this in themselves, maybe into something they don't look into.
+function rummage.puts(player: any, item: any)
+	local client = rummage.client(player)
+	for uid in uids(item) do
+		client.own[uid] = true
+	end
+end
+
+-- What they were told since the last step counts already.
+local function news(self: any, player: any, root: any)
+	local client = rummage.client(player)
+	for _, message in self.world.sent do
+		if message.to == player and message.name == "InventoryRoot" and message.args[1] == root.uid then
+			for shown in if message.args[2] then uids(message.args[2]) else {} do
+				client.learned[shown] = true
+			end
+		end
+	end
+end
+
 -- Asks for something with a thing of a root, and it must not work when they
 -- never saw it.
 function rummage.ask(self: any, player: any, root: any, uid: string, ...: any)
+	news(self, player, root)
 	local secret = root.id ~= "@ground" and not rummage.knows(player, root, uid) and not plain(root, uid)
 	local item = uids(root)[uid]
 	local count = item and Inventory.count(item)
@@ -313,9 +334,7 @@ local function on(self: any, player: any, person: any, root: any): boolean
 		end
 		local item = pick(self, mine)
 		if item then
-			for uid in uids(item) do
-				client.own[uid] = true
-			end
+			rummage.puts(player, item)
 			local grid = 1 + math.floor(self.random() * #root.grids)
 			local x, y = math.floor(self.random() * 5), math.floor(self.random() * 3)
 			world.ask(player, "InventoryAsk", "move", person.uid, item.uid, root.uid, {

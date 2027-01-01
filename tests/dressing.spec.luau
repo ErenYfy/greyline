@@ -57,6 +57,10 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 			Create = function(_, weld, _, goals)
 				return {
 					Play = function()
+						if goals.Size then
+							weld.Size = goals.Size
+							return
+						end
 						table.insert(pulled, { mesh = weld.Part1, to = goals.C0 })
 					end,
 				}
@@ -258,7 +262,7 @@ return {
 		for _, dead in { true, false } do
 			local body = soldier(30)
 			body:FindFirstChildOfClass("Humanoid").Health = if dead then 0 else 100
-			body:SetAttribute("Worn", table.concat(WORN, ",") .. ",rig_split6")
+			body:SetAttribute("Worn", table.concat(WORN, ",") .. ",rig_split6,pack_assault")
 			local hands = soldier(27)
 			table.clear(pulled)
 			table.clear(players)
@@ -286,6 +290,21 @@ return {
 				end
 				assert(#gear:GetChildren() == want, `{what}: {#gear:GetChildren()} pieces, not {want}`)
 				assert((#pulled > before) == dead, `{what}: {#pulled - before} pulled off, from {last}`)
+			end
+			if dead then
+				local function thick(): number
+					local all = 0
+					for _, mesh in gear:GetChildren() do
+						all += mesh.Size.Z
+					end
+					return all
+				end
+				local before = thick()
+				body:SetAttribute("PackEmptied", 2)
+				assert(thick() < before - 0.4, `still {thick()} thick`)
+				body:SetAttribute("PackEmptied", nil)
+				assert(math.abs(thick() - before) < 1e-3)
+				table.clear(pulled)
 			end
 			off("armor", { WORN[1], WORN[3], "rig_split6" })
 			off("helmet", { WORN[1], "rig_split6" })

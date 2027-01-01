@@ -301,6 +301,23 @@ function InventoryMoves.quick(
 	}
 end
 
+-- All that is in my backpack into the stash, or nil when there is nothing to do.
+function InventoryMoves.empty(roots: { [string]: Item }, mine: string): Ask?
+	local me = roots[mine]
+	local bag = me and me.parts and me.parts.backpack
+	for uid, root in roots do
+		if bag and Inventory.home(root) and uid ~= mine and not Inventory.bare(bag) then
+			local stayed = Inventory.empty(Inventory.copy(me), bag.uid, Inventory.copy(root))
+			return {
+				name = "empty",
+				args = { mine, bag.uid, uid },
+				problem = if stayed > 0 then "rest" else nil,
+			}
+		end
+	end
+	return nil
+end
+
 export type Choice = {
 	label: string,
 	ask: Ask,
@@ -316,18 +333,6 @@ local function atHome(roots: { [string]: Item }): boolean
 		end
 	end
 	return false
-end
-
--- The trader who gives most for it, and how much that is in Marks.
-local function dealer(item: Item): (Traders.Trader?, number)
-	local best: Traders.Trader?, most = nil, 0
-	for _, trader in Traders.list do
-		local worth = Traders.worth(trader, item)
-		if worth and worth > most then
-			best, most = trader, worth
-		end
-	end
-	return best, most
 end
 
 -- The words that can stand on a case, as a menu of their own.
@@ -421,6 +426,12 @@ function InventoryMoves.choices(
 		put("Put away", away, "Ctrl")
 	end
 
+	local all = if from == mine then InventoryMoves.empty(roots, mine) else nil
+	if all and all.args[2] == item.uid then
+		all.problem = nil -- what fits goes, and the click says so about the rest
+		put("All to the stash", all)
+	end
+
 	group = 2
 	if from == mine and (def.medical or def.food) then
 		add("Use", "use", { item.uid })
@@ -510,7 +521,7 @@ function InventoryMoves.choices(
 		for _, placed in if root.grids then root.grids[1] else {} do
 			lies = lies or placed.item.uid == item.uid
 		end
-		local trader, worth = dealer(item)
+		local trader, worth = Traders.best(item)
 		if lies and trader then
 			local pays = Sheet.number(math.max(1, Traders.pays(trader.currency, worth)))
 			local money = if trader.currency == "crowns" then "Crowns" else "Marks"

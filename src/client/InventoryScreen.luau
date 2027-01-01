@@ -1032,6 +1032,18 @@ local function press(more: boolean, how: Pointer.Press)
 		draw()
 		return
 	end
+	if InventoryLayout.emptiesAt(made, x, y) then
+		local ask = InventoryMoves.empty(InventoryClient.roots(), person.uid)
+		if ask then
+			MenuSounds.play("menu/click")
+			if ask.problem then
+				tell(reason(ask)) -- what fits goes all the same
+				ask.problem = nil
+			end
+			send(ask)
+		end
+		return
+	end
 	local seek = InventoryLayout.seekerAt(made, x, y)
 	if seek then
 		MenuSounds.play("menu/click")

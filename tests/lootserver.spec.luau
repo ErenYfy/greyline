@@ -174,6 +174,10 @@ return {
 		local person = inventory.person(player)
 		person.parts.helmet = { uid = "dead-h", id = "helmet_varrow_hc" }
 		person.parts.rig = { uid = "dead-r", id = "rig_split6" }
+		local pack = Inventory.new("pack_assault", "dead-p")
+		local bandage: any = { x = 0, y = 0, turned = false, item = { uid = "dead-b", id = "bandage" } }
+		table.insert((pack.grids :: any)[1], bandage)
+		person.parts.backpack = pack
 		world.pass(0.4)
 		player.humanoid.Health = 0
 		world.pass(0.6)
@@ -193,9 +197,17 @@ return {
 		assert(mine.parts.helmet and mine.parts.helmet.uid == "dead-h", "not taken")
 		assert(not worn("helmet_varrow_hc") and worn("rig_split6"), corpse:GetAttribute("Worn"))
 		assert(table.find(Worn.read(other.Character:GetAttribute("Worn")), "helmet_varrow_hc"))
+		assert(corpse:GetAttribute("PackEmptied") == nil)
+		world.ask(other, "InventoryAsk", "pick", uid, "dead-b")
+		world.pass(0.4)
+		assert(corpse:GetAttribute("PackEmptied") == 2, "an empty pack looks full")
 		world.ask(other, "InventoryAsk", "pick", uid, "dead-r")
 		world.pass(0.4)
 		assert(not worn("rig_split6"), "the rig is there twice")
+		mine.parts.backpack = nil
+		world.ask(other, "InventoryAsk", "pick", uid, "dead-p")
+		world.pass(0.4)
+		assert(not worn("pack_assault") and corpse:GetAttribute("PackEmptied") == nil)
 	end,
 	["what is dropped at a wall stays on this side, and not on top of the last thing"] = function()
 		local world, _, player = start()

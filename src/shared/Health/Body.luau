@@ -41,8 +41,8 @@ Body.MAX = {
 
 Body.LIGHT_BLEED = 0.4 -- health points per second
 Body.HEAVY_BLEED = 1.2
-Body.ENERGY_USE = 0.03 -- per second; a full raid costs a good half
-Body.WATER_USE = 0.04
+Body.ENERGY_USE = 0.04 -- per second; a full raid takes most of it
+Body.WATER_USE = 0.047 -- just lasts for a full raid, for somebody who starts with all of it
 local EMPTY = 5 -- times as fast with a lost stomach
 local STARVING = 0.12 -- health points per second, over the whole body
 local PARCHED = 0.25

@@ -68,6 +68,7 @@ local TIRED, HUNGRY = 0.6, 0.7 -- how likely somebody sleeps or eats next
 local MEETS = 6.5 -- studs between two who change over
 local CAMPS = 190 -- and how far those go who came for the night
 local BEDROOM, BEDS = 80, 2 -- studs they go to sleep, and how many of them at most
+local LEDGE = 2.5 -- studs up or down from where they wanted to be: they are somewhere else
 local STEPS = 5 -- studs from there on they go straight to it
 local SEEKS = 15 -- seconds
 local DOZES = 6 -- seconds in a bed until they are off
@@ -304,6 +305,15 @@ local function relieve(m: Mind, w: World, b: Body, o: Outing, order: Order)
 	end
 end
 
+-- No way to the place they picked: it is on the other side of a wall or a ledge.
+-- They don't try again.
+local function lost(m: Mind, b: Body, o: Outing, seat: Vector3): boolean
+	if b.stuck and (flat(seat, b.position) > STEPS or math.abs(seat.Y - b.position.Y) > LEDGE) then
+		o.lost[m] = true
+	end
+	return o.lost[m] == true
+end
+
 local function atFire(m: Mind, w: World, b: Body, o: Outing, index: number): Order?
 	local fire = o.stops[1]
 	local count = #m.squad.members
@@ -336,6 +346,9 @@ local function atFire(m: Mind, w: World, b: Body, o: Outing, index: number): Ord
 		end
 		seat = found
 		o.seats[m] = found
+	end
+	if lost(m, b, o, seat) then
+		return nil
 	end
 	local order = plain("patrol")
 	local guard = o.guard
@@ -422,6 +435,9 @@ local function atCupboard(m: Mind, w: World, b: Body, o: Outing, index: number):
 		end
 		seat = found
 		o.seats[m] = found
+	end
+	if lost(m, b, o, seat) then
+		return nil
 	end
 	local order = plain("patrol")
 	if not there(b, order, seat) then
@@ -660,7 +676,7 @@ function Outings.step(m: Mind, w: World, b: Body): Order?
 			return nil
 		end
 		o.guard, o.after, o.change = nil, nil, nil
-		o.seats, o.doing, o.came = {}, {}, {}
+		o.seats, o.doing, o.came, o.lost = {}, {}, {}, {}
 		o.since, o.till, o.ends = nil, math.huge, w.now + LATE
 	end
 	if not comes(m) or (o.kind == "search" and index > 2) then

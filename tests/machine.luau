@@ -123,6 +123,9 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		now = if options.world then options.world.now else 100,
 		sent = {}, -- what it told the server
 		lag = nil :: number?, -- seconds a message takes, each way; set world.copies with it
+		line = nil :: any, -- or a bad connection (tests/line), for the body's attributes as well
+		onBody = nil :: ((there: boolean) -> ())?, -- the server gave them another body, or none
+		rides = nil :: boolean?, -- another machine moves the world they share
 		warned = {},
 		connections = 0,
 		alive = 0, -- instances that weren't destroyed
@@ -997,6 +1000,11 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			table.insert(self.sent, { name = name, args = args, at = self.now })
 			if name == "Models" then
 				table.insert(carried, { at = self.now + 0.3, names = args[1] })
+			elseif world and self.line then
+				local count = select("#", ...)
+				self.line:send("up", world.now, function()
+					world.ask(me, name, table.unpack(args, 1, count))
+				end)
 			elseif world and self.online ~= false and self.lag then
 				local count = select("#", ...)
 				self.task.delay(self.lag, function()
@@ -1174,11 +1182,88 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 	end
 
 	local heard = 0
+	-- What the server writes on this player's body comes the same way as messages.
+	local body: any, written = nil, {} :: { [string]: any }
+	local function mirror()
+		local real = me.Character
+		if real ~= body then
+			local first = body == nil
+			body, written = real, {}
+			if not first and self.onBody then
+				self.line:send("down", world.now, function()
+					self.onBody(real ~= nil)
+				end)
+			end
+		end
+		if real == nil then
+			return
+		end
+		local function own(act: (model: any) -> ())
+			self.line:send("down", world.now, function()
+				if self.player.Character then
+					act(self.player.Character)
+				end
+			end)
+		end
+		local now = table.clone(real:GetAttributes())
+		local health = me.humanoid and me.humanoid.Health
+		for name in written do
+			if name ~= "@health" and now[name] == nil then
+				written[name] = nil
+				own(function(model)
+					model:SetAttribute(name, nil)
+				end)
+			end
+		end
+		for name, value in now do
+			if written[name] ~= value then
+				written[name] = value
+				own(function(model)
+					model:SetAttribute(name, value)
+				end)
+			end
+		end
+		if written["@health"] ~= health then
+			written["@health"] = health
+			own(function(model)
+				model:FindFirstChildOfClass("Humanoid").Health = health
+			end)
+		end
+	end
 	-- One frame, for the server too.
 	function self.step(dt: number)
+		if world and self.line then
+			self.line:step("up", world.now)
+		end
 		if world then
-			world.pass(dt)
+			if not self.rides then
+				world.pass(dt)
+			end
 			self.now = world.now
+			while self.line and heard < #world.sent do
+				heard += 1
+				local message = world.sent[heard]
+				if message.to == me then
+					self.line:send("down", world.now, function()
+						local args = {}
+						local count = table.maxn(message.args)
+						for i = 1, count do
+							local value = message.args[i]
+							-- Their own body is another one here; the others' are too far away to be there.
+							if value ~= nil and value == me.Character then
+								args[i] = self.player.Character
+							elseif type(value) ~= "table" or not value.IsA then
+								args[i] = away(value)
+							end
+						end
+						self.hear(message.name, table.unpack(args, 1, count))
+					end)
+				end
+			end
+			if self.line then
+				mirror()
+				self.line:step("down", world.now)
+			end
 			while heard < #world.sent do
 				local message = world.sent[heard + 1]
 				if self.lag and (message.at or 0) + self.lag > self.now then
@@ -1187,7 +1272,7 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 				heard += 1
 				if message.to == me and self.online ~= false then
 					local args = away(message.args)
-					self.hear(message.name, table.unpack(args, 1, #message.args))
+					self.hear(message.name, table.unpack(args, 1, table.maxn(message.args)))
 				end
 			end
 		else

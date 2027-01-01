@@ -131,11 +131,15 @@ return {
 		assert(#flocks >= 10 and #Alive.sheets() == 3)
 		for _, flock in flocks do
 			assert(#flock >= 2 and #flock <= 5)
+			local middle = Vector3.zero
 			for _, at in flock do
-				for _, mark in Marks.now() do
-					if mark.tag == "PlayerSpawn" then
-						assert((mark.at - at.Position).Magnitude > 24)
-					end
+				middle += at.Position / #flock
+			end
+			-- Even somebody who runs the moment they start doesn't send them up.
+			for _, mark in Marks.now() do
+				local off = (mark.at - middle).Magnitude
+				if mark.tag == "PlayerSpawn" then
+					assert(off > Crows.reach(Movement.SPRINT), `{mark.attributes.Group}: {off}`)
 				end
 			end
 		end

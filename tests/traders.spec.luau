@@ -94,6 +94,55 @@ local function start(): (any, any, any, any)
 end
 
 return {
+	["selling says when somebody else would pay more"] = function()
+		local Layout, Look = harness.shared("Traders/TraderLayout"), harness.shared("Menu/Look")
+		local function page(trader: string, things: { any }): (string, { [string]: any })
+			local stash = Inventory.new("@stash", uid())
+			local given = {}
+			for _, item in things do
+				assert(Inventory.add(stash, item) == nil)
+				table.insert(given, item.uid)
+			end
+			local sheet = Layout.solve({
+				width = 1920,
+				height = 1080,
+				now = NOW,
+				stash = stash,
+				records = {},
+				progress = Quests.new(),
+				mode = "sell",
+				trader = trader,
+				count = 1,
+				given = given,
+				scroll = { goods = 0, given = 0, stash = 0 },
+			})
+			local words, colours = {}, {}
+			for _, element in sheet do
+				if element.text then
+					table.insert(words, element.text)
+					colours[element.text] = element.colour
+				end
+			end
+			return table.concat(words, " | "), colours
+		end
+		local sight, battery = "optic_4x_tube", "car_battery"
+		local function price(trader: string, id: string): string
+			local who = Traders.get(trader)
+			return harness
+				.shared("Menu/Sheet")
+				.number(Traders.pays(who.currency, (Traders.worth(who, new(id)))))
+		end
+		local words, colours = page("quartermaster", { new(sight) })
+		assert(string.find(words, "Tinker pays [%d,]+ Marks more"), words)
+		assert(colours[price("quartermaster", sight)] == Look.dim)
+		words, colours = page("tinker", { new(sight), new(battery) })
+		assert(not string.find(words, "more"), words)
+		assert(colours[price("tinker", sight)] == Look.good)
+		words = page("broker", { new(sight), new("bandage") })
+		assert(string.find(words, "Others pay more for 2 of these", 1, true), words)
+		words = page("broker", { new(sight), new("old_watch") })
+		assert(string.find(words, "Tinker pays more for 1 of these", 1, true), words)
+	end,
 	["the page of all traders shows what their next level brings, the best of each kind first"] = function()
 		local People = harness.shared("Traders/PeopleLayout")
 		local All = harness.shared("Traders")

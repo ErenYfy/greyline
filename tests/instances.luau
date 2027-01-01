@@ -146,6 +146,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 		GetAttribute = function(_, key)
 			return attributes[key]
 		end,
+		GetAttributes = function()
+			return table.clone(attributes)
+		end,
 		CanSetNetworkOwnership = function()
 			return true
 		end,
