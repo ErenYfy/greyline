@@ -9,6 +9,7 @@ local Sky = require("../Sky")
 local Newcomer = {}
 
 Newcomer.RAIDS = 5 -- the first ones, drifter runs don't count
+Newcomer.AMONG = 3 -- so many of them with nobody but newcomers in the raid
 Newcomer.LOST = 3 -- in a row, whoever it is
 Newcomer.ROOM = 1.5 -- times as far away enemies begin and come from
 Newcomer.DRAWS = 5 -- how many draws of starts one is picked from
@@ -24,6 +25,17 @@ function Newcomer.is(record: Record.State): boolean
 		end
 	end
 	return true
+end
+
+-- Whether a squad goes into a raid with other newcomers only: when it is the first few for
+-- all of them. What kills newcomers most among others is players who know the town.
+function Newcomer.among(records: { Record.State }): boolean
+	for _, record in records do
+		if record.raids >= Newcomer.AMONG then
+			return false
+		end
+	end
+	return #records > 0
 end
 
 -- Which of several draws of starts, and who of the squads gets which place in it. Each

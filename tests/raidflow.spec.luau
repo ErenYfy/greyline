@@ -164,6 +164,43 @@ return {
 		end
 		assert(math.abs(math.abs(hours[1] - hours[2]) - 12) < 0.1)
 	end,
+	["who has hardly played only meets others like that"] = function()
+		for _, late in { false, true } do
+			local lobby = lobbyServer(Server.shared())
+			local who = {}
+			for i = 1, 6 do
+				who[i] = lobby.join(i)
+			end
+			lobby.pass(0.2)
+			-- 3 and 4 know the town, and 6 brings a friend to their first raid.
+			for _, i in { 3, 4, 6 } do
+				lobby.load("Saves").data(who[i]).progress.record.raids = Newcomer.AMONG
+			end
+			lobby.ask(who[6], "LobbyAsk", "late", late)
+			lobby.ask(who[6], "LobbyAsk", "invite", 5)
+			lobby.ask(who[5], "LobbyAsk", "accept", 6)
+			lobby.ask(who[5], "LobbyAsk", "ready", true)
+			lobby.pass(1)
+			for _, i in { 1, 3, 2, 4, 6 } do
+				lobby.ask(who[i], "LobbyAsk", "start", late)
+			end
+			lobby.pass(5)
+			assert(lobbyView(lobby, who[1]).queue.players == 2)
+			assert(lobbyView(lobby, who[6]).queue.players == 4)
+			assert(lobbyView(lobby, who[1]).queue.new == nil, "told that they are spared")
+			-- One who takes it back leaves it a raid for newcomers.
+			lobby.ask(who[1], "LobbyAsk", "stop")
+			lobby.pass(1)
+			lobby.ask(who[1], "LobbyAsk", "start", late)
+			lobby.pass(65)
+			local raids = {}
+			for _, trip in lobby.trips do
+				raids[trip.player.UserId] = trip.options.data.raid
+			end
+			assert(#lobby.trips == 6 and raids[1] == raids[2] and raids[1] ~= raids[3])
+			assert(raids[3] == raids[4] and raids[3] == raids[5] and raids[3] == raids[6])
+		end
+	end,
 	["a squad goes from the lobby into a raid, gets out, and meets again"] = function()
 		local game = Server.shared()
 		local lobby, other = lobbyServer(game), lobbyServer(game)

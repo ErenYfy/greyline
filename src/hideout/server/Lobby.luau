@@ -14,6 +14,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Record = require(ReplicatedStorage.Shared.Progress.Record)
 local Returning = require("./Returning")
 local Rosters = require(ServerScriptService.Common.Rosters)
 local Rules = require(ReplicatedStorage.Shared.Raid.Rules)
@@ -303,10 +304,13 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	if ids == nil or squad == nil then
 		return why
 	end
+	local records: { Record.State } = {}
 	for _, member in inSquad(squad) do
-		if Saves.data(member) == nil then
+		local theirs = Saves.data(member)
+		if theirs == nil then
 			return `{member.DisplayName}'s gear is still loading`
 		end
+		table.insert(records, theirs.progress.record)
 	end
 	if #ids > 1 then
 		late = lateOf(squad) -- what the others saw and were ready for
@@ -334,7 +338,7 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		raid = Rosters.practice(mine, late)
 	end
 	if raid == nil and (drifter or not squad.practice) then
-		raid = Rosters.join(mine, late)
+		raid = Rosters.join(mine, late, Newcomer.among(records))
 	end
 	if raid == nil then
 		release(squad)

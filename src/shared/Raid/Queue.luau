@@ -17,6 +17,7 @@ export type Raid = {
 	squads: { Squad },
 	late: boolean?, -- the other time of day, see Sky
 	practice: boolean?, -- one squad and nobody else; nothing in it counts (Saves.rehearse)
+	new: boolean?, -- only squads of newcomers (Newcomer.among); no client hears of it
 	endsAt: number?, -- once it runs: Unix time
 	over: boolean?, -- its server is gone, or its time was up
 	-- Everybody was gone and its server went down with time left: the soldiers that
@@ -28,8 +29,8 @@ export type Raid = {
 
 local Queue = {}
 
-function Queue.new(id: string, now: number, late: boolean?): Raid
-	return { id = id, leavesAt = now + Rules.GATHER, squads = {}, late = late }
+function Queue.new(id: string, now: number, late: boolean?, new: boolean?): Raid
+	return { id = id, leavesAt = now + Rules.GATHER, squads = {}, late = late, new = new }
 end
 
 -- One squad alone against what lives there. It leaves as soon as the record is read.
@@ -149,6 +150,7 @@ function Queue.remove(raid: Raid, id: number, now: number): Raid?
 		squads = squads,
 		late = raid.late,
 		practice = raid.practice,
+		new = raid.new,
 	}
 end
 
