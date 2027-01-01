@@ -26,6 +26,41 @@ function Cellar.needs(id: string, level: number): { string }?
 	return { `Props/{prop(id, level)}`, `Props/{prop(id, level)}_lid` }
 end
 
+-- What stands in it stops feet.
+local function stops(part: Draw.Part, spot: Spots.Spot, solids: { { { number } } })
+	for _, solid in solids do
+		local ax, az = Spots.at(spot, solid[1][1], solid[1][2])
+		local bx, bz = Spots.at(spot, solid[2][1], solid[2][2])
+		part.main:box(
+			"concrete",
+			Draw.RAW,
+			{ math.min(ax, bx), spot.y + solid[1][3], math.min(az, bz) },
+			{ math.max(ax, bx), spot.y + solid[2][3], math.max(az, bz) },
+			{ clear = 1 }
+		)
+	end
+end
+
+-- The same for the hall between the rooms, by how far the whole shelter is.
+local HALL: Spots.Spot = { id = "hall", x = 0, z = 0, turn = 0, y = 0 }
+
+function Cellar.shell(stage: number): { string }
+	local name = `Props/{prop("hall", stage)}`
+	return { name, `{name}_lid`, `{name}_near` }
+end
+
+function Cellar.hall(part: Draw.Part, stage: number)
+	local name = prop("hall", stage)
+	part.main:prop(name, 0, 0, 0)
+	part.lid:prop(`{name}_lid`, 0, 0, 0)
+	part.near:prop(`{name}_near`, 0, 0, 0)
+	local look = CellarRooms.hall[stage + 1]
+	stops(part, HALL, look.solids)
+	for _, lamp in look.lamps do
+		part.fire:light(lamp.at[1], lamp.at[3], -lamp.at[2], lamp.range, lamp.bright, lamp.colour)
+	end
+end
+
 function Cellar.dress(room: Draw.Room, level: number)
 	local spot = room.spot
 	local look = CellarRooms[spot.id][level + 1]
@@ -37,17 +72,7 @@ function Cellar.dress(room: Draw.Room, level: number)
 		local layer = if lamp.fire then room.part.fire else room.part.main
 		layer:light(lx, spot.y + lamp.at[3], lz, lamp.range, lamp.bright, lamp.colour)
 	end
-	for _, solid in look.solids do
-		local ax, az = Spots.at(spot, solid[1][1], solid[1][2])
-		local bx, bz = Spots.at(spot, solid[2][1], solid[2][2])
-		room.part.main:box(
-			"concrete",
-			Draw.RAW,
-			{ math.min(ax, bx), spot.y + solid[1][3], math.min(az, bz) },
-			{ math.max(ax, bx), spot.y + solid[2][3], math.max(az, bz) },
-			{ clear = 1 }
-		)
-	end
+	stops(room.part, spot, look.solids)
 end
 
 -- Things of the game that lie about in it: where the middle of the underside is,

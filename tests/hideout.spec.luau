@@ -434,6 +434,79 @@ return {
 		assert(Hideout.make(state, stash, "fmj", ready) == nil)
 		assert(state.jobs.workbench.ready == ready + 40 * 60 * 0.85)
 	end,
+	["power makes things faster only while it is on"] = function()
+		local recipe = Hideout.recipe("fmj")
+		local function start(on: boolean, left: number): any
+			local state = Hideout.new()
+			state.rooms = { workbench = 1, generator = 1 }
+			state.power = { on = on, left = left, at = NOW }
+			assert(Hideout.make(state, rich(), "fmj", NOW) == nil)
+			return state
+		end
+		local T = recipe.time
+		-- On for a moment to start it brings next to nothing.
+		local state = start(true, 20 * HOUR)
+		assert(Hideout.switch(state, NOW + 1) == nil)
+		assert(state.jobs.workbench.ready >= NOW + T - 1, "the whole bonus for a second of fuel")
+		-- Switched on half way.
+		state = start(false, 20 * HOUR)
+		Hideout.switch(state, NOW + T / 2)
+		harness.near(state.jobs.workbench.ready, NOW + T / 2 + T / 2 * 0.85, 1)
+		-- The fuel runs out while nobody is there; it says so from the start.
+		state = start(true, 600)
+		local ready = NOW + 600 + T - 600 / 0.85
+		harness.near(state.jobs.workbench.ready, ready, 1)
+		local later = Hideout.at(state, NOW + 1200)
+		harness.near(later.jobs.workbench.ready, ready, 1)
+		assert(state.jobs.workbench.work == T, "looking changed it")
+		-- More fuel in time, and it goes on fast.
+		Hideout.fuel(state, stashWith({ fuel_canister = 1 }), NOW + 300)
+		harness.near(state.jobs.workbench.ready, NOW + T * 0.85, 1)
+		-- What is ready stays ready, whatever happens to the power.
+		local done = state.jobs.workbench.ready
+		Hideout.switch(state, done + 5)
+		Hideout.switch(state, done + 6)
+		assert(state.jobs.workbench.ready == done and Hideout.ready(state, "workbench", done + 6))
+		-- A better generator helps from then on.
+		state = start(true, 20 * HOUR)
+		state.work.generator = NOW + 600
+		assert(Hideout.finish(state, rich(), "generator", NOW + 600) == nil)
+		harness.near(state.jobs.workbench.ready, NOW + 600 + (T - 600 / 0.85) * 0.75, 1)
+		-- One from an older save keeps its time.
+		state.jobs.workbench = { recipe = "fmj", ready = NOW + 5000 }
+		Hideout.switch(state, NOW + 700)
+		assert(state.jobs.workbench.ready == NOW + 5000)
+	end,
+	["looking in often or never, things are ready at the same time"] = function()
+		local random = arena.random(3)
+		for _ = 1, 200 do
+			local often, never = Hideout.new(), Hideout.new()
+			for _, state in { often, never } do
+				state.rooms = { workbench = 1, generator = 1 + math.floor(random() * 3) }
+			end
+			often.rooms.generator = never.rooms.generator
+			local now, shares = NOW, 0
+			local left = random() * 3000
+			for _, state in { often, never } do
+				state.power = { on = true, left = left, at = now }
+				assert(Hideout.make(state, rich(), "fmj", now) == nil)
+			end
+			for _ = 1, 5 do
+				local till = now + math.floor(random() * 900)
+				while now < till do
+					now = math.min(till, now + 1 + math.floor(random() * 120))
+					Hideout.pass(often, now)
+					local share = Hideout.share(often, often.jobs.workbench, now)
+					assert(share >= shares and share <= 1, "goes back")
+					shares = share
+				end
+				for _, state in { often, never } do
+					Hideout.switch(state, now)
+				end
+				harness.near(often.jobs.workbench.ready, never.jobs.workbench.ready, 1.01)
+			end
+		end
+	end,
 	["with a full stash the thing waits"] = function()
 		local state, stash = Hideout.new(), Inventory.new("@stash", uid())
 		state.rooms = { workbench = 1 }

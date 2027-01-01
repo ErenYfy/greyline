@@ -33,7 +33,8 @@ export type State = {
 
 export type Job = {
 	recipe: string, -- or an errand, or a skill in the gym
-	ready: number,
+	ready: number, -- as things are now: power that goes on or off changes it
+	work: number?, -- seconds left without power, true at the time in `power`
 	took: number?, -- seconds, when it is no recipe
 	brings: { Rooms.Need }?, -- picked already; the player isn't told
 }
@@ -52,7 +53,7 @@ Hideout.recipes = Rooms.recipes
 Hideout.FUEL = "fuel_canister"
 local HOUR = 3600
 local LASTS = { 20 * HOUR, 30 * HOUR, 45 * HOUR } -- one canister, by generator level
-local FASTER = { 0.85, 0.75, 0.65 } -- time a job takes with the power on
+local FASTER = { 0.85, 0.75, 0.65 } -- time a job takes while the power is on
 local TANK = 3 -- canisters
 
 local rooms: { [string]: Room } = {}
@@ -137,10 +138,36 @@ function Hideout.lasts(state: State): number
 	return state.power.left / Hideout.help(state, "fuel")
 end
 
--- Burns the fuel and fills the rooms up to now.
+-- Seconds until something is made that takes `work` seconds without power. When
+-- the fuel runs out before, the rest goes at the usual speed.
+local function takes(state: State, work: number): number
+	local faster = FASTER[Hideout.level(state, "generator")]
+	if not state.power.on or faster == nil then
+		return math.ceil(work)
+	end
+	local lasts = Hideout.lasts(state)
+	return math.ceil(if work * faster <= lasts then work * faster else work - lasts / faster + lasts)
+end
+
+-- After a change of the power: when everything will be ready now.
+local function retime(state: State)
+	for _, job in state.jobs do
+		if job.work and job.work > 0 then
+			job.ready = state.power.at + takes(state, job.work)
+		end
+	end
+end
+
+-- Burns the fuel, fills the rooms and goes on with the jobs up to now.
 function Hideout.pass(state: State, now: number)
 	local power = state.power
 	local ran = if power.on then math.clamp(now - power.at, 0, Hideout.lasts(state)) else 0
+	local done = math.max(0, now - power.at) - ran + ran / (FASTER[Hideout.level(state, "generator")] or 1)
+	for _, job in state.jobs do
+		if job.work then
+			job.work = if now >= job.ready then 0 else math.max(0, job.work - done)
+		end
+	end
 	power.at = now
 	power.left = math.max(0, power.left - ran * Hideout.help(state, "fuel"))
 	power.on = power.on and power.left > 0.5
@@ -157,7 +184,10 @@ end
 -- The same state at another time, for showing it.
 function Hideout.at(state: State, now: number): State
 	local copy = table.clone(state)
-	copy.power, copy.made = table.clone(state.power), table.clone(state.made)
+	copy.power, copy.made, copy.jobs = table.clone(state.power), table.clone(state.made), {}
+	for id, job in state.jobs do
+		copy.jobs[id] = table.clone(job)
+	end
 	Hideout.pass(copy, now)
 	return copy
 end
@@ -278,6 +308,7 @@ function Hideout.finish(state: State, stash: Item, id: string, now: number): str
 	if id == "stash" then
 		stash.id = Hideout.stash(level)
 	end
+	retime(state)
 	return nil
 end
 
@@ -286,10 +317,21 @@ function Hideout.stash(level: number): string
 	return if level > 1 then `@stash_{level}` else "@stash"
 end
 
+-- How long it takes when it is started now and nobody touches the power.
 function Hideout.time(state: State, recipe: Recipe): number
-	local level = Hideout.level(state, "generator")
-	local time = recipe.time * Hideout.help(state, "work")
-	return math.ceil(if state.power.on and level > 0 then time * FASTER[level] else time)
+	return takes(state, recipe.time * Hideout.help(state, "work"))
+end
+
+-- How far a job is, 0 to 1.
+function Hideout.share(state: State, job: Job, now: number): number
+	local recipe = recipes[job.recipe]
+	if now >= job.ready then
+		return 1
+	elseif recipe and job.work then
+		return math.clamp(1 - job.work / (recipe.time * Hideout.help(state, "work")), 0, 1)
+	end
+	local took = job.took or (if recipe then recipe.time else 1)
+	return math.clamp(1 - (job.ready - now) / math.max(1, took), 0, 1)
 end
 
 function Hideout.make(state: State, stash: Item, recipeId: string, now: number): string?
@@ -307,7 +349,11 @@ function Hideout.make(state: State, stash: Item, recipeId: string, now: number):
 	if not pay(stash, recipe.needs) then
 		return "Something is missing"
 	end
-	state.jobs[recipe.room] = { recipe = recipeId, ready = now + Hideout.time(state, recipe) }
+	state.jobs[recipe.room] = {
+		recipe = recipeId,
+		ready = now + Hideout.time(state, recipe),
+		work = recipe.time * Hideout.help(state, "work"),
+	}
 	return nil
 end
 
@@ -364,6 +410,7 @@ function Hideout.fuel(state: State, stash: Item, now: number): string?
 		return "You have no fuel canister"
 	end
 	state.power.left += LASTS[level]
+	retime(state)
 	return nil
 end
 
@@ -373,6 +420,7 @@ function Hideout.switch(state: State, now: number): string?
 		return "No fuel"
 	end
 	state.power.on = not state.power.on
+	retime(state)
 	return nil
 end
 

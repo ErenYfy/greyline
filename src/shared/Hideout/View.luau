@@ -32,7 +32,7 @@ View.SUN = 1 -- Brightness
 View.HOUR = 10.4 -- so it comes from the side a little and walls look like walls
 
 local CUT = 17 -- where the walls end (Shell)
-local TOP: Colour = { 246, 240, 226 } -- the cut through a wall
+local TOP: Colour = { 96, 94, 88 } -- the cut through a wall; seen from above it must not glare
 local LIP = 1 -- what is left of the south wall
 local HALL, RANGE, WING, PIT = Spots.HALL, Spots.RANGE, Spots.WING, Spots.PIT
 

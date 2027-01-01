@@ -29,7 +29,7 @@ local function each(parts: { any }, visit: (piece: any) -> ())
 end
 
 local function hideout(levels: { [string]: number }, whole: boolean?): { any }
-	local parts = { Place.shell(Place.stage(levels)) }
+	local parts = { Place.shell(Place.stage(levels), whole) }
 	for _, room in Hideout.list do
 		local level = levels[room.id] or 0
 		local drawn = whole and Cellar.needs(room.id, level) ~= nil
@@ -80,6 +80,9 @@ return {
 			end
 		end
 		for id, looks in harness.shared("Hideout/CellarRooms") do
+			if id == "hall" then
+				continue
+			end
 			assert(#looks == #Place.levels[id] + 1, id)
 			for i in looks do
 				if Cellar.needs(id, i - 1) == nil then
@@ -95,9 +98,11 @@ return {
 			end
 		end
 		for stage = 0, 2 do
-			each({ Place.shell(stage) }, function(piece)
-				assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
-			end)
+			for _, drawn in { false, true } do
+				each({ Place.shell(stage, drawn) }, function(piece)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+				end)
+			end
 		end
 	end,
 	["you can walk to every station at every level, up its stairs, and to the range"] = function()

@@ -75,6 +75,11 @@ local HUMS: { [string]: string } = {
 	vent_duct = "vent",
 	bench_steel = "workbench",
 	cellar_workbench_3 = "workbench",
+	cellar_generator_1 = "generator",
+	cellar_generator_2 = "generator",
+	cellar_generator_3 = "generator",
+	cellar_water_2 = "water",
+	cellar_water_3 = "water",
 	fan_shaft = "fan",
 	ac_unit = "fan",
 	air_scrubber = "scrubber",
@@ -214,8 +219,7 @@ end
 
 -- Whether this room comes as it was drawn in one piece. Nil while it isn't known
 -- yet whether the game has the models.
-local function drawn(id: string, level: number): boolean?
-	local names = Cellar.needs(id, level)
+local function drawn(names: { string }?): boolean?
 	if names == nil then
 		return false
 	elseif not Models.here(names) then
@@ -261,9 +265,14 @@ local function refresh(state: Hideout.State)
 		levels[room.id] = Hideout.level(state, room.id)
 	end
 	local stage = Place.stage(levels)
-	build("shell", tostring(stage), function()
-		return { Place.shell(stage) }
-	end)
+	local hall = drawn(Cellar.shell(stage))
+	if hall == nil then
+		coming.shell = { look = "", names = Cellar.shell(stage) }
+	else
+		build("shell", `{stage} {hall}`, function()
+			return { Place.shell(stage, hall) }
+		end, hall)
+	end
 	if built.shell then
 		local north = Place.known("gym", levels)
 		build("above", tostring(north), function()
@@ -280,7 +289,7 @@ local function refresh(state: Hideout.State)
 				look ..= ` {worn[i]}`
 			end
 		end
-		local whole = drawn(room.id, level)
+		local whole = drawn(Cellar.needs(room.id, level))
 		if whole == nil then
 			coming[room.id] = { look = "", names = Cellar.needs(room.id, level) :: { string } }
 			continue
