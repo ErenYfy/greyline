@@ -493,12 +493,20 @@ local function join(player: Player)
 		end
 	end)
 	for try = 1, TRIES do
-		profile = store:StartSessionAsync(`player_{player.UserId}`, {
-			Cancel = function()
-				return player.Parent ~= Players
-			end,
-		})
-		-- Whoever quits and comes right back can get caught in their own leaving.
+		-- Whoever quits and comes right back can get caught in their own leaving: then
+		-- there is nothing, or an error when this server still has the old session.
+		local ok, found = pcall(function(): any
+			return store:StartSessionAsync(`player_{player.UserId}`, {
+				Cancel = function()
+					return player.Parent ~= Players
+				end,
+			})
+		end)
+		if ok then
+			profile = found
+		else
+			warn(`[Saves] {player.UserId}: {found}`)
+		end
 		if profile or player.Parent ~= Players or ProfileStore.IsClosing then
 			break
 		end

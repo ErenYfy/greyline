@@ -4,7 +4,9 @@ local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
+local Dropped = harness.shared("View/Dropped")
 local Items = harness.shared("Items")
+local Sizes = harness.shared("View/Sizes")
 local Vector3, CFrame = harness.Vector3, harness.CFrame
 
 local HERE = Vector3.new(0, 3, 0)
@@ -180,6 +182,35 @@ return {
 		end
 		local loot = world.load("Loot")
 		local body = player.Character:FindFirstChild("HumanoidRootPart").CFrame
+		-- Whatever way they happen to be turned.
+		local size = Sizes.ar556_sentry
+		local room = {
+			free = function(from: any, way: any): number
+				local hit = world.wall(from, way)
+				return if hit then (hit.Position - from).Magnitude / way.Magnitude else 1
+			end,
+			floor = function(at: any): any
+				return Vector3.new(at.X, 0, at.Z)
+			end,
+			others = {} :: { any },
+		}
+		local dice = 7
+		for try = 1, 300 do
+			table.clear(room.others)
+			for i = 1, 5 do
+				dice = dice * 16807 % 2147483647
+				local askew = (dice / 2147483647 - 0.5) * 0.4
+				local at = Dropped.find(body, size[1], size[3], askew, room)
+				for _, other in room.others do
+					local away = (other.at.Position - at.Position).Magnitude
+					assert(away > 0.9, `try {try}: thing {i} lies on another`)
+				end
+				table.insert(
+					room.others,
+					{ at = at + Vector3.new(0, 0.2, 0), long = size[1], wide = size[3] }
+				)
+			end
+		end
 		for i = 1, 5 do
 			loot.drop({ uid = `drop{i}`, id = "ar556_sentry" }, body)
 		end

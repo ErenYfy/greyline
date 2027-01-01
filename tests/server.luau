@@ -857,6 +857,9 @@ function Server.new(together: Shared?): any
 		return found
 	end
 	function world.quit(player: any)
+		if player.Parent == nil then
+			return -- they are gone already
+		end
 		playersService.PlayerRemoving.fire(player)
 		if player.Character and player.Character.Destroy then
 			player.Character:Destroy()

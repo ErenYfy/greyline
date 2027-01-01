@@ -461,6 +461,23 @@ return {
 			assert(says(t.lobby, back, "LobbyNo", "couldn't be reached"), "and told why")
 		end
 	end,
+	["whoever quits at the question about their soldier and comes right back is asked again"] = function()
+		local t = start()
+		t.raid.quit(t.a)
+		t.raid.pass(3)
+		t.lobby.pass(5)
+		local first = t.lobby.join(1)
+		t.lobby.pass(3)
+		assert(t.lobby.last(first, "RaidReturn")[1])
+		-- This server still has the save open for the one who is gone.
+		t.lobby.quit(first)
+		local second = t.lobby.join(1)
+		t.lobby.pass(20)
+		assert(t.lobby.last(second, "RaidReturn"), "no gear, no question and no word about it")
+		t.lobby.ask(second, "RaidReturn", false)
+		t.lobby.pass(3)
+		assert(t.lobby.load("Saves").data(second))
+	end,
 	["saves of any age"] = function()
 		local t = leave()
 		t.lobby.pass(3)
