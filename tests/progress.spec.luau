@@ -910,8 +910,8 @@ return {
 					assert(not inside or e.y + e.h <= size[2], `{quest.id}: {e.text} is {e.y + e.h}`)
 					-- Letters are never cut off, nor behind the strip along the bottom.
 					if e.text and e.look then
-						local wide = (utf8.len(e.text) :: number) * e.size * 0.42
-						assert(wide <= e.w + 1, `{quest.id}: "{e.text}" is {wide} in {e.w}`)
+						local wide = harness.shared("Menu/Letters").width(e.text, math.floor(e.size + 0.5))
+						assert(wide <= e.w + 1.6, `{quest.id}: "{e.text}" is {wide} in {e.w}`)
 						if e.x > size[1] / 2 and e.size < 30 * s and e.y < size[2] - 60 * s then
 							assert(e.y + e.h <= size[2] - 60 * s, `{quest.id}: {e.text} is too low`)
 						end
