@@ -26,6 +26,7 @@ type Row = {
 	corner: UICorner?,
 	image: ImageLabel?,
 	gun: GunPicture.Shot?, -- instead of the image, once it is there
+	before: GunPicture.Shot?, -- the same gun with other parts, until then
 	gradient: UIGradient?,
 	thin: UIGradient?,
 	label: TextLabel?,
@@ -66,7 +67,33 @@ local DOWN = {
 	bottom = Enum.TextYAlignment.Bottom,
 }
 
+local function forget(row: Row)
+	if row.before then
+		GunPicture.give(row.before)
+		row.before = nil
+	end
+end
+
+-- A part went on or off: what it was stands there until the new one does. Its still
+-- picture would be another gun for a moment.
+local function same(row: Row, next: Sheet.Element?, sheet: Sheet.Sheet): boolean
+	local shot = row.gun
+	local text = next and next.gun
+	if shot == nil or text == nil or not GunPicture.settled(shot) then
+		return false
+	elseif string.match(text, "^[^;]+") ~= string.match(shot.text, "^[^;]+") then
+		return false
+	end
+	for _, element in sheet do
+		if element.gun == shot.text then
+			return false -- it only moved to another row
+		end
+	end
+	return true
+end
+
 local function putAway(row: Row)
+	forget(row)
 	if row.gun then
 		GunPicture.give(row.gun)
 		row.gun = nil
@@ -93,10 +120,13 @@ local function gunOn(row: Row, element: Sheet.Element)
 		GunPicture.fit(new, w, h, element.turned)
 		-- It only gets its surfaces while it is drawn. Without them the cell was empty.
 		local there = GunPicture.settled(new) or (new.ready and row.image == nil)
+		if there then
+			forget(row)
+		end
 		new.frame.Visible = new.ready
 		new.frame.ImageTransparency = if there then element.fade or 0 else GunPicture.CLEAR
 		if row.image then
-			row.image.Visible = not there
+			row.image.Visible = not there and row.before == nil
 		end
 	end
 	new.told = show
@@ -244,6 +274,9 @@ local function place(row: Row, element: Sheet.Element)
 		if row.gun then
 			row.gun.frame.Position = middle
 		end
+		if row.before then
+			row.before.frame.Position = middle
+		end
 		if row.label then
 			row.label.Position = UDim2.fromOffset(inset, element.y + inset / 2 - top)
 		end
@@ -326,7 +359,14 @@ function SheetView.draw(self: any, sheet: Sheet.Sheet, hover: number?)
 	-- First all that is over, so that a list that moved finds its guns again.
 	for i, row: Row in self.rows do
 		if row.gun and (sheet[i] == nil or sheet[i].gun ~= row.gun.text) then
-			putAway(row)
+			if same(row, sheet[i], sheet) then
+				forget(row)
+				row.gun, row.before = nil, row.gun
+			else
+				putAway(row)
+			end
+		elseif row.before and (sheet[i] == nil or sheet[i].gun == nil) then
+			forget(row)
 		end
 	end
 	for i, element in sheet do

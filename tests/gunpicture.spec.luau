@@ -263,6 +263,29 @@ return {
 		assert(seen(world, 1) == nil, "the old gun is still there")
 	end,
 
+	["a gun that gets another part never turns into a third one on the way"] = function()
+		local world = start()
+		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.4, 1) })
+		world.here = true
+		world.view:draw(sheet({ `{ID};muzzle=part1` }))
+		world.frames(30)
+		local box = world.page.children[1]
+		local image = box:FindFirstChildOfClass("ImageLabel")
+		world.view:draw(sheet({ `{ID};muzzle=part2` }))
+		for i = 1, 40 do
+			local full = 0
+			for _, each in box:GetChildren() do
+				if each.ClassName == "ViewportFrame" and each.Visible and each.ImageTransparency < 0.9 then
+					full += 1
+				end
+			end
+			assert(full == 1 and not image.Visible, `{full} guns in frame {i}`)
+			world.frame()
+		end
+		world.view:draw(sheet({ "" }))
+		assert(image.Visible and box:FindFirstChildOfClass("ViewportFrame") == nil)
+	end,
+
 	["a list that moves takes its pictures along"] = function()
 		local world = start()
 		world.model("Guns", ID, { Receiver = Vector3.new(0.2, 0.4, 1) })
