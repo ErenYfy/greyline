@@ -49,7 +49,9 @@ return {
 			for name, value in Speed.LEVELS[i] do
 				local below = Speed.LEVELS[i - 1][name]
 				assert(
-					if name == "pixels" or name == "pictures" then value <= below else value >= below,
+					if table.find({ "pixels", "pictures", "small", "casts" }, name)
+						then value <= below
+						else value >= below,
 					name
 				)
 			end
@@ -104,5 +106,15 @@ return {
 		assert(not Speed.seen(0.2, 200, 70, 2.5))
 		assert(Speed.seen(0.2, 200, 10, 2.5))
 		assert(Speed.seen(2, 300, 70, Speed.LEVELS[1].pixels), "a chest disappears on phones")
+	end,
+	["a low level leaves out nothing of the town that somebody could be behind"] = function()
+		local V = require("@lune/roblox").Vector3
+		assert(Speed.slight(V.new(2.2, 1.1, 0.4)), "an oil lamp")
+		assert(not Speed.slight(V.new(2.2, 0.4, 1.3)), "a head fits behind it")
+		assert(not Speed.slight(V.new(6, 0.2, 0.2)), "a pole")
+		-- And the things it does leave out are dots by then.
+		for _, level in Speed.LEVELS do
+			assert(Speed.seen(1.2, 40, 70, level.small), "a toolbox across the street")
+		end
 	end,
 }

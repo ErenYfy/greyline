@@ -388,6 +388,9 @@ or nothing; `Menu/SetsLayout` draws the page, a tab beside the gear. What is nev
 - The loading screen is in `src/first` (ReplicatedFirst), so keep that folder small. `client/Arriving` lists what has to be there before the game shows; each step has a longest time. `client/Curtain` keeps the first moments of a raid black until what is near has its pictures. `client/Leaving` keeps the same screen up between two places. To see it without Studio: `tools/preview/loading.luau`.
 - `lune run tools/speed/join.luau <out>/manifest.json` estimates how long joining takes and how much memory a full raid needs.
 - Shadows are only thrown by things at least one stud wide and high.
+- A low level may never show more than a high one. Leaves, walls and all that a head could be behind (`Speed.slight`) are drawn on every level, the mist ends at the same place, and the lamp nearest to the camera always throws shadows, or it would shine through the wall at who stands behind it.
+- `client/Clutter` leaves out of the town the cloth in furniture that is still shut (parts named `...Folds` and `...Packing`), furniture behind the mist, and slight things that are only a few pixels big. New cloth in furniture needs one of those names.
+- `tools/speed/town.luau` and then `tools/speed/town.py` count what the views of a finished copy cost at each level, its lamps at night, and the download before one can play. Walls hide nothing there, so compare the numbers only with each other.
 - `lune run tools/speed/count.luau <out>/manifest.json` counts triangles, meshes, textures and lamps of a full raid, with the manifest of `tools/upload/export.py`. Run it after adding an area.
 
 ## Checking the hands
