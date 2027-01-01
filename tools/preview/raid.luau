@@ -530,6 +530,7 @@ local screen: any = {
 	person = person,
 	money = 184500,
 	late = false,
+	knows = true,
 	notes = { stash = "Injured", hideout = "2 ready", messages = "3 new" },
 }
 local Looks = harness.shared("Wear/Looks")

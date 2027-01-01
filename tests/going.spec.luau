@@ -99,6 +99,9 @@ return {
 		local on = GoLayout.solve(told, screen({ step = "where" }))
 		assert(string.find(said(on), "Only you") and acts(on, "practice", false))
 		local last = said(GoLayout.solve(told, screen({ step = "ready" })))
+		assert(not acts(GoLayout.solve(told, screen({ step = "who" })), "step", "ready"), "the first time")
+		local first = GoLayout.solve(told, screen({ step = "who", knows = true }))
+		assert(acts(first, "step", "ready") and acts(first, "step", "where"))
 		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
 		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
 		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))

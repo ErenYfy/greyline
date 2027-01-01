@@ -62,6 +62,7 @@ export type Screen = {
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
+	knows: boolean?, -- has been in a raid: may go straight to the last step
 	fell: boolean?, -- you died in your last raid
 	touch: boolean?, -- on a phone, which has no buttons for a raid yet
 	early: Early.Step?, -- what a new player does best next

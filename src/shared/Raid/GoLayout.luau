@@ -35,7 +35,7 @@ local TIMES, BLIND = 152, 76 -- how high a time of day is, and the warning over 
 local SHADES = 60 -- steps in the strip of the sky
 
 -- The strip along the bottom: back, what went wrong, and the one bright button.
-type Main = { text: string, action: Sheet.Action?, main: boolean? }
+type Main = { text: string, action: Sheet.Action?, main: boolean?, ahead: string? } -- ahead: note of "Ready"
 local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, main: Main)
 	local s, px = area.s, area.px
 	local h, y = px(GoLayout.FOOT), screen.height - px(GoLayout.FOOT)
@@ -53,12 +53,23 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 		action = { name = "step", arg = Going.back(view, screen) },
 	})
 	local wide = px(RIGHT)
+	local left = area.x + area.w - wide
+	if main.ahead then
+		-- As in Tarkov: with nothing to change, straight to the last step.
+		left -= px(320 + 12)
+		Look.button(sheet, left, top, px(320), high, s, {
+			text = "Ready",
+			size = 30,
+			note = main.ahead,
+			action = { name = "step", arg = "ready" },
+		})
+	end
 	local said = screen.notice
 	if said == nil and view.queue == nil then
 		said = Going.squad(view) -- why it can't start yet, or that it can
 	end
 	if said then
-		Page.word(sheet, area.x + px(230), y, area.w - wide - px(270), h, s, said, {
+		Page.word(sheet, area.x + px(230), y, left - area.x - px(270), h, s, said, {
 			size = Look.head,
 			colour = if screen.notice == nil then Look.dim elseif screen.news then Look.text else Look.bad,
 		})
@@ -72,8 +83,8 @@ local function foot(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 	})
 end
 
--- Which question this is, in the middle of the top strip. The ones before can be
--- gone back to.
+-- Which question this is, in the middle of the top strip. Who has been in a raid can
+-- jump to each, others only back.
 local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Screen, step: Step)
 	local s, px = area.s, area.px
 	Page.finish(sheet, screen.width, screen.height, { title = "Enter the raid", marks = screen.money })
@@ -86,6 +97,7 @@ local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 	for i, each in STEPS do
 		local on = each.id == step
 		passed = passed and not on
+		local open = not on and (passed or screen.knows == true)
 		if on then
 			Sheet.box(sheet, x, h - px(5), w, px(5), Look.bone)
 		end
@@ -101,9 +113,9 @@ local function head(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scr
 				size = Look.body * s,
 				bold = on,
 				colour = if on then Look.text else Look.dim,
-				fade = if on or passed then nil else 0.4,
+				fade = if on or open then nil else 0.4,
 				align = "middle",
-				action = if passed then { name = "step", arg = each.id } else nil,
+				action = if open then { name = "step", arg = each.id } else nil,
 			} :: Sheet.Element
 		)
 		x += w
@@ -208,7 +220,12 @@ local function who(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Scre
 		)
 	end
 	-- Who has to wait can still pick a time and see the place.
-	foot(sheet, area, view, screen, { text = "NEXT", action = { name = "step", arg = "where" } })
+	local hour = Sky.hour(screen.now + Rules.GATHER, screen.late)
+	foot(sheet, area, view, screen, {
+		text = "NEXT",
+		action = { name = "step", arg = "where" },
+		ahead = if screen.knows then `{Sky.clock(hour)}, {string.lower(Night.word(hour))}` else nil,
+	})
 end
 
 -- The sky from the first minute of a raid to the last, as a strip.

@@ -328,6 +328,7 @@ local function asked(width: number, height: number): Going.Screen
 		place = pin,
 		drifts = drifts,
 		brought = InsuranceScreen.brought(),
+		knows = last ~= nil,
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
 		refill = plan,
