@@ -87,7 +87,7 @@ export type Name =
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
 	| "QuestPlace" -- client: spot id to leave something there, nil to stop · server to owner: when it's done, how long it takes and what is in the hands, nil when it stopped
 	| "Mail" -- client: whose letters I read · server to owner: all letters, and what was read by who wrote
-	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy · server to owner: all sets, and what was in the way
+	| "Outfits" -- client: "save", "over" number, "forget" number, "wear" number, may buy, "fill" magazines, "mend" what is worn, "again" as last raid, "care" and "spare" for what is missing · server to owner: all sets, what was in the way, what they wore last raid
 	| "GunBuilds" -- client: "save" gun uid, "forget" number, "put" number, gun uid, may buy · server to owner: all builds, and what was in the way
 
 local NAMES: { Name } = {

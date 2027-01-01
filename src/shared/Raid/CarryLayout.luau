@@ -7,17 +7,22 @@ local Injuries = require("../Health/Injuries")
 local Insurance = require("../Economy/Insurance")
 local Items = require("../Items")
 local Look = require("../Menu/Look")
+local Outfits = require("../Inventory/Outfits")
+local Shown = require("../Inventory/Shown")
 local LootRoll = require("../Inventory/LootRoll")
+local Refill = require("../Traders/Refill")
 local Packed = require("./Packed")
 local Page = require("../Menu/Page")
 local Sheet = require("../Menu/Sheet")
 
+type Item = Items.Item
 type View = Going.View
 type Screen = Going.Screen
 
 local CarryLayout = {}
 
 local GAP = 8
+local HIGH, SLIM = 78, 56 -- of an offer; slim ones when there are more than two
 
 -- Something that can still be done before going: a line with a button.
 type Offer = {
@@ -36,25 +41,72 @@ local function offer(
 	x: number,
 	y: number,
 	w: number,
-	it: Offer
+	it: Offer,
+	slim: boolean
 ): number
 	local s, px = area.s, area.px
-	local h, button = px(78), px(196)
+	local h, button = px(if slim then SLIM else HIGH), px(196)
 	Look.surface(sheet, x, y, w, h)
 	local room = w - button - px(44)
-	Look.words(sheet, x + px(18), y + px(9), room, s, it.text, { bold = true, colour = it.colour })
-	Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
-	local can = it.price == nil or screen.money ~= nil and screen.money >= it.price
-	local bx, by, high = x + w - button - px(12), y + px(12), h - px(24)
+	local top = if slim then px(13) else px(9)
+	Look.words(sheet, x + px(18), y + top, room, s, it.text, { bold = true, colour = it.colour })
+	if not slim then
+		Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
+	end
+	local price = it.price or 0
+	local can = it.price == nil or screen.money ~= nil and screen.money >= price
+	local edge = if slim then px(6) else px(12)
+	local bx, by, high = x + w - button - px(12), y + edge, h - 2 * edge
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
-		note = if it.price then Sheet.number(it.price) else nil,
+		note = if price > 0 then Sheet.number(price) else nil,
 		middle = it.price == nil,
 		noteSize = Look.body,
 		noteColour = if can then Look.text else Look.bad,
 		action = if can then { name = it.action, arg = it.arg } else nil,
 	})
 	return y + h + px(GAP)
+end
+
+-- What they wore last raid, in pictures. What nobody sells any more is red and faint.
+local ROW = 5
+local SHOWN = { "primary", "secondary", "armor", "helmet", "rig", "backpack", "holster" }
+local function gear(
+	sheet: Sheet.Sheet,
+	area: Page.Area,
+	went: Outfits.Thing,
+	never: { { id: string, count: number, why: string } },
+	x: number,
+	y: number,
+	w: number
+): number
+	local s, px = area.s, area.px
+	local gone: { [string]: boolean } = {}
+	for _, lack in never do
+		gone[lack.id] = true
+	end
+	local worn: { [string]: Item } = Outfits.make(went).parts or {}
+	local wide, high = (w - (ROW - 1) * px(6)) // ROW, px(68)
+	local i = 0
+	for _, slot in SHOWN do
+		local item = worn[slot]
+		local def = if item then Items.get(item.id) else nil
+		if def and i < ROW then
+			local left = x + i * (wide + px(6))
+			Look.tile(sheet, left, y, wide, high, s, {
+				picture = item.id,
+				gun = Shown.of(item),
+				sort = LootRoll.sort(def),
+				name = "",
+				fade = if gone[item.id] then 0.6 else nil,
+			})
+			if gone[item.id] then
+				table.insert(sheet, { x = left, y = y, w = wide, h = high, line = Look.bad } :: Sheet.Element)
+			end
+			i += 1
+		end
+	end
+	return y + high + px(GAP)
 end
 
 -- What you have on, in short, and what is missing.
@@ -156,6 +208,73 @@ function CarryLayout.draw(
 			action = "treat",
 		})
 	end
+	local again = screen.again
+	if again and not again.worn and (again.full or again.problem) == nil then
+		local never = #again.never
+		table.insert(offers, {
+			text = "Same gear as last raid",
+			note = if never > 0
+				then `{never} {if never == 1 then "thing" else "things"} nobody sells now`
+				elseif #again.buys > 0 then "Buys what isn't in your stash"
+				else "All of it is in your stash",
+			colour = Look.text,
+			button = "Put on",
+			price = again.price,
+			action = "again",
+		})
+	end
+	-- What is missing and somebody sells.
+	local fixes: Refill.Fixes = screen.fixes or {}
+	local worn: { [string]: Item } = person.parts or {}
+	local gun: Item? = worn.primary or worn.secondary or worn.holster
+	local def = if gun then Items.get(gun.id) else nil
+	local single = def ~= nil and def.holds ~= nil
+	for _, lack in has.lacks do
+		local price = if lack.fix and not again then fixes[lack.fix] else nil
+		if lack.fix and price then
+			local care = lack.fix == "care"
+			table.insert(offers, {
+				text = if care then lack.text else "No spare rounds",
+				note = if care then "One thing against bleeding" else "To load your gun again",
+				colour = Look.amber,
+				button = if price == 0
+					then "Take"
+					elseif care then "Bandage"
+					elseif single then "Rounds"
+					else "Magazine",
+				price = price,
+				action = lack.fix,
+			})
+		end
+	end
+	local fill = screen.refill
+	if fill and fill.rounds > 0 then
+		table.insert(offers, {
+			text = if fill.open == 1 then "1 magazine isn't full" else `{fill.open} magazines aren't full`,
+			note = if fill.bought == 0
+				then "Fills them from your stash"
+				elseif fill.bought == 1 then "Buys the 1 round you don't have"
+				else `Buys the {fill.bought} rounds you don't have`,
+			colour = Look.text,
+			button = "Fill",
+			price = fill.price,
+			action = "fill",
+		})
+	end
+	local damage = screen.damage
+	if damage then
+		local worst = Items.get(damage.worst)
+		table.insert(offers, {
+			text = if damage.count == 1 then "1 thing is damaged" else `{damage.count} things are damaged`,
+			note = `{if worst then worst.short or worst.name else "The worst"} at {math.floor(
+				damage.left * 100
+			)}%`,
+			colour = if damage.left < 0.4 then Look.amber else Look.text,
+			button = "Repair",
+			price = damage.price,
+			action = "mend",
+		})
+	end
 	local open, price = 0, 0 -- a gun with its parts is one thing
 	for _, row in Insurance.rows(person, view.me) do
 		open += row.open
@@ -175,14 +294,16 @@ function CarryLayout.draw(
 	-- Each thing a line, as high as the rest leaves room for.
 	local small = {}
 	for _, lack in has.lacks do
-		if not lack.bad then
+		if not lack.bad and not (lack.fix and fixes[lack.fix] and not again) then
 			table.insert(small, lack)
 		end
 	end
-	local room = bottom - y - #offers * px(78 + GAP) - #small * px(36)
+	local slim = #offers > 2
+	local each = px((if slim then SLIM else HIGH) + GAP)
+	local room = bottom - y - #offers * each - #small * px(36)
 	local h = math.clamp(room // math.max(1, #has.rows) - px(GAP), px(58), px(76))
 	for _, row in has.rows do
-		if y + h > bottom - #offers * px(78 + GAP) then
+		if y + h > bottom - #offers * each then
 			break
 		end
 		Look.surface(sheet, x, y, w, h)
@@ -213,9 +334,13 @@ function CarryLayout.draw(
 		y += px(36)
 	end
 	y += px(4)
-	for _, each in offers do
-		if y + px(78) <= bottom + px(GAP) then
-			y = offer(sheet, area, screen, x, y, w, each)
+	for _, one in offers do
+		if y + each <= bottom + px(2 * GAP) then
+			y = offer(sheet, area, screen, x, y, w, one, slim)
+			local went, again = screen.went, screen.again
+			if one.action == "again" and went and again and not slim then
+				y = gear(sheet, area, went, again.never, x, y, w)
+			end
 		end
 	end
 end

@@ -15,6 +15,7 @@ local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Models = require("./Models")
+local PeopleLayout = require(ReplicatedStorage.Shared.Traders.PeopleLayout)
 local Pictures = require(ReplicatedStorage.Shared.Items.Pictures)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Rooms = require(ReplicatedStorage.Shared.Hideout.Rooms)
@@ -101,6 +102,10 @@ function Fetch.signs(): { string }
 	local list: { string } = {}
 	for _, trader in Traders.list do
 		table.insert(list, `trader_{trader.id}`)
+	end
+	for _, trader in Traders.list do -- what stands under them at first
+		local later = PeopleLayout.next(trader.id, 1)
+		table.move(later, 1, math.min(3, #later), #list + 1, list)
 	end
 	for _, signs in { Kinds.icons, HideoutLayout.likes(), Awards.pictures } :: { { [string]: string } } do
 		for _, id in signs do

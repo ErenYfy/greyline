@@ -41,6 +41,7 @@ end
 
 -- Something was bought outside of the traders page.
 TraderServer.tell = send
+TraderServer.account = account
 
 -- The arguments come from a client: check the type of each before using it.
 type Action = (mine: Deals.Account, args: { unknown }) -> string?
