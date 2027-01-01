@@ -62,7 +62,7 @@ end
 -- `id` is a station, or what the action needs.
 local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 	build = function(ask, id)
-		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask))
+		return Hideout.build(ask.state, ask.stash, id, ask.now, who(ask), ask.data.person)
 	end,
 	finish = function(ask, id)
 		local why = Hideout.finish(ask.state, ask.stash, id, ask.now)
@@ -70,7 +70,7 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return why
 	end,
 	make = function(ask, id)
-		return Hideout.make(ask.state, ask.stash, id, ask.now)
+		return Hideout.make(ask.state, ask.stash, id, ask.now, ask.data.person)
 	end,
 	collect = collect,
 	-- Everything that is finished, from all rooms. What doesn't fit stays there.
@@ -102,7 +102,7 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 			else "Nobody sells it right now"
 	end,
 	fuel = function(ask)
-		return Hideout.fuel(ask.state, ask.stash, ask.now)
+		return Hideout.fuel(ask.state, ask.stash, ask.now, ask.data.person)
 	end,
 	switch = function(ask)
 		return Hideout.switch(ask.state, ask.now)

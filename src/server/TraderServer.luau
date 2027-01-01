@@ -26,6 +26,7 @@ local function account(player: Player): Deals.Account?
 	end
 	return {
 		stash = data.stash,
+		person = data.person,
 		traders = data.traders,
 		progress = data.progress,
 		repairs = { guns = Home.help(player, "fix_guns"), armor = Home.help(player, "fix_armor") },

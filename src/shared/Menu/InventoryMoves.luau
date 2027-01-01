@@ -1,6 +1,7 @@
 --!strict
 -- Turns what the player does with the mouse into one request to the server,
 -- and says beforehand whether it will work.
+local Deals = require("../Traders/Deals")
 local Gunsmith = require("../Gunsmith")
 local Grenades = require("../Grenades")
 local Inventory = require("../Inventory")
@@ -515,14 +516,18 @@ function InventoryMoves.choices(
 	end
 
 	group = 3
-	if home and string.sub(root.id, 1, 6) == "@stash" then
-		-- Only what lies in the stash itself is on their list, not in a case.
-		local lies = false
-		for _, placed in if root.grids then root.grids[1] else {} do
+	if home and (from == mine or string.sub(root.id, 1, 6) == "@stash") then
+		-- Only what lies in the stash itself is on their list, not in a case, and what
+		-- is carried. The market takes things from the stash alone.
+		local lies, carried = false, false
+		for _, other in if from == mine then Deals.carried(root) else {} do
+			carried = carried or other.uid == item.uid
+		end
+		for _, placed in if from ~= mine and root.grids then root.grids[1] else {} do
 			lies = lies or placed.item.uid == item.uid
 		end
 		local trader, worth = Traders.best(item)
-		if lies and trader then
+		if (lies or carried) and trader then
 			local pays = Sheet.number(math.max(1, Traders.pays(trader.currency, worth)))
 			local money = if trader.currency == "crowns" then "Crowns" else "Marks"
 			add(

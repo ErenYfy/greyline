@@ -10,6 +10,7 @@ local harness = require("./harness")
 local screens = require("./screens")
 local Server = require("./server")
 local Boards = harness.shared("Progress/Boards")
+local Deals = harness.shared("Traders/Deals")
 local Extras = harness.shared("Hideout/Extras")
 local Hideout = harness.shared("Hideout")
 local Inventory = harness.shared("Inventory")
@@ -153,6 +154,11 @@ local function trade(self: any, player: any, data: any)
 	for _, placed in data.stash.grids[1] do
 		if self.random() < 0.15 and placed.item.id ~= "marks" then
 			table.insert(uids, placed.item.uid)
+		end
+	end
+	for _, item in Deals.carried(data.person) do
+		if self.random() < 0.05 and item.id ~= "marks" then
+			table.insert(uids, item.uid)
 		end
 	end
 	self.lobby.ask(player, "TraderAsk", pick(self, { "sell", "repair" }), trader, uids)
