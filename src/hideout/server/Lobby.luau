@@ -360,8 +360,18 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	for _, id in ids do
 		table.insert(called, soldiers[id] or names[id] or "?")
 	end
-	local mine: Queue.Squad =
-		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
+	-- With nobody else in here this lobby closes behind them, and Roblox would only
+	-- tell them on the way home that it is gone.
+	local stays = false
+	for _, other in Players:GetPlayers() do
+		stays = stays or table.find(ids, other.UserId) == nil
+	end
+	local mine: Queue.Squad = {
+		ids = ids,
+		names = called,
+		home = if stays then game.JobId else "",
+		drifter = if drifter then true else nil,
+	}
 	local others = missed[player.UserId]
 	missed[player.UserId] = nil
 	local raid: Queue.Raid? = nil

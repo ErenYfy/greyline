@@ -7,7 +7,7 @@ local Standing = require("./Standing")
 export type Squad = {
 	ids: { number }, -- user ids, the leader first
 	names: { string }?, -- theirs, in the same order, for who waits for them
-	home: string, -- the lobby server they came from, to go back to together
+	home: string, -- the lobby server they came from, to go back to together; "" when it closed behind them
 	drifter: boolean?, -- one player on a drifter run; takes no squad's place
 }
 

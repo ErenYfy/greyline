@@ -57,6 +57,7 @@ local RAID = {
 	"Outlook",
 	"Compass",
 	"Callouts",
+	"Beside",
 }
 
 -- What stands in the world. It comes with the models, and there are none here.
@@ -266,6 +267,39 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		end
 	end
 
+	-- Parts this client makes for itself, like what lies about: they can be found.
+	local tagged: { [any]: { [string]: boolean } } = {}
+	local function solid(part: any)
+		local attributes: { [string]: any } = {}
+		tagged[part] = {}
+		function part.AddTag(_, tag: string)
+			tagged[part][tag] = true
+		end
+		function part.HasTag(_, tag: string)
+			return tagged[part] ~= nil and tagged[part][tag] == true
+		end
+		function part.SetAttribute(_, name: string, value: any)
+			attributes[name] = value
+		end
+		function part.GetAttribute(_, name: string)
+			return attributes[name]
+		end
+		function part.Destroy()
+			tagged[part] = nil
+		end
+		function part.IsA(_, class: string)
+			return class == "Part" or class == "BasePart" or class == "PVInstance"
+		end
+		local about = getmetatable(part)
+		local index = about.__index
+		function about.__index(self: any, name: any)
+			if name == "Position" then
+				return self.CFrame and self.CFrame.Position
+			end
+			return index(self, name)
+		end
+	end
+
 	local gui = thing("PlayerGui", full)
 	local camera = thing("Camera", full)
 	camera.CFrame = roblox.CFrame.new(0, 5, 0)
@@ -334,7 +368,13 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 		CollectionService = {
 			GetTagged = function(_, tag: string)
-				return if raid then world.tagged(tag) else {}
+				local all = if raid then world.tagged(tag) else {}
+				for part, tags in tagged do
+					if tags[tag] then
+						table.insert(all, part)
+					end
+				end
+				return all
 			end,
 			GetInstanceAddedSignal = function()
 				return { Connect = function() end }
@@ -579,7 +619,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 		Instance = {
 			new = function(class: string)
-				return thing(class, full)
+				local made = thing(class, full)
+				if class == "Part" then
+					solid(made)
+				end
+				return made
 			end,
 		},
 		task = fakeTask,

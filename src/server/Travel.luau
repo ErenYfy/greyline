@@ -119,7 +119,17 @@ local function again(player: Player)
 		end
 		return
 	end
-	trip.server = nil -- it may be full or gone; any lobby will do
+	if trip.server then
+		-- That lobby is full or gone. Any other will do, so there is nothing to tell
+		-- and nothing to wait for.
+		trip.server = nil
+		task.delay(0, function()
+			if player.Parent and trips[player] == trip then
+				go({ player })
+			end
+		end)
+		return
+	end
 	Travel.tell(player, { text = "Roblox couldn't move you. Trying again", try = trip.tries, of = TRIES })
 	task.delay(WAIT * (trip.tries - 1), function()
 		if player.Parent and trips[player] == trip then

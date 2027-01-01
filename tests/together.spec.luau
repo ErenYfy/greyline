@@ -82,7 +82,7 @@ local function raid(game: any, only: number?): (any, any, any, any)
 	local a2 = world.join(1, nil, ticket)
 	local b2 = if only then nil else world.join(2, nil, ticket)
 	world.pass(if only then Rules.ARRIVE + 2 else 3)
-	return world, a2, b2, { ticket = ticket, home = lobby.job }
+	return world, a2, b2, { ticket = ticket }
 end
 
 local function die(world: any, player: any)
@@ -141,9 +141,9 @@ return {
 		world.pass(3)
 		assert(a.Character and b.Character)
 
-		-- The leader dies and goes home, to a lobby that isn't there any more.
+		-- The leader dies and goes home. Their lobby closed behind them, so to any.
 		die(world, a)
-		expect(goHome(world, a), lobby.job)
+		expect(goHome(world, a), nil)
 		local second = lobbyServer(game, world.now)
 		a = second.join(1)
 		second.pass(3)
@@ -390,10 +390,10 @@ return {
 
 	["without the shared memory everybody still gets home"] = function()
 		local game = Server.shared()
-		local world, a, b, know = raid(game)
+		local world, a, b = raid(game)
 		world.noMemory = true
 		die(world, a)
-		expect(goHome(world, a), know.home)
+		expect(goHome(world, a), nil)
 		local lobby = lobbyServer(game, world.now)
 		lobby.noMemory = true
 		a = lobby.join(1)
