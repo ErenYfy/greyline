@@ -114,6 +114,8 @@ local function give(now: Hand, given: { which: number, at: CFrame }?, world: CFr
 	end
 end
 
+local EARLY = 0.22 -- seconds before the end the gun starts to come up, past the sinking hands
+
 local function step(dt: number)
 	local now, camera = hand, workspace.CurrentCamera
 	if camera == nil then
@@ -123,6 +125,9 @@ local function step(dt: number)
 		return
 	end
 	local at = os.clock() - now.since
+	if at >= now.takes - EARLY then
+		GunController.stow("health", false)
+	end
 	while now.beats[1] and at >= now.beats[1].at do
 		local beat = table.remove(now.beats, 1) :: UsePose.Beat
 		if beat.sound then
@@ -140,7 +145,7 @@ local function step(dt: number)
 		end
 	end
 	local pose = UsePose.solve(now.use, at, now.takes, now.shape, now.zone)
-	local world = arms:step(camera, dt, pose.head)
+	local world = arms:step(camera, dt, pose.head, pose.kneel)
 	now.view:use(pose, world)
 	give(now, pose.given, world)
 end
