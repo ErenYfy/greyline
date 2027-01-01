@@ -321,8 +321,8 @@ function Thoughts.between(w: World, low: number, high: number): number
 	return low + (high - low) * w.random()
 end
 
-function Thoughts.leashed(m: Mind, to: Vector3): boolean
-	return m.kind.leash ~= nil and Thoughts.flat(to, m.home) > m.kind.leash :: number
+function Thoughts.leashed(m: Mind, to: Vector3, within: number?): boolean
+	return m.kind.leash ~= nil and Thoughts.flat(to, m.home) > m.kind.leash :: number - (within or 0)
 end
 
 return Thoughts
