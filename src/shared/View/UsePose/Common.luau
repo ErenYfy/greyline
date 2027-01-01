@@ -24,8 +24,10 @@ export type Pose = {
 	from: Side?,
 	fromRight: Side?,
 	bits: { Bit }?,
-	-- The player's own shin, laid across the view to be treated.
+	-- The player's own shin, stretched out in front to be treated.
 	leg: ArmPose.Block?,
+	-- How far they are down on one knee for it, looking at it, 0 to 1 (View/Kneel).
+	kneel: number?,
 	-- The middle of something else taken out, by its number in Using.gives.
 	given: { which: number, at: CFrame }?,
 	-- What the head does along with it, in radians: pitch, yaw, roll.
@@ -36,7 +38,7 @@ export type Pose = {
 -- `kick` how the hands are jolted by it, in studs.
 export type Beat = { at: number, sound: string?, kick: Vector3? }
 
--- What is treated: the left forearm, or the left shin pulled up in front.
+-- What is treated: the left forearm, or the left shin stretched out in front.
 export type Limb = "arm" | "leg"
 
 -- The times of one move, worked out once. The pose and the sounds both go by it,
@@ -112,11 +114,19 @@ local ACROSS: Side = { shoulder = ELBOW - Vector3.new(0.6, 0.62, 0.5), pole = Ve
 -- The other arm comes from further right, or it would cover what it works on.
 Common.CLEAR = { shoulder = Vector3.new(1.45, -1.3, -0.45), pole = Vector3.new(0.7, -1, 0.1) } :: Side
 
--- A shin lies there the same way, with the boot where the hand would be.
+-- A shin is stretched out away from the eyes instead, with the knee under the lower
+-- edge of the view: lying across it, it looked like somebody else's (Studio, copy 42).
 local LEG = 0.46 -- how wide
-local LEG_AT = Vector3.new(0.02, -0.17, -0.12) -- a bit lower and further off
 local LEG_LONG = 1.62
-Common.HOLDS = Vector3.new(-0.62, -0.34, -1.1) -- the left hand keeps it by the knee
+local WOUND = Vector3.new(-0.05, -0.38, -1.32) -- its top, where it is treated
+local WOUND_BACK = 0.56 -- studs that is from the ankle
+local SHIN = (function(): CFrame
+	local way = Vector3.new(0.2, 0.3, -1).Unit -- from the knee to the boot
+	local top = Vector3.new(-0.12, 1, 0.3)
+	top = (top - way * top:Dot(way)).Unit
+	return CFrame.fromMatrix(WOUND - top * LEG / 2 + way * WOUND_BACK, top:Cross(-way), top, -way)
+end)()
+Common.HOLDS = Vector3.new(-0.42, -0.62, -0.98) -- the left hand keeps it by the knee
 
 -- How the forearm comes there, `t` 0 to 1 from the usual shoulder.
 function Common.across(low: Vector3, t: number): Side
@@ -132,11 +142,13 @@ function Common.half(limb: Limb?): number
 end
 
 -- A frame on the side that faces the eyes, `back` studs from the hand or the
--- ankle, with its X across the limb (down in the view), and the same in its middle.
+-- ankle, with its X across the limb (down in the view, on a leg to the right), and
+-- the same in its middle.
 function Common.limb(limb: Limb?, back: number, low: Vector3): (CFrame, CFrame)
 	local fore = ArmPose.solve(ACROSS.shoulder, Common.LYING, ACROSS.pole).fore
-	local base = if limb == "leg" then low + LEG_AT else low
-	local axis = CFrame.new(base) * fore.cframe * CFrame.new(0, 0, back - fore.size.Z / 2)
+	local axis = if limb == "leg"
+		then CFrame.new(low) * SHIN * CFrame.new(0, 0, back)
+		else CFrame.new(low) * fore.cframe * CFrame.new(0, 0, back - fore.size.Z / 2)
 	return axis * CFrame.new(0, Common.half(limb), 0), axis
 end
 
@@ -147,13 +159,13 @@ function Common.lay(
 	low: Vector3,
 	t: number,
 	before: Vector3
-): { left: Vector3, from: Side?, leg: ArmPose.Block?, by: CFrame }
+): { left: Vector3, from: Side?, leg: ArmPose.Block?, kneel: number?, by: CFrame }
 	if limb ~= "leg" then
 		local left, from = before:Lerp(Common.LYING + low, t), Common.across(low, t)
 		local _, there = Common.limb("arm", 0, low)
 		local fore = ArmPose.solve(from.shoulder, left, from.pole).fore
 		local here = fore.cframe * CFrame.new(0, 0, -fore.size.Z / 2)
-		return { left = left, from = from, leg = nil, by = here * there:Inverse() }
+		return { left = left, from = from, leg = nil, kneel = nil, by = here * there:Inverse() }
 	end
 	local under = -Vector3.new(0.1, 1.3, -0.1) * (1 - t)
 	local _, axis = Common.limb("leg", 0, low + under)
@@ -161,6 +173,7 @@ function Common.lay(
 		by = CFrame.new(under),
 		left = before:Lerp(Common.HOLDS + low, t),
 		from = nil,
+		kneel = t,
 		leg = {
 			cframe = axis * CFrame.new(0, 0, LEG_LONG / 2 - 0.26),
 			size = Vector3.new(LEG, LEG, LEG_LONG),

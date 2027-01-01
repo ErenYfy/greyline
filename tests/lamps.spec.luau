@@ -16,7 +16,8 @@ local function look(
 	through: string?,
 	others: { Lamp }?,
 	theirs: string?,
-	wall: number?
+	wall: number?,
+	busy: boolean? -- the gun hangs on its sling, the hands do something else
 ): any
 	local WALL = wall or WALL
 	local pc = machine.new({ width = 1280, height = 720 } :: any)
@@ -27,6 +28,12 @@ local function look(
 	local gun = pc.shared("Guns").get("ar556_sentry")
 	pc.client("GunController").view = function()
 		return { gun = gun, frame = CFrame.new(0, -0.3, -1), lamps = lamps, aimed = true }
+	end
+	if busy then
+		pc.client("GunController").view = function() end
+		pc.client("GunController").slung = function()
+			return lamps
+		end
 	end
 	pc.client("Vision").through = function()
 		return through
@@ -54,8 +61,9 @@ local function look(
 		soldier:AddTag("Soldier")
 	end
 	pc.client("Lamps").start()
-	pc.step(1 / 60)
-	pc.step(1 / 60)
+	for _ = 1, if busy then 60 else 2 do
+		pc.step(1 / 60)
+	end
 	local seen: any = { lights = {}, dots = {}, lines = 0, glares = {}, near = 0 }
 	for _, thing in pc.workspace.Lamps:GetDescendants() do
 		if thing:IsA("SpotLight") and thing.Enabled then
@@ -95,8 +103,19 @@ return {
 		local light = part("tac_scout", "light")
 		local open = look(light, "light", nil, nil, nil, 1000).near
 		local wall = look(light, "light", nil, nil, nil, 4).near
-		assert(open > 0.15 and wall > open and wall <= 0.5, `{open} {wall}`)
+		assert(open > 4 and wall > open and wall <= 9, `{open} {wall}`)
 		assert(look(light, nil).near == 0 and look(part("tac_laser", "laser"), "laser").near == 0)
+	end,
+	["a gun on its sling lights the ground ahead, weaker, without a laser"] = function()
+		local all = part("tac_scout", "light", "laser")
+		local held = look(all, "light").lights
+		local slung = look(all, "light", nil, nil, nil, 1000, true)
+		assert(#slung.lights == 2 and slung.lights[2].Brightness < held[2].Brightness * 0.6)
+		local way = slung.lights[1].Parent.CFrame.LookVector
+		assert(way.Y < -0.5 and way.Z < -0.5, `{way}`)
+		assert(slung.near > 2, "the hands are black")
+		assert(#look(all, "laser", nil, nil, nil, nil, true).dots == 0)
+		assert(#look(all, nil, nil, nil, nil, nil, true).lights == 0)
 	end,
 	["a visible laser is a dot of its own colour and lights nothing"] = function()
 		local red = look(part("tac_laser", "laser", "infrared"), "laser")
@@ -131,5 +150,18 @@ return {
 		local laser = look({}, nil, nil, part("tac_laser", "laser"), "laser")
 		assert(#laser.glares == 1 and #laser.dots == 1 and #laser.lights == 0)
 		assert(laser.glares[1].Size.X.Scale < light.glares[1].Size.X.Scale)
+	end,
+	["a strong narrow light reaches twice as far as an old bulb, one without a shadow never"] = function()
+		local function far(seen: any): number
+			local most = 0
+			for _, light in seen.lights do
+				most = math.max(most, light.Range)
+			end
+			return most
+		end
+		local strong = far(look(part("tac_light_harbor", "light"), "light"))
+		local bulb = far(look(part("tac_obsidian_light", "light"), "light"))
+		assert(strong == 120 and bulb <= 65, `{strong} {bulb}`)
+		assert(far(look({}, nil, nil, part("tac_light_harbor", "light"), "light")) == 60)
 	end,
 }

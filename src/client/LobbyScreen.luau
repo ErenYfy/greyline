@@ -15,6 +15,7 @@ local GunsmithScreen = require("./GunsmithScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Injuries = require(ReplicatedStorage.Shared.Health.Injuries)
 local InsuranceScreen = require("./InsuranceScreen")
 local IntroScreen = require("./IntroScreen")
@@ -24,6 +25,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
@@ -48,7 +50,7 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
-local late = false -- which of the two times of day the leader picked
+local late: boolean? = nil -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
@@ -82,6 +84,7 @@ local PAGES: { [string]: Page } = {
 -- Somebody stands on these too, but not where `soldier` of a page has them.
 local STANDS: { [string]: boolean } = { create = true, quests = true, traders = true }
 local page: string? = nil
+local theirs: { Belongings.Theirs }? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
 local fresh = true -- another page was opened
@@ -175,6 +178,8 @@ local function press(action: Sheet.Action)
 		end)
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
+	elseif action.name == "giveBack" then
+		Net.event("InsuranceAsk"):FireServer("giveBack", action.arg)
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
@@ -183,6 +188,11 @@ local function press(action: Sheet.Action)
 end
 
 -- What the main menu and the pages before a raid have to know.
+-- Until they pick one themselves, a newcomer is offered the time of day with more light.
+local function bright(progress: Quests.Progress?): boolean
+	return progress ~= nil and Newcomer.is(progress.record) and Newcomer.late(workspace:GetServerTimeNow())
+end
+
 local function asked(width: number, height: number): Going.Screen
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	return {
@@ -195,12 +205,14 @@ local function asked(width: number, height: number): Going.Screen
 		money = stash and Money.has(stash),
 		xp = progress and progress.xp,
 		person = InventoryClient.person(),
+		stash = stash,
 		notes = notes(),
-		late = late,
+		late = if late ~= nil then late else bright(progress),
 		step = step,
 		place = pin,
 		drifts = drifts,
 		injuries = injuries,
+		theirs = theirs,
 	}
 end
 
@@ -236,6 +248,9 @@ function LobbyScreen.start()
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
 		InventoryScreen.hurt(state, speed)
+	end)
+	Net.event("ParcelState").OnClientEvent:Connect(function(_, new: { Belongings.Theirs }?)
+		theirs = new
 	end)
 	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
 		notice, noticeUntil = why, os.clock() + NOTICE

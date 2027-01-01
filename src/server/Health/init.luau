@@ -115,6 +115,7 @@ local function showEffects(patient: Patient)
 	local effects, looks = Body.effects(patient.body), Shown.of(patient.body)
 	patient.character:SetAttribute("Hurt", if looks.hurt > 0 then looks.hurt else nil)
 	patient.character:SetAttribute("Limp", if looks.limp ~= 0 then looks.limp else nil)
+	patient.character:SetAttribute("BadArm", if looks.arm ~= 0 then looks.arm else nil)
 	patient.character:SetAttribute("Wound", looks.wound)
 	patient.character:SetAttribute("HurtSpeed", effects.speed)
 	patient.character:SetAttribute("HurtNoSprint", not effects.sprint)
@@ -658,7 +659,12 @@ end
 -- Somebody ran for this long: a fresh wound may open again.
 function Health.strain(character: Model, seconds: number)
 	local patient = patients[character]
-	if patient and Body.strain(patient.body, seconds, roll) then
+	if patient == nil then
+		return
+	elseif Body.limps(patient.body, seconds) then
+		patient.changed = true
+	end
+	if Body.strain(patient.body, seconds, roll) then
 		tell(patient)
 	end
 end

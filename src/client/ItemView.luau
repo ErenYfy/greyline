@@ -46,7 +46,7 @@ local ON_END = CFrame.Angles(0, 0, math.pi / 2)
 local DULL = Color3.fromRGB(228, 227, 224)
 local CLOTH: { [Using.Cloth]: Color3 } = {
 	gauze = Color3.fromRGB(226, 222, 212),
-	olive = Color3.fromRGB(116, 116, 84),
+	olive = Color3.fromRGB(122, 120, 90),
 	elastic = Color3.fromRGB(206, 174, 142),
 	foam = Color3.fromRGB(206, 108, 48),
 	black = Color3.fromRGB(38, 38, 42),
@@ -68,6 +68,9 @@ local WEAVE: { [Using.Cloth]: string } = {
 	tan = "cloth_web",
 	red = "cloth_web",
 }
+
+-- The long folds of the weave at full strength made bandages look like planks (Studio).
+local FAINT: { [Using.Cloth]: number } = { elastic = 0.6, olive = 0.55, gauze = 0.35 }
 
 -- Its weave on the side that lies outwards, and underneath for what hangs loose.
 local function weave(part: Part, kind: Using.Cloth)
@@ -91,8 +94,7 @@ local function weave(part: Part, kind: Using.Cloth)
 		cloth.Texture = id
 		cloth.StudsPerTileU = Pictures.sheets[name]
 		cloth.StudsPerTileV = part.Size.Z
-		-- Its long folds at full strength made the brown one look like a plank.
-		cloth.Transparency = if kind == "elastic" then 0.6 else 0
+		cloth.Transparency = FAINT[kind] or 0
 	end
 end
 

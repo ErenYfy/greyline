@@ -21,9 +21,12 @@ local EDGE = Color3.fromRGB(8, 8, 9)
 local SPOT = 0.8 -- of the height of the screen
 
 -- Sheets of smoke in front of the eyes: what is close stays clear, the rest goes.
-local VEILS = 8
 local FIRST, FURTHER = 1.7, 1.33 -- studs, and times that for each next one
-local VEIL = 0.36 -- how much each hides in the thick of it
+-- How much each hides in the thick of it. Little close by, or nothing of the drifting
+-- puffs is left and one looks at a flat wall.
+local VEILS = { 0.1, 0.15, 0.2, 0.28, 0.38, 0.48, 0.58, 0.7 }
+local NEAR, NEARER = 0.6, 0.35 -- the light comes from outside: less of it close by
+local DOWN = 0.82 -- of the light for whoever looks at the ground in there, up it is all there
 
 local daze = Daze.new()
 local turned = Vector3.zero
@@ -34,9 +37,10 @@ local grey: ColorCorrectionEffect
 local blur: BlurEffect
 local veils: { Part } = {}
 local covered = 0
-local mouth: Part -- where the wisps come from, in front of the eyes
+-- Where the wisps come from, in front of the eyes: the light ones close, the dark ones behind.
+local WISPS = { { at = 3.6, size = Vector3.new(9, 6, 4) }, { at = 5.5, size = Vector3.new(13, 8, 5) } }
+local mouths: { Part } = {}
 local wisps: { ParticleEmitter } = {}
-local WISPS_AT, WISPS_SIZE = 4.5, Vector3.new(11, 7, 5)
 
 -- Lighter and darker puffs that drift by between the eyes and the sheets.
 local function drift(camera: Camera, thick: number, colour: Color3)
@@ -45,8 +49,18 @@ local function drift(camera: Camera, thick: number, colour: Color3)
 		wisp.Enabled = thick > 0.05
 		wisp.Rate = puff.count * thick
 		wisp.Color = Pool.colours(puff, colour)
+		-- They thin out towards the edge, and whoever is out takes none along: seen from
+		-- there, the dark ones hung in the cloud as a black patch (Studio, copy 42).
+		local points = {}
+		for k, key in puff.clear do
+			points[k] = NumberSequenceKeypoint.new(key[1], 1 - (1 - key[2]) * thick)
+		end
+		wisp.Transparency = NumberSequence.new(points)
+		if thick <= 0 then
+			wisp:Clear()
+		end
+		mouths[i].CFrame = camera.CFrame * CFrame.new(0, 0, -WISPS[i].at)
 	end
-	mouth.CFrame = camera.CFrame * CFrame.new(0, 0, -WISPS_AT)
 end
 
 -- From a blast at `position`, `behind` is how much of you something solid shields.
@@ -91,6 +105,9 @@ function Senses.smoke(clouds: { { position: Vector3, radius: number, colour: Col
 		return
 	end
 	covered = most
+	local up = camera.CFrame.LookVector.Y * 0.5 + 0.5
+	colour = Color3.new():Lerp(colour, DOWN + (1 - DOWN) * up)
+	local near = Color3.new():Lerp(colour, NEAR)
 	drift(camera, most, colour)
 	local away = FIRST
 	local tall = math.tan(math.rad(camera.FieldOfView / 2)) * 2.6
@@ -105,8 +122,8 @@ function Senses.smoke(clouds: { { position: Vector3, radius: number, colour: Col
 			* CFrame.Angles(0.12 * (i % 3 - 1), 0.1 * (i % 2), i)
 		local side = away * tall * 2
 		veil.Size = Vector3.new(side, side, 0.02)
-		veil.Color = colour
-		veil.Transparency = 1 - VEIL * most
+		veil.Color = colour:Lerp(near, NEARER * (1 - (i - 1) / (#VEILS - 1)))
+		veil.Transparency = 1 - VEILS[i] * most
 		if veil.Parent == nil then
 			veil.Parent = camera
 		end
@@ -189,7 +206,7 @@ function Senses.start(gui: ScreenGui)
 	blur.Name = "Daze"
 	blur.Size = 0
 	blur.Parent = Lighting
-	for i = 1, VEILS do
+	for i = 1, #VEILS do
 		local veil = Instance.new("Part")
 		veil.Name = "Veil"
 		veil.Anchored = true
@@ -197,18 +214,18 @@ function Senses.start(gui: ScreenGui)
 		veil.Material = Enum.Material.SmoothPlastic
 		veils[i] = veil
 	end
-	mouth = Instance.new("Part")
-	mouth.Name = "Wisps"
-	mouth.Anchored, mouth.Transparency, mouth.Size = true, 1, WISPS_SIZE
-	mouth.CanCollide, mouth.CanQuery, mouth.CanTouch = false, false, false
 	for i, puff in Recipes.smokeWisps.puffs do
+		local mouth = Instance.new("Part")
+		mouth.Name = "Wisps"
+		mouth.Anchored, mouth.Transparency, mouth.Size = true, 1, WISPS[i].size
+		mouth.CanCollide, mouth.CanQuery, mouth.CanTouch = false, false, false
 		local wisp = Pool.emitter(puff, 1)
 		wisp.Shape = Enum.ParticleEmitterShape.Box
 		wisp.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 		wisp.Parent = mouth
-		wisps[i] = wisp
+		mouth.Parent = workspace
+		mouths[i], wisps[i] = mouth, wisp
 	end
-	mouth.Parent = workspace
 	RunService:BindToRenderStep("Daze", Enum.RenderPriority.Camera.Value + 1, step)
 end
 

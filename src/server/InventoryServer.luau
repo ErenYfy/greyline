@@ -56,6 +56,7 @@ local REACH = 9 -- studs from the body's middle
 local FAR = 40 -- studs; asking for things this far away is no late message
 local ROUND_TIME = 0.32 -- seconds to press one round in or out
 local FIT_TIME = 3.5 -- seconds to put a gun part on in a raid
+local GIVE_TIME = 0.6 -- to hand something over
 local SEND_SHOTS = 0.5 -- seconds between updates while shooting
 local HANDS: { Items.Slot } = { "primary", "secondary", "holster" }
 
@@ -67,6 +68,10 @@ local stale: { [Root]: boolean } = {} -- changed by shooting, sent once in a whi
 local limiter = RateLimiter.new(12, 20)
 local dropListeners: { (item: Item, at: CFrame) -> () } = {}
 local bodyListeners: { (body: Item, character: Model?, at: () -> Vector3?) -> () } = {}
+local takes: (player: Player) -> Player? = function(_player)
+	return nil
+end
+local gave: (from: Player, to: Player, item: Item) -> () = function(_from, _to, _item) end
 local roundListeners: { (player: Player) -> () } = {}
 local firstLooks: { [string]: () -> () } = {} -- by root
 local foundListeners: { (player: Player) -> () } = {}
@@ -550,6 +555,14 @@ function InventoryServer.onRound(listener: (player: Player) -> ())
 	table.insert(roundListeners, listener)
 end
 
+-- `near` says who takes what a player hands over, `done` runs when they have it.
+function InventoryServer.onGive(
+	near: (player: Player) -> Player?,
+	done: (from: Player, to: Player, item: Item) -> ()
+)
+	takes, gave = near, done
+end
+
 -- Called for every thing someone finds in a crate or on a body.
 function InventoryServer.onFound(listener: (player: Player) -> ())
 	table.insert(foundListeners, listener)
@@ -785,6 +798,38 @@ local actions: { [string]: Action } = {
 		end
 		changed(me)
 		dropAt(item, body.CFrame * CFrame.new(0, 0, -2), player, unknown)
+		return nil
+	end,
+	-- item: from me to the squad mate beside me, wherever it fits on them
+	give = function(player, args)
+		local uid = args[1]
+		if type(uid) ~= "string" then
+			return "gone"
+		end
+		byHand(player, 1, function()
+			local me, to = people[player], takes(player)
+			local mate = to and people[to]
+			if to == nil or mate == nil or mate.safe then
+				return "mate"
+			elseif me == nil or me.safe then
+				return "gone"
+			end
+			local place = Inventory.find(me.item, uid)
+			if place == nil or (place.slot and table.find(Inventory.KEPT, place.slot :: Items.Slot)) then
+				return "gone"
+			end
+			local spot = Inventory.quickSpot(mate.item, place.item)
+			if spot == nil then
+				return "theirs"
+			end
+			local problem = Inventory.move(me.item, uid, mate.item, spot, nil, Saves.newUid)
+			if problem == nil then
+				know(to, mate, uid, {})
+				changed(me, mate)
+				gave(player, to, place.item)
+			end
+			return problem
+		end, GIVE_TIME)
 		return nil
 	end,
 	-- root, magazine, ammo stack, count, where the ammo is if that is somewhere else

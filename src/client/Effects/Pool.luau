@@ -28,7 +28,7 @@ local BIGGEST = 10 -- studs, the most Roblox allows
 
 local rings: { [string]: { Spot } } = {}
 local turns: { [string]: number } = {}
-local lit: { [PointLight]: number } = {} -- until when each is at its brightest
+local lit: { [PointLight]: { till: number, fades: number } } = {} -- until when each is at its brightest
 local FADES = 0.055 -- seconds to a third; with rapid fire it never goes quite out
 
 local GRIDS = {
@@ -148,31 +148,43 @@ function Pool.dress(spot: Spot, scale: number, tint: Color3?)
 	spot.scale, spot.tint = scale, tint
 end
 
--- One burst from a spot. `lamp` is how strong its light is, if it has one.
-function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
-	Pool.dress(spot, scale, tint)
-	spot.used = os.clock()
+local function burst(spot: Spot)
 	for i, puff in spot.recipe.puffs do
 		if spot.emitters[i].Texture ~= "" then
 			spot.emitters[i]:Emit(Rules.count(puff.count, Speed.now().puffs, puff.vital))
 		end
 	end
+end
+
+-- One burst from a spot. `lamp` is how strong its light is, if it has one.
+function Pool.fire(spot: Spot, scale: number, tint: Color3?, lamp: number?)
+	Pool.dress(spot, scale, tint)
+	spot.used = os.clock()
 	Pool.light(spot, lamp or 1)
+	local from = spot.recipe.lamp
+	if from and from.ahead and (lamp or 1) > 0 then
+		RunService.Heartbeat:Once(function()
+			burst(spot)
+		end)
+	else
+		burst(spot)
+	end
 end
 
 -- Only the light of a spot, for a moment.
 function Pool.light(spot: Spot, strong: number)
 	local light, from = spot.lamp, spot.recipe.lamp
 	if light and from then
-		light.Range = math.min(60, from.range * strong ^ 0.5)
+		local night = workspace:GetAttribute("Dark") == true
+		light.Range = math.min(60, (night and from.reach or from.range) * strong ^ 0.5)
 		local bright = from.bright * strong
-		if workspace:GetAttribute("Dark") == true and from.dark then
+		if night and from.dark then
 			bright *= from.dark
 		end
 		light.Brightness = if light.Enabled then math.max(light.Brightness, bright) else bright
 		light.Shadows = Speed.now().shadows > 0
 		light.Enabled = strong > 0
-		lit[light] = os.clock() + from.seconds
+		lit[light] = { till = os.clock() + from.seconds, fades = night and from.fades or FADES }
 	end
 end
 
@@ -225,11 +237,11 @@ function Pool.start()
 	task.spawn(fetch)
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		for light, till in lit do
+		for light, burning in lit do
 			-- Never from bright to black at once: that flickers, and flickering hurts some people.
-			if now > till then
-				light.Brightness *= math.exp(-dt / FADES)
-				if now > till + FADES * 5 then
+			if now > burning.till then
+				light.Brightness *= math.exp(-dt / burning.fades)
+				if now > burning.till + burning.fades * 5 then
 					light.Enabled = false
 					lit[light] = nil
 				end

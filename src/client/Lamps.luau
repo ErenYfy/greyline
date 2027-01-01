@@ -16,6 +16,7 @@ local GunPose = require(ReplicatedStorage.Shared.View.GunPose)
 local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Input = require("./Input")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Nearby = require("./Nearby")
 local Own = require("./Own")
 local Pictures = require(ReplicatedStorage.Shared.Effects.Pictures)
 local Sfx = require("./Sfx")
@@ -31,6 +32,9 @@ local MANY = 12 -- lamps of others at once
 local LASER_REACH = 900
 local WARM = Color3.fromRGB(255, 244, 226)
 local USUAL = 5.6 -- how bright a light on a gun is, wide and narrow together
+-- How far a light reaches in studs. Only the bright middle of the own one goes further:
+-- what has no shadow would shine on behind the next wall.
+local REACH, HEAD_REACH = 60, 90
 local HOT_SPOT = 22 -- degrees, the bright middle of the ones on a head
 local BEZEL = 0.05 -- studs in front of the own lens, or the rim around it shades the light
 local SHADED = 60 -- studs to somebody else's light that still throws shadows
@@ -60,9 +64,15 @@ local BACK, BACK_RANGE, BACK_AWAY = 0.55, 16, 1.6 -- brightness right in front o
 local THROWN = 60 -- studs
 -- The same light on the own gun and hands, or they'd be a black paper cutout. The
 -- ground and the haze throw some of it back even where there is no wall to shine at.
-local GLIMMER, GLIMMER_RANGE = 0.5, 6
-local OPEN = 0.45 -- of that, in the open
+-- Strong, because the night draws nothing below `black` (Sky/Town) and guns are dark:
+-- in Studio a fifteenth of this left the gun at 0 of 255. Short, so walls stay out of it.
+local GLIMMER, GLIMMER_RANGE = 8.8, 4
+local OPEN = 0.8 -- of that, in the open
+local BORROWED = 0.7 -- of it, under somebody else's lamp: without, it was cut out of the picture
 local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
+-- A gun on its sling keeps its light on: from the chest at the ground ahead, weaker.
+local SLUNG = CFrame.new(0.35, -1.3, -0.9) * CFrame.Angles(math.rad(-42), 0, 0)
+local SLUNG_POWER, SLUNG_RATE = 0.5, 9 -- and how quickly it gets there and back
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
 
@@ -104,7 +114,7 @@ local function spot(holder: Part, angle: number): SpotLight
 	local light = Instance.new("SpotLight")
 	light.Face = Enum.NormalId.Front
 	light.Angle = angle
-	light.Range = 60 -- the most Roblox allows
+	light.Range = REACH
 	light.Color = WARM
 	light.Shadows = false
 	light.Parent = holder
@@ -220,6 +230,7 @@ local back: PointLight -- there is only one
 local glimmer: PointLight
 local backAt = 0 -- how bright it is this frame
 local shining = 0 -- how strong the own light is, 0 to 1
+local borrowed = 0 -- and what comes from a lamp of the map
 
 local function throwBack(owner: Instance?, at: CFrame, strength: number, colour: Color3)
 	local hit = workspace:Raycast(at.Position, at.LookVector * THROWN, Own.ray(owner))
@@ -375,6 +386,7 @@ local function draw(d: Drawn)
 	beam.wide.Angle, beam.narrow.Angle = bright.angle, if head then HOT_SPOT else look.hot
 	beam.wide.Brightness, beam.narrow.Brightness = bright.wide * share, bright.narrow * share
 	beam.wide.Color, beam.narrow.Color = colour, colour
+	beam.narrow.Range = if not own or work then REACH elseif head then HEAD_REACH else GunLamps.reach(look)
 	if own then
 		return
 	end
@@ -489,24 +501,53 @@ local function struck(_: string, position: Vector3, way: Vector3?)
 end
 
 -- The own gun is drawn by GunController, so its lamps sit there.
-local function drawOwn(camera: CFrame)
+local hanging = 0 -- 1 when it hangs on the sling
+local lastAt = CFrame.identity -- where its light was in the hands, seen from the camera
+
+-- Where the light of a slung gun is: it turns with the body, not with the eyes.
+local function chest(camera: CFrame): CFrame
+	local flat = camera.LookVector * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 0.05 then
+		flat = camera.UpVector * Vector3.new(1, 0, 1) -- looking straight up or down
+	end
+	return CFrame.lookAlong(camera.Position, flat) * SLUNG
+end
+
+local function drawOwn(camera: CFrame, dt: number)
 	local character = player.Character
 	local mode = character and character:GetAttribute("Lamps")
 	local held = GunController.view()
-	if mode == nil or held == nil then
+	local lamps = if held then held.lamps else GunController.slung()
+	hanging += ((if held then 0 else 1) - hanging) * (1 - math.exp(-dt * SLUNG_RATE))
+	if character == nil or mode == nil or lamps == nil then
 		return
 	end
-	for _, lamp in held.lamps do
-		if not GunLamps.on(lamp.kind, mode) then
+	for _, lamp in lamps do
+		if not GunLamps.on(lamp.kind, mode) or (held == nil and lamp.kind ~= "light") then
 			continue
 		end
-		local at = camera * held.frame * lamp.frame
-		if lamp.kind ~= "light" then
+		local at = if held then camera * held.frame * lamp.frame else camera * lastAt
+		local power = 1
+		if lamp.kind == "light" then
+			lastAt = camera:ToObjectSpace(at)
+			if hanging > 0.01 then
+				at = at:Lerp(chest(camera), hanging)
+				power = 1 - (1 - SLUNG_POWER) * hanging
+			end
+		elseif held then
 			-- On the spot the shot goes, at the hip as well.
 			local muzzle, way = GunPose.shot(held.gun, held.frame, held.aimed)
 			at = CFrame.lookAt(at.Position, camera * (muzzle + way * GunPose.ZERO))
 		end
-		draw({ kind = lamp.kind, at = at, of = character, own = true, eye = camera.Position, id = lamp.id })
+		draw({
+			kind = lamp.kind,
+			at = at,
+			of = character,
+			own = true,
+			eye = camera.Position,
+			power = power,
+			id = lamp.id,
+		})
 	end
 end
 
@@ -564,7 +605,7 @@ local function step(dt: number)
 	lit = 0
 	local camera = workspace.CurrentCamera
 	if camera then
-		drawOwn(camera.CFrame)
+		drawOwn(camera.CFrame, dt)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		-- After dying the camera may be with somebody else.
@@ -574,8 +615,17 @@ local function step(dt: number)
 		drawOthers(camera.CFrame.Position, dt)
 	end
 	back.Enabled, back.Brightness = backAt > 0.01, backAt
-	glimmer.Enabled = shining > 0.01
-	glimmer.Brightness = (shining * OPEN + backAt / BACK * (1 - OPEN)) * GLIMMER
+	local glow, tone = Nearby.glow()
+	if workspace:GetAttribute("Dark") ~= true then
+		glow = 0
+	end
+	borrowed += (glow * BORROWED - borrowed) * (1 - math.exp(-dt * 5))
+	local own = shining * OPEN + backAt / BACK * (1 - OPEN)
+	glimmer.Enabled = math.max(own, borrowed) > 0.01
+	glimmer.Brightness = math.max(own, borrowed) * GLIMMER
+	if borrowed > own then
+		glimmer.Color = tone
+	end
 	if camera then
 		(glimmer.Parent :: Part).CFrame = CFrame.new(camera.CFrame * GLIMMER_AT)
 	end

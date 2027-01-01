@@ -90,6 +90,7 @@ local function client(width: number, height: number): any
 	world.person, world.stash = person, stash
 	local nothing = function() end
 	local stubs: any = {
+		Beside = { name = nothing },
 		Own = {
 			screen = function()
 				local gui = thing("ScreenGui")

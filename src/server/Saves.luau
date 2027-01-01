@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
@@ -23,6 +24,7 @@ local Kit = require(ReplicatedStorage.Shared.Inventory.Kit)
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -76,6 +78,8 @@ export type Data = {
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
+	theirs: { Belongings.Theirs }?, -- gear of fallen squad mates they carried out
+	sending: { Belongings.Sending }?, -- and what of it is on its way back
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
@@ -201,6 +205,8 @@ local function prepare(player: Player, data: Data)
 		for _, item in Kit.give(person, stash, Saves.newUid) do
 			table.insert(loose, item)
 		end
+	elseif Newcomer.is(data.progress.record) then
+		Kit.dress(person, stash, Saves.newUid)
 	end
 	-- What was in something that is gone from the game is still there.
 	local i = 1

@@ -12,7 +12,7 @@ export type Name =
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
 	| "GunState" -- server to owner: the true state after something didn't match
-	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
+	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1 to 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
@@ -52,8 +52,8 @@ export type Name =
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
-	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
-	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
+	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels, and gear of mates they have, see Economy/Belongings
+	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), collect and a parcel id, or giveBack and the user id of a mate
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id)

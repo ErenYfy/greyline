@@ -2,6 +2,7 @@
 -- What is known before a raid (from the server, and what was picked on this
 -- screen), and what follows from it. Raid/GoLayout draws it.
 local Items = require("../Items")
+local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
 local Rules = require("./Rules")
 local Set = require("../Menu/Set")
@@ -42,12 +43,14 @@ export type Screen = {
 	money: number?,
 	xp: number?, -- your experience, once it's loaded
 	person: Items.Item?, -- what you have on
+	stash: Items.Item?,
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	drifts: boolean?, -- you want to go as a drifter
 	late: boolean, -- the time of day you picked
 	notes: { [string]: string }, -- page id: something waits there
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
+	theirs: { Belongings.Theirs }?, -- gear of squad mates you carried out
 }
 local Going = {}
 

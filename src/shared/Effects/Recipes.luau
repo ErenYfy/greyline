@@ -29,7 +29,18 @@ export type Puff = {
 	vital: boolean?, -- never thinned out on weak devices
 }
 
-export type Lamp = { colour: Shade, bright: number, range: number, seconds: number, dark: number? } -- `dark` times as bright at night
+-- `dark` times as bright at night. Roblox draws a new light a frame late, so with
+-- `ahead` the flame waits for it: without, it was gone once the wall lit up (Studio, copy 31).
+export type Lamp = {
+	colour: Shade,
+	bright: number,
+	range: number,
+	seconds: number,
+	dark: number?,
+	reach: number?, -- its range at night
+	fades: number?, -- seconds to a third at night
+	ahead: boolean?,
+}
 export type Recipe = { puffs: { Puff }, lamp: Lamp? }
 
 -- Not brighter and not paler: on a screen it all turns white, and the jets cross to a star.
@@ -87,8 +98,19 @@ recipes.flash = {
 			vital = true,
 		},
 	},
-	-- By day hardly on the walls: a whole screen that blinks hurts some people.
-	lamp = { colour = { 255, 188, 112 }, bright = 0.6, range = 14, seconds = 0.03, dark = 2.9 },
+	-- By day hardly on the walls: a whole screen that blinks hurts some people. At night
+	-- it reaches the ground and the walls close by, which stayed black (Studio, copy 43),
+	-- and goes slower, so a burst is a warm glow and not a flicker.
+	lamp = {
+		colour = { 255, 188, 112 },
+		bright = 0.6,
+		range = 14,
+		seconds = 0.045,
+		dark = 3.5,
+		reach = 28,
+		fades = 0.12,
+		ahead = true,
+	},
 }
 
 -- One tongue of flame: out of the side of a brake, or a slot of a flash hider.
@@ -368,28 +390,28 @@ recipes.helmet.puffs[2].count = 3
 
 recipes.frag = {
 	puffs = {
-		{ -- fire, gone before the eye is on it
+		{ -- fire: one dull orange ball, gone before the eye is on it, but there by day too
 			picture = "flash",
-			count = 5,
-			life = { 0.05, 0.1 },
+			count = 6,
+			life = { 0.11, 0.18 },
 			speed = { 10, 26 },
 			spread = 180,
 			size = { { 0, 2.6 }, { 1, 5.5 } },
-			clear = { { 0, 0 }, { 0.4, 0.25 }, { 1, 1 } },
-			colour = { { 255, 214, 156 }, { 226, 112, 48 } },
-			light = 1,
-			bright = 3,
+			clear = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
+			colour = { { 255, 190, 116 }, { 206, 88, 34 } },
+			light = 0.7,
+			bright = 2.4,
 			spin = { -200, 200 },
 			vital = true,
 		},
-		{ -- dirty ball of smoke
+		{ -- dirty ball of smoke, thin at first: thick from the start it hid the fire (Studio, copy 32)
 			picture = "smoke",
 			count = 22,
 			life = { 1.8, 4.2 },
 			speed = { 8, 50 },
 			spread = 180,
 			size = { { 0, 2.4 }, { 0.06, 6 }, { 0.3, 8 }, { 1, 10 } },
-			clear = { { 0, 0.05 }, { 0.2, 0.25 }, { 0.6, 0.65 }, { 1, 1 } },
+			clear = { { 0, 1 }, { 0.03, 0.8 }, { 0.07, 0.1 }, { 0.2, 0.25 }, { 0.6, 0.65 }, { 1, 1 } },
 			colour = { { 78, 73, 67 }, { 142, 136, 127 } },
 			drag = 6,
 			rise = 1,
@@ -441,7 +463,8 @@ recipes.frag = {
 			along = "flight",
 		},
 	},
-	lamp = { colour = { 255, 190, 120 }, bright = 14, range = 45, seconds = 0.07 },
+	-- A dull short knock, not a flash: brighter, whole house fronts go white (Studio, copy 30).
+	lamp = { colour = { 255, 172, 98 }, bright = 2.4, range = 26, seconds = 0.07, dark = 1.8 },
 }
 
 -- Dust that hangs where a grenade went off.
@@ -508,7 +531,7 @@ recipes.stun = {
 			wind = true,
 		},
 	},
-	lamp = { colour = { 255, 255, 255 }, bright = 40, range = 60, seconds = 0.09 },
+	lamp = { colour = { 255, 255, 255 }, bright = 18, range = 60, seconds = 0.09 },
 }
 
 -- The jet out of a smoke grenade, a second's worth. The dye gives the colour.
@@ -564,7 +587,7 @@ recipes.smokeCloud = {
 			rise = 0.25,
 			spin = { -15, 15 },
 			wind = true,
-			tint = 0.8,
+			tint = 0.9,
 			vital = true,
 		},
 	},
@@ -574,17 +597,17 @@ recipes.smokeWisps = {
 	puffs = {
 		{
 			picture = "smoke",
-			count = 7,
+			count = 8,
 			life = { 2.5, 4.5 },
 			speed = { 0.3, 1.1 },
 			spread = 180,
-			size = { { 0, 2.4 }, { 1, 4.6 } },
-			clear = { { 0, 1 }, { 0.3, 0.6 }, { 0.65, 0.68 }, { 1, 1 } },
+			size = { { 0, 2.6 }, { 1, 5 } },
+			clear = { { 0, 1 }, { 0.3, 0.5 }, { 0.65, 0.6 }, { 1, 1 } },
 			colour = { { 255, 255, 255 } },
 			drag = 0.4,
 			spin = { -15, 15 },
 			wind = true,
-			tint = 0.65,
+			tint = 0.8,
 			vital = true,
 		},
 		{
@@ -593,9 +616,9 @@ recipes.smokeWisps = {
 			life = { 2.5, 4.5 },
 			speed = { 0.3, 1.1 },
 			spread = 180,
-			size = { { 0, 2 }, { 1, 4.2 } },
-			clear = { { 0, 1 }, { 0.3, 0.62 }, { 0.65, 0.7 }, { 1, 1 } },
-			colour = { { 70, 72, 70 } },
+			size = { { 0, 3.5 }, { 1, 7 } },
+			clear = { { 0, 1 }, { 0.3, 0.35 }, { 0.65, 0.45 }, { 1, 1 } },
+			colour = { { 0, 0, 0 } },
 			drag = 0.4,
 			spin = { -15, 15 },
 			wind = true,

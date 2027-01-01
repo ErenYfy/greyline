@@ -8,6 +8,7 @@ local serde = require("@lune/serde")
 local Legs = require("../../tests/legs")
 local dress = require("./sleeves")
 local harness = require("../../tests/harness")
+local Ailing = harness.shared("View/Ailing")
 local ArmPose = harness.shared("View/ArmPose")
 local Ease = harness.shared("Core/Ease")
 local GunParts = harness.shared("View/GunParts")
@@ -15,6 +16,7 @@ local GunPose = harness.shared("View/GunPose")
 local Guns = harness.shared("Guns")
 local KickPose = harness.shared("View/KickPose")
 local Kickback = harness.shared("View/Kickback")
+local Laden = harness.shared("View/Laden")
 local ReachPose = harness.shared("View/ReachPose")
 local Sway = harness.shared("View/Sway")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -73,7 +75,7 @@ local function draw(name: string)
 		away = 0,
 		reload = nil,
 		cycle = nil,
-		sway = own * Sway.step(
+		sway = own * Ailing.gun(legs.attributes.BadArm or 0, shown, legs.clock) * Sway.step(
 			sway,
 			legs.camera.CFrame.Rotation,
 			legs.root.AssemblyLinearVelocity,
@@ -83,7 +85,7 @@ local function draw(name: string)
 			dt,
 			1,
 			legs.mover.tread(),
-			heft
+			heft * Laden.trails(legs.attributes.LoadShare or 0)
 		),
 		kick = Kickback.step(kickback, dt).gun,
 	})
@@ -143,8 +145,14 @@ function First.film(seconds: number, name: string)
 		for _ = 1, FINE do
 			local dt = 1 / FPS / FINE
 			legs.step(dt, aim)
-			aim = Ease.approach(aim, if wantsAim then 1 else 0, dt / gun.aimTime)
-			sprint = Ease.approach(sprint, if legs.mover.sprinting() then 1 else 0, dt / (0.22 * heft ^ 0.7))
+			local load = legs.attributes.LoadShare or 0
+			local slower = Ailing.slower(legs.attributes.BadArm or 0) * Laden.raises(load)
+			aim = Ease.approach(aim, if wantsAim then 1 else 0, dt / gun.aimTime / slower)
+			sprint = Ease.approach(
+				sprint,
+				if legs.mover.sprinting() then 1 else 0,
+				dt / (0.22 * (heft * Laden.trails(load)) ^ 0.7)
+			)
 		end
 		draw(name)
 	end
@@ -159,6 +167,10 @@ function First.start(x: number, z: number, load: number): any
 	aim, wantsAim, sprint = 0, false, 0
 	legs.go(0.5)
 	return legs
+end
+
+function First.aim(up: boolean)
+	wantsAim = up
 end
 
 function First.save()

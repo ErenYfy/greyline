@@ -552,6 +552,11 @@ return {
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
+		-- Nobody goes home only because the others are dead.
+		local characters, leaves = harness.shared("Ai/Characters").all, {}
+		for id, character in characters do
+			leaves[id], character.leaves = character.leaves, 0
+		end
 		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
@@ -592,6 +597,9 @@ return {
 		assert(health.alive(model))
 		world.pass(0.4)
 		drifter.breaks = usual
+		for id, character in characters do
+			character.leaves = leaves[id]
+		end
 		local voice = tostring(model:GetAttribute("Voice"))
 		assert(string.find(voice, "^surrender %d+$"), voice)
 		assert(model:GetAttribute("Act") == "yield" and model:GetAttribute("HandsBusy") == "yield")
@@ -659,6 +667,8 @@ return {
 		local up = root.C0
 		world.ask(player, "Stance", "stand", 1)
 		assert(character:GetAttribute("Lean") == 1 and not character:GetAttribute("Crouched"))
+		world.ask(player, "Stance", "stand", -0.375)
+		assert(character:GetAttribute("Lean") == -0.375, "by degrees")
 		world.ask(player, "Stance", "prone", 1)
 		assert(character:GetAttribute("Prone") and character:GetAttribute("Crouched"))
 		assert(character:GetAttribute("Lean") == 0 and root.C0.LookVector.Y < -0.99, "not lying down")

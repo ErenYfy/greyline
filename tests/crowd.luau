@@ -87,6 +87,7 @@ local ACTIONS = {
 	"merge",
 	"pick",
 	"drop",
+	"give",
 	"load",
 	"unload",
 	"stop",
@@ -671,6 +672,8 @@ function crowd.shuffle(self: any, player: any, person: any, roots: { any })
 		ask("move", from.uid, item.uid, to.uid, target, count)
 	elseif roll < 0.6 and from ~= person then
 		ask("pick", from.uid, item.uid)
+	elseif roll < 0.5 then
+		world.ask(player, "InventoryAsk", "give", item.uid)
 	elseif roll < 0.7 then
 		ask("merge", from.uid, item.uid, to.uid, holder.uid)
 	elseif roll < 0.78 then

@@ -109,7 +109,9 @@ function Ambience.start()
 	Net.event("Thunder").OnClientEvent:Connect(thunder)
 	Net.event("Dog").OnClientEvent:Connect(dog)
 	task.spawn(singles)
-	task.spawn(war)
+	if not town() then
+		task.spawn(war) -- the town has its own, which is seen too (client/Afar)
+	end
 	local places: { [AreaSounds.Area]: Sound } = {}
 	for area, file in AreaSounds.LOOPS do
 		local sound = loop(area, file)

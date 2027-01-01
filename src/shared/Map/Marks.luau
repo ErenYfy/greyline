@@ -184,15 +184,22 @@ party(TOWN, "Goods yard", 0.5, "lookout", 116.5, 12, -30.5)
 walk(TOWN, "Checkpoint road", 160.5, 0, 29.5)
 walk(TOWN, "Checkpoint road", 205.5, -9, 27.5)
 walk(TOWN, "Checkpoint road", 180.5, -1.7, 29.5)
--- Never close to a way out that is free.
-begin(TOWN, "south", -19.5, -9.1, 329.5)
-begin(TOWN, "south_end", 47.5, -10.5, 380.5)
-begin(TOWN, "west", -59.5, -5.2, 178.5)
-begin(TOWN, "east", 60.5, -5.8, 205.5)
-begin(TOWN, "tracks", 60.5, -0.1, -106.5)
-begin(TOWN, "gardens", 220.5, -13.1, -10.5)
-begin(TOWN, "flats_side", 214.5, -7.2, -90.5)
-begin(FLATS, "flats_top", 10.5, -1.6, -90.5)
+-- Thirteen places for four squads (Raid/Spawns), so nobody can guess where the
+-- others are. Each is out of sight of all the others, behind something, and not
+-- close to a way out that is free. Found with starts.py next to tools/raids.
+begin(TOWN, "roadblock_yard", -78, -14.2, 438)
+begin(TOWN, "south_end", 61.5, -10.4, 376.5)
+begin(TOWN, "south_yards", -51, -8.3, 276)
+begin(TOWN, "south_gap", 63, -8, 291)
+begin(TOWN, "west", -73.5, -4.4, 163.5)
+begin(TOWN, "middle_yard", 30, -5.5, 205.5)
+begin(TOWN, "west_fence", -73.5, -1.6, 79.5)
+begin(TOWN, "tracks", 39, -0.9, -106.5)
+begin(TOWN, "sidings", 142.5, -3.2, -70.5)
+begin(TOWN, "checkpoint_road", 151.5, 0, 51)
+begin(TOWN, "flats_road", 247.5, -15, 42)
+begin(TOWN, "gardens", 252, -16.8, -99)
+begin(TOWN, "flats_back", 388.5, -16.8, -96)
 
 local Marks = {}
 

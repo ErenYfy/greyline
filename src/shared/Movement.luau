@@ -3,6 +3,9 @@
 -- server's check on them.
 export type Stance = "stand" | "crouch" | "prone"
 
+local Ailing = require("./View/Ailing")
+local Ease = require("./Core/Ease")
+
 local Movement = {}
 
 Movement.WALK = 11
@@ -24,7 +27,7 @@ Movement.GAIN = 30
 Movement.GAIN_RUN = 9 -- from a walk on up
 Movement.LOSE = 38
 Movement.AIR = 5 -- off the ground there is nothing to push against
-Movement.LADEN = 0.4 -- how much of it a full load takes away
+Movement.LADEN = 0.55 -- how much of it a full load takes away
 Movement.GRIP = 34 -- sideways, to bring a run round
 Movement.BITE = 1.2 -- how much of a run a turn costs: this for every radian, falling off
 Movement.WEIGHS = 0.6 -- leaning, getting up and down take this much longer with a full load
@@ -48,7 +51,19 @@ Movement.LEAN_SIDE = 0.8 -- studs the eyes move over
 Movement.LEAN_DOWN = 0.14
 Movement.LEAN_ROLL = 8 -- degrees the view tips
 Movement.LEAN_TIME = 0.22 -- seconds to get there
+Movement.LEAN_SLOW = 1.3 -- the same by degrees
+local LEAN_TOLD = 8 -- steps others see it in
 Movement.ASIDE = 1.2 -- studs one step to the side goes, upright
+
+-- How far over a body really is, somewhere on its way, -1 to 1.
+function Movement.over(lean: number): number
+	return Ease.smooth(math.abs(lean)) * math.sign(lean)
+end
+
+-- The same in a few steps, so that it is seldom sent.
+function Movement.told(lean: number): number
+	return math.round(Movement.over(lean) * LEAN_TOLD) / LEAN_TOLD
+end
 
 -- `depth` is how far down a crouch is, 0 to 1, `pace` the share of the usual walk
 -- they chose.
@@ -83,10 +98,12 @@ function Movement.jump(load: number): number
 	return Movement.JUMP * (1 - Movement.SINKS * math.clamp(load, 0, 1))
 end
 
--- The share of the speed that is gone after coming down this fast.
-function Movement.land(fell: number, load: number): number
+-- The share of the speed that is gone after coming down this fast. It is worse on
+-- a bad leg.
+function Movement.land(fell: number, load: number, limp: number?): number
 	local hard = math.clamp((fell - Movement.FELT) / (HARDEST - Movement.FELT), 0, 1)
-	return math.min(0.85, STUMBLE * hard * (1 + 0.3 * math.clamp(load, 0, 1)))
+	local jars = if fell > Movement.FELT then Ailing.JARS * math.abs(limp or 0) else 0
+	return math.min(0.85, STUMBLE * hard * (1 + 0.3 * math.clamp(load, 0, 1)) + jars)
 end
 
 -- What is still missing of it a moment later.

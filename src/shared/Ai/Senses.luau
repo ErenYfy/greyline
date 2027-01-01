@@ -48,6 +48,7 @@ Senses.LOUDNESS = {
 	window = 110, -- breaking
 	lamp = 45,
 	bottle = 60,
+	crows = 80, -- a few of them flying up where somebody walked
 	supply = 420, -- the crate as it lands
 	frag = 900,
 	flash = 650,
