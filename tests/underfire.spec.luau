@@ -154,6 +154,40 @@ local function free(c: any): boolean
 end
 
 return {
+	["a friend has a mark over their head and what they call stands where it is"] = function()
+		local c = start(1, 1920, 1080)
+		local m = c.m
+		local mate = m.make("Player", "Mara", m.player.Parent)
+		mate.UserId, mate.DisplayName = 77, "Mara"
+		local model = m.make("Model", "Mara", m.workspace)
+		local head = m.make("Part", "Head", model)
+		head.CFrame = roblox.CFrame.new(3, 4.5, -25)
+		m.make("Humanoid", "Humanoid", model).Health = 100
+		mate.Character = model
+		local camera = m.workspace.CurrentCamera
+		camera.CFrame = roblox.CFrame.lookAt(V.new(0, 4.5, 0), V.new(0, 4.5, -10))
+		local state: any = { phase = "running", squad = { m.player.UserId, 77 }, exits = {}, endsAt = 2000 }
+		m.hear("RaidState", state)
+		m.hear("SquadCall", "enemy", 77, V.new(-6, 4, -40))
+		local function words(): string
+			local list = {}
+			for _, label in m.player.PlayerGui.SquadCalls:GetDescendants() do
+				if label.ClassName == "TextLabel" and label.Visible then
+					table.insert(list, label.Text)
+				end
+			end
+			table.sort(list)
+			return table.concat(list, ", ")
+		end
+		c:step()
+		assert(string.find(words(), "Mara, Mara: Enemy", 1, true), words())
+		c:wait(7)
+		assert(words() == "Mara", words())
+		m.key("Tab")
+		c:wait(0.3)
+		assert(words() == "", "over the gear: " .. words())
+	end,
+
 	["keys and clicks at random under fire leave nothing stuck"] = function()
 		local searched = false
 		for seed, size in { { 1920, 1080 }, { 1096, 663 }, { 1366, 768 } } do

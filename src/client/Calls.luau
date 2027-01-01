@@ -1,27 +1,33 @@
 --!strict
--- Calls to the squad. The middle mouse button points at something, twice warns
+-- Your squad in the world: a mark over each of them, and what they call. The middle mouse button points at something, twice warns
 -- of an enemy, Y asks for help and U calls the others over.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Calls = require(ReplicatedStorage.Shared.Raid.Calls)
+local GunController = require("./GunController")
+local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
 local Input = require("./Input")
-local Look = require(ReplicatedStorage.Shared.Menu.Look)
+local MateLayout = require(ReplicatedStorage.Shared.Raid.MateLayout)
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local MenuSounds = require("./MenuSounds")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
+local SheetView = require("./SheetView")
 
 local SquadCalls = {}
 
 local TWICE = 0.3 -- seconds between two presses that count as one warning
+local OVER = Vector3.new(0, 1.5, 0) -- from the middle of a head to its mark
 local LOOT = 6 -- studs from the point to something that can be searched
 
 local player = Players.LocalPlayer
 local list: { Calls.Call } = {}
-local labels: { TextLabel } = {}
+local squad: { number } = {} -- everybody looks alike, so they get a mark
 local pressedAt = -10
 local pending = 0
 
@@ -69,49 +75,60 @@ local function point()
 	end)
 end
 
-local function colour(kind: Calls.Kind): Color3
-	local c = if kind == "enemy" or kind == "help" then Look.bad else Look.text
-	return Color3.fromRGB(c[1], c[2], c[3])
-end
-
-local function name(id: number): string
+local function nameOf(id: number): string?
 	local who = Players:GetPlayerByUserId(id)
-	return if who == player then "You" elseif who then Names.of(who) else "Squad"
+	return if who == player then nil elseif who then Names.of(who) else "Squad"
 end
 
-local function draw(gui: ScreenGui)
+local function draw(view: SheetView.SheetView)
 	local camera = workspace.CurrentCamera
-	Calls.pass(list, os.clock())
-	for i = 1, math.max(#list, #labels) do
-		local call, label = list[i], labels[i]
-		if call and camera then
-			if label == nil then
-				label = Instance.new("TextLabel")
-				label.AnchorPoint = Vector2.new(0.5, 0.5)
-				label.Size = UDim2.fromOffset(280, 54)
-				label.BackgroundTransparency = 1
-				label.FontFace = Font.new(Look.font, Enum.FontWeight.Bold)
-				label.TextSize = 23
-				label.TextStrokeTransparency = 0.5
-				label.Parent = gui
-				labels[i] = label
-			end
-			local size = camera.ViewportSize
-			local seen = camera.CFrame:PointToObjectSpace(call.position + Vector3.new(0, 1, 0))
-			local x, y = Calls.place(seen, camera.FieldOfView, size.X, size.Y)
-			local words, far = Calls.text(call, name(call.who), camera.CFrame.Position)
-			label.Position = UDim2.fromOffset(x, y)
-			label.Text = `{words}\n{far}`
-			label.TextColor3 = colour(call.kind)
-			label.Visible = true
-		elseif label then
-			label.Visible = false
+	local now = os.clock()
+	Calls.pass(list, now)
+	local mates: { MateLayout.Mate }, calls = {}, {}
+	if camera == nil or Input.inMenu() then
+		view:draw({})
+		return
+	end
+	local function seen(at: Vector3): Vector3
+		return (camera.CFrame:PointToObjectSpace(at))
+	end
+	for _, id in squad do
+		local mate = Players:GetPlayerByUserId(id)
+		local character = if mate and mate ~= player then mate.Character else nil
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local head = character and character:FindFirstChild("Head")
+		if mate and humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+			table.insert(mates, { name = Names.of(mate), at = seen(head.Position + OVER) })
 		end
 	end
+	for _, call in list do
+		table.insert(
+			calls,
+			{ call = call, name = nameOf(call.who), at = seen(call.position + Vector3.yAxis) }
+		)
+	end
+	view:draw(if #mates + #calls == 0
+		then {}
+		else MateLayout.solve({
+			width = camera.ViewportSize.X,
+			height = camera.ViewportSize.Y,
+			fov = camera.FieldOfView,
+			now = now,
+			mates = mates,
+			calls = calls,
+			aim = GunController.aimShare(),
+			dark = 1 - HudLayout.NIGHT * Night.depth(Lighting.ClockTime),
+		}))
 end
 
 function SquadCalls.start()
-	local gui = Own.screen("SquadCalls")
+	local view = SheetView.new(Own.screen("SquadCalls"))
+	Net.event("RaidState").OnClientEvent:Connect(function(state: any)
+		squad = state.squad
+	end)
+	Net.event("RaidResult").OnClientEvent:Connect(function()
+		squad = {}
+	end)
 	Input.onPressed("point", point)
 	Input.onPressed("callHelp", function()
 		send("help")
@@ -127,7 +144,7 @@ function SquadCalls.start()
 		table.clear(list)
 	end)
 	RunService.RenderStepped:Connect(function()
-		draw(gui)
+		draw(view)
 	end)
 end
 
