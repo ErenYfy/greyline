@@ -396,6 +396,12 @@ return {
 					local back = (p.position - p.order.look) * Vector3.new(1, 0, 1)
 					local eye = p.position + EYE
 					assert(not a:clear(eye, eye + back.Unit * 3), "leans on nothing")
+				elseif idle == "wall" then
+					local ahead = ((p.order.look - p.position) * Vector3.new(1, 0, 1)).Unit
+					local eye = p.position + EYE
+					local left = Vector3.yAxis:Cross(ahead)
+					assert(not a:clear(eye, eye + left * 4), "no wall on the left")
+					assert(a:clear(eye, eye + ahead * 8), "looks into a wall")
 				elseif idle == "talk" then
 					for j, other in list do
 						if i ~= j and other.order.idle == "talk" then
@@ -409,7 +415,7 @@ return {
 				end
 			end
 		end
-		for _, word in { "look", "lean", "talk", "gun", "road" } do
+		for _, word in { "look", "lean", "wall", "talk", "gun", "road" } do
 			assert(seen[word], `nobody did {word}`)
 		end
 		assert(talks > 20, `{talks} looks at each other`)

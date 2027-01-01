@@ -50,6 +50,7 @@ local MOVES = Senses.carries(Senses.LOUDNESS.gear)
 local RUMMAGE, RUMMAGES = 0.4, 1.7 -- volume of hands in a bag, and seconds from one time to the next
 local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how far
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
+local WALL, WALLS = 2.8, 0.4 -- studs a hand finds a wall in, and seconds between two looks for it
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
 local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and are gone
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
@@ -92,6 +93,8 @@ type Actor = {
 	kickedAt: number, -- a leg went for a door
 	quiet: (() -> ())?,
 	rummage: number, -- counts the times they began or stopped searching
+	wall: number?, -- studs to the one a hand lies on
+	walledAt: number, -- when that was looked up
 	connections: { RBXScriptConnection },
 }
 
@@ -389,12 +392,32 @@ local function struck(position: Vector3, way: Vector3?)
 	end
 end
 
+-- How far the wall on their left is, for the hand that lies on it.
+local function wallOf(a: Actor): number?
+	local now = os.clock()
+	if now - a.walledAt > WALLS then
+		a.walledAt = now
+		local params = RaycastParams.new()
+		params.CollisionGroup = "Debris" -- passes through people
+		params.RespectCanCollide = true
+		local at = a.root.CFrame
+		local from = at * Vector3.new(0, 1, -0.95)
+		local hit = workspace:Raycast(from, at.RightVector * -WALL, params)
+		a.wall = if hit then (hit.Position - from).Magnitude else nil
+	end
+	return a.wall
+end
+
 -- What the body does by itself, on top of what they are doing.
 local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: boolean, dt: number)
 	local character = a.character
 	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
 	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
 	local idle = character:GetAttribute("Idle")
+	local wall = if idle == "wall" then wallOf(a) else nil
+	if idle == "wall" and wall == nil then
+		idle = "look" -- out of reach after all
+	end
 	local laid, bed = Posture.bed(character, a.root.CFrame)
 	Reflex.step(a.reflex, {
 		speed = a.motion.velocity.Magnitude,
@@ -409,6 +432,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: 
 		idle = if type(idle) == "string" then idle else nil,
 		near = a.near,
 		rig = held and held.gun.rig,
+		wall = wall,
 		laid = laid,
 		bed = bed,
 	}, solved, dt)
@@ -543,6 +567,8 @@ local function add(character: Model): boolean
 		kickedAt = -10,
 		quiet = nil,
 		rummage = 0,
+		wall = nil,
+		walledAt = 0,
 		connections = {},
 	}
 	a.motion.seed = seed

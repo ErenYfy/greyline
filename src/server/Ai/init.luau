@@ -138,6 +138,16 @@ function Ai.hear(position: Vector3, loudness: number, by: Model?, shot: boolean?
 	noise(position, loudness, maker, if maker then nil else by, shot)
 end
 
+-- Somebody else struck the rail that only the Foreman strikes. The others take it
+-- for him and keep away.
+function Ai.iron(position: Vector3)
+	for _, e in alive do
+		if os.clock() >= e.deafTill then
+			Mind.struck(e.mind, Enemy.world(e), e.root.Position, position)
+		end
+	end
+end
+
 -- Everyone hears it, some are blinded. Nobody knows who threw it.
 local function onBang(kind: string, position: Vector3, by: Model?)
 	local maker = if by then byModel[by] else nil

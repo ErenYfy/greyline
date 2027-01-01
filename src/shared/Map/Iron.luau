@@ -6,6 +6,7 @@ export type Piece = { size: Vector3, at: Vector3, colour: Color3, metal: string 
 local Iron = {}
 
 local LONG = 2.7
+local HALF = Vector3.new(LONG / 2, 0.38, 0.29) -- from its middle to its sides
 local RUST, WORN = Color3.fromRGB(74, 58, 48), Color3.fromRGB(138, 134, 128)
 local WOOD = Color3.fromRGB(70, 54, 40)
 local CHAIN = Color3.fromRGB(58, 54, 50)
@@ -62,6 +63,28 @@ function Iron.pieces(up: number): { Piece }
 		end
 	end
 	return list
+end
+
+-- Whether the way from `from` to `to` meets the rail, or passes it by less than
+-- `wide` studs. `at` is its middle.
+function Iron.crossed(at: CFrame, from: Vector3, to: Vector3, wide: number): boolean
+	local a, b = at:PointToObjectSpace(from), at:PointToObjectSpace(to)
+	local way = b - a
+	local near: number, far: number = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local start, step = (a :: any)[axis] :: number, (way :: any)[axis] :: number
+		local half = (HALF :: any)[axis] + wide
+		if math.abs(step) < 1e-6 then
+			if math.abs(start) > half then
+				return false
+			end
+		else
+			local one, two = (-half - start) / step, (half - start) / step
+			near = math.max(near, math.min(one, two) :: number)
+			far = math.min(far, math.max(one, two) :: number)
+		end
+	end
+	return near <= far
 end
 
 -- How far it hangs out of line so many seconds after a blow, in radians.
