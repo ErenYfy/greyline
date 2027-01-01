@@ -247,6 +247,25 @@ local scenes: { [string]: any } = {
 		boxes = YARD,
 		foe = { at = 1, from = Vector3.new(16, 0, -2), till = 3, hides = Vector3.new(0, 0, 5) },
 	},
+	-- One soldier goes round to the side of somebody who hides (Ai/Around).
+	around = {
+		habits = true,
+		people = {
+			one("cordon", -10, -76, "ar556_sentry", "drilled", COAT),
+			one("cordon", 0, -79, "ar556_sentry", "drilled", COAT),
+			one("cordon", 10, -76, "ar556_sentry", "drilled", COAT),
+		},
+		boxes = {
+			{ x0 = -90, x1 = 90, z0 = 7, z1 = 60, height = 14 }, -- the house, drawn a bit behind
+			{ x0 = -12, x1 = 12, z0 = -1, z1 = 1, height = 9 },
+			{ x0 = -46, x1 = -26, z0 = -50, z1 = -24, height = 12 },
+			{ x0 = 28, x1 = 48, z0 = -50, z1 = -24, height = 12 },
+			{ x0 = -20, x1 = -10, z0 = -62, z1 = -60, height = 9 },
+			{ x0 = 8, x1 = 18, z0 = -66, z1 = -64, height = 9 },
+			{ x0 = -6, x1 = 4, z0 = -48, z1 = -46, height = 3.6 },
+		},
+		foe = { at = 1, from = Vector3.new(13.5, 0, 3), till = 4, hides = Vector3.new(8, 0, 5) },
+	},
 	-- A drifter falls back from whoever walks up to him.
 	wary = {
 		habits = true,
@@ -328,6 +347,7 @@ if foe then
 	foe.health = math.huge
 end
 local bodies = {}
+local rounds: { any } = {} -- when one sets off and is there, for choosing the cuts
 for i, p in scene.people do
 	local side = p.team or "b"
 	if p.team then
@@ -604,6 +624,11 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			end
 		end
 		a:step()
+		local round = squad.round
+		if round and rounds[#rounds] ~= round then
+			table.insert(rounds, round)
+			print("round", a.now)
+		end
 		for _, bomb in live do
 			if not table.find(a.bombs, bomb) then
 				table.insert(bangs, { a.now, triple(bomb.flight.position) })

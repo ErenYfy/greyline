@@ -2,6 +2,7 @@
 -- How bosses and special enemies differ from everybody else. Each nature may
 -- answer first, in a fight or in peace; with nil the usual thinking in Mind
 -- goes on.
+local Around = require("./Around")
 local Cover = require("./Cover")
 local Memory = require("./Memory")
 local Squad = require("./Squad")
@@ -38,6 +39,7 @@ local LAMP = 1.5 -- seconds his lamp is on before he does
 local BEFORE, BESIDE = 5, 4 -- studs from him to the guard who shields him
 local SCREEN = 14 -- studs ahead of him where the others look for cover
 local SETTLES = 5 -- seconds
+local SPARES, LATER = 3, 20 -- times the pauses while one of them goes round, and seconds since they knew where
 local COLD = 14 -- seconds without a sign of someone
 local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertaker waits
 local VIGIL = 80 -- seconds
@@ -276,14 +278,19 @@ end
 
 -- Down on a knee, gun on the place where someone was last, a few rounds at it
 -- now and then.
-local function overwatch(w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact): Order
+local function overwatch(m: Mind, w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact): Order
 	local order = plain("overwatch")
 	order.crouch, order.look = true, c.position + REACH
 	order.reload = b.rounds < b.magSize * 0.4 and b.spares
-	if w.now >= f.nextBlind and w.now - c.knownAt < 8 and b.rounds > b.magSize * 0.4 then
+	local busy = Around.busy(m)
+	if
+		w.now >= f.nextBlind
+		and w.now - c.knownAt < (if busy then LATER else 8)
+		and b.rounds > b.magSize * 0.4
+	then
 		order.target, order.blind = c, true
 		if w.now > f.nextBlind + 0.8 then
-			f.nextBlind = w.now + between(w, 1.5, 3.5)
+			f.nextBlind = w.now + between(w, 1.5, 3.5) * (if busy then SPARES else 1)
 		end
 	end
 	return order
@@ -372,13 +379,18 @@ local function ward(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if c.visible or f.spot or w.now - m.hurtAt < HURT or not Squad.busy(m.squad, m, w.now) then
 		return nil
 	end
-	return overwatch(w, b, f, c)
+	return overwatch(m, w, b, f, c)
 end
 
 -- Like soldiers cross a street: one runs a short way closer, the others kneel,
 -- light on, and keep that head down. There is always one in the open and always
 -- a gun on the place where someone was last.
-local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+local function drill(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
+	local round = Around.order(m, w, b, c, since)
+	if round then
+		m.slip = nil
+		return round
+	end
 	local f = m.fight
 	local distance = flat(c.position, b.position)
 	if
@@ -394,7 +406,8 @@ local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 		Squad.ran(m.squad, m, w.now)
 		return nil
 	end
-	if Squad.runs(m.squad, m, c.position, w.now) and b.rounds > 0 and not b.reloading then
+	local stays = Around.busy(m) and #m.squad.members < 3 -- nobody else keeps them busy
+	if not stays and Squad.runs(m.squad, m, c.position, w.now) and b.rounds > 0 and not b.reloading then
 		local slip = m.slip
 		if slip == nil then
 			local toward = ((c.position - b.position) * Vector3.new(1, 0, 1)).Unit
@@ -423,7 +436,7 @@ local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	if c.visible or f.spot then
 		return nil -- shoots like anybody, from behind something if there is anything
 	end
-	return overwatch(w, b, f, c)
+	return overwatch(m, w, b, f, c)
 end
 
 -- Shoots from where it is. When it gets hit it ducks, like anybody, and it
@@ -725,7 +738,7 @@ function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: num
 	elseif nature == "ghost" then
 		return ghost(m, w, b, c, since)
 	elseif nature == "drill" then
-		return drill(m, w, b, c)
+		return drill(m, w, b, c, since)
 	elseif nature == "post" then
 		return post(m, w, b, c)
 	elseif nature == "stalk" then

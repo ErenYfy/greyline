@@ -972,12 +972,12 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		shake = attribute(e, "HurtShake", 1) - 1,
 		bulletSpeed = if arms then arms.gun.muzzleSpeed else 1000,
 		fight = Mind.inFight(e.mind, now),
-		unaware = target ~= nil and e.gunner.who ~= target.who and Alarm.unaware(
+		unaware = target ~= nil and e.gunner.who ~= target.who and (order.warns or Alarm.unaware(
 			target.who :: Model,
 			e.head.Position,
 			e.model:GetAttribute("Lamps") ~= nil or e.model:GetAttribute("HeadLight") ~= nil,
 			now
-		),
+		)),
 		slow = if order.sweep then Sweep.SPEED else nil,
 	}, dt, Enemy.random)
 
