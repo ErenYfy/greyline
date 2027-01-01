@@ -350,12 +350,12 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	end
 
 	-- The next levels they could build now if they had the things: not more than
-	-- a third of what they have besides the money for the next raid.
+	-- 70 % of what they have besides the money for the next raid.
 	local function plans(): { { id: string, step: any } }
 		local list, me, now = {}, who(), marks() - PURSE
 		for _, one in Hideout.list do
 			local step = Hideout.next(hideout, one.id)
-			if step and step.marks <= now / 3 and Hideout.blocked(hideout, one.id, me) == nil then
+			if step and step.marks <= now * 0.7 and Hideout.blocked(hideout, one.id, me) == nil then
 				table.insert(list, { id = one.id, step = step })
 			end
 		end
@@ -374,13 +374,13 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			end
 		end
 		for _, plan in plans() do
-			if plan.step.marks > (marks() - PURSE) / 3 then
+			if plan.step.marks > (marks() - PURSE) * 0.7 then
 				break
 			end
 			for _, need in plan.step.goods do
 				while
 					Deals.has(stash, need.id) < need.count
-					and Items.get(need.id).price * need.count < marks() * 0.15
+					and Items.get(need.id).price * need.count < marks() * 0.35
 				do
 					local before = marks()
 					if not buy(need.id, 1e9) then
@@ -416,8 +416,10 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				end
 			end
 		end
-		for _, plan in plans() do
-			for _, need in plan.step.goods do
+		-- And what the next level of every room takes, also while there is no money for it.
+		for _, one in Hideout.list do
+			local step = Hideout.next(hideout, one.id)
+			for _, need in if step then step.goods else {} do
 				wants[need.id] = (wants[need.id] or 0) + need.count
 			end
 		end
