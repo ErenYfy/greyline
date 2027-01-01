@@ -30,6 +30,8 @@ export type View = {
 	startsAt: number?, -- all are here, and it is being counted down
 	black: number?, -- how much of client/Curtain there is, 0 to 1, and for how many seconds already
 	shut: number?,
+	got: number?, -- files of the street that are here,
+	all: number?, -- and how many it takes
 	mates: { { name: string, here: boolean } }, -- your squad, you first
 	arrived: number?, -- seconds since you stand there
 	endsAt: number?,
@@ -68,7 +70,7 @@ local CLOSED: Style.Colour = { 182, 184, 176 } -- a way out that is shut: quiete
 HudLayout.NIGHT = 0.3 -- how much darker everything is at night
 local QUESTS = 5 -- at most this many lines
 local DARK = 0.7 -- seconds before the start that the page takes to go black
-local SLOW = 7 -- seconds of black until it says why
+local SLOW = 3 -- seconds of black until it says why
 local TOP = 58 -- pixels the compass needs, at every size
 
 HudLayout.KEYS = {
@@ -428,7 +430,7 @@ function HudLayout.solve(view: View): Sheet.Sheet
 			StatusLayout.draw(sheet, view.width, view.height, s, view.status)
 			Sheet.dim(sheet, 1 - black)
 		elseif (view.shut or 0) > SLOW then
-			ArriveLayout.slow(sheet, px(StatusLayout.EDGE, s), view.height, s)
+			ArriveLayout.slow(sheet, px(StatusLayout.EDGE, s), view.height, s, view.got, view.all)
 		end
 		if view.arrived then
 			arrived(sheet, view, s)

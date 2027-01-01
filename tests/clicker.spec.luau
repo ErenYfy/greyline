@@ -866,7 +866,7 @@ return {
 			m.step(1 / 30)
 			assert(dark(), "an empty map")
 		end
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
 		wait(m, 8)
 		assert(dark() and says("longer than usual"), "black, and nobody says why")
 		clicker.body(m)
@@ -874,7 +874,7 @@ return {
 		assert(dark())
 		wait(m, 6)
 		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
-		assert(not says("longer than usual"))
+		assert(not says("Getting the street"))
 	end,
 
 	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()

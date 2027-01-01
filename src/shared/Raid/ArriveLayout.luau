@@ -77,13 +77,27 @@ function ArriveLayout.wait(
 end
 
 -- On black, when what stands around you takes its time.
-function ArriveLayout.slow(sheet: Sheet.Sheet, x: number, height: number, s: number)
+function ArriveLayout.slow(
+	sheet: Sheet.Sheet,
+	x: number,
+	height: number,
+	s: number,
+	got: number?,
+	all: number?
+)
 	local y = height - px(FOOT, s)
+	local here, sum = got or 0, all or 0
 	Look.words(sheet, x, y, px(1200, s), s, "Getting the street ready", { size = 38, bold = true })
-	Look.words(sheet, x, y + px(50, s), px(1200, s), s, "This takes longer than usual", {
-		size = Look.head,
-		colour = Look.dim,
-	})
+	local words = if sum == 0
+		then "This takes longer than usual"
+		elseif here < sum then `{here} of {sum}`
+		else "Almost there"
+	Look.words(sheet, x, y + px(50, s), px(1200, s), s, words, { size = Look.head, colour = Look.dim })
+	if sum > 0 then
+		local w, h = px(420, s), math.max(2, px(4, s))
+		Sheet.box(sheet, x, y + px(92, s), w, h, Look.line)
+		Sheet.box(sheet, x, y + px(92, s), math.floor(w * here / sum), h, Look.bone)
+	end
 end
 
 -- How far those words are gone, 0 to 1, so many seconds after the raid began.

@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Daily = require(ReplicatedStorage.Shared.Progress.Daily)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
+local Errand = require(ReplicatedStorage.Shared.Traders.Errand)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local CareDesk = require("./CareDesk")
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -18,6 +19,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Saves = require(ServerScriptService.Common.Saves)
 local Skills = require(ReplicatedStorage.Shared.Progress.Skills)
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
+local TraderServer = require(ServerScriptService.Common.TraderServer)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 
 local HideoutDesk = {}
@@ -71,6 +73,24 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return Hideout.make(ask.state, ask.stash, id, ask.now)
 	end,
 	collect = collect,
+	-- "room/<id>" or "make/<id>": what is missing for it, from whoever sells it.
+	shop = function(ask, id)
+		local kind, of = string.match(id, "^(%a+)/([%w_]+)$")
+		local step = if kind == "room" and of then Hideout.next(ask.state, of) else nil
+		local recipe = if kind == "make" and of then Hideout.recipe(of) else nil
+		local needs = if step then step.goods elseif recipe then recipe.needs else nil
+		local account = TraderServer.account(ask.player)
+		if needs == nil or account == nil then
+			return nil
+		end
+		local why = Errand.go(account, needs, ask.now, Saves.newUid)
+		TraderServer.tell(ask.player)
+		return if why == nil
+			then nil
+			elseif why == "money" then "Not enough Marks"
+			elseif why == "space" then "No room for it in your stash"
+			else "Nobody sells it right now"
+	end,
 	fuel = function(ask)
 		return Hideout.fuel(ask.state, ask.stash, ask.now)
 	end,

@@ -205,6 +205,7 @@ hud("hud-arrived", {
 	now = 1_798_646_000,
 	endsAt = 1_798_648_096,
 }, "#000 url(street.png) center/cover")
+hud("hud-slow", { black = 1, shut = 4, got = 140, all = 190 }, "#000")
 hud("hud-early", { exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4, early = true } })
 hud("hud-clock", { showing = true, exit = { id = "rail_tunnel", status = "open", leaveAt = 3.4 } })
 hud("hud-quests", {
@@ -1167,6 +1168,24 @@ local function hideout(name: string, picture: string, more: { [string]: any })
 	for key, value in more do
 		view[key] = value
 	end
+	if more.room then
+		-- What the traders sell of what is missing, as the game's page asks it.
+		local Errand = harness.shared("Traders/Errand")
+		local home = harness.shared("Hideout")
+		local account =
+			{ stash = stash, traders = {}, progress = { xp = 30000, skills = {}, quests = {}, done = {} } }
+		local now = os.time()
+		view.errands = {}
+		local step = home.next(view.state, more.room)
+		if step then
+			view.errands[`room/{more.room}`] = Errand.plan(account, step.goods, now)
+		end
+		for _, recipe in home.recipes do
+			if recipe.room == more.room then
+				view.errands[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now)
+			end
+		end
+	end
 	save(name, HideoutLayout.solve(view), `#000 url({picture}.png) center/100% 100%`)
 end
 -- Where the game's camera of Hideout/Place sees them from above.
@@ -1180,6 +1199,13 @@ for _, spot in Place.spots do
 end
 hideout("hideout-above", "above", { spots = spots })
 hideout("hideout-walk", "walk", { walking = true, near = "workbench" })
+-- Rooms with some of their things missing: what traders sell of them, and who.
+for room, level in { workbench = 1, kitchen = 0, light = 1 } do
+	local early = table.clone(rooms)
+	early.rooms = table.clone(rooms.rooms)
+	early.rooms[room], early.jobs = if level > 0 then level else nil, {}
+	hideout(`hideout-buy-{room}`, "workbench", { room = room, state = early })
+end
 for _, room in ROOMS do
 	hideout(`hideout-{room}`, room, { room = room })
 end

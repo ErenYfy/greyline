@@ -216,6 +216,7 @@ return {
 			HideoutAsk = {
 				"build",
 				"finish",
+				"shop",
 				"make",
 				"collect",
 				"fuel",
