@@ -22,6 +22,10 @@ export type Pose = {
 
 local HandPose = {}
 
+-- How many times as large a grenade or a light is in the own hands as where it
+-- lies. Our fists are a bit wider than real ones, and it looked like a toy.
+HandPose.LARGER = 1.2
+
 HandPose.RIGHT = { shoulder = Vector3.new(0.95, -1.35, 0.35), pole = Vector3.new(0.7, -1, 0.2) }
 HandPose.LEFT = { shoulder = Vector3.new(-0.75, -1.55, -0.1), pole = Vector3.new(-0.5, -1, 0.1) }
 
@@ -126,24 +130,24 @@ HandPose.RING_OFF = 0.62
 HandPose.RELEASE = 0.36
 -- The grenade sits deep in the front of the fist with its lever against the
 -- palm, so the fuse looks out on top and the ring points to the other hand.
-local OUT = 0.055 -- studs its middle is past the end of the arm
+local OUT = 0.07 -- studs its middle is past the end of the arm
 local TURNED = CFrame.Angles(0, math.rad(125), 0)
 -- The same fuse is on every grenade: its pieces from the top of the body.
 local CLIP, RING, LEVER =
 	Vector3.new(-0.107, 0, 0), Vector3.new(-0.03, 0.03, -0.028), Vector3.new(-0.033, -0.06, 0)
 -- Where the end of the left arm is when it has the ring hooked on.
-local HOOKED = Vector3.new(-0.13, 0, 0.03)
+local HOOKED = Vector3.new(-0.13, -0.02, 0.01)
 
 local function sit(fist: CFrame, middle: number): CFrame
 	local arm = ArmPose.solve(HandPose.RIGHT.shoulder, fist.Position, HandPose.RIGHT.pole).fore.cframe
 	return CFrame.new(fist.Position + arm.LookVector * OUT)
 		* fist.Rotation
 		* TURNED
-		* CFrame.new(0, -middle, 0)
+		* CFrame.new(0, -middle * HandPose.LARGER, 0)
 end
 
 local function piece(item: CFrame, middle: number, spot: Vector3): CFrame
-	return item * CFrame.new(spot + Vector3.new(0, middle * 2, 0))
+	return item * CFrame.new((spot + Vector3.new(0, middle * 2, 0)) * HandPose.LARGER)
 end
 
 -- Flies off with a push, turning and falling, `since` seconds ago.
@@ -215,7 +219,7 @@ local REST = Vector3.new(-0.7, -2, -0.6) -- the left arm, out of view
 local function strike(progress: number, middle: number): Pose
 	local fist = along(STRIKE, progress)
 	local item = sit(fist, middle)
-	local top = item * Vector3.new(0, middle * 2 - 0.06, 0)
+	local top = item * Vector3.new(0, (middle * 2 - 0.06) * HandPose.LARGER, 0)
 	local reach = Ease.ramp(progress, 0.08, UNCAP[1])
 	local left = REST:Lerp(top + HOOKED, reach)
 	local loose: { [string]: CFrame | false } = {}
@@ -246,7 +250,7 @@ local function bend(progress: number, middle: number): Pose
 	local shake = math.sin(shaken * SHAKES * 2 * math.pi) * math.sin(shaken * math.pi)
 	fist = CFrame.new(0, 0.09 * shake, 0) * fist * CFrame.Angles(0, 0, 0.25 * shake)
 	local item = sit(fist, middle * 0.55)
-	local far = item * Vector3.new(0, middle * 1.7, 0) + Vector3.new(-0.05, 0, 0.03)
+	local far = item * Vector3.new(0, middle * 1.7 * HandPose.LARGER, 0) + Vector3.new(-0.05, 0, 0.03)
 	local left = REST:Lerp(far, Ease.ramp(progress, 0.12, 0.4))
 		:Lerp(Vector3.new(-0.95, -1.9, -0.7), Ease.ramp(progress, 0.62, 0.82))
 	return { item = item, right = fist.Position, left = if progress < 0.82 then left else nil }
@@ -305,8 +309,8 @@ local SWINGS: { [string]: { Key } } = {
 	stab = {
 		{ at = 0, hand = Vector3.new(0.75, -1.6, -0.6), turn = Vector3.new(24, 4, 0) },
 		{ at = 0.28, hand = Vector3.new(0.7, -0.52, -0.66), turn = Vector3.new(22, 20, -16) },
-		{ at = 0.42, hand = Vector3.new(0.24, -0.5, -2.02), turn = Vector3.new(27, 14, -22) },
-		{ at = 0.52, hand = Vector3.new(0.24, -0.51, -2), turn = Vector3.new(26, 14, -24) },
+		{ at = 0.42, hand = Vector3.new(0.46, -0.58, -1.72), turn = Vector3.new(24, 34, -30) },
+		{ at = 0.52, hand = Vector3.new(0.45, -0.59, -1.7), turn = Vector3.new(23, 34, -32) },
 		{ at = 0.76, hand = Vector3.new(0.5, -0.7, -1.05), turn = Vector3.new(24, 14, -16) },
 		{ at = 1, hand = Vector3.new(0.6, -2, -0.8), turn = Vector3.new(10, 0, 0) },
 	},

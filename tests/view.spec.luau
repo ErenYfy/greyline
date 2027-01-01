@@ -295,6 +295,17 @@ return {
 			end
 		end)
 	end,
+	["a magazine that the fists would hide is taken out to look at"] = function()
+		each(function(gun)
+			local lines = Reloads[gun.reload]
+			local timeline = GunPose.timelineOf(gun, "check")
+			assert(timeline == lines.check or timeline == lines.held, gun.id)
+			assert(gun.kind ~= "pistol" or lines.held == nil or timeline == lines.held, gun.id)
+			for kind in gun.reloadTime do
+				assert(GunPose.timelineOf(gun, kind) == lines[kind], `{gun.id}: {kind} changed`)
+			end
+		end)
+	end,
 	["every gun has its own drill, and every drill a gun"] = function()
 		local Drills = harness.shared("Guns/Drills")
 		for id, drill in Drills do

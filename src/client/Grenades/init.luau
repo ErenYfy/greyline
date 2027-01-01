@@ -177,7 +177,7 @@ function Grenades.start()
 		putAway()
 		hand = {
 			kind = kind,
-			view = ItemView.held(kind.id),
+			view = ItemView.held(kind.id, nil, HandPose.LARGER),
 			pulledAt = os.clock(),
 			thrownAt = nil,
 			toss = false,

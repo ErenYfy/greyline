@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Ears = require("../Ears")
 local Flicker = require(ReplicatedStorage.Shared.Effects.Flicker)
 local Flight = require(ReplicatedStorage.Shared.Grenades.Flight)
+local HandPose = require(ReplicatedStorage.Shared.View.HandPose)
 local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Kinds = require(ReplicatedStorage.Shared.Grenades)
 local Pool = require("../Effects/Pool")
@@ -143,7 +144,7 @@ function Glows.own(kind: Kinds.Grenade): Own
 	local self = {}
 	function self.step(_: any, item: CFrame, now: number)
 		local top = if kind.kind == "flare" then kind.middle * 2 else kind.middle
-		part.CFrame = item * CFrame.new(0, top, 0)
+		part.CFrame = item * CFrame.new(0, top * HandPose.LARGER, 0)
 		if own.spot then
 			own.spot.at.CFrame = CFrame.lookAt(Vector3.zero, Vector3.yAxis, Vector3.xAxis)
 		end
