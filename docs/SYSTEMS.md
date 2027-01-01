@@ -418,6 +418,8 @@ or nothing; `Menu/SetsLayout` draws the page, a tab beside the gear. What is nev
 - `tools/speed/town.luau` and then `tools/speed/town.py` count what the views of a finished copy cost at each level, its lamps at night, and the download before one can play. Walls hide nothing there, so compare the numbers only with each other.
 - `lune run tools/speed/count.luau <out>/manifest.json` counts triangles, meshes, textures and lamps of a full raid, with the manifest of `tools/upload/export.py`. Run it after adding an area.
 
+`tools/speed/evening.luau` plays an evening with the real client (`tests/clicker`) and says how much of guns, gear and item pictures is drawn, and so stays loaded, on every page and after all guns were in the hands. Run it after a change to `client/Warm`, `Fetch`, `GunPicture` or `Ahead`: nothing may grow from page to page, and nothing of the lobby may be drawn in a raid.
+
 ## Checking the hands
 
 `python tools/holds/touch.py <claude-items> <out>` puts every gun, grenade, melee weapon and item to use in the poses of the game's own code, in first person and on the soldier, and measures how far each hand is from the real model. `holds.md` lists the poses and items where a hand floats or only touches with its edge. `tools/holds/draw.py` draws any of them. Run it after changing `View/Holds`, `GunPose`, `CarryPose`, `HandPose`, `UsePose` or `ActPose`.
