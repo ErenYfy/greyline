@@ -31,6 +31,8 @@ local SHIRT = Color3.fromRGB(86, 90, 66)
 local TROUSERS = Color3.fromRGB(74, 70, 58)
 
 local LIMBS = 6 -- studs the head may be from the middle; animations can throw it far away
+local LOST = 40 -- studs under the last floor; with none below, they fell out of the map
+local DEEPEST = 300 -- studs; no floor is that far below another
 local FROZEN = 0.6 -- seconds without a new position: their connection hangs
 
 -- Where they were at the last check, and since when nothing new came.
@@ -40,6 +42,7 @@ type Seen = { position: Vector3, movedAt: number, doubt: boolean? }
 local guards: { [Player]: SpeedGuard.Guard } = {}
 local seen: { [Player]: Seen } = {}
 local stood: { [Player]: Vector3 } = {} -- the last place that was all right
+local firm: { [Player]: Vector3 } = {} -- the last place with a floor right under them
 local limiter = RateLimiter.new(20, 12)
 local spawned: { (player: Player, character: Model) -> () } = {}
 local putBack: { (character: Model) -> () } = {}
@@ -64,7 +67,7 @@ function Characters.moved(player: Player, position: Vector3)
 	local guard = guards[player]
 	if guard then
 		SpeedGuard.reset(guard, position, os.clock())
-		seen[player], stood[player] = nil, position
+		seen[player], stood[player], firm[player] = nil, position, nil
 	end
 end
 
@@ -117,7 +120,7 @@ function Characters.spawn(player: Player, at: CFrame): Model?
 	character:PivotTo(at * CFrame.new(0, HIP, 0))
 	character:SetAttribute("Facing", at.LookVector) -- their view starts that way (Client/Look)
 	local guard = SpeedGuard.new()
-	guards[player], seen[player] = guard, nil
+	guards[player], seen[player], firm[player] = guard, nil, nil
 	if humanoid.RootPart then
 		SpeedGuard.reset(guard, humanoid.RootPart.Position, os.clock())
 		stood[player] = humanoid.RootPart.Position
@@ -130,7 +133,7 @@ end
 
 -- Takes a living player out of the world without a body or a death.
 function Characters.remove(player: Player)
-	guards[player], seen[player] = nil, nil
+	guards[player], seen[player], firm[player] = nil, nil, nil
 	local character = player.Character
 	player.Character = nil
 	if character then
@@ -168,15 +171,25 @@ local function grounded(position: Vector3): boolean
 	return false
 end
 
+local function floor(position: Vector3, deep: number): boolean
+	local params = RaycastParams.new()
+	params.CollisionGroup = "Debris"
+	return workspace:Raycast(position, Vector3.new(0, -deep, 0), params) ~= nil
+end
+
+local function lift(character: Model, root: BasePart, to: Vector3)
+	character:PivotTo(CFrame.new(to) * root.CFrame.Rotation)
+	root.AssemblyLinearVelocity = Vector3.zero
+	for _, callback in putBack do
+		callback(character)
+	end
+end
+
 local function undo(player: Player, root: BasePart, back: Vector3, kind: Suspicion.Kind, share: number)
 	Guard.note(player, kind, `{math.round((root.Position - back).Magnitude)} studs`, share)
 	local character = player.Character
 	if character then
-		character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
-		root.AssemblyLinearVelocity = Vector3.zero
-		for _, callback in putBack do
-			callback(character)
-		end
+		lift(character, root, back)
 	end
 end
 
@@ -205,6 +218,17 @@ local function check(player: Player, guard: SpeedGuard.Guard)
 		root.AssemblyLinearVelocity = Vector3.zero
 		SpeedGuard.reset(guard, safe, os.clock())
 		seen[player] = nil
+		return
+	end
+	-- A gap in the map is no reason to lose everything.
+	local safe = firm[player]
+	if floor(position, FEET) then
+		firm[player] = position
+	elseif safe and safe.Y - position.Y > LOST and not floor(position, DEEPEST) then
+		warn(`[Characters] no floor at {position}, back to {safe}`)
+		SpeedGuard.reset(guard, safe, now)
+		seen[player], stood[player] = nil, safe
+		lift(character, root, safe)
 		return
 	end
 	local last: Seen = seen[player] or { position = position, movedAt = now }
@@ -313,7 +337,7 @@ function Characters.start()
 			end)
 		end)
 	Players.PlayerRemoving:Connect(function(player)
-		guards[player], seen[player] = nil, nil
+		guards[player], seen[player], firm[player] = nil, nil, nil
 		limiter:forget(player)
 		task.delay(1, function() -- Sleepers may ask only now
 			stood[player] = nil

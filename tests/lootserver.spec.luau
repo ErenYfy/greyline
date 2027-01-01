@@ -12,11 +12,11 @@ local Vector3, CFrame = harness.Vector3, harness.CFrame
 
 local HERE = Vector3.new(0, 3, 0)
 
-local function start(kinds: { string }?, space: any?): (any, any, any)
+local function start(kinds: { string }?, space: any?, at: any?): (any, any, any)
 	local world = Server.new()
 	for i, kind in kinds or {} do
 		local point = instances.new("Part", "Point", world.workspace)
-		point.CFrame = CFrame.new(0, 1, i)
+		point.CFrame = CFrame.new(at or Vector3.new(0, 1, i))
 		point.Position = point.CFrame.Position
 		point:SetAttribute("Kind", kind)
 		point:SetAttribute("Space", space)
@@ -75,6 +75,59 @@ return {
 		assert(told == #marks, `{told} of {#marks}`)
 		world.ask(player, "InventoryAsk", "look", marks[1]:GetAttribute("Root"))
 		assert(world.last(player, "InventoryRoot")[2].uid == marks[1]:GetAttribute("Root"))
+	end,
+	["nothing is taken through a ceiling or a wall, though it lies close to it"] = function()
+		-- One block at a time, `low` to `high`, hit from outside only.
+		local function with(low: any, high: any, at: any, feet: any): boolean
+			local world, _, player = start({ "crate" }, nil, at)
+			local part = instances.new("Part", "Block", world.workspace)
+			part.Size, part.CFrame = high - low, CFrame.new((low + high) / 2)
+			world.wall = function(from: any, move: any, params: any)
+				if table.find(params.FilterDescendantsInstances, part) then
+					return nil
+				end
+				local first, last, normal = 0, 1, Vector3.yAxis
+				for _, axis in { "X", "Y", "Z" } do
+					local o, d = from[axis], move[axis]
+					if math.abs(d) < 1e-9 then
+						if o < low[axis] or o > high[axis] then
+							return nil
+						end
+						continue
+					end
+					local a, b = (low[axis] - o) / d, (high[axis] - o) / d
+					if math.min(a, b) > first then
+						local way = { X = 0, Y = 0, Z = 0 }
+						way[axis] = -math.sign(d)
+						first, normal = math.min(a, b), Vector3.new(way.X, way.Y, way.Z)
+					end
+					last = math.min(last, math.max(a, b))
+				end
+				return if first > 0 and first <= last
+					then { Instance = part, Position = from + move * first, Normal = normal }
+					else nil
+			end
+			instances.move(player.Character, CFrame.new(feet + Vector3.new(0, 3, 0)))
+			local uid = tagged(world)[1]:GetAttribute("Root")
+			world.ask(player, "InventoryAsk", "look", uid)
+			local got = world.last(player, "InventoryRoot")
+			return got ~= nil and got[2].uid == uid
+		end
+		local floor, top = Vector3.new(-9, 7, -9), Vector3.new(9, 8, 9)
+		local on = Vector3.new(0, 8.2, 0)
+		assert(with(floor, top, on, Vector3.new(3, 8, 0)), "from the floor it lies on")
+		assert(not with(floor, top, on, Vector3.new(1, 1, 0)), "through the ceiling")
+		local wall, high = Vector3.new(-9, 0, 0), Vector3.new(9, 10, 1)
+		local near = Vector3.new(0, 1, 1.3)
+		assert(with(wall, high, near, Vector3.new(0, 0, 4)), "from its own room")
+		assert(not with(wall, high, near, Vector3.new(0, 0, -2)), "through the wall")
+		-- A bed around what lies on it is no wall.
+		assert(
+			with(Vector3.new(-3, 0, -2), Vector3.new(3, 2, 2), Vector3.new(0, 1.8, 0), Vector3.new(0, 0, 4))
+		)
+		assert(
+			with(Vector3.new(-2, 0, -1), Vector3.new(2, 9, 1), Vector3.new(0, 3, 0.9), Vector3.new(0, 0, 4))
+		)
 	end,
 	["whoever walks about knows of all that is near, and forgets what is far"] = function()
 		local world, _, player = start()

@@ -5,15 +5,19 @@ local Sight = {}
 
 local PARTS = 4 -- open doors and furniture it will look past
 local EDGE = 0.5 -- studs a thing may stick out of its furniture
+local WALL = 7 -- studs; what is as tall as that is no furniture
 
-local function inside(part: BasePart, at: Vector3): boolean
-	if part == workspace.Terrain then
+-- Whether the thing at `at` lies in or on this part, seen from where the line hit it.
+-- A floor from below and a wall it only stands close to are in the way all the same.
+local function inside(part: BasePart, at: Vector3, normal: Vector3): boolean
+	if part == workspace.Terrain or normal.Y < -0.5 then
 		return false
 	end
+	local edge = if part.Size.Y >= WALL and normal.Y < 0.5 then 0 else EDGE
 	local place, half = part.CFrame:PointToObjectSpace(at), part.Size / 2
-	return math.abs(place.X) <= half.X + EDGE
-		and math.abs(place.Y) <= half.Y + EDGE
-		and math.abs(place.Z) <= half.Z + EDGE
+	return math.abs(place.X) <= half.X + edge
+		and math.abs(place.Y) <= half.Y + edge
+		and math.abs(place.Z) <= half.Z + edge
 end
 
 -- Where a straight line is stopped, or nil. With `within`, whatever that place
@@ -30,7 +34,7 @@ function Sight.stop(from: Vector3, to: Vector3, within: Vector3?): Vector3?
 			return nil
 		end
 		local open = hit.Instance.CollisionGroup == "Doors"
-		if not open and not (within and inside(hit.Instance :: BasePart, within)) then
+		if not open and not (within and inside(hit.Instance :: BasePart, within, hit.Normal)) then
 			return hit.Position
 		end
 		params:AddToFilter(hit.Instance)

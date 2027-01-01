@@ -61,7 +61,7 @@ return {
 					return hour.rooms
 				end),
 				8,
-				36 -- the good one; rooms cost half since January
+				36 -- the good one; rooms cost half since 1 Jan
 			)
 			for _, trader in { "quartermaster", "ilse", "tinker", "broker" } do
 				within(
