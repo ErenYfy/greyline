@@ -135,7 +135,7 @@ local PLACES: { [Column]: { x: number, w: number } } = {
 local WIDER, MINE = 420, 0.5
 
 local SLOT_NAMES: { [string]: string } = {
-	primary = "Primary gun",
+	primary = "First gun",
 	secondary = "Second gun",
 	holster = "Sidearm",
 	melee = "Melee",
@@ -204,7 +204,7 @@ local function title(item: Item): string
 		["@suitcase"] = "Suitcase",
 		["@flatcase"] = "Suitcase",
 		["@gunbox"] = "Weapon crate",
-		["@ammobox"] = "Ammunition box",
+		["@ammobox"] = "Ammo box",
 		["@stowage"] = "Stowage box",
 		["@medbox"] = "Medical box",
 		["@medbag"] = "Medical bag",
@@ -214,7 +214,7 @@ local function title(item: Item): string
 		["@commode"] = "Chest of drawers",
 		["@nightstand"] = "Bedside table",
 		["@register"] = "Cash register",
-		["@bin"] = "Rubbish bin",
+		["@bin"] = "Trash can",
 		["@safe"] = "Safe",
 		["@jacket"] = "Jacket",
 		["@stash_ground"] = "Hidden stash",

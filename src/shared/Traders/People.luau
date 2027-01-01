@@ -88,7 +88,7 @@ People.list = {
 	{
 		id = "quartermaster",
 		name = "Quartermaster",
-		role = "Guns, ammunition and gear",
+		role = "Guns, ammo and gear",
 		line = "Sign for it, pay for it, bring it back in one piece.",
 		player = { 1, 5, 14, 24 },
 		traded = { 0, 150000, 600000, 1700000 },

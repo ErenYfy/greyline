@@ -21,6 +21,7 @@ local Own = require("./Own")
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
+local There = require(ReplicatedStorage.Shared.Items.There)
 local Traders = require(ReplicatedStorage.Shared.Traders)
 local Turntable = require("./Turntable")
 
@@ -79,8 +80,10 @@ local function turnTo(id: string)
 end
 
 function HandbookScreen.open(id: string?): string?
-	if id and Items.get(id) then
-		turnTo(id)
+	local def = id and Items.get(id)
+	-- An old key to a door that isn't there any more stands nowhere in it.
+	if def and There.is(def) then
+		turnTo(def.id)
 	end
 	return nil
 end
@@ -129,6 +132,7 @@ function HandbookScreen.solve(width: number, height: number, notes: { [string]: 
 				return quest(one), home(one)
 			end,
 			have = if stash then Deals.has(stash, item.id) else 0,
+			brought = Habits.brought(),
 			progress = progress,
 			home = HomeClient.state(),
 			lately = lately,

@@ -291,7 +291,7 @@ return {
 		lobby.ask(a, "LobbyAsk", "practice", 1)
 		assert(not lobbyView(lobby, a).practice)
 		lobby.ask(a, "LobbyAsk", "practice", true)
-		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practise")
+		assert(lobby.last(b, "LobbyNo")[1] == "Your leader wants to practice")
 		assert(lobbyView(lobby, b).practice and not lobbyView(lobby, b).squad[2].ready)
 		lobby.pass(1)
 		lobby.ask(b, "LobbyAsk", "ready", true)

@@ -135,10 +135,8 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 	if step then
 		plans[`room/{at}`] = Errand.plan(account, step.goods, now, shop)
 	end
-	for _, recipe in Hideout.recipes do
-		if recipe.room == at then
-			plans[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now, shop)
-		end
+	for _, recipe in Hideout.makes(at) do
+		plans[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now, shop)
 	end
 	return plans
 end

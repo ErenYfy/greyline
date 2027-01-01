@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Beside = require("./Beside")
 local Containers = require("./Containers")
@@ -336,6 +337,12 @@ local function drawSplitter()
 end
 
 -- The closer look at one item, over everything else.
+-- In a raid: that they never brought one of these out.
+local function newKind(id: string): string?
+	local brought = Habits.brought()
+	return if brought and InventoryClient.stash() == nil then Collection.line(brought, id) else nil
+end
+
 local function drawCloser()
 	local size, now = gui.AbsoluteSize, closer
 	local root = now and InventoryClient.roots()[now.root]
@@ -351,6 +358,10 @@ local function drawCloser()
 	local needs = if progress then Needs.lines(progress, item) else {}
 	for _, line in Habits.wantedLines(item.id) do
 		table.insert(needs, line)
+	end
+	local new = newKind(item.id)
+	if new then
+		table.insert(needs, new)
 	end
 	table3d:show(item)
 	local out = InspectLayout.solve({
@@ -894,6 +905,10 @@ local function tip(tile: InventoryLayout.Tile): { Words }
 	local progress = ProgressClient.get()
 	for _, need in if progress then Needs.lines(progress, tile.item) else {} do
 		table.insert(lines, { text = need, colour = Look.amber })
+	end
+	local new = newKind(def.id)
+	if new then
+		table.insert(lines, { text = new, colour = Look.amber })
 	end
 	return lines
 end

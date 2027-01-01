@@ -192,10 +192,10 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 		{
 			name = "Fights",
 			facts = {
-				{ "Kills in a raid", some(kills, each(kills, record.raids)) },
-				{ "Kills for each death", some(kills, each(kills, died)) },
+				{ "Kills per raid", some(kills, each(kills, record.raids)) },
+				{ "Kills per death", some(kills, each(kills, died)) },
 				{ "With a headshot", some(record.heads, share(record.heads, kills)) },
-				{ "Most in one raid", some(record.bestKills) },
+				{ "Most kills in a raid", some(record.bestKills) },
 				{ "Farthest kill", some(record.farthest, `{record.farthest} m`) },
 				{ "Drifters killed", some(record.kills.drifter or 0) },
 			},

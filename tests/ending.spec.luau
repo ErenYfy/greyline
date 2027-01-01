@@ -131,7 +131,7 @@ return {
 		assert(not at(EndLayout.leave(nil)):find("NEXT"))
 		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
 		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
-		assert(at(30, 3):find("+30,000", 1, true) and at(30, 3):find("Hits to the head"))
+		assert(at(30, 3):find("+30,000", 1, true) and at(30, 3):find("Headshots"))
 		assert(at(30, 4):find("600 MARKS") and at(30, 4):find("MAIN MENU"))
 		view.turned = 0
 		assert(at(30, 4):find("| 0 MARKS"), "nothing is there yet")
@@ -187,7 +187,7 @@ return {
 			sum += gain.xp
 			names[gain.text] = gain.xp
 		end
-		assert(sum == gained and names["Hits to the head"] == head and names["Bonuses"] == 25)
+		assert(sum == gained and names["Headshots"] == head and names["Bonuses"] == 25)
 		assert(#Kills.gains({}, 60, 0, Levels.out(true, 0)) == 1)
 		assert(Kills.gains({}, nil, 0, 80)[1].text == "Bonuses", "died")
 		assert(Kills.short("An outcast") == "Outcast" and Kills.short("The Foreman") == "The Foreman")

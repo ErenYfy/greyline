@@ -271,7 +271,7 @@ local function news(
 			say(other, "The leader took you out of the squad", true)
 		end
 	elseif name == "practice" then
-		tellSquad(now, me, if arg then "Your leader wants to practise" else "Your leader wants a real raid")
+		tellSquad(now, me, if arg then "Your leader wants to practice" else "Your leader wants a real raid")
 	elseif name == "late" then
 		local clock = Sky.clock(Sky.hour(os.time() + Rules.GATHER, arg == true))
 		tellSquad(now, me, `Your leader picked another time: {clock}`)

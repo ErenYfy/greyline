@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Containers = require("./Containers")
 local Drifters = require("./Drifters")
 local Features = require(ReplicatedStorage.Shared.Features)
@@ -289,6 +290,11 @@ local function onOut(player: Player, result: RaidFlow.Result)
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then
 		Progress.addXp(player, Levels.out(result.through == true, result.found) * Home.help(player, "xp"))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
+	end
+	local data, new = Saves.data(player), result.new or {}
+	if progress and data and #new > 0 then
+		progress.record.kinds = Collection.kinds(data.brought)
+		Progress.addXp(player, Collection.worth(new))
 	end
 	if progress and result.standing == nil then
 		Progress.tellSteps(player, Quests.home(progress, result.outcome == "extracted"))

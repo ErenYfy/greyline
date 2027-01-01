@@ -298,7 +298,7 @@ for _, name in names do
 		local plain = caliber.rounds[1]
 		table.insert(list, {
 			id = box.id,
-			name = `Box of {box.count} {plain.short}`,
+			name = `Box of {plain.short}, {box.count} rounds`,
 			short = plain.short,
 			size = { w = 1, h = 1 },
 			weight = caliber.weight * box.count + 0.05,

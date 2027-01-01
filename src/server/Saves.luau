@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Extras = require(ReplicatedStorage.Shared.Hideout.Extras)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
@@ -74,6 +75,7 @@ export type Data = {
 	hideout: Hideout.State,
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
+	brought: Collection.State, -- kinds they have brought out of raids
 	keys: Quick.Keys, -- what is on the keys 4 to 9
 	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
@@ -117,6 +119,7 @@ local TEMPLATE: Data = {
 	hideout = Hideout.new(),
 	injuries = Injuries.new(),
 	known = {},
+	brought = {},
 	keys = {},
 	drawn = {},
 	wanted = {},
@@ -513,7 +516,7 @@ local function join(player: Player)
 		task.wait(try)
 	end
 	if profile == nil then
-		player:Kick("Your gear couldn't be loaded. Please join again.")
+		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
 	if told then
@@ -526,7 +529,7 @@ local function join(player: Player)
 		profile:Save() -- it can't be fetched from there a second time
 	end
 	if not profile:IsActive() then
-		player:Kick("You joined from somewhere else.")
+		player:Kick("You joined from somewhere else")
 		return
 	end
 	if (profile.Data.version or 0) > VERSION then
@@ -549,7 +552,7 @@ local function join(player: Player)
 			profile:EndSession() -- the way back stays open
 			return
 		elseif not profile:IsActive() then
-			player:Kick("You joined from somewhere else.")
+			player:Kick("You joined from somewhere else")
 			return
 		end
 		data.away = nil
@@ -579,7 +582,7 @@ local function join(player: Player)
 			profiles[player], stored[player] = nil, nil
 			raids[player], borrowed[player] = nil, nil
 			if not ProfileStore.IsClosing then
-				player:Kick("You joined from somewhere else.")
+				player:Kick("You joined from somewhere else")
 			elseif inRaid then
 				player:Kick("This server went down. You have everything you went in with. Join again")
 			else
