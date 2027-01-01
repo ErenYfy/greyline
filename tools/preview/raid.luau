@@ -635,6 +635,11 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go(
+	"go-ready-fill",
+	two,
+	{ step = "ready", refill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 } }
+)
 go("go-where-dark", two, { step = "where", late = true })
 go("go-ready-dark", two, { step = "ready", late = true })
 go("go-where-dusk", two, { step = "where", now = screen.now + 1300 })

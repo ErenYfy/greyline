@@ -99,6 +99,14 @@ return {
 		local on = GoLayout.solve(told, screen({ step = "where" }))
 		assert(string.find(said(on), "Only you") and acts(on, "practice", false))
 		local last = said(GoLayout.solve(told, screen({ step = "ready" })))
+		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
+		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
+		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))
+		fill.price = 9001
+		assert(
+			not acts(GoLayout.solve(told, screen({ step = "ready", refill = fill })), "fill"),
+			"not enough money"
+		)
 		assert(string.find(last, "nothing counts") and not string.find(last, "insured"))
 		-- Waiting: who else comes, and since when it goes on.
 		local function waits(more: any): string

@@ -40,6 +40,7 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Refill = require(ReplicatedStorage.Shared.Traders.Refill)
 local Returning = require("./Returning")
 local SetsScreen = require("./SetsScreen")
 local SettingsScreen = require("./SettingsScreen")
@@ -231,11 +232,31 @@ local function press(action: Sheet.Action)
 		end)
 	elseif action.name == "treat" then
 		Net.event("Injuries"):FireServer()
+	elseif action.name == "fill" then
+		Net.event("Outfits"):FireServer("fill")
 	elseif action.name == "insure" then
 		Net.event("InsuranceAsk"):FireServer("insure")
 	else
 		lobbyAsk(action)
 	end
+end
+
+-- What it takes to fill their magazines. It goes through the whole stash, so only after
+-- something in there or on them has changed.
+local refillOf: { any } = {}
+local refillPlan: Refill.Plan? = nil
+local function refill(): Refill.Plan?
+	local person, stash = InventoryClient.person(), InventoryClient.stash()
+	local records, now = TraderScreen.records()
+	if person == nil or stash == nil then
+		return nil
+	end
+	if refillOf[1] ~= person or refillOf[2] ~= stash or refillOf[3] ~= records then
+		refillOf = { person, stash, records }
+		local account = { stash = stash, traders = records, progress = ProgressClient.get() }
+		refillPlan = Refill.plan(person, account :: any, now)
+	end
+	return refillPlan
 end
 
 -- What the main menu and the pages before a raid have to know.
@@ -265,6 +286,7 @@ local function asked(width: number, height: number): Going.Screen
 		brought = InsuranceScreen.brought(),
 		fell = last ~= nil and last.outcome ~= "extracted",
 		injuries = injuries,
+		refill = if step == "ready" then refill() else nil,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
 	}

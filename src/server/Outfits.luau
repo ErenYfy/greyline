@@ -4,10 +4,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local InventoryServer = require("./InventoryServer")
 local Net = require(ReplicatedStorage.Shared.Net)
 local OutfitShop = require(ReplicatedStorage.Shared.Traders.OutfitShop)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
+local Refill = require(ReplicatedStorage.Shared.Traders.Refill)
 local Rules = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Saves = require("./Saves")
 local TraderServer = require("./TraderServer")
@@ -37,6 +39,12 @@ local function onAsk(player: Player, name: unknown, number: unknown, buy: unknow
 		else
 			table.insert(data.outfits, set)
 		end
+	elseif name == "fill" then
+		-- Every magazine on them, before a raid.
+		local account: Deals.Account = { stash = stash, traders = data.traders, progress = data.progress }
+		problem = Refill.go(person, account, os.time(), Saves.newUid)
+		InventoryServer.touched(player)
+		TraderServer.tell(player)
 	elseif not Validate.integer(number, 1, Rules.MOST) or data.outfits[number :: number] == nil then
 		return
 	elseif name == "over" then

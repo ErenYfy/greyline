@@ -39,7 +39,7 @@ local function offer(
 	local bx, by, high = x + w - button - px(12), y + px(12), h - px(24)
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
-		note = Sheet.number(it.price),
+		note = if it.price > 0 then Sheet.number(it.price) else nil,
 		noteSize = Look.body,
 		noteColour = if can then Look.text else Look.bad,
 		action = if can then { name = it.action, arg = nil } else nil,
@@ -127,6 +127,20 @@ function CarryLayout.draw(
 			button = "Treat",
 			price = Injuries.price(state),
 			action = "treat",
+		})
+	end
+	local fill = screen.refill
+	if fill and fill.rounds > 0 then
+		table.insert(offers, {
+			text = if fill.open == 1 then "1 magazine isn't full" else `{fill.open} magazines aren't full`,
+			note = if fill.bought == 0
+				then "Fills them from your stash"
+				elseif fill.bought == 1 then "Buys the 1 round you don't have"
+				else `Buys the {fill.bought} rounds you don't have`,
+			colour = Look.text,
+			button = "Fill",
+			price = fill.price,
+			action = "fill",
 		})
 	end
 	local open, price = 0, 0 -- a gun with its parts is one thing

@@ -8,6 +8,7 @@ local Items = harness.shared("Items")
 local OutfitShop = harness.shared("Traders/OutfitShop")
 local Outfits = harness.shared("Inventory/Outfits")
 local Quests = harness.shared("Progress/Quests")
+local Refill = harness.shared("Traders/Refill")
 local Server = require("./server")
 local Vector3 = harness.Vector3
 
@@ -95,6 +96,47 @@ local function account(stash: any): any
 end
 
 return {
+	["magazines are filled from the stash first, and the rest is bought"] = function()
+		local person, stash = ready(), new("@stash")
+		assert(Refill.plan(person, account(stash), 0).open == 0, "they are full")
+		local mags = {}
+		Inventory.walk(person, function(item: any)
+			if item.id == "mag_ar556_30" then
+				table.insert(mags, item)
+			end
+			return false
+		end)
+		mags[1].rounds = {}
+		mags[2].rounds = table.create(10, "ammo_556_fmj")
+		local other = new("mag_ar556_30")
+		other.rounds = table.create(5, "ammo_556_fmj")
+		assert(Inventory.add(stash, other) == nil)
+		local locked, loose = new("ammo_556_fmj", 60), new("ammo_556_fmj", 12)
+		locked.locked = true
+		assert(Inventory.add(stash, locked) == nil and Inventory.add(stash, loose) == nil)
+		local mine = account(stash)
+		local before = census(person, stash)
+		local plan = Refill.plan(person, mine, 0)
+		assert(plan.open == 2 and plan.rounds == 50 and plan.lacks == 0 and plan.bought == 38)
+		assert(plan.price > 0)
+		alike(before, census(person, stash))
+		assert(Refill.go(person, mine, 0, uid) == "money")
+		alike(before, census(person, stash))
+		local marks = new("marks", 9000)
+		assert(Inventory.add(stash, marks) == nil)
+		assert(Refill.go(person, mine, 0, uid) == nil)
+		for _, mag in mags do
+			assert(#mag.rounds == 30)
+		end
+		assert(#other.rounds == 5 and locked.count == 60, "what isn't on them, or is locked, was touched")
+		assert(Deals.has(stash, "marks") == 9000 - plan.price and mine.traders.quartermaster.traded > 0)
+		local after = census(person, stash)
+		assert(after.ammo_556_fmj == before.ammo_556_fmj + 38)
+		-- What nobody sells yet: the same kind from the stash, else it says so.
+		mags[1].rounds = table.create(3, "ammo_556_ap")
+		plan = Refill.plan(person, mine, 0)
+		assert(plan.open == 1 and plan.rounds + plan.lacks == 27)
+	end,
 	["a set comes back from the stash just as it was"] = function()
 		local person, stash = ready(), new("@stash")
 		local set = assert(Outfits.of(person))

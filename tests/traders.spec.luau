@@ -94,6 +94,28 @@ local function start(): (any, any, any, any)
 end
 
 return {
+	["the page of all traders shows what their next level brings, the best of each kind first"] = function()
+		local People = harness.shared("Traders/PeopleLayout")
+		local All = harness.shared("Traders")
+		local Kind = harness.shared("Traders/Kinds")
+		for _, trader in All.list do
+			for level = 1, #trader.traded do
+				local list = People.next(trader.id, level)
+				local worth, new = {}, 0
+				for _, offer in All.offers(trader.id) do
+					if offer.level == level + 1 and not offer.wants then
+						new += 1
+						worth[offer.item] = math.max(worth[offer.item] or 0, offer.worth)
+					end
+				end
+				assert(#list == new, `{trader.id} {level}: {#list} of {new}`)
+				if #list > 1 and Kind.of(list[1]) ~= Kind.of(list[2]) then
+					assert(worth[list[1]] >= worth[list[2]])
+				end
+				assert(level < #trader.traded or #list == 0, "more than they can ever get")
+			end
+		end
+	end,
 	["nothing gets onto the table that would hold up the sale"] = function()
 		for _, trader in Traders.list do
 			local there: any = {}

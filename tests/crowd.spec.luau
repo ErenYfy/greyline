@@ -247,7 +247,7 @@ return {
 			Uniform = { "uniform_combat_multi" },
 			Injuries = { "" },
 			GunBuilds = { "save", "put", "forget" },
-			Outfits = { "save", "over", "forget", "wear" },
+			Outfits = { "save", "over", "forget", "wear", "fill" },
 			Mail = { "ilse", "market" },
 			QuickKeys = { "4", "9" },
 			Wanted = { "wrench", "marks" },
