@@ -371,6 +371,46 @@ return {
 		lobby.pass(1)
 		assert(lobbyView(lobby, a3).queue, "can't go again")
 	end,
+	["what somebody draws on their map stays, and only the squad sees it"] = function()
+		local world, player = studio()
+		world.workspace:SetAttribute("Chart", "station_street")
+		local other = world.join(2)
+		world.pass(1)
+		local flow = world.load("RaidFlow")
+		local function drawn(who: any): any
+			local message = world.last(who, "MapPencil")
+			return message and message[1]
+		end
+		world.ask(player, "MapPencil", 20.4, 30.2, "loot")
+		world.pass(1)
+		local mine = drawn(player)[1]
+		assert(mine.who == 1 and #mine.marks == 1 and mine.marks[1].x == 20 and mine.marks[1].kind == "loot")
+		assert(not flow.sameSquad(player, other) and drawn(other) == nil, "a stranger was told")
+		for _, bad in
+			{
+				{ 1e9, 0, "loot" },
+				{ 0 / 0, 0, "loot" },
+				{ 20, 30, "bomb" },
+				{ "20", 30 },
+				{ 20, nil, "loot" },
+			} :: { any }
+		do
+			world.ask(player, "MapPencil", bad[1], bad[2], bad[3])
+			world.pass(1)
+		end
+		assert(#world.saved.player_1.drawn.station_street == 1)
+		for i = 1, 12 do
+			world.ask(player, "MapPencil", i * 4, 60, "cross")
+			world.pass(1)
+		end
+		local marks = world.saved.player_1.drawn.station_street
+		assert(#marks == 10 and marks[1].x == 12, "the oldest didn't go")
+		for _, mark in table.clone(marks) do
+			world.ask(player, "MapPencil", mark.x, mark.z)
+			world.pass(1)
+		end
+		assert(world.saved.player_1.drawn.station_street == nil and #drawn(player)[1].marks == 0)
+	end,
 	["the dead can watch their squad, and nobody else, until it is over for all"] = function()
 		local game = Server.shared()
 		local lobby = lobbyServer(game)

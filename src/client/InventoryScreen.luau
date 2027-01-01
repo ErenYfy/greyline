@@ -955,7 +955,9 @@ local function press(more: boolean, how: Pointer.Press)
 	if action == nil then
 		action = pressable(x, y)
 	end
-	if action and not more then
+	if action and tab == "Map" and not more and MapPage.press(action, x, y) then
+		draw()
+	elseif action and not more then
 		if action.name == "tab" and action.arg == "Sets" then
 			if goTo then
 				InventoryScreen.close()
@@ -964,6 +966,7 @@ local function press(more: boolean, how: Pointer.Press)
 		elseif action.name == "tab" then
 			if action.arg == "Map" then
 				MenuSounds.play("loot/bag_open", 0.3)
+				MapPage.look()
 			end
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
@@ -1370,12 +1373,18 @@ function InventoryScreen.start()
 			InventoryScreen.open()
 		end
 	end)
+	MapPage.start(function()
+		if open and tab == "Map" then
+			draw()
+		end
+	end)
 	Input.onPressed("map", function()
 		if open and tab == "Map" then
 			InventoryScreen.close()
 		elseif MapPage.chart() then
 			InventoryScreen.open()
 			tab = "Map"
+			MapPage.look()
 			draw()
 		end
 	end)

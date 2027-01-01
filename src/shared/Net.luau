@@ -14,6 +14,7 @@ export type Name =
 	| "GunState" -- server to owner: the true state after something didn't match
 	| "Stance" -- client: "stand", "crouch" or "prone", leaning -1, 0 or 1, how deep the crouch is, a step aside -1, 0 or 1
 	| "Climb" -- client: where the left hand goes, see Climb.Way, the kind, seconds up and seconds for all of it, so others see it
+	| "MapPencil" -- client: x, z and kind, without a kind to rub out, with nothing to see it · server: a list of Raid/Pencil.Sheet
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
 	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
@@ -95,6 +96,7 @@ local NAMES: { Name } = {
 	"Climb",
 	"Look",
 	"SquadCall",
+	"MapPencil",
 	"HealthState",
 	"HealthUse",
 	"HealthCancel",
@@ -176,6 +178,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Climb = true,
 	Look = true,
 	SquadCall = true,
+	MapPencil = true,
 	HealthUse = true,
 	HealthCancel = true,
 	GrenadePick = true,

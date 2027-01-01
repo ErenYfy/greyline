@@ -389,6 +389,15 @@ if scene == "map" then
 		h = height - 158 * scale,
 		s = scale,
 		night = night,
+		pencil = "loot",
+		drawn = {
+			{ who = 1, marks = { { x = 30, z = 120, kind = "loot" }, { x = 180, z = 60, kind = "cross" } } },
+			{
+				who = 2,
+				name = "Mika",
+				marks = { { x = 95, z = 20, kind = "meet" }, { x = -20, z = 260, kind = "danger" } },
+			},
+		},
 		chart = harness.shared("Map/Charts").get("station_street"),
 		ways = {
 			{ name = "Railway Line", x = -78, z = -93, open = true, note = "Open" },

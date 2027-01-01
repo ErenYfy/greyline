@@ -158,14 +158,19 @@ return {
 			frame(self, ...)
 			waits = waits or (self.trader == nil and self.patient)
 		end
-		-- From down in a room the place of the menu is far away. It comes along, but its
-		-- lamps take a moment.
+		-- From down in a room the place of the menu is far away. It comes along, and until
+		-- its lamps shine it is light without them.
+		local lighting = c.m.game:GetService("Lighting")
+		local function light(): number
+			return lighting.Ambient.R * 255
+		end
 		press(c, "room", "kitchen")
+		c:wait(0.1)
 		press(c, "go", "raid")
-		c:wait(0.2)
-		assert(dark == 1, "somebody black stands there")
+		c:wait(0.1)
+		assert(dark == 0 and light() > 120, "somebody black stands there")
 		c:wait(3)
-		assert(dark == 0)
+		assert(dark == 0 and math.abs(light() - 58) < 1.5)
 		press(c, "go", "hideout")
 		c:wait(1)
 		press(c, "room", "kitchen")
@@ -173,7 +178,7 @@ return {
 		waits = false
 		press(c, "go", "raid")
 		c:step(1 / 60)
-		assert(waits, "white clothes")
+		assert(not waits, "nobody stands there, and a copy of them was drawn all the while")
 		c:wait(0.8)
 		assert(dark == 0, "black after the hideout")
 		c:wait(3)

@@ -176,10 +176,10 @@ local function enter()
 			local camera = workspace.CurrentCamera
 			local eye = if camera then camera.CFrame.Position else Vector3.zero
 			for _, place in all() do
-				if place.since and (place.at.Position - eye).Magnitude > FAR then
-					place.since = os.clock()
-				elseif place.since then
-					place.since = math.max(place.since, movedAt)
+				-- Lit without any lamp there is nothing to wait for.
+				if place.since and not low then
+					local far = (place.at.Position - eye).Magnitude > FAR
+					place.since = if far then os.clock() else math.max(place.since, movedAt)
 				end
 				if os.clock() - rested > APART then
 					undress(place, place == lobby)
