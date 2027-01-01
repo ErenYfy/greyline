@@ -881,6 +881,7 @@ function arena.step(self: any)
 			shake = hurt.shake - 1,
 			bulletSpeed = p.gun.muzzleSpeed,
 			fight = p.mind ~= nil and Mind.inFight(p.mind, self.now),
+			unaware = order.warns,
 			slow = if order.sweep then Sweep.SPEED else nil,
 		}, dt, self.random)
 		p.look = p.gunner.direction

@@ -35,6 +35,20 @@ export type Squad = {
 	-- They come all at once, and who shoots meanwhile, from where: false once nobody has to (Natures).
 	rush: { by: any, go: number, stop: number, stays: any?, from: Vector3?, shut: number? }?,
 	nextRush: number,
+	-- One goes round to somebody's side (Around): the way left, where they and he were, and
+	-- since when he is there and sees them.
+	round: {
+		by: any,
+		way: { Vector3 },
+		at: Vector3,
+		from: Vector3,
+		since: number,
+		till: number,
+		there: number?,
+		saw: number?,
+		gap: number?,
+	}?,
+	nextRound: number,
 	sort: number?, -- picks whether all of them are miners (Ai/Kit)
 	tell: any?, -- what they have told each other about somebody (Tells)
 }
@@ -90,6 +104,8 @@ function Squad.new(radio: boolean?): Squad
 		tell = nil,
 		rush = nil,
 		nextRush = 0,
+		round = nil,
+		nextRound = 0,
 		sort = nil,
 	}
 end
