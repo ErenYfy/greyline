@@ -529,9 +529,9 @@ return {
 		end
 		local function burning(inside: boolean): number
 			return count(world, "PointLight", function(light: any)
-				return light.Enabled and there(light) == inside
+				return light.Enabled ~= false and there(light) == inside
 			end) + count(world, "SpotLight", function(light: any)
-				return light.Enabled and there(light) == inside
+				return light.Enabled ~= false and there(light) == inside
 			end)
 		end
 		frame()
