@@ -62,6 +62,7 @@ local LobbyScreen = {}
 local NOTICE = 4 -- seconds
 local FIRST = 8 -- the same for what is said while the loading screen is still up
 local JOINS = 3 -- seconds in which the answer to a yes comes
+local SLIP = 1 -- seconds: START turns into CANCEL under the mouse, and people click twice
 local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they want to be treated
 
 local view: LobbyLayout.View? = nil
@@ -75,6 +76,7 @@ local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
 local card: Card.Card? = nil -- somebody they look at closer
 local queued = false -- the squad waited for a raid already
+local turned = -SLIP -- when the button for going in last turned into its opposite
 local joining: { to: number, at: number }? = nil -- whose squad you said yes to
 
 type Page = {
@@ -182,9 +184,30 @@ local function go(to: string, uid: string?)
 	end
 end
 
+local function amReady(of: LobbyLayout.View?): boolean
+	for _, member in if of then of.squad else {} do
+		if of and member.id == of.me then
+			return member.ready
+		end
+	end
+	return false
+end
+
 local function lobbyAsk(action: Sheet.Action)
+	local goes = action.name == "start" or action.name == "stop" or action.name == "ready"
+	if goes and os.clock() - turned < SLIP then
+		return -- meant for what the button was a moment ago
+	end
 	if action.name == "accept" then
 		joining = { to = action.arg, at = os.clock() }
+	end
+	if view and (action.name == "accept" or action.name == "decline") then
+		-- Gone at once: on a slow line people click again.
+		for i = #view.invites, 1, -1 do
+			if view.invites[i].id == action.arg then
+				table.remove(view.invites, i)
+			end
+		end
 	end
 	Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 end
@@ -400,6 +423,9 @@ function LobbyScreen.start()
 	end)
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
+		if view and ((view.queue == nil) ~= (new.queue == nil) or amReady(view) ~= amReady(new)) then
+			turned = os.clock()
+		end
 		view, late = new, new.late == true
 		-- The leader started: everybody sees the clock, wherever they looked before.
 		if new.queue and not queued then
