@@ -27,6 +27,8 @@ local Quests = harness.shared("Progress/Quests")
 local Record = harness.shared("Progress/Record")
 local Settings = harness.shared("Settings")
 local SettingsLayout = harness.shared("Menu/SettingsLayout")
+local Care = harness.shared("Health/Care")
+local Treat = harness.shared("Health/Treat")
 local HandbookLayout = harness.shared("Menu/HandbookLayout")
 local UniformLayout = harness.shared("Wear/UniformLayout")
 local Smith = require("../../tests/smith")
@@ -91,6 +93,33 @@ hud("hud-treating", {
 		using = { name = "Medrow field trauma kit", share = 0.6 },
 	},
 })
+-- Under fire: one press treats a wound after the other, in the last minute.
+do
+	local body = Body.new()
+	body.parts.leftLeg.hp, body.parts.leftLeg.light = 34, true
+	body.parts.rightArm.hp, body.parts.rightArm.broken = 22, true
+	local ways = {
+		{ id = "rail_tunnel", position = Vector3.zero, open = true },
+		{ id = "south_checkpoint", position = Vector3.zero, open = true, has = true },
+		{ id = "freight_gate", position = Vector3.zero, open = true },
+		{ id = "radio_mast", position = Vector3.zero, open = false },
+	}
+	local function pressed(name: string, more: { [string]: any }, left: number, night: boolean?)
+		local status: { [string]: any } =
+			{ body = body, bodyFade = 0, stance = "crouch", legs = 38, arms = 80 }
+		for key, value in more do
+			status[key] = value
+		end
+		local dark = "linear-gradient(rgba(3,5,9,.9),rgba(3,5,9,.9)), " .. GAME
+		local view =
+			{ status = status, showing = true, endsAt = left, exits = ways, night = if night then 1 else 0 }
+		hud(name, view, if night then dark else nil)
+	end
+	local plan = Treat.plan(body, Items.get("bandage").medical, 1)
+	pressed("hud-care", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52)
+	pressed("hud-care-night", { using = { name = Care.words("bandage", plan), share = 0.55 } }, 52, true)
+	pressed("hud-nothing", { grenade = { text = Care.none(body), fade = 0 } }, 640)
+end
 do
 	local arm = Body.new()
 	arm.parts.leftArm.hp, arm.parts.leftArm.light = 31, true

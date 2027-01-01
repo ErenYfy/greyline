@@ -639,6 +639,7 @@ function clicker.raid(width: number, height: number, models: boolean?): any
 	local me = world.join(1, V.new(0, 3, 0))
 	world.pass(2)
 	local m = machine.new({ width = width, height = height, world = world, me = me, models = models })
+	m.world, m.me = world, me
 	clicker.body(m)
 	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "raid")
 	for name in string.gmatch(fs.readFile("src/raid/client/init.client.luau"), "Client%.(%w+)%)%.start") do

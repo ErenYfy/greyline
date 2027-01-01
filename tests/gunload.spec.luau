@@ -360,4 +360,23 @@ return {
 			assert(all() == 0, `{id}: {all()} left`)
 		end
 	end,
+
+	["the reload key says why it does nothing"] = function()
+		local person, rifle = soldier({ 30 })
+		rifle.parts.magazine.rounds = {}
+		assert(GunLoad.lacks(person, rifle) == nil, "one is there")
+		person, rifle = soldier({})
+		assert(GunLoad.lacks(person, rifle) == nil, "it is full")
+		table.clear(rifle.parts.magazine.rounds)
+		assert(GunLoad.lacks(person, rifle) == "No loaded magazine left")
+		local pack = Inventory.new("@crate", uid())
+		person.parts.backpack = pack
+		local loose = Inventory.new("ammo_556_fmj", uid())
+		assert(Inventory.add(pack, loose) == nil)
+		assert(string.find(GunLoad.lacks(person, rifle), "loose rounds", 1, true))
+		assert(Inventory.add(pack, magazine(30)) == nil)
+		assert(string.find(GunLoad.lacks(person, rifle), "backpack", 1, true))
+		person, rifle = soldier({ 5 })
+		assert(string.find(GunLoad.lacks(person, rifle), "fuller", 1, true))
+	end,
 }

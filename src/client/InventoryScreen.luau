@@ -42,6 +42,7 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Reasons = require(ReplicatedStorage.Shared.Menu.Reasons)
+local Said = require("./Said")
 local Search = require(ReplicatedStorage.Shared.Inventory.Search)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -236,6 +237,9 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 			)
 		end
 		add("Health", hp, most, Look.health)
+		if not home and Body.bleeding(body) then
+			list[1].alarm = "Bleeding"
+		end
 		if not home then
 			add("Water", body.water, 100, Look.water)
 			add("Energy", body.energy, 100, Look.energy)
@@ -938,7 +942,10 @@ local function press(more: boolean, how: Pointer.Press)
 			Net.event("Injuries"):FireServer(action.arg)
 		elseif action.name == "treatBest" or action.name == "treatZone" then
 			local best = Health.remedy(action.arg)
-			if best then
+			if best and action.arg == nil then
+				Health.treat() -- and then the next wound
+				InventoryScreen.close()
+			elseif best then
 				Health.use(best.uid, action.arg)
 				InventoryScreen.close()
 			else
@@ -1349,6 +1356,7 @@ function InventoryScreen.start()
 			InventoryClient.ask("drop", pack.uid)
 		else
 			dropAsked = os.clock()
+			Said.say("Press it twice to drop your backpack")
 		end
 	end)
 	Interact.onSearch(function(at)
@@ -1360,9 +1368,11 @@ function InventoryScreen.start()
 	end)
 	Habits.onChanged(draw)
 	Health.onChange(draw)
-	InventoryClient.onRefused(function(_, why)
+	InventoryClient.onRefused(function(name, why)
 		if open then
 			say(why)
+		elseif name == "take" or name == "pick" then
+			Said.say(Reasons(if why == "space" then "packed" else why))
 		end
 	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)

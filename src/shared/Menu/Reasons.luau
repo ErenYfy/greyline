@@ -8,6 +8,7 @@ type Item = Types.Item
 
 local WHY: { [string]: string } = {
 	space = "No room there",
+	packed = "No room in your bags",
 	grow = "The gun gets bigger with it, make room around it first",
 	clash = "Something you wear is in the way",
 	slot = "Doesn't go there",
@@ -80,6 +81,8 @@ return function(problem: string, item: Item?, onto: Item?, person: Item?): strin
 				def.ammo.caliber
 			)}`
 		end
+	elseif problem == "packed" then
+		return `No room in your bags: {def.short} needs {def.size.w} × {def.size.h}`
 	elseif problem == "full" and onto and other then
 		return `{other.short} is full already`
 	elseif problem == "worn" and def.magazine then
