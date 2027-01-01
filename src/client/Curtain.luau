@@ -16,11 +16,13 @@ local Curtain = {}
 local NEAR = 45 -- studs around you that have to be there
 local FAR = 110 -- what stands up to here has a moment more to come
 local PATIENT = 5 -- seconds from the start for that
-local LEAST = 1.5 -- seconds; the arms and the gun are made in the first of them
+local LEAST = 0.3 -- seconds until the eyes stand where they belong
+local GUN = 1.5 -- seconds the arms and the gun have to be made in; who has none waits as long
 local SETTLE = 0.8 -- seconds between here and drawn
+local SEEN = 0.3 -- the same when all of it came during the countdown (client/Outlook shows it)
 local MOST = 10 -- who waits longer gets it as it is
 local BUSY = 25 -- the same while Workspace says `Loading`
-local FADE = 1.1
+local FADE = 0.8
 local AT_ONCE = 24 -- things asked for together
 local BODY = 20 -- and without a body: then something went wrong, and the page says so
 
@@ -29,11 +31,14 @@ local shutting: (() -> ())? = nil
 local black = 0
 local asked = math.huge -- when it was all asked for, while others were waited for
 local since = 0 -- when it closed
+local had: { [string]: boolean } = {} -- what was fetched in this raid, by look and shape
 local got, all = 0, 0 -- of the things that have to be there; 0 of 0 until they are asked for
 local counting: any = nil -- the latest asking
 
--- One of each look and shape, the nearest first.
-local function around(at: Vector3): ({ Instance }, { Instance })
+type Need = { key: string, part: Instance }
+
+-- One of each look and shape that isn't here yet, the nearest first.
+local function around(at: Vector3): ({ Need }, { Need })
 	local far: { [string]: number } = {}
 	local first: { [string]: Instance } = {}
 	local function add(part: MeshPart, gap: number)
@@ -43,7 +48,7 @@ local function around(at: Vector3): ({ Instance }, { Instance })
 			named = part:GetFullName() .. tostring(part.Position)
 		end
 		local key = `{part.MeshId} {part.TextureID} {named or ""}`
-		if far[key] == nil or gap < far[key] then
+		if not had[key] and (far[key] == nil or gap < far[key]) then
 			far[key], first[key] = gap, part
 		end
 	end
@@ -63,23 +68,25 @@ local function around(at: Vector3): ({ Instance }, { Instance })
 	table.sort(keys, function(a: string, b: string): boolean
 		return far[a] < far[b]
 	end)
-	local close: { Instance }, later: { Instance } = {}, {}
+	local close: { Need }, later: { Need } = {}, {}
 	for _, key in keys do
-		table.insert(if far[key] < NEAR then close else later, first[key])
+		table.insert(if far[key] < NEAR then close else later, { key = key, part = first[key] })
 	end
 	return close, later
 end
 
--- Waits for what stands close, and counts it: several are fetched at a time.
-local function fetch(close: { Instance })
-	got, all = 0, #close
+-- Waits for these, several at a time. With `count` the page says how many are here.
+local function fetch(close: { Need }, count: boolean)
 	local mine = { got = 0, next = 1 }
-	counting = mine
+	if count then
+		got, all, counting = 0, #close, mine
+	end
 	local function work()
 		while mine.next <= #close do
 			local thing = close[mine.next]
 			mine.next += 1
-			ContentProvider:PreloadAsync({ thing })
+			ContentProvider:PreloadAsync({ thing.part })
+			had[thing.key] = true
 			mine.got += 1
 			if counting == mine then
 				got = mine.got
@@ -95,8 +102,10 @@ local function fetch(close: { Instance })
 end
 
 -- How much of the view is black.
-function Curtain.share(since: number, hereSince: number?, longest: number): number
-	local opens = if hereSince then math.max(LEAST, hereSince + SETTLE) else math.huge
+function Curtain.share(since: number, hereSince: number?, longest: number, seen: boolean?): number
+	local opens = if hereSince
+		then math.max(LEAST, hereSince) + (if seen then SEEN else SETTLE)
+		else math.huge
 	return 1 - math.clamp((since - math.min(opens, longest)) / FADE, 0, 1)
 end
 
@@ -117,13 +126,20 @@ end
 function Curtain.prepare(at: Vector3)
 	asked = os.clock() + 1.5
 	task.delay(1.5, function() -- it is only sent from now on
-		local close, later = around(at)
-		ContentProvider:PreloadAsync(close)
-		ContentProvider:PreloadAsync(later)
+		-- Twice: with a slow connection half of it is only sent meanwhile.
+		for _ = 1, 2 do
+			while workspace:GetAttribute("Loading") == true and player.Character == nil do
+				task.wait(0.1)
+			end
+			local close, later = around(at)
+			fetch(close, false)
+			fetch(later, false)
+		end
 	end)
 end
 
-function Curtain.start()
+-- `armed` says whether the gun is in the hands, with its arms.
+function Curtain.start(armed: (() -> any)?)
 	local gui = Own.screen("Curtain", 14) -- under the words of the raid
 	gui.Enabled = false
 	local frame = Instance.new("Frame")
@@ -134,13 +150,14 @@ function Curtain.start()
 
 	local from = 0
 	local here: number? = nil -- since when all of it is
+	local seen = false -- it was all here before the body was
 	local turn = 0
 
 	local function shut()
 		if black < 1 then
 			since = os.clock()
 		end
-		from, here, black = os.clock(), nil, 1
+		from, here, seen, black = os.clock(), nil, false, 1
 		got, all, counting = 0, 0, nil
 		frame.BackgroundTransparency = 0
 		gui.Enabled = true
@@ -162,23 +179,30 @@ function Curtain.start()
 				then camera.CFrame.Position
 				elseif character then character:GetPivot().Position
 				else nil
+			local came = false
 			if at then
 				local close, later = around(at)
-				fetch(close)
+				came = #close == 0 and #later == 0
+				fetch(close, true)
 				local done = false
 				task.spawn(function()
-					ContentProvider:PreloadAsync(later)
+					fetch(later, false)
 					done = true
 				end)
 				-- What had the whole countdown to come and isn't there won't come now.
 				local patient = PATIENT - math.max(0, from - asked)
 				while not done and os.clock() - from < patient do
-					task.wait(0.1)
+					task.wait(0.05)
 				end
+			end
+			local ready = armed or function() end
+			while not ready() and os.clock() - from < GUN do
+				task.wait(0.05)
 			end
 			asked = math.huge
 			if turn == mine then
 				here = os.clock() - from
+				seen = came
 			end
 		end)
 	end
@@ -195,7 +219,7 @@ function Curtain.start()
 			then BODY
 			elseif workspace:GetAttribute("Loading") == true then BUSY
 			else MOST
-		local share = Curtain.share(os.clock() - from, here, longest)
+		local share = Curtain.share(os.clock() - from, here, longest, seen)
 		black = share
 		frame.BackgroundTransparency = 1 - share
 		gui.Enabled = share > 0

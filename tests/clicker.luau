@@ -653,7 +653,12 @@ function clicker.raid(width: number, height: number, models: boolean?, before: (
 	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "raid")
 	for name in string.gmatch(fs.readFile("src/raid/client/init.client.luau"), "Client%.(%w+)%)%.start") do
 		local told = BESIDE[name]
-		m.client(name).start(told and m.client("RaidHud")[told])
+		if name == "Curtain" then
+			m.client(name).start(m.client("GunController").view)
+		else
+			m.client(name)
+				.start(told and m.client("RaidHud")[told], name == "Outlook" and m.client("RaidHud").place or nil)
+		end
 	end
 	return m
 end
