@@ -9,6 +9,8 @@ local Items = require(ReplicatedStorage.Shared.Items)
 
 local RaidLog = {}
 
+local listeners: { (player: Player, what: string, things: number, names: string) -> () } = {}
+
 -- Studio cuts a line at 1,024 letters.
 local LONGEST = 900
 
@@ -53,10 +55,18 @@ function RaidLog.list(person: Items.Item): (number, string)
 	return things, table.concat(names, ", ")
 end
 
+-- Called with every line, in parts. The test place's notes listen.
+function RaidLog.onNote(listener: (player: Player, what: string, things: number, names: string) -> ())
+	table.insert(listeners, listener)
+end
+
 function RaidLog.note(player: Player, what: string, person: Items.Item?)
 	local things, names = 0, ""
 	if person then
 		things, names = RaidLog.list(person)
+	end
+	for _, listener in listeners do
+		task.spawn(listener, player, what, things, names)
 	end
 	local line =
 		`[Raid] {os.date("!%H:%M:%S", os.time())} UTC, {player.UserId} {what}, {things} things: {names}`

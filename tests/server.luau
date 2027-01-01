@@ -355,7 +355,20 @@ function Server.new(together: Shared?): any
 	lighting.ClockTime = 12
 	world.lighting = lighting
 	local uids = 0
+	local said = signal()
+	world.says = said -- what the server's log hears: text, kind
 	local services: { [string]: any } = {
+		LogService = { MessageOut = said },
+		ReplicatedFirst = {
+			GetAttribute = function(_, name)
+				return if name == "Place" then world.place else nil
+			end,
+		},
+		Stats = {
+			GetTotalMemoryUsageMb = function()
+				return 812.4
+			end,
+		},
 		Players = playersService,
 		TeleportService = teleport,
 		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
@@ -375,7 +388,16 @@ function Server.new(together: Shared?): any
 			end,
 		},
 		DataStoreService = {
-			GetDataStore = function()
+			GetDataStore = function(_, name: string)
+				if name == "TestNotes_1" and world.stores then
+					return {
+						SetAsync = function(_, key: string, value: any)
+							assert(#key <= 50, "a store takes 50 letters")
+							world.stores[name] = world.stores[name] or {}
+							world.stores[name][key] = serde.decode("json", serde.encode("json", value))
+						end,
+					}
+				end
 				return market
 			end,
 			-- Like the real one: whole numbers only, the pages come sorted.
