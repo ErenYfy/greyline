@@ -75,6 +75,9 @@ local GLIMMER, GLIMMER_RANGE = 8.8, 4
 local OPEN = 0.8 -- of that, in the open
 local BORROWED = 0.7 -- of it, under somebody else's lamp: without, it was cut out of the picture
 local GLIMMER_AT = Vector3.new(0.4, 0.9, 0.5) -- from the eyes: over the shoulder
+-- A gun on its sling keeps its light on: from the chest at the ground ahead, weaker.
+local SLUNG = CFrame.new(0.35, -1.3, -0.9) * CFrame.Angles(math.rad(-42), 0, 0)
+local SLUNG_POWER, SLUNG_RATE = 0.5, 9 -- and how quickly it gets there and back
 local STRUCK = 5 -- studs from a hit at which it was theirs
 local BLINK, DYING = 0.16, 1.1 -- seconds
 
@@ -506,24 +509,53 @@ local function struck(_: string, position: Vector3, way: Vector3?)
 end
 
 -- The own gun is drawn by GunController, so its lamps sit there.
-local function drawOwn(camera: CFrame)
+local hanging = 0 -- 1 when it hangs on the sling
+local lastAt = CFrame.identity -- where its light was in the hands, seen from the camera
+
+-- Where the light of a slung gun is: it turns with the body, not with the eyes.
+local function chest(camera: CFrame): CFrame
+	local flat = camera.LookVector * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 0.05 then
+		flat = camera.UpVector * Vector3.new(1, 0, 1) -- looking straight up or down
+	end
+	return CFrame.lookAlong(camera.Position, flat) * SLUNG
+end
+
+local function drawOwn(camera: CFrame, dt: number)
 	local character = Trying.body()
 	local mode = character and character:GetAttribute("Lamps")
 	local held = GunController.view()
-	if mode == nil or held == nil then
+	local lamps = if held then held.lamps else GunController.slung()
+	hanging += ((if held then 0 else 1) - hanging) * (1 - math.exp(-dt * SLUNG_RATE))
+	if character == nil or mode == nil or lamps == nil then
 		return
 	end
-	for _, lamp in held.lamps do
-		if not GunLamps.on(lamp.kind, mode) then
+	for _, lamp in lamps do
+		if not GunLamps.on(lamp.kind, mode) or (held == nil and lamp.kind ~= "light") then
 			continue
 		end
-		local at = camera * held.frame * lamp.frame
-		if lamp.kind ~= "light" then
+		local at = if held then camera * held.frame * lamp.frame else camera * lastAt
+		local power = 1
+		if lamp.kind == "light" then
+			lastAt = camera:ToObjectSpace(at)
+			if hanging > 0.01 then
+				at = at:Lerp(chest(camera), hanging)
+				power = 1 - (1 - SLUNG_POWER) * hanging
+			end
+		elseif held then
 			-- On the spot the shot goes, at the hip as well.
 			local muzzle, way = GunPose.shot(held.gun, held.frame, held.aimed)
 			at = CFrame.lookAt(at.Position, camera * (muzzle + way * GunPose.ZERO))
 		end
-		draw({ kind = lamp.kind, at = at, of = character, own = true, eye = camera.Position, id = lamp.id })
+		draw({
+			kind = lamp.kind,
+			at = at,
+			of = character,
+			own = true,
+			eye = camera.Position,
+			power = power,
+			id = lamp.id,
+		})
 	end
 end
 
@@ -581,7 +613,7 @@ local function step(dt: number)
 	lit = 0
 	local camera = workspace.CurrentCamera
 	if camera then
-		drawOwn(camera.CFrame)
+		drawOwn(camera.CFrame, dt)
 		local character = Trying.body()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		-- After dying the camera may be with somebody else.

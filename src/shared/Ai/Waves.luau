@@ -16,16 +16,17 @@ Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
 -- The same in the new town; distances from players only. `full` players get the numbers
 -- below, one alone gets the share `alone` of them: its streets must not be empty for him.
+-- Measured with pretend players who play carefully: about one in three gets out again.
 Waves.SMALL = {
 	most = 18,
 	clear = 70,
 	start = 140,
 	boss = 200,
-	pull = 150,
+	pull = 90, -- studs from which a shot calls them over
 	calm = { 45, 280 },
 	early = 120, -- seconds: until then `start` counts for the first ones
 	full = 10,
-	alone = 0.8,
+	alone = 0.5,
 }
 
 -- At night in the new town so many areas begin with a full group instead of one or

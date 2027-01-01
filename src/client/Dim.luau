@@ -24,8 +24,9 @@ local function carriesLight(character: Model): boolean
 		return true
 	end
 	local mode, held = character:GetAttribute("Lamps"), GunController.view()
-	if mode and held then
-		for _, lamp in held.lamps do
+	local lamps = if held then held.lamps else GunController.slung()
+	if mode and lamps then
+		for _, lamp in lamps do
 			if lamp.kind == "light" and GunLamps.on(lamp.kind, mode) then
 				return true
 			end

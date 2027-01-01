@@ -96,7 +96,8 @@ local list: { Party } = {
 local Bosses = {}
 
 Bosses.MOST = 3 -- bosses in one raid
-Bosses.SMALL = { most = 2, chance = 0.7 } -- in the new town, and how much rarer each one is
+-- In the new town: one boss at most, and how much rarer each boss and everybody else is.
+Bosses.SMALL = { most = 1, chance = 0.4, others = 0.7 }
 Bosses.LOOKOUT = 0.55 -- how often someone sits in a place made for it
 Bosses.LOOKOUTS = 3
 Bosses.CUTTER = 0.14 -- how often a drifter has only a blade
@@ -130,9 +131,9 @@ end
 
 -- Who comes into this raid. `has` says whether the map has places of a kind.
 function Bosses.roll(has: (place: string) -> boolean, random: () -> number, small: boolean?): { Arrival }
-	local most, share = Bosses.MOST, 1
+	local most, share, others = Bosses.MOST, 1, 1
 	if small then
-		most, share = Bosses.SMALL.most, Bosses.SMALL.chance
+		most, share, others = Bosses.SMALL.most, Bosses.SMALL.chance, Bosses.SMALL.others
 	end
 	local coming: { Arrival } = {}
 	local bosses = 0
@@ -140,7 +141,8 @@ function Bosses.roll(has: (place: string) -> boolean, random: () -> number, smal
 	local first = math.floor(random() * #list)
 	for i = 1, #list do
 		local party = list[(first + i) % #list + 1]
-		if random() < party.chance * share and has(party.place) and not (party.boss and bosses >= most) then
+		local chance = party.chance * (if party.boss then share else others)
+		if random() < chance and has(party.place) and not (party.boss and bosses >= most) then
 			bosses += if party.boss then 1 else 0
 			table.insert(coming, { party = party, at = party.at[1] + (party.at[2] - party.at[1]) * random() })
 		end
