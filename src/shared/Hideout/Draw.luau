@@ -71,11 +71,11 @@ function Draw.slab(
 	from: { number }, -- x, y, deep
 	to: { number },
 	solid: boolean?
-)
+): Sketch.Piece
 	local y = room.spot.y
 	local ax, az = Spots.at(room.spot, from[1], from[3])
 	local bx, bz = Spots.at(room.spot, to[1], to[3])
-	Draw.layer(room, math.min(az, bz)):box(
+	return Draw.layer(room, math.min(az, bz)):box(
 		surface,
 		colour,
 		{ math.min(ax, bx), y + from[2], math.min(az, bz) },

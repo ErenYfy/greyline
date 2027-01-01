@@ -4,6 +4,7 @@
 -- game without these models shows the room of Stations instead.
 local CellarRooms = require("./CellarRooms")
 local Draw = require("./Draw")
+local Props = require("../Map/Props")
 local Renewed = require("../Map/Renewed")
 local Spots = require("./Spots")
 
@@ -45,16 +46,25 @@ end
 -- The same for the hall between the rooms, by how far the whole shelter is.
 local HALL: Spots.Spot = { id = "hall", x = 0, z = 0, turn = 0, y = 0 }
 
+-- `wing` is the bare walls, floors and vaults of the rooms behind the east wall.
 function Cellar.shell(stage: number): { string }
-	local name = `Props/{prop("hall", stage)}`
-	return { name, `{name}_lid`, `{name}_near` }
+	local names = {}
+	for _, id in { "hall", "wing" } do
+		local name = `Props/{prop(id, stage)}`
+		table.insert(names, name)
+		table.insert(names, `{name}_lid`)
+		table.insert(names, `{name}_near`)
+	end
+	return names
 end
 
 function Cellar.hall(part: Draw.Part, stage: number)
-	local name = prop("hall", stage)
-	part.main:prop(name, 0, 0, 0)
-	part.lid:prop(`{name}_lid`, 0, 0, 0)
-	part.near:prop(`{name}_near`, 0, 0, 0)
+	for _, id in { "hall", "wing" } do
+		local name = prop(id, stage)
+		part.main:prop(name, 0, 0, 0)
+		part.lid:prop(`{name}_lid`, 0, 0, 0)
+		part.near:prop(`{name}_near`, 0, 0, 0)
+	end
 	local look = CellarRooms.hall[stage + 1]
 	stops(part, HALL, look.solids)
 	for _, lamp in look.lamps do
@@ -62,7 +72,8 @@ function Cellar.hall(part: Draw.Part, stage: number)
 	end
 end
 
--- The furniture of the small corners in the same look: all of it or none.
+-- The furniture of the small corners in the same look, and the paint, tiles and
+-- floors of the rooms behind the east wall: all of it or none.
 local renewed: { [string]: string } = {}
 for _, id in Renewed do
 	renewed[id] = `cellar_thing_{id}`
@@ -73,15 +84,38 @@ function Cellar.things(): { string }
 	for _, id in Renewed do
 		table.insert(names, `Props/{renewed[id]}`)
 	end
+	for id in Props do
+		if string.sub(id, 1, 12) == "cellar_coat_" then
+			table.insert(names, `Props/{id}`)
+		end
+	end
 	return names
 end
 
-function Cellar.renew(part: Draw.Part): Draw.Part
+-- Puts the drawn things into a part. With `id` it is that station at `level`, and
+-- its paint goes for the drawn one; the drawn floors have their own dirt.
+function Cellar.renew(part: Draw.Part, id: string?, level: number?): Draw.Part
 	for _, sketch in { part.main, part.lid, part.near, part.fire } do
-		for _, piece in sketch.pieces do
+		for i = #sketch.pieces, 1, -1 do
+			local piece = sketch.pieces[i]
 			if piece.kind == "prop" then
 				piece.id = renewed[piece.id] or piece.id
+			elseif id and (piece.coat or piece.kind == "overlay") then
+				table.remove(sketch.pieces, i)
 			end
+		end
+	end
+	local name = `cellar_coat_{id}_{level}`
+	if id and Props[name] then
+		local spot = Spots.spot(id)
+		-- The range's pads are drawn where they are, its front isn't their middle.
+		local x, y, z, turn = spot.x, spot.y, spot.z, spot.turn
+		if id == "range" then
+			x, y, z, turn = 0, 0, 0, 0
+		end
+		part.main:prop(name, x, y, z, turn)
+		if Props[`{name}_near`] then
+			part.near:prop(`{name}_near`, x, y, z, turn)
 		end
 	end
 	return part

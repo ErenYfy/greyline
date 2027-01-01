@@ -51,9 +51,15 @@ local function shape(p: Part, stage: number, drawn: boolean)
 	s:box("concrete", ground, { 26, -4, 6 }, { 48, PIT, 30 }, { clear = unseen })
 	s:box("concrete", raw, { -48, -4, -36 }, { 0, UP, -8 }, { clear = unseen })
 	s:box("concrete", raw, { 0, -4, -36 }, { 24, DECK, -8 }, { clear = unseen })
-	s:box("concrete", FLOORS[2], { RANGE.from, -1, WING.north }, { RANGE.to, 0, WING.south })
-	s:box("concrete", ground, { WING.from, -1, HALL.north }, { WING.to, 0, WING.north })
-	s:box("concrete", ground, { WING.from, -1, WING.south }, { WING.to, 0, HALL.south })
+	s:box(
+		"concrete",
+		FLOORS[2],
+		{ RANGE.from, -1, WING.north },
+		{ RANGE.to, 0, WING.south },
+		{ clear = unseen }
+	)
+	s:box("concrete", ground, { WING.from, -1, HALL.north }, { WING.to, 0, WING.north }, { clear = unseen })
+	s:box("concrete", ground, { WING.from, -1, WING.south }, { WING.to, 0, HALL.south }, { clear = unseen })
 	-- Stairs: walking follows Spots.floors, so the steps themselves stop nobody.
 	for _, stair in Spots.floors do
 		local to, axis = stair.to, stair.axis
@@ -153,24 +159,32 @@ local function shape(p: Part, stage: number, drawn: boolean)
 	wall(s, "z", HALL.north, WING.north, WING.to, CUT)
 	wall(s, "z", WING.south, HALL.south, WING.to, CUT)
 	-- Low partitions between the stations, higher at the back.
-	local function fin(along: string, at: number, from: number, till: number, low: number, high: number)
+	local function fin(
+		along: string,
+		at: number,
+		from: number,
+		till: number,
+		low: number,
+		high: number,
+		clear: number?
+	)
 		if along == "z" then
-			s:box("concrete", raw, { at - 0.4, low, from }, { at + 0.4, high, till })
+			s:box("concrete", raw, { at - 0.4, low, from }, { at + 0.4, high, till }, { clear = clear })
 			s:box(
 				"paint",
 				if stage > 1 then GOLD else EDGE,
 				{ at - 0.5, high, from },
 				{ at + 0.5, high + 0.15, till },
-				{ solid = false }
+				{ solid = false, clear = clear }
 			)
 		else
-			s:box("concrete", raw, { from, low, at - 0.4 }, { till, high, at + 0.4 })
+			s:box("concrete", raw, { from, low, at - 0.4 }, { till, high, at + 0.4 }, { clear = clear })
 			s:box(
 				"paint",
 				if stage > 1 then GOLD else EDGE,
 				{ from, high, at - 0.5 },
 				{ till, high + 0.15, at + 0.5 },
-				{ solid = false }
+				{ solid = false, clear = clear }
 			)
 		end
 	end
@@ -184,9 +198,9 @@ local function shape(p: Part, stage: number, drawn: boolean)
 	fin("x", 6, -37, -28, 0, 3.2)
 	fin("x", 6, 37, 48, PIT, 7)
 	fin("x", 6, 28, 37, PIT, 3.2)
-	fin("x", 13.6, 49, 60, 0, 8) -- washroom
-	fin("x", 17.4, 73, 81, 0, 8) -- between scrubber and hatch
-	fin("z", 65.8, -36, -28.4, 0, 8) -- between gym and guns
+	fin("x", 13.6, 49, 60, 0, 8, unseen) -- washroom
+	fin("x", 17.4, 73, 81, 0, 8, unseen) -- between scrubber and hatch
+	fin("z", 65.8, -36, -28.4, 0, 8, unseen) -- between gym and guns
 	-- Pillars, cut off when looking in from above.
 	for _, at in
 		{

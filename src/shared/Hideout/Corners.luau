@@ -18,13 +18,19 @@ local BEAM = TOP - 1.4 -- the hall's lamps hang from its beams
 local levels: { [string]: { (room: Room) -> () } } = {}
 local bare: { [string]: (room: Room) -> () } = {}
 
+-- Paint, tiles and floors are `coat`: where the rooms come drawn, Cellar puts a
+-- drawn one in their place.
+local function lay(room: Room, surface: string, colour: Colour, from: { number }, to: { number })
+	slab(room, surface, colour, from, to).coat = true
+end
+
 -- Paint or tiles behind a station and, with `sides`, left and right of it.
 local function skin(room: Room, surface: string, colour: Colour, low: number, high: number, sides: boolean?)
 	local wide, deep = Spots.size(room.spot)
-	slab(room, surface, colour, { -wide, low, deep - 0.08 }, { wide, high, deep })
+	lay(room, surface, colour, { -wide, low, deep - 0.08 }, { wide, high, deep })
 	if sides then
-		slab(room, surface, colour, { -wide, low, 0 }, { -wide + 0.08, high, deep - 0.08 })
-		slab(room, surface, colour, { wide - 0.08, low, 0 }, { wide, high, deep - 0.08 })
+		lay(room, surface, colour, { -wide, low, 0 }, { -wide + 0.08, high, deep - 0.08 })
+		lay(room, surface, colour, { wide - 0.08, low, 0 }, { wide, high, deep - 0.08 })
 	end
 end
 
@@ -37,7 +43,7 @@ end
 
 local function ground(room: Room, surface: string, colour: Colour)
 	local wide, deep = Spots.size(room.spot)
-	slab(room, surface, colour, { -wide, -0.1, 0 }, { wide, 0.06, deep })
+	lay(room, surface, colour, { -wide, -0.1, 0 }, { wide, 0.06, deep })
 end
 
 local function glow(
@@ -542,7 +548,8 @@ levels.range = {
 			{ solid = false }
 		)
 		for _, z in { -RANGE.z, RANGE.z - 0.06 } do -- quiet walls
-			s:box("ribbed", { 74, 82, 92 }, { x0 + 7, 0, z }, { RANGE.to, 9, z + 0.06 }, { solid = false })
+			s:box("ribbed", { 74, 82, 92 }, { x0 + 7, 0, z }, { RANGE.to, 9, z + 0.06 }, { solid = false }).coat =
+				true
 		end
 	end,
 }

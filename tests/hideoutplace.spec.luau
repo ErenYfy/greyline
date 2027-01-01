@@ -100,6 +100,21 @@ return {
 		for _, name in Cellar.things() do
 			assert(Props[string.sub(name, 7)], name)
 		end
+		-- Where the walls come drawn, so does the paint on them.
+		for _, room in Hideout.list do
+			for level = 0, #room.steps do
+				local painted, drawn = false, false
+				each({ Place.room(room.id, level) }, function(piece)
+					painted = painted or piece.coat == true
+				end)
+				each({ Cellar.renew(Place.room(room.id, level), room.id, level) }, function(piece)
+					assert(not piece.coat and piece.kind ~= "overlay", `{room.id} {level}: old paint`)
+					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
+					drawn = drawn or string.find(piece.id, "cellar_coat_") ~= nil
+				end)
+				assert(painted == drawn, `{room.id} {level}: painted {painted}, drawn {drawn}`)
+			end
+		end
 		for stage = 0, 2 do
 			for _, drawn in { false, true } do
 				each({ Cellar.renew(Place.shell(stage, drawn)) }, function(piece)
