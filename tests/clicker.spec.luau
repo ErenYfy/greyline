@@ -944,6 +944,13 @@ return {
 		assert(not Input.held("sprint"))
 		m.letGo("ButtonL2")
 		assert(not Input.held("aim") and not Input.held("leanRight"), "nothing would stop it")
+		-- Its battery is empty in the middle of a burst.
+		m.hold("ButtonR2")
+		m.push("ButtonL3")
+		assert(Input.held("fire") and Input.held("sprint"))
+		m.service("UserInputService").GamepadDisconnected.fire()
+		assert(not Input.held("fire") and not Input.held("sprint"), "nobody holds it any more")
+		m.letGo("ButtonR2")
 		-- Running goes on until the stick is let go.
 		local Enum = roblox.Enum
 		m.sticks = { { KeyCode = Enum.KeyCode.Thumbstick1, Position = roblox.Vector3.new(0, 1, 0) } }
