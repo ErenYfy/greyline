@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
+local Bipods = require(ReplicatedStorage.Shared.Guns.Bipods)
 local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
 local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
 local Cues = require(ReplicatedStorage.Shared.Cues)
@@ -73,6 +74,8 @@ type Held = {
 	mount: BasePart,
 	gun: Guns.Gun, -- as big as it is drawn (Guns/Size)
 	pieces: { { weld: Weld, part: BasePart, rest: CFrame } },
+	legs: { { weld: Weld, part: BasePart, rest: CFrame, size: Vector3, name: string } }, -- of a bipod
+	down: number?, -- 0 to 1, how far those are out
 	moved: boolean,
 }
 type Actor = {
@@ -189,10 +192,18 @@ local function gunOf(a: Actor): Held?
 	if gun == nil then
 		return nil
 	end
-	local new: Held = { mount = mount, gun = Size.gun(gun), pieces = {}, moved = false }
+	local new: Held = { mount = mount, gun = Size.gun(gun), pieces = {}, legs = {}, moved = false }
 	for _, part in mount:GetChildren() do
 		local weld = part:FindFirstChildOfClass("Weld")
 		if weld and part:IsA("BasePart") then
+			local leg = part:GetAttribute("Leg")
+			if type(leg) == "string" then
+				table.insert(
+					new.legs,
+					{ weld = weld, part = part, rest = weld.C0, size = part.Size, name = leg }
+				)
+				continue
+			end
 			table.insert(new.pieces, { weld = weld, part = part, rest = weld.C0 })
 		end
 	end
@@ -377,6 +388,21 @@ local function pieces(held: Held, solved: BodyPose.Output, sinceShot: number)
 	end
 end
 
+-- The bipod is out only while they lie behind it.
+local function legs(held: Held, prone: boolean, dt: number)
+	local before, want = held.down, if prone then 1 else 0
+	if #held.legs == 0 or before == want then
+		return
+	end
+	local most = dt / Bipods.TIME
+	local down = if before then before + math.clamp(want - before, -most, most) else want
+	held.down = down
+	for _, leg in held.legs do
+		leg.weld.C0, leg.part.Size =
+			Bipods.at(leg.name, leg.rest, leg.size, held.gun.rig.points.Muzzle.Z, down)
+	end
+end
+
 -- Puts a body back to how the server has it.
 local function leave(a: Actor)
 	if a.still then
@@ -545,6 +571,7 @@ local function step(a: Actor, now: number, dt: number)
 			turn(a, mount, mount.C0:Inverse() * solved.gun)
 		end
 		pieces(held, solved, motion.now - motion.shotAt)
+		legs(held, a.character:GetAttribute("Prone") == true, dt)
 	end
 	if a.item and pose and stow then
 		carry(a, a.item, pose, solved)
@@ -585,6 +612,9 @@ local function add(character: Model): boolean
 	local body = Posture.measure(character)
 	if not (chest and chest:IsA("BasePart") and root and root:IsA("BasePart") and humanoid and body) then
 		return false
+	end
+	if humanoid.Health <= 0 then
+		return true -- somebody who comes along later: the body lies there, nothing to act
 	end
 	local joints: { [string]: Joint } = {}
 	for name, part in Posture.JOINTS do

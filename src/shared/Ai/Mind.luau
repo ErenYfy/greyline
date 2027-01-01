@@ -8,6 +8,7 @@ local Instincts = require("./Instincts")
 local Kinds = require("./Kinds")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
+local Pinned = require("./Pinned")
 local Quiet = require("./Quiet")
 local Rollcall = require("./Rollcall")
 local Tells = require("./Tells")
@@ -106,6 +107,7 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		idleAt = -math.huge,
 		aim = nil,
 		stalk = nil,
+		pinned = nil,
 		beat = nil,
 	}
 	Squad.join(squad, m)
@@ -179,6 +181,7 @@ function Mind.nearMiss(m: Mind, w: World, who: any?, from: Vector3, at: Vector3)
 	m.wary = w.now + 60
 	Memory.hear(m.memory, who, about(w, from, 4 + 0.2 * flat(from, at)), 1, w.now)
 	Instincts.shotAt(m, w, from)
+	Pinned.shot(m, w, from, at)
 	local f = m.fight
 	if f and f.phase == "peek" and w.random() < m.character.flinches then
 		f.till = w.now -- back down
@@ -295,8 +298,10 @@ local function decide(m: Mind, w: World, b: Body): Order
 		return Fights.fighting(m, w, b, threat)
 	end
 	m.fight = nil
+	local lead = Memory.freshLead(m.memory, w.now)
+	local hides = lead and not m.kind.ward and Pinned.order(m, w, b, lead) or nil
 	local hunch = Memory.hunch(m.memory)
-	if hunch then
+	if hunch and not (hides and Pinned.hurries(m)) then
 		-- Something's there. Stand still and stare until it's sure.
 		if not hunch.visible then
 			Memory.hear(m.memory, nil, hunch.position, 0.2, w.now)
@@ -306,10 +311,9 @@ local function decide(m: Mind, w: World, b: Body): Order
 		order.look = hunch.position + REACH
 		return order
 	end
-	local lead = Memory.freshLead(m.memory, w.now)
 	if lead then
 		m.search = nil
-		return Natures.stay(m, w, b, lead.position) or Quiet.checking(m, w, b, lead)
+		return hides or Natures.stay(m, w, b, lead.position) or Quiet.checking(m, w, b, lead)
 	end
 	if m.search then
 		return Quiet.searching(m, w, b, m.search)

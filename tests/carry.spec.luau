@@ -263,6 +263,57 @@ return {
 		assert(magazine.LocalTransparencyModifier == 0, "the magazine is gone")
 		assert(shown(root) == root.C0, "stands wrong")
 	end,
+	["a bipod is along the barrel until they lie behind it"] = function()
+		local Bipods, Guns = harness.shared("Guns/Bipods"), harness.shared("Guns")
+		-- Whatever it is made of, folded it is close under the barrel and doesn't pass its end.
+		local muzzle = Guns.get("vd98_boreal").rig.points.Muzzle.Z
+		for _, leg in
+			{
+				{ "Bipod", Vector3.new(0, -0.49, -1.76), Vector3.new(0.78, 0.84, 0.26) },
+				{ "Bipod", Vector3.new(0, -0.49, -2.5), Vector3.new(0.78, 0.84, 0.26) },
+				{ "LegLeft", Vector3.new(-0.21, -0.38, -1.5), Vector3.new(0.31, 0.63, 0.08) },
+				{ "LegRight", Vector3.new(0.21, -0.38, -1.5), Vector3.new(0.31, 0.63, 0.08) },
+			}
+		do
+			local name, rest, size = leg[1], roblox.CFrame.new(leg[2]), leg[3]
+			assert(Bipods.is(name, size))
+			local out, same = Bipods.at(name, rest, size, muzzle, 1)
+			assert(out == rest and same == size, "not back where it was")
+			local at, thin = Bipods.at(name, rest, size, muzzle, 0)
+			assert(at.Y > -0.25, `{name} hangs {at.Y} under the barrel`)
+			for _, end_ in { -0.5, 0.5 } do
+				local tip = at:PointToWorldSpace(Vector3.new(0, end_ * thin.Y, 0))
+				assert(tip.Z > muzzle - 0.1, `{name} is past the muzzle`)
+				assert(tip.Y > -0.45, `{name} still points down`)
+			end
+		end
+		assert(not Bipods.is("Bipod", Vector3.new(0.19, 0.38, 1.14)), "this one is folded already")
+		assert(not Bipods.is("Body", Vector3.new(0.2, 0.9, 0.1)))
+
+		local world = Server.new()
+		local body = soldier()
+		world.load("Carry").add(body)
+		body:SetAttribute("Holding", "vd98_boreal")
+		local legs, weld = instances.new("Part"), instances.new("Weld")
+		legs.Name, legs.Size = "Bipod", Vector3.new(0.78, 0.84, 0.26)
+		legs:SetAttribute("Leg", "Bipod")
+		weld.C0 = roblox.CFrame.new(0, -0.49, -1.76)
+		weld.Parent = legs
+		legs.Parent = body:FindFirstChild("HeldGun")
+		local rest = weld.C0
+		local pass = screen({ body })
+		pass(0.6)
+		local carried = weld.C0
+		assert(carried ~= rest and legs.Size.X < 0.5, "walks about with the legs out")
+		body:SetAttribute("Prone", true)
+		pass(0.15)
+		assert(weld.C0 ~= carried and weld.C0 ~= rest, "jumps")
+		pass(1)
+		assert(weld.C0 == rest and math.abs(legs.Size.X - 0.78) < 1e-4, "lies on folded legs")
+		body:SetAttribute("Prone", false)
+		pass(1)
+		assert((weld.C0.Position - carried.Position).Magnitude < 1e-3, "stays out")
+	end,
 	["far away, the frames in between keep the pose"] = function()
 		local body, root = instances.character(nil, Vector3.new(200, 3, 0)), nil
 		root = body:FindFirstChild("LowerTorso"):FindFirstChild("Root")

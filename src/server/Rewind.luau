@@ -185,7 +185,9 @@ function Rewind.cast(
 	local met: Past.Box? = nil
 	local who: Body? = nil
 	for model, body in bodies do
-		local box = if model ~= by then Past.meets(body.track, at, body.sizes, from, move) else nil
+		-- Who is gone stays on the list until the next look at everybody.
+		local there = model ~= by and model.Parent ~= nil
+		local box = if there then Past.meets(body.track, at, body.sizes, from, move) else nil
 		if box and box.t <= far then
 			-- Whoever got behind something can't be reached far into the past.
 			if back > Past.FAIR and blocked(eye, body.parts[box.part].Position, params) then
