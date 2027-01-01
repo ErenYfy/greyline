@@ -130,9 +130,10 @@ function HideoutScreen.solve(width: number, height: number, notes: { [string]: s
 	return shown
 end
 
-function HideoutScreen.open(): string?
+-- With a room's id its panel is open too.
+function HideoutScreen.open(at: string?): string?
 	open, walking = true, false
-	goTo(nil)
+	goTo(if at and Hideout.room(at) then at else nil)
 	Net.event("TraderAsk"):FireServer("look") -- some upgrades ask for trust
 	return nil
 end

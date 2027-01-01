@@ -554,6 +554,46 @@ return {
 		end
 	end,
 
+	["somebody new is led from the main menu to their first room and first sale"] = function()
+		local c = clicker.new(3, 1366, 768, "home")
+		local mine = c.m.client("InventoryClient")
+		press(c, "back")
+		c:wait(3)
+		local function told(title: string): boolean
+			for _, front in c:front() do
+				for _, element in front.sheet do
+					if element.text == title then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		assert(not told("Raids don't work on a phone yet"))
+		local room = button(c, "room")
+		assert(room and room.action.arg == "door", "no first room")
+		press(c, "room", "door")
+		c:wait(1)
+		assert(c:where() == "hideout" and button(c, "build", "door"), "its panel isn't open")
+		press(c, "build", "door")
+		c:wait(1)
+		press(c, "go", "raid")
+		c:wait(2)
+		assert(button(c, "room") == nil, "it is being built")
+		local shop = assert(button(c, "shop"), "nothing to sell")
+		press(c, "shop", shop.action.arg)
+		c:wait(1)
+		assert(c:where() == "traders", c:where())
+		press(c, "sell")
+		c:wait(1)
+		for _, placed in mine.stash().grids[1] do
+			assert(placed.item.id ~= "gold_chain", "one is left")
+		end
+		press(c, "go", "raid")
+		c:wait(2)
+		assert(button(c, "shop") == nil and button(c, "room") == nil, "still told to")
+	end,
+
 	["what is worn is kept as a set and goes on again from its page"] = function()
 		local c = lobby(1920, 1080)
 		local mine = c.m.client("InventoryClient")

@@ -512,6 +512,19 @@ do
 	harness.shared("Inventory/Kit").give(shown.person, Inventory.new("@stash", uid()), uid)
 	shown.notes = {}
 	save("lobby-fell", LobbyLayout.solve(new, shown), MAIN)
+	shown.fell = false
+	shown.early = {
+		sale = {
+			trader = "tinker",
+			name = "Tinker",
+			uids = { "a", "b", "c", "d" },
+			total = 18400,
+			currency = "Marks",
+		},
+	}
+	save("lobby-sell", LobbyLayout.solve(new, shown), MAIN)
+	shown.early = { first = true, room = { id = "door", name = "Main door" } }
+	save("lobby-room", LobbyLayout.solve(new, shown), MAIN)
 end
 
 -- Going in, step by step. Behind it stand pictures of the tunnel, if there are any.

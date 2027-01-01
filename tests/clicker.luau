@@ -41,7 +41,7 @@ local PHONE = 500 -- a screen lower than this is touched
 local EDGE = 1 -- pixel that rounding may cost
 
 -- How much somebody owns.
-export type Save = "new" | "first" | "some" | "full" | "poor" | "hurt" -- just back from a raid
+export type Save = "new" | "first" | "some" | "full" | "poor" | "home" | "hurt" -- just back from a raid
 
 local function fill(data: any, save: Save, random: () -> number, now: number)
 	local ids = {}
@@ -64,6 +64,16 @@ local function fill(data: any, save: Save, random: () -> number, now: number)
 	if save == "poor" then
 		for _, placed in table.clone(data.stash.grids[1]) do
 			Inventory.remove(data.stash, placed.item.uid)
+		end
+		return
+	end
+	if save == "home" then
+		-- New, and back from the first raids with things to sell and for the main door.
+		data.progress.xp = 400
+		for _, id in { "gold_chain", "gold_chain", "gold_chain", "bolts_box", "wrench_adjust" } do
+			local made = item(id)
+			made.found, made.count = true, nil
+			assert(Inventory.add(data.stash, made) == nil)
 		end
 		return
 	end
