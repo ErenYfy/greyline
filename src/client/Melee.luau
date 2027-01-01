@@ -37,6 +37,7 @@ type Swing = {
 local AGAIN = 0.7 -- seconds after a slash in which the next one comes back the other way
 
 local swing: Swing? = nil
+local things: { (from: Vector3, to: Vector3) -> boolean } = {}
 local arms = Arms.new()
 local slashedAt = -10 -- when the last slash from the right was over
 local pressedAt: number? = nil
@@ -86,6 +87,11 @@ local function land(s: Swing): Contact.Kind
 	end
 	local hit = workspace:Raycast(from, look * s.weapon.reach, params)
 	if hit == nil then
+		for _, meets in things do
+			if meets(from, from + look * s.weapon.reach) then
+				return "hard"
+			end
+		end
 		return "air"
 	end
 	Sfx.at(HandSounds.clang, hit.Position, 0.6, 90)
@@ -133,6 +139,16 @@ local function step(dt: number)
 		pose.head += hit.head
 	end
 	s.view:show(pose, arms:step(camera, dt, pose.head))
+end
+
+-- A quick swing, as if the key had been tapped.
+function Melee.quick()
+	ask(false)
+end
+
+-- Something a blade stops at although rays go through it.
+function Melee.onMeet(meets: (from: Vector3, to: Vector3) -> boolean)
+	table.insert(things, meets)
 end
 
 function Melee.start()
