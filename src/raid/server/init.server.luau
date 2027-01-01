@@ -38,11 +38,13 @@ local Preferences = require(Common.Preferences)
 local Soldiers = require(Common.Soldiers)
 local Progress = require(Common.Progress)
 local RaidFlow = require(Common.RaidFlow)
+local RaidNotes = require(Common.RaidNotes)
 local RaidInsurance = require(Common.RaidInsurance)
 local RaidProgress = require(Common.RaidProgress)
 local Saves = require(Common.Saves)
 local Shelf = require(Common.Shelf)
 local Supply = require(Common.Supply)
+local TestNotes = require(Common.TestNotes)
 local Tripwires = require(Common.Tripwires)
 local Mains = require(Common.Mains)
 local Train = require(Common.Train)
@@ -55,6 +57,7 @@ local FirstLook = require("@self/FirstLook")
 local Range = require("@self/Range")
 
 Here.follow(workspace)
+TestNotes.start() -- first, to hear the errors of everything else
 Shelf.start(Builder.grown)
 
 -- Brass and other loose bits touch the ground but never a player.
@@ -124,6 +127,7 @@ Mains.start()
 Train.start()
 Calls.start()
 Guard.start()
+RaidNotes.start()
 if workspace:GetAttribute("FirstLook") then
 	FirstLook.people()
 end

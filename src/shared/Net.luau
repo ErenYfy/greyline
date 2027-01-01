@@ -75,6 +75,7 @@ export type Name =
 	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
+	| "TestNote" -- client: a list of { kind, text } for the notes of the private test place, see Shared/Notes
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
@@ -130,6 +131,7 @@ local NAMES: { Name } = {
 	"ProgressAsk",
 	"QuestPlace",
 	"QuestTake",
+	"TestNote",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -199,6 +201,7 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	GunBuilds = true,
 	DoorUse = true,
 	MainsThrow = true,
+	TestNote = true,
 	Settings = true,
 	Callout = true,
 	Models = true,

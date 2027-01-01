@@ -43,6 +43,7 @@ type Trip = {
 
 local trips: { [Player]: Trip } = {}
 local failed: { (player: Player) -> () } = {}
+local trying: { (player: Player, toRaid: boolean, try: number) -> () } = {}
 
 local function find(): { lobby: number, raid: number }?
 	if RunService:IsStudio() or game.PlaceId == 0 then
@@ -87,6 +88,11 @@ function Travel.onFailed(listener: (player: Player) -> ())
 	table.insert(failed, listener)
 end
 
+-- Called at every try to move somebody. The test place's notes listen.
+function Travel.onTrip(listener: (player: Player, toRaid: boolean, try: number) -> ())
+	table.insert(trying, listener)
+end
+
 local go: (players: { Player }) -> ()
 
 -- One line on the screen of somebody who waits, nil to take it away.
@@ -126,6 +132,9 @@ function go(players: { Player })
 	local options = Instance.new("TeleportOptions")
 	for _, player in players do
 		trips[player].at, trips[player].failed = os.clock(), false
+		for _, listener in trying do
+			task.spawn(listener, player, trip.raid ~= nil, trips[player].tries)
+		end
 	end
 	if trip.raid then
 		options.ReservedServerId = trip.raid

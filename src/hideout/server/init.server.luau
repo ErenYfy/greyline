@@ -25,11 +25,13 @@ local Progress = require(Common.Progress)
 local QuestDesk = require("@self/QuestDesk")
 local Saves = require(Common.Saves)
 local Shelf = require(Common.Shelf)
+local TestNotes = require(Common.TestNotes)
 local TraderServer = require(Common.TraderServer)
 local Uniforms = require(Common.Uniforms)
 
 Players.CharacterAutoLoads = false -- the lobby is a screen, nobody walks here
 Here.follow(workspace)
+TestNotes.start() -- first, to hear the errors of everything else
 Shelf.start({})
 Lobby.start()
 InventoryServer.start()

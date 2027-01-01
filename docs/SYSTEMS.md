@@ -376,6 +376,12 @@ To see a gun's moves without Studio: `python tools/preview/moves.py <claude-item
 
 `Guns/SoundLeads` says how long into each recording its click comes, so a sound is started early enough to land on the move. Run `python tools/sounds/leads.py <guns/parts/handling>` after changing a recording. `client/RoundInHand` shows the round or clip that goes in next.
 
+## Notes of the private test place
+
+While Workspace has the attribute `TestNotes` (only the build for a private test sets it, never the project files), both places write down what a tester won't: errors and warnings on server and client, what didn't load, frames and memory every minute, START, trips and loading, who went in with what, who died where to what. F8 marks "something is wrong here" with place, time and direction. `shared/Notes` is the rules, `server/TestNotes` keeps the book, `server/RaidNotes` adds what only a raid knows, `client/TestNotes` is the tester's half.
+
+Nobody's name or number is in a line: the game's owner is "owner", others are "friend 1" and so on, and `Notes.clean` takes names and ids out of error texts. Once a minute the lines go into the data store `TestNotes_1`, one entry for each server; nothing leaves Roblox. `tools/notes/page.py` makes one page out of them. New lines: `TestNotes.add(player, kind, text)`.
+
 ## Hands without a gun
 
 `Health/Using` has one line per medical item, food, drink and quest tool: the kind of move, which mesh of the model comes off, turns or is eaten, what cloth goes round the arm, and what comes out of a bag. `View/UsePose` has the moves (`Forearm`: round it, tightened on it, pressed along it, into it, stitching; `Mouth`: to the mouth, piece by piece out of a pack; `Things`: out of a bag, set down, a photo; `Wrap`: the roll that goes round, which bags, splints and stitching end in) and finds the lid, roll or rod on the model itself. The server says which zone is treated: for a leg the player's own shin is pulled up in front (`Common.lay`, `Sleeves.shin`), for the right arm the whole move is mirrored, everything else is done on the left forearm. `client/Health/Treating` plays them for as long as the server says, with the sway and steps of the gun. What others see of it is `ActPose.use`.
