@@ -39,6 +39,7 @@ local function client(width: number, height: number): any
 		LastInputTypeChanged = instances.signal(),
 		WindowFocused = instances.signal(),
 		WindowFocusReleased = instances.signal(),
+		TextBoxFocusReleased = instances.signal(),
 		GamepadDisconnected = instances.signal(),
 		mouse = Vector2.new(-1, -1),
 		down = {},

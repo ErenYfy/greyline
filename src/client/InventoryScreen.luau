@@ -1506,8 +1506,6 @@ function InventoryScreen.start()
 		if splitter then
 			if code == Enum.KeyCode.Return or code == Enum.KeyCode.KeypadEnter then
 				endSplit(true)
-			elseif code == Enum.KeyCode.Backspace then
-				endSplit(false)
 			end
 		elseif code == Enum.KeyCode.R and drag then
 			drag.turned = not drag.turned

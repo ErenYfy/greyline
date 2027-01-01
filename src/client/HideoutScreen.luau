@@ -240,8 +240,8 @@ function HideoutScreen.start()
 	end)
 	Input.onPressed("holster", HideoutRange.putDown)
 	Input.onPressed("leave", function()
-		if open then
-			room, walking = nil, false
+		if HideoutScreen.free() then
+			walking = false
 		end
 	end)
 	-- B on a controller. With a cursor the lobby asks for `back` itself.

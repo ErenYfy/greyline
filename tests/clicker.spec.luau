@@ -85,6 +85,31 @@ return {
 		assert(c.m.connections == connections, "something still listens")
 	end),
 
+	["Backspace goes back one step and Enter presses the light button"] = harness.story(function()
+		local c = lobby(1920, 1080)
+		local function push(name: string, where: string)
+			c.m.push(name)
+			c:wait(0.5)
+			assert(c:where() == where, `{name}: {c:where()}, not {where}`)
+		end
+		push("Return", "menu")
+		press(c, "go", "traders")
+		press(c, "trader")
+		push("Backspace", "traders") -- all of them again
+		push("Backspace", "menu")
+		press(c, "go", "stash")
+		push("Backspace", "menu")
+		press(c, "go", "hideout")
+		push("Backspace", "menu")
+		-- Once there is nothing left to go back from, it stays.
+		push("Backspace", "menu")
+		local before = button(c, "start") or button(c, "step")
+		assert(before, "no way to a raid")
+		c.m.push("Return")
+		c:wait(0.5)
+		assert(button(c, "place") or button(c, "way"), "the steps before a raid")
+	end),
+
 	["the room behind a page is never put away and back in one frame"] = harness.story(function()
 		for _, save in { "new", "some" } do
 			local c = clicker.new(3, 1920, 1080, save :: any)
