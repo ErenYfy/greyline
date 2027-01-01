@@ -292,6 +292,9 @@ In the lobby everything can be changed. In a raid a part takes a few seconds, an
 
 To see the screen without Studio: `tools/preview/gunsmith.luau`, then `tools/preview/gunsmith.py`.
 
+The right side with no place chosen: your parts that fit, "To buy" (`GunsmithLayout.offers`: up to four for each
+place, free places first; first for somebody who owns no part that fits) or saved builds.
+
 Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`,
 asked for over `GunBuilds` (server/Builds). They hold kinds of parts, never items, and
 leave the magazine alone. `Traders/PartShop` says which trader sells a part.
