@@ -445,10 +445,12 @@ for _, act in string.split(acts, ",") do
 	label = act
 	assert(ACTS[act], `no act {act}`)()
 end
-local off, fitted = {}, {}
+local off, fitted, moved = {}, {}, {}
 for mesh, at in layout.own do
 	if at == false then
 		table.insert(off, mesh)
+	else
+		moved[mesh] = numbers(at) -- a cut stock brings the front sight back
 	end
 end
 for _, part in layout.parts do
@@ -468,6 +470,7 @@ fs.writeFile(
 		sounds = heard,
 		frames = frames,
 		off = off,
+		moved = moved,
 		fitted = fitted,
 	})
 )
