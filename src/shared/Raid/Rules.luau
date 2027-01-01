@@ -5,7 +5,7 @@ return {
 	WARN = { 10 * 60, 5 * 60, 60 }, -- seconds left when the clock shows itself
 
 	SQUAD = 4, -- players in one squad
-	PLAYERS = 12, -- players in one raid
+	PLAYERS = 10, -- players in one raid, as many as in a Tarkov map of this size
 	SQUADS = 4, -- the town is small: with more, half of them are dead within two minutes (tools/raids)
 
 	GATHER = 60, -- seconds a raid waits for more squads before it leaves
