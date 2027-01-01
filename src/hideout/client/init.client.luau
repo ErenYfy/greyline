@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Client = ReplicatedStorage.Client
 
 require(ReplicatedStorage.Shared.Map.Here).follow(workspace)
+require(Client.TestNotes).start() -- first, to hear the errors of everything else
 require(Client.Speed).start()
 require(Client.Input).start()
 require(Client.Pointer).start()
@@ -30,3 +31,4 @@ require(Client.Hums).start()
 require(Client.Echo).start()
 require(Client.Leaving).start()
 require(Client.Arriving).start()
+require(Client.TownAhead).start()

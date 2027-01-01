@@ -1,10 +1,11 @@
 --!strict
 -- The bus that takes you out. While you stand at a way out that has one, it
 -- comes out of the mist and stops down the road. Once you're out it is seen
--- driving away (client/Ending). Only you see it. View/Ride has the numbers.
+-- driving away (client/WayOut). Only you see it. View/Ride has the numbers.
 --
--- The way out says where: RideFrom and RideTo on the Extract part, the ground
--- under the middle of the bus. The model is Props/ride_bus: it stands on its
+-- The way out says where: RideWay on the Extract part, the points of its road as
+-- text (Ride.write), or only RideFrom and RideTo; all on the ground under the
+-- middle of the bus. The model is Props/ride_bus: it stands on its
 -- pivot, front to -Z, with parts named wheel_* and lamps_*. Without the model
 -- there are only its lights and sounds.
 local CollectionService = game:GetService("CollectionService")
@@ -33,15 +34,17 @@ local BACK = { Vector3.new(-3.5, 2.8, 15.7), Vector3.new(3.5, 2.8, 15.7) }
 type Lamp = { at: Vector3, holder: Part, glow: BillboardGui, size: number, front: boolean, light: Light }
 local GLASS = Color3.fromRGB(116, 18, 13) -- of a lamp at the back that isn't braking
 local ARCH = { x = 1.05, up = 0.7, tall = 2.9, long = 4.4 } -- the dark behind a wheel, from its middle
-local NOSE, TAIL, TRACK = 9.6, 8.4, 3.78 -- studs from the middle to the wheels: ahead, behind, across
+local NOSE, TAIL = Pose.NOSE, Pose.TAIL
+local TRACK = 3.78 -- studs from the middle to the wheels across
 local LEANS = 0.05 -- radians it tips sideways at most, or a kerb would throw it over
 local STEP = 1.3 -- how far the road may be from where it's said to be
 local INSIDE = { Vector3.new(0, 8.2, -7), Vector3.new(0, 8.2, 7) } -- under its roof
 
 type Wheel = { part: BasePart, at: CFrame }
 type Bus = {
-	from: Vector3,
-	to: Vector3,
+	road: Pose.Road,
+	to: Vector3, -- where it stands
+	eye: Vector3?, -- from where it is seen leaving, if the way out says so
 	model: Model?,
 	body: { Wheel },
 	wheels: { Wheel },
@@ -172,12 +175,13 @@ local function liner(wheel: CFrame, parent: Instance): Wheel
 	return { part = part, at = CFrame.new(x, at.Y + ARCH.up, at.Z) }
 end
 
-local function build(from: Vector3, to: Vector3)
+local function build(points: { Vector3 }, eye: Vector3?)
 	local folder = Instance.new("Model")
 	folder.Name = "Ride"
 	local new: Bus = {
-		from = from,
-		to = to,
+		road = Pose.road(points),
+		to = points[#points],
+		eye = eye,
 		model = folder,
 		body = {},
 		wheels = {},
@@ -345,7 +349,6 @@ end
 
 local function coming(now: Bus, dt: number)
 	local time = os.clock()
-	local length = (now.to - now.from).Magnitude
 	local before = now.speed
 	if now.left == nil then
 		local share, speed = Pose.come(now.whole - (now.stands - time), now.whole)
@@ -369,20 +372,34 @@ local function coming(now: Bus, dt: number)
 	end
 	local brakes = if now.speed < before - 1e-5 or now.speed == 0 then 1 else 0
 	appear(now, Ease.smooth((now.gone - 0.08) / 0.3))
-	local way = (now.to - now.from).Unit
-	local at = now.from:Lerp(now.to, now.gone)
-	place(now, CFrame.lookAlong(at, way), now.gone * length, Ease.smooth(now.gone / 0.12), brakes)
+	local far = now.gone * now.road.length
+	place(now, Pose.stand(now.road, far, false), far, Ease.smooth(now.gone / 0.12), brakes)
 end
 
 -- The way out you stand in, if a bus comes there.
-local function stop(id: string): (Vector3?, Vector3?)
+local function stop(id: string): ({ Vector3 }?, Vector3?)
 	for _, part in CollectionService:GetTagged("Extract") do
+		if part:GetAttribute("Id") ~= id then
+			continue
+		end
+		local way = part:GetAttribute("RideWay")
+		local points = if type(way) == "string" then Pose.read(way) else {}
+		if #points >= 2 then
+			local eye = part:GetAttribute("RideEye")
+			return points, if typeof(eye) == "Vector3" then eye else nil
+		end
 		local from, to = part:GetAttribute("RideFrom"), part:GetAttribute("RideTo")
-		if part:GetAttribute("Id") == id and typeof(from) == "Vector3" and typeof(to) == "Vector3" then
-			return from, to
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+			return { from, to }, nil
 		end
 	end
 	return nil, nil
+end
+
+-- Flat, away from where it stands, back the way it came.
+local function back(now: Bus): Vector3
+	local way = Pose.along(now.road, now.road.length - 1) - now.to
+	return (way * Vector3.new(1, 0, 1)).Unit
 end
 
 -- You're out. Whether there is a bus to be seen leaving.
@@ -394,9 +411,12 @@ function Ride.leave(): boolean
 	end
 	filming, pulled = true, false
 	now.hush()
+	if now.eye then
+		return true
+	end
 	-- On the side of the road where there's room for the camera, the left first:
 	-- that's where the door is not, so nobody sees it's shut.
-	local way = (now.from - now.to).Unit
+	local way = back(now)
 	local params = RaycastParams.new()
 	params.CollisionGroup = "Debris" -- passes through people
 	local most = 0
@@ -421,14 +441,15 @@ function Ride.film(since: number, camera: Camera)
 		pulled = true
 		MenuSounds.play("ways/bus_leaves", 0.7)
 	end
-	local way = (now.from - now.to).Unit
 	local away = Pose.away(since)
-	local at = now.to + way * away
+	local at = Pose.stand(now.road, now.road.length - away, true)
 	appear(now, 1)
-	place(now, CFrame.lookAlong(at, way), away, 1, 0)
+	place(now, at, away, 1, 0)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = Pose.FIELD
-	camera.CFrame = Pose.camera(now.to, way, across, at)
+	camera.CFrame = if now.eye
+		then Pose.watch(now.road, now.eye, away)
+		else Pose.camera(now.to, back(now), across, at.Position)
 end
 
 function Ride.clear()
@@ -440,7 +461,7 @@ end
 function Ride.start()
 	-- Early, so it is there when somebody wants to leave.
 	local function fetch(part: Instance)
-		if part:GetAttribute("RideFrom") then
+		if part:GetAttribute("RideFrom") or part:GetAttribute("RideWay") then
 			Models.with({ MODEL }, function() end)
 		end
 	end
@@ -460,14 +481,14 @@ function Ride.start()
 			end
 			return
 		end
-		local from, to = stop(exit.id)
-		if from == nil or to == nil then
+		local points, eye = stop(exit.id)
+		if points == nil then
 			return
 		end
 		local now = bus
-		if now == nil or now.to ~= to then
+		if now == nil or now.to ~= points[#points] then
 			remove()
-			build(from, to)
+			build(points, eye)
 			now = bus
 		elseif now.left == nil then
 			return

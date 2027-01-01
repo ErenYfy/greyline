@@ -53,11 +53,15 @@ Layout.TIPS = {
 	"You take what you are wearing. Everything in your stash stays safe at home.",
 	"Slow and low is quiet.",
 	"What you carry is yours once you are out.",
-	"If you die you lose what you had on you, except what is in your secure container.",
+	"If you die you lose what you had on you, except what is in your secure box.",
 	"Search crates, shelves and bodies. Others do the same.",
 	"Talk to your squad, but remember that enemies hear it too.",
 	"Look at how full your magazine is before you open a door.",
 	"Know your way out before you go looking for things.",
+	"A green lamp marks a way out.",
+	"Red smoke marks a supply crate. Everybody in town was told about it.",
+	"The name of a key says which door it fits.",
+	"An electric lock needs the town's power. Look for the Signal Box.",
 }
 
 function Layout.solve(view: View): { Element }

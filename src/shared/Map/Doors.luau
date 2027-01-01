@@ -41,6 +41,14 @@ function Doors.material(prop: string): Material
 	return MATERIALS[prop] or "metal"
 end
 
+-- Why a locked door stays shut, for who tries it: what they have to look for.
+function Doors.why(mains: boolean, key: string?): string
+	if mains then
+		return "No power. The main switch is in the Signal Box"
+	end
+	return if key then `Locked. Needs the {key}` else "Shut"
+end
+
 export type Leaf = { size: { number }, middle: { number } }
 
 function Doors.leaf(prop: string): Leaf?
@@ -68,6 +76,7 @@ end
 function Doors.gives(model: Instance): boolean
 	return model:GetAttribute("Material") ~= "metal"
 		and model:GetAttribute("Mains") == nil
+		and not model:GetAttribute("Mains") -- steel, with an electric lock
 		and (model:GetAttribute("Key") == nil or model:GetAttribute("Weak") == true)
 end
 
@@ -117,6 +126,13 @@ Doors.STAY = {
 	flats_back = true,
 	n9_ground_left_front = true,
 } :: { [string]: boolean }
+
+-- The leaves of a way out (Raid/Extracts) with a key. They open for everybody
+-- once somebody used it there, and stay open; nobody has to touch them.
+Doors.GATES = {
+	way_gate_left = "freight_gate",
+	way_gate_right = "freight_gate",
+} :: { [string]: string }
 
 -- What a raid finds of a door the map leaves open: shut, a crack, or open as it
 -- was built. `draw` is a random number from 0 to 1.

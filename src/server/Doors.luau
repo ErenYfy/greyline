@@ -5,6 +5,7 @@
 -- Every door is a model tagged "Door" with the attributes Material, Open,
 -- Locked, Key, Turn (degrees from shut), Hinge, and Slow while somebody eases it
 -- open or shut. That way it can stand open a crack, or at any other angle.
+-- `Mains` is on doors with an electric lock: shut until the town has power.
 -- Kicks counts the ones it held, Bursts how often it flew open from one, and
 -- Broken says that its lock is gone.
 local CollectionService = game:GetService("CollectionService")
@@ -44,6 +45,7 @@ local ASIDE = Layout.ASIDE
 local TICK = 0.1 -- seconds between two steps of a door that is eased
 local AGAIN = 2.5 -- seconds in which taking hold of it again goes on the same way
 local CELL = 16 -- studs: the squares doors are looked up by
+local WIRED = 5 -- studs from the hinge of an electric door to its mark
 local PUSH = 5 -- studs at which an enemy opens a door it walks towards
 
 local PAIR = 0.8 -- studs more than the width of both leaves between the hinges of a pair
@@ -100,7 +102,9 @@ local function build(point: BasePart, folder: Instance)
 		return
 	end
 	local key, ajar, swing =
-		point:GetAttribute("Key"), point:GetAttribute("Ajar"), point:GetAttribute("Swing")
+		point:GetAttribute("Key") or Layout.GATES[prop :: string],
+		point:GetAttribute("Ajar"),
+		point:GetAttribute("Swing")
 	local model = Instance.new("Model")
 	model.Name = "Door"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -140,6 +144,7 @@ local function build(point: BasePart, folder: Instance)
 	model:SetAttribute("Key", key)
 	model:SetAttribute("Weak", point:GetAttribute("Weak"))
 	model:SetAttribute("Hinge", point.CFrame)
+	model:SetAttribute("Gate", Layout.GATES[prop :: string])
 	local door: Door = {
 		model = model,
 		leaf = leaf,
@@ -319,7 +324,7 @@ local function onUse(player: Player, model: unknown, how: unknown)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = humanoid and humanoid.Health > 0 and humanoid.RootPart
-	if door == nil or not root or not limit:allow(player, os.clock()) then
+	if door == nil or door.model:GetAttribute("Gate") or not root or not limit:allow(player, os.clock()) then
 		return
 	elseif not within(door, root) or (door.easing and how ~= "kick") or os.clock() < door.usableAt then
 		return
@@ -354,7 +359,9 @@ function Doors.push(position: Vector3, way: Vector3, kicks: Model?): boolean
 			offset.Magnitude < PUSH
 			and offset:Dot(way) > 0
 			and math.abs(door.model:GetAttribute("Turn") :: number) < ASIDE
-			and not (door.model:GetAttribute("Locked") and door.model:GetAttribute("Key"))
+			and not (door.model:GetAttribute("Locked") and (door.model:GetAttribute("Key") or door.model:GetAttribute(
+				"Mains"
+			)))
 			and (door.easing or os.clock() >= door.usableAt)
 		then
 			door.easing = nil -- out of their hand
@@ -369,6 +376,52 @@ function Doors.push(position: Vector3, way: Vector3, kicks: Model?): boolean
 		end
 	end
 	return kicked
+end
+
+-- With power the electric lock of this door lets go, without it falls shut.
+function Doors.power(model: Model, on: boolean)
+	local door = doors[model]
+	model:SetAttribute("Locked", not on)
+	local pass = door.leaf:FindFirstChildWhichIsA("PathfindingModifier")
+	if on and pass == nil then
+		letEnemies(door.leaf)
+	elseif not on then
+		door.easing = nil
+		if pass then
+			pass:Destroy()
+		end
+		door.leaf.CollisionGroup = "Default"
+		turnTo(door, 0)
+	end
+end
+
+-- Somebody opened this way out (Raid/Extracts): its leaves swing out, away from
+-- `from`, and stay like that.
+function Doors.gate(exit: string, from: Vector3)
+	for _, door in doors do
+		if door.model:GetAttribute("Gate") == exit and door.model:GetAttribute("Locked") then
+			door.model:SetAttribute("Locked", false)
+			turnTo(door, Layout.WIDE * Layout.away(door.hinge, from))
+		end
+	end
+end
+
+-- Puts an electric lock on the door at this place.
+function Doors.wire(at: Vector3): Model?
+	local best: Door?, nearest = nil, WIRED
+	for _, door in doors do
+		local far = (door.hinge.Position - at).Magnitude
+		if far < nearest then
+			best, nearest = door, far
+		end
+	end
+	if best == nil then
+		return nil
+	end
+	best.model:SetAttribute("Mains", true)
+	best.model:SetAttribute("Key", nil)
+	Doors.power(best.model, false)
+	return best.model
 end
 
 -- A player opened, closed or kicked one.

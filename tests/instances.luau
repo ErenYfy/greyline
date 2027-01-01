@@ -7,6 +7,8 @@ local instances = {}
 
 local CLASSES: { [string]: { string } } = {
 	Part = { "BasePart" },
+	MeshPart = { "BasePart" },
+	SurfaceAppearance = {},
 	SpawnLocation = { "BasePart" },
 	Motor6D = {},
 	AnimationConstraint = { "Constraint" },

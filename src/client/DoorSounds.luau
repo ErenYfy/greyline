@@ -17,6 +17,7 @@ local DoorSounds = {}
 local FAR = Senses.carries(Senses.LOUDNESS.door)
 local LOCK = Senses.carries(Senses.LOUDNESS.key)
 local EASED = Senses.carries(Senses.LOUDNESS.doorEased) -- somebody opens it so nobody hears
+local BELL = 160 -- Raid/Mains.BELL
 local KICKED = Senses.carries(Senses.LOUDNESS.doorKick) -- heard through the whole street
 local BURST = Senses.carries(Senses.LOUDNESS.doorBurst)
 local KEY = 0.42 -- seconds until the hand has the key at the lock
@@ -112,7 +113,14 @@ local function watch(door: Instance)
 	end)
 	door:GetAttributeChangedSignal("Locked"):Connect(function()
 		if not door:GetAttribute("Locked") and turned ~= door and not door:GetAttribute("Broken") then
-			at(door, "doors/unlock", 0.6, LOCK)
+			local electric = door:GetAttribute("Mains")
+			if electric then
+				-- The bell and the bolt in one, or the bolt alone as long as that isn't uploaded.
+				local takes = Sounds.either("power/unlock", "doors/unlock")
+				Sfx.at(takes, door:GetPivot().Position, 0.8, BELL)
+			else
+				at(door, "doors/unlock", 0.6, LOCK)
+			end
 		end
 	end)
 end

@@ -7,10 +7,12 @@ local ArriveLayout = require("./ArriveLayout")
 local EndLayout = require("./EndLayout")
 local Extracts = require("./Extracts")
 local Items = require("../Items")
+local Leave = require("../View/Leave")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
 local Style = require("../Menu/Style")
+local Train = require("./Train")
 
 export type View = {
 	width: number,
@@ -44,13 +46,15 @@ export type View = {
 	gained: number, -- experience in this raid
 	xp: number,
 	death: EndLayout.Death?,
-	ride: boolean?, -- the bus is seen leaving first
+	ride: Leave.How?, -- what is seen first after getting out
 	open: number?, -- how much of client/Ending is to be seen
 	mark: { x: number, y: number, text: string }?,
 	status: StatusLayout.Status,
 }
 
 local HudLayout = {}
+
+HudLayout.LINE = 76 -- letters that fit in a line of news
 
 local QUESTS = 5 -- at most this many lines
 local TOP = 58 -- pixels the compass needs, at every size
@@ -85,6 +89,8 @@ function HudLayout.asks(def: Extracts.Def): string
 		return "Whole squad"
 	elseif def.call then
 		return "Needs a radio"
+	elseif def.train then
+		return "Some raids, any time"
 	end
 	return ""
 end
@@ -175,10 +181,17 @@ end
 local function news(sheet: Sheet.Sheet, view: View, s: number)
 	local x, row = px(StatusLayout.EDGE, s), px(36, s)
 	if #view.news > 0 then
-		Look.shade(sheet, 0, x - px(12, s), px(760, s), #view.news * row + px(22, s), "right")
+		Look.shade(sheet, 0, x - px(12, s), px(960, s), #view.news * row + px(22, s), "right")
 	end
 	for i, line in view.news do
-		Look.words(sheet, x, x + (i - 1) * row, px(660, s), s, line)
+		Look.words(
+			sheet,
+			x,
+			x + (i - 1) * row,
+			math.ceil(Look.width(string.rep("m", HudLayout.LINE), Look.body, s)),
+			s,
+			line
+		)
 	end
 end
 
@@ -262,6 +275,8 @@ local function says(view: View, def: Extracts.Def): (string, Style.Colour)
 	local status: Extracts.Status = exit.status
 	if status == "open" and exit.leaveAt then
 		return "", Look.text -- the seconds say it
+	elseif status == "open" and def.train then
+		return "On board. Stay until it leaves", Look.text
 	elseif status == "coming" then
 		return `Pickup arrives in {Sheet.clock(exit.changesAt - view.now)}`, Look.text
 	elseif status == "closed" then
@@ -315,7 +330,8 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 			align = "middle",
 			colour = Look.good,
 		})
-		bar(sheet, (view.width - w) / 2, y, w, s, 1 - left / def.stay)
+		local whole = if def.train then Train.WHISTLE else def.stay
+		bar(sheet, (view.width - w) / 2, y, w, s, 1 - left / whole)
 		y += px(12, s)
 	end
 	if text ~= "" then

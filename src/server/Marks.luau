@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(ReplicatedStorage.Shared.Map.Marks)
+local Ride = require(ReplicatedStorage.Shared.View.Ride)
 
 local Marks = {}
 
@@ -35,13 +36,21 @@ function Marks.lay()
 		part.Material = if mark.solid then Enum.Material.Fabric else Enum.Material.Plastic
 		part.Anchored = true
 		part.CanCollide, part.CanQuery, part.CanTouch = mark.solid == true, mark.solid == true, false
-		-- Those who start look into the town.
+		-- Those who start look into the town, if nothing says where it is open.
 		local ahead = Vector3.new(middle.X, mark.at.Y, middle.Z)
-		part.CFrame = if mark.tag == "PlayerSpawn"
+		part.CFrame = if mark.tag == "PlayerSpawn" and mark.way == nil
 			then CFrame.lookAt(mark.at, ahead)
 			else CFrame.new(mark.at) * (mark.way or CFrame.identity)
 		for name, value in mark.attributes do
 			part:SetAttribute(name, value)
+		end
+		if mark.ride then
+			part:SetAttribute("RideWay", Ride.write(mark.ride))
+			part:SetAttribute("RideEye", mark.eye)
+		end
+		part:SetAttribute("Door", mark.door)
+		if mark.walk then
+			part:SetAttribute("WalkWay", Ride.write(mark.walk))
 		end
 		part.Parent = workspace
 		part:AddTag(mark.tag)

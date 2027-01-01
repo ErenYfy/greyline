@@ -50,6 +50,7 @@ Senses.LOUDNESS = {
 	bottle = 60,
 	crows = 80, -- a few of them flying up where somebody walked
 	supply = 420, -- the crate as it lands
+	supplyTown = 180, -- in the new town, or nobody in it stays where they are
 	frag = 900,
 	flash = 650,
 	smoke = 55,

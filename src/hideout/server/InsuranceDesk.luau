@@ -61,7 +61,7 @@ local function collect(_: Player, data: Saves.Data, id: any): string?
 	if data.stash == nil or not Validate.string(id, 64) then
 		return "This parcel isn't here"
 	end
-	local left = Parcels.collect(data.parcels, id, data.stash, os.time(), Saves.newUid)
+	local left = Parcels.collect(data.parcels, id, data.stash, os.time(), Saves.newUid, data.unknown)
 	if left == nil then
 		return "This parcel isn't here"
 	end
@@ -86,10 +86,7 @@ local function send(player: Player, data: Saves.Data)
 		table.remove(data.sending, 1)
 		local other = Players:GetPlayerByUserId(next.to)
 		if other then
-			Progress.say(
-				other,
-				`{Names.of(player)} sent your gear back. It waits under Insurance and parcels`
-			)
+			Progress.say(other, `{Names.of(player)} sent your gear back. It waits under Insurance`)
 		end
 	end
 	sending[player] = nil

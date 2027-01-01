@@ -361,10 +361,12 @@ if scene == "map" then
 		s = scale,
 		chart = harness.shared("Map/Charts").get("station_street"),
 		ways = {
-			{ name = "Railway Line", x = -78, z = -93, open = true, note = "Open" },
+			{ name = "Cut Fence", x = -78, z = -93, open = true, note = "Open" },
 			{ name = "Freight Gate", x = -79, z = -43, open = true, note = "Needs a key" },
 			{ name = "Roadblock", x = 16, z = 421, open = true, note = "3,000 Marks" },
 			{ name = "Bus Stop", x = 357, z = 14, open = true, note = "Open" },
+			{ name = "Smuggler's Tunnel", x = -61, z = 337, open = true, note = "Open" },
+			{ name = "Army Train", x = -24, z = -80, open = true, note = "Some raids, any time" },
 		},
 		quests = {
 			{

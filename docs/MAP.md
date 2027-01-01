@@ -26,6 +26,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | `EnemySpawn` | `Zone`, `Danger`, optional `Kind` (a boss's place or `lookout`, see SYSTEMS.md) | on the ground |
 | `EnemyPatrol` | `Zone` | doorways, rooms, yards |
 | `LootPoint` | `Zone`, `Kind` | where the item lies, or the middle of a container's front |
+| | `Space` | loose things only: a spot on a table, a bed or a shelf. Long, high and wide in studs, the part stands exactly there (middle of the underside, long side along X); only what fits turns up |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
 | `Fire` | `Size` | a fire that burns and lights its surroundings, and that enemies warm up at (up to size 1.4); with `Lit` it adds no light of its own; `Sketch:fire(x, y, z)` also puts the drum there |

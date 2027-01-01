@@ -754,6 +754,62 @@ return {
 			return a:clear(from, to)
 		end) == nil, "straight through a house")
 	end,
+	["no throw that would do is left out beforehand"] = function()
+		local function open(): boolean
+			return true
+		end
+		local function floor(from: any, move: any): any
+			return if move.Y < 0
+					and from.Y >= 0
+					and from.Y + move.Y <= 0
+				then { Position = from - move * (from.Y / move.Y), Normal = Vector3.yAxis }
+				else nil
+		end
+		for _, id in { "grenade_frag", "grenade_flash" } do
+			local kind = Grenades.get(id)
+			for distance = 5, 125, 10 do
+				local from, target = Vector3.new(0, 4.6 + distance % 3 * 4, 0), Vector3.new(0, 0, -distance)
+				-- All of them, flown to the end: how far off, and a frag that leaves no
+				-- time to run counts as further.
+				local speeds = { Grenades.THROW }
+				for _, hard in { { Grenades.TOSS, 32 }, { 32, 48 }, { 40, 69 }, { 50, 104 } } do
+					if #speeds < 3 and hard[2] >= distance then
+						table.insert(speeds, hard[1])
+					end
+				end
+				local best, least = math.huge, math.huge
+				for _, speed in speeds do
+					for degrees = -10, 78, 4 do
+						local angle = math.rad(degrees)
+						local way = Vector3.new(0, math.sin(angle), -math.cos(angle))
+						local flight = Flight.new(from, Grenades.velocity(way, speed <= 32).Unit * speed)
+						local time, landed = 0, kind.fuse
+						while time < kind.fuse - 1e-6 do
+							local step = math.min(0.15, kind.fuse - time)
+							time += step
+							Flight.step(flight, step, floor)
+							landed = if flight.bounces > 0 then math.min(landed, time) else landed
+						end
+						local off = (flight.position - target).Magnitude
+						local late = if kind.kind == "frag"
+							then math.max(0, 1.6 - (kind.fuse - landed))
+							else 0
+						least = math.min(least, off)
+						if off <= (if kind.kind == "frag" then 9 else 24) and off + late * 8 < best then
+							best = off + late * 8
+						end
+					end
+				end
+				local plan = Throws.plan(kind, from, target, open)
+				if plan then
+					local off = (plan.bang - target).Magnitude
+					assert(off <= best + 0.7, `{id}, {distance} studs: {off} beside it, {best} is possible`)
+				else
+					assert(least > 8, `{id} could get within {least} studs of {distance}`)
+				end
+			end
+		end
+	end,
 	["they run from a live grenade they see"] = function()
 		for seed = 1, 6 do
 			local a = arena.new({}, seed, 400)

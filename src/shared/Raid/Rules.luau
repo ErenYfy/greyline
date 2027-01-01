@@ -8,11 +8,12 @@ return {
 	PLAYERS = 10, -- players in one raid, as many as in a Tarkov map of this size
 	SQUADS = 4, -- the town is small: with more, half of them are dead within two minutes (tools/raids)
 
-	GATHER = 60, -- seconds a raid waits for more squads before it leaves
+	GATHER = 30, -- seconds a raid waits for more squads before it leaves
+	JOIN = 5 * 60, -- seconds after that in which one more squad may still come to a squad that is alone
 	LOCK = 3, -- seconds before leaving when nobody gets in or out any more
 	TICKET = 15 * 60, -- seconds a place in a raid stays good
 	ARRIVE = 45, -- seconds the raid waits for slow connections
-	LATE = 3 * 60, -- seconds after the start that someone still loading may enter
+	LATE = 7 * 60, -- seconds after the start that someone still loading may enter: JOIN and the way there
 
 	RETURN = true, -- who loses the connection may come back until the raid is over
 

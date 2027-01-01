@@ -182,9 +182,15 @@ local function hop(self: any, at: any)
 	storm.note(self, "hops")
 end
 
-local function weather(self: any)
+-- Returns how much longer than usual it stays like that.
+local function weather(self: any): number
 	local sky = self.cloud
 	local roll = self.random()
+	if self.long and not sky.down and roll > 0.85 then
+		sky.down = true
+		storm.note(self, "long outages")
+		return 60 + self.random() * 180
+	end
 	sky.fails, sky.lies, sky.down, sky.slow = 0, 0, false, 0.4
 	if roll < 0.25 then
 		sky.fails = 0.3
@@ -195,6 +201,7 @@ local function weather(self: any)
 	elseif roll < 0.6 then
 		sky.down = true
 	end
+	return 0
 end
 
 -- `crash`: servers may vanish without a word. Else they close in good order.
@@ -203,7 +210,7 @@ function storm.run(self: any, seconds: number, crash: boolean?)
 	while self.now < till do
 		if self.now > change then
 			change = self.now + 5 + self.random() * 25
-			weather(self)
+			change += weather(self)
 		end
 		for _, at in table.clone(self.where) do
 			if self.random() < 0.12 then

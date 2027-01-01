@@ -2,8 +2,8 @@
 -- The lamps of the mining town. They come with the map as parts in the folder
 -- Lamps; here they become lamps like all others: enemies see who stands under
 -- one (Ai/Glow), only the near ones shine (client/Nearby), and a shot or a
--- grenade puts one out for good. At night the power is too low for all of them
--- (Sky/Town.burns).
+-- grenade puts one out for good. At night those on the town's mains are dead
+-- (Sky/Town.burns) until somebody throws the main switch (server/Mains).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Breakables = require("./Breakables")
@@ -15,7 +15,10 @@ local Town = require(ReplicatedStorage.Shared.Sky.Town)
 type Lamp = {
 	part: BasePart,
 	twin: BasePart?, -- the faint glow around it
-	cover: BasePart?, -- hides the bulb while it's off
+	bulb: BasePart?, -- its glass, when that is a piece of its own
+	cover: BasePart?, -- hides the bulb while it's off, when it isn't
+	on: boolean?,
+	fed: boolean, -- the mains are back for this one
 }
 
 local TownLamps = {}
@@ -27,14 +30,29 @@ local PAIR = 1.5 -- studs between a lamp and its glow
 local OUT = Color3.fromRGB(46, 46, 44)
 local GLASS = Vector3.new(1.06, 1.1, 1.06) -- hides the bulb, which is one piece with others
 
+local BY_DAY = 0.3 -- of a way out's green lamp: at full strength it paints whole walls
 local FAINT = 0.55 -- of the glowing mist around lamps is enough in the dark
 
 local lamps = Cells.new(CELL)
 local halos: { BillboardGui } = {}
+local green: { [Light]: number } = {} -- the lamps at the ways out, and how bright they are at night
 local cut: { [Lamp]: boolean } = {} -- those without power at night
 
+-- A glass of its own goes dark; one that hangs together with others gets a cover.
+local function glow(lamp: Lamp, on: boolean)
+	local bulb = lamp.bulb
+	if bulb == nil then
+		return
+	end
+	if bulb:GetAttribute("Burning") == nil then
+		bulb:SetAttribute("Burning", bulb.Color)
+	end
+	bulb.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	bulb.Color = if on then bulb:GetAttribute("Burning") :: Color3 else OUT
+end
+
 local function cover(lamp: Lamp)
-	if lamp.cover then
+	if lamp.cover or lamp.bulb then
 		return
 	end
 	local part = Instance.new("Part")
@@ -47,7 +65,8 @@ local function cover(lamp: Lamp)
 	lamp.cover = part
 end
 
--- A lamp without its tag is off for everybody; the light itself stays for the morning.
+-- A lamp without its tag is off for everybody; the light itself stays for later.
+-- Clients turn it on when they are near (client/Nearby).
 local function switch(part: BasePart, on: boolean)
 	if on then
 		part:AddTag("MapLamp")
@@ -55,9 +74,28 @@ local function switch(part: BasePart, on: boolean)
 		part:RemoveTag("MapLamp")
 	end
 	for _, shine in part:GetChildren() do
-		if shine:IsA("Light") or shine:IsA("BillboardGui") then
+		if shine:IsA("BillboardGui") or (shine:IsA("Light") and not on) then
 			shine.Enabled = on
 		end
+	end
+end
+
+local function show(lamp: Lamp)
+	local on = lamp.fed or workspace:GetAttribute("Power") ~= false
+	if lamp.on == on then
+		return
+	end
+	lamp.on = on
+	switch(lamp.part, on)
+	if lamp.twin then
+		switch(lamp.twin, on)
+	end
+	glow(lamp, on)
+	if not on then
+		cover(lamp)
+	elseif lamp.cover then
+		lamp.cover:Destroy()
+		lamp.cover = nil
 	end
 end
 
@@ -66,17 +104,38 @@ local function power()
 	for _, gui in halos do
 		gui.Brightness = if on then 1 else FAINT
 	end
+	for light, bright in green do
+		light.Brightness = bright * (if on then BY_DAY else 1)
+	end
 	for lamp in cut do
-		switch(lamp.part, on)
-		if lamp.twin then
-			switch(lamp.twin, on)
-		end
-		if not on then
-			cover(lamp)
-		elseif lamp.cover then
-			lamp.cover:Destroy()
-			lamp.cover = nil
-		end
+		show(lamp)
+	end
+end
+
+-- Gives every dead lamp its power back; `later` says when each one's turn is.
+function TownLamps.feed(later: (at: Vector3, run: () -> ()) -> ())
+	for lamp in cut do
+		later(lamp.part.Position, function()
+			if not cut[lamp] then
+				return -- shot out by now
+			end
+			lamp.fed = true
+			-- By day it was burning anyway.
+			if not lamp.on then
+				for _, part in { lamp.part, lamp.twin } do
+					part:SetAttribute("Fed", workspace:GetServerTimeNow()) -- client/Mains
+				end
+			end
+			show(lamp)
+		end)
+	end
+end
+
+-- No mains, as at the start of a raid.
+function TownLamps.dead()
+	for lamp in cut do
+		lamp.fed = false
+		show(lamp)
 	end
 end
 
@@ -95,6 +154,7 @@ local function douse(lamp: Lamp, blow: Vector3)
 	if lamp.twin then
 		dark(lamp.twin)
 	end
+	glow(lamp, false)
 	cover(lamp)
 	Breakables.burst("lamp", CFrame.new(at), Vector3.one * 0.5, blow)
 end
@@ -133,6 +193,7 @@ function TownLamps.start()
 		return
 	end
 	local glows: { BasePart } = {}
+	local street = workspace:FindFirstChild("Street")
 	local found: { Lamp } = {}
 	for _, part in folder:GetChildren() do
 		local light: any = part:FindFirstChildWhichIsA("Light")
@@ -145,11 +206,16 @@ function TownLamps.start()
 		elseif part:GetAttribute("Plain") then
 			table.insert(glows, part)
 		else
-			table.insert(found, { part = part })
+			local name = part:GetAttribute("Bulb")
+			local bulb = if street and type(name) == "string" then street:FindFirstChild(name) else nil
+			table.insert(found, { part = part, bulb = bulb :: BasePart?, fed = false })
 		end
 		local halo = part:FindFirstChildWhichIsA("BillboardGui")
 		if halo then
 			table.insert(halos, halo)
+		end
+		if part:GetAttribute("WayOut") then
+			green[light] = light.Brightness
 		end
 		-- Street lamps reach far and light only what is under them.
 		part:SetAttribute("Inside", light.Range < 30 or nil)

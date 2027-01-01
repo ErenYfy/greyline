@@ -42,59 +42,69 @@ function Parcels.tidy(parcels: { Parcel }, now: number)
 end
 
 -- Takes these things out of the insurance parcels, also when they sit on
--- another item: somebody carried them out of the raid.
+-- another item: somebody carried them out of the raid. What was fitted to them
+-- and wasn't taken still comes back.
 function Parcels.without(parcels: { Parcel }, uids: { [string]: boolean })
-	local function strip(item: Item)
-		for slot, part in item.parts or {} do
-			if uids[part.uid] then
-				(item.parts :: { [string]: Item })[slot] = nil
-			else
-				strip(part)
-			end
-		end
-	end
 	for _, parcel in parcels do
-		if parcel.from == "insurance" then
-			for i = #parcel.items, 1, -1 do
-				if uids[parcel.items[i].uid] then
-					-- What was on it may still come back.
-					local gone = table.remove(parcel.items, i) :: Item
-					for _, part in gone.parts or {} do
-						table.insert(parcel.items, part)
+		if parcel.from ~= "insurance" then
+			continue
+		end
+		local left: { Item } = {}
+		local function keep(item: Item)
+			local gone = uids[item.uid]
+			if not gone then
+				table.insert(left, item)
+			end
+			local function off(on: Item, taken: boolean?)
+				for slot, part in table.clone(on.parts or {}) do
+					if taken or uids[part.uid] then
+						(on.parts :: { [string]: Item })[slot] = nil
+						keep(part)
+					else
+						off(part)
 					end
 				end
 			end
-			for i = #parcel.items, 1, -1 do
-				if uids[parcel.items[i].uid] then
-					table.remove(parcel.items, i)
-				else
-					strip(parcel.items[i])
-				end
-			end
+			off(item, gone)
 		end
+		for _, item in parcel.items do
+			keep(item)
+		end
+		parcel.items = left
 	end
 end
 
 -- Puts what fits into the stash. Returns how many things are left, or nil when
--- there is nothing to collect.
+-- there is nothing to collect. Kinds this version of the game doesn't have go to
+-- `unknown`, and what was in them is still there.
 function Parcels.collect(
 	parcels: { Parcel },
 	id: string,
 	stash: Item,
 	now: number,
-	newUid: () -> string
+	newUid: () -> string,
+	unknown: { Item }?
 ): number?
 	for i, parcel in parcels do
 		if parcel.id == id and now >= parcel.at and now < parcel.till then
 			local left: { Item } = {}
-			for _, item in parcel.items do
+			local all = table.clone(parcel.items)
+			local at = 0
+			while at < #all do
+				at += 1
+				local item = all[at]
 				if Items.get(item.id) == nil then
-					continue -- it isn't in the game any more
-				end
-				for _, loose in Inventory.repair(item) do
-					if Items.get(loose.id) then
-						table.insert(left, loose)
+					for _, inner in Inventory.within(item) do
+						table.insert(all, inner)
 					end
+					item.parts, item.grids = nil, nil
+					if unknown then
+						table.insert(unknown, item)
+					end
+					continue
+				end
+				for _, loose in Inventory.repair(item, newUid) do
+					table.insert(all, loose)
 				end
 				Inventory.walk(item, function(inner)
 					inner.uid = newUid()

@@ -5,17 +5,20 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local Cells = require(ReplicatedStorage.Shared.Core.Cells)
 local Containers = require("./Containers")
+local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
+local Turns = require("./Turns")
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Loot = {}
@@ -27,10 +30,12 @@ local LIES = 1.2 -- seconds until a body lies still enough to be searched
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
 local EVERY = 0.5
+local CELL = 64
 
 local folder: Folder
 local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
+local marks = Cells.new(CELL) -- by root: those in `folder`, which never move
 local filled: { Items.Item } = {} -- what was there from the start
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
@@ -43,7 +48,8 @@ end
 
 -- The part that marks something to search, for the client to find.
 -- `look` is for guns: the parts they have on (Gunsmith/Written).
-local function mark(uid: string, name: string, at: CFrame, look: string?)
+-- `laid`: exactly there and turned like that, on a table for example.
+local function mark(uid: string, name: string, at: CFrame, look: string?, laid: boolean?)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = Vector3.new(1, 0.4, 1)
@@ -56,15 +62,17 @@ local function mark(uid: string, name: string, at: CFrame, look: string?)
 	part:SetAttribute("Root", uid)
 	part:SetAttribute("Item", name)
 	part:SetAttribute("Look", look)
+	part:SetAttribute("Laid", laid)
 	part:AddTag("Loot")
 	part.Parent = folder
 	parts[uid] = part
+	marks:put(uid, at.Position)
 end
 
-local function open(root: Items.Item, name: string, at: CFrame)
+local function open(root: Items.Item, name: string, at: CFrame, laid: boolean?)
 	local inside = root.id == "@ground" and root.grids and root.grids[1][1]
 	local def = if inside then Items.get(inside.item.id) else nil
-	mark(root.uid, name, at, if inside and def and def.gun then Written.write(inside.item) else nil)
+	mark(root.uid, name, at, if inside and def and def.gun then Written.write(inside.item) else nil, laid)
 	InventoryServer.open(root, function()
 		return at.Position
 	end)
@@ -113,8 +121,29 @@ function Loot.drop(item: Items.Item, at: CFrame)
 	end)
 end
 
--- Fills every LootPoint on the map and all furniture for this raid.
+-- Those of the doors here, and of the ways out.
+local function keys(): { [string]: boolean }
+	local fit = {}
+	for _, point in CollectionService:GetTagged("DoorPoint") do
+		local key = point:GetAttribute("Key")
+		if type(key) == "string" then
+			fit[key] = true
+		end
+	end
+	for _, one in Marks.now() do
+		local def = if one.tag == "Extract" then Extracts.get(one.attributes.Id) else nil
+		if def and def.key then
+			fit[def.key] = true
+		end
+	end
+	return fit
+end
+
+-- Fills every LootPoint on the map and all furniture for this raid. A point with a `Space` is a
+-- spot on a table, a bed or a shelf: only what fits there turns up, and it lies just as the point does.
 function Loot.fill()
+	table.clear(filled) -- of a raid before this one
+	LootRoll.keys(if Marks.small() then keys() else nil)
 	local random = Random.new()
 	local function roll(): number
 		return random:NextNumber()
@@ -127,13 +156,16 @@ function Loot.fill()
 	for _, point in CollectionService:GetTagged("LootPoint") do
 		if point:IsA("BasePart") then
 			local kind = point:GetAttribute("Kind")
-			local found = LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll)
+			local space = point:GetAttribute("Space") :: Vector3?
+			local found =
+				LootRoll.at(if type(kind) == "string" then kind else "shelf", Saves.newUid, roll, space)
 			if found and found.id == "@crate" then
 				open(found, "@crate", point.CFrame)
 				table.insert(filled, found)
 			elseif found then
 				local root = ground(found)
-				open(root, found.id, point.CFrame)
+				local at = if space then point.CFrame * CFrame.new(0, 0.2, 0) else point.CFrame
+				open(root, found.id, at, space ~= nil)
 				table.insert(filled, root)
 			end
 		end
@@ -161,7 +193,7 @@ local function tell(player: Player)
 	end
 	local knows: { [string]: BasePart } = known[player] or {}
 	known[player] = knows
-	local near: { [string]: { item: string, at: CFrame, look: string?, box: Model? } }, gone: { string } =
+	local near: { [string]: { item: string, at: CFrame, look: string?, laid: boolean?, box: Model? } }, gone: { string } =
 		{}, {}
 	for uid, part in knows do
 		if parts[uid] ~= part or (part.Position - at).Magnitude > AWAY then
@@ -169,13 +201,16 @@ local function tell(player: Player)
 			table.insert(gone, uid)
 		end
 	end
-	for uid, part in parts do
+	-- There are hundreds in the town, and this runs for everybody.
+	for _, uid: string in marks:near(at, NEAR) do
+		local part = parts[uid]
 		if knows[uid] == nil and part.Parent == folder and (part.Position - at).Magnitude <= NEAR then
 			knows[uid] = part
 			near[uid] = {
 				item = part.Name,
 				at = part.CFrame,
 				look = part:GetAttribute("Look") :: string?,
+				laid = part:GetAttribute("Laid") :: boolean?,
 				box = furniture[uid],
 			}
 		end
@@ -195,6 +230,7 @@ function Loot.start()
 	InventoryServer.onClosed(function(uid)
 		local part = parts[uid]
 		furniture[uid] = nil
+		marks:remove(uid)
 		if part then
 			parts[uid] = nil
 			if part.Parent == folder then
@@ -207,16 +243,9 @@ function Loot.start()
 	Players.PlayerRemoving:Connect(function(player)
 		known[player] = nil
 	end)
-	local waited = 0
-	RunService.Heartbeat:Connect(function(dt)
-		waited += dt
-		if waited >= EVERY then
-			waited = 0
-			for _, player in Players:GetPlayers() do
-				tell(player)
-			end
-		end
-	end)
+	Turns.every(EVERY, function()
+		return Players:GetPlayers()
+	end, tell)
 	Loot.fill()
 end
 

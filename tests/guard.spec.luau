@@ -12,8 +12,9 @@ local CFrame, Vector3 = harness.CFrame, harness.Vector3
 
 local HERE = Vector3.new(0, 3, 0)
 
-local function start(at: any?): (any, any)
+local function start(at: any?, places: string?): (any, any)
 	local world = Server.new()
+	world.workspace:SetAttribute("Places", places)
 	world.roll = 0.99
 	world.boot({ Range = { build = function() end, hit = function() end } })
 	local player = world.join(1, at or HERE)
@@ -145,6 +146,19 @@ return {
 			world.pass(0.05)
 		end
 		assert(count(world, player, "air") > 0 and at(player).Y < 25 and not player.kicked)
+	end,
+	["the canal of the old map helps nobody fly in the lower streets of the new town"] = function()
+		for _, places in { "station_street,miners_flats,station", "" } do
+			local world, player = start(Vector3.new(0, -12, 0), if places ~= "" then places else nil)
+			for i = 1, 60 do
+				instances.move(player.Character, CFrame.new(at(player).X, -12, 0))
+				world.pass(0.05)
+			end
+			assert(
+				(count(world, player, "air") > 0) == (places ~= ""),
+				`{places}: {count(world, player, "air")}`
+			)
+		end
 	end,
 	["a connection that hangs for two seconds costs an honest runner nothing"] = function()
 		local world, player = start()

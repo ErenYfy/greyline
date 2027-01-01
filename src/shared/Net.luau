@@ -46,6 +46,7 @@ export type Name =
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
+	| "TravelNews" -- server to owner: why it takes so long, see server/Travel.News; nil when that is over
 	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
 	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
 	| "TraderNo" -- server to owner: why it didn't work
@@ -65,6 +66,7 @@ export type Name =
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
 	| "Dog" -- server to those near: a dog barks here, because someone moved
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
+	| "MainsThrow" -- client: throws the town's main switch
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
 	| "QuickKeys" -- client: a key from "4" to "9" and an item id · server to owner: what is on every key
@@ -73,6 +75,7 @@ export type Name =
 	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
+	| "TestNote" -- client: a list of { kind, text } for the notes of the private test place, see Shared/Notes
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
@@ -119,6 +122,7 @@ local NAMES: { Name } = {
 	"LobbyAsk",
 	"LobbyNo",
 	"RaidReturn",
+	"TravelNews",
 	"TraderAsk",
 	"TraderState",
 	"TraderNo",
@@ -127,6 +131,7 @@ local NAMES: { Name } = {
 	"ProgressAsk",
 	"QuestPlace",
 	"QuestTake",
+	"TestNote",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -151,6 +156,7 @@ local NAMES: { Name } = {
 	"Wanted",
 	"GunBuilds",
 	"DoorUse",
+	"MainsThrow",
 }
 
 -- What a client ever sends. Anything else that comes from one was sent by a
@@ -194,6 +200,8 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Wanted = true,
 	GunBuilds = true,
 	DoorUse = true,
+	MainsThrow = true,
+	TestNote = true,
 	Settings = true,
 	Callout = true,
 	Models = true,

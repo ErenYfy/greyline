@@ -335,7 +335,7 @@ return {
 		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
 		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
 		t.raid.pass(9)
-		assert(times(t, gun.uid) == 2, "with B, and in the save A came with")
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
 		t.raid.quit(t.b)
 		t.raid.quit(t.a)
 		down(t)
@@ -350,6 +350,24 @@ return {
 			end
 		end
 		assert(times(t, gun.uid) == 1 and t.game.saved.player_1.taken == nil)
+	end,
+	["what somebody got out with meanwhile isn't in their save when they are back"] = function()
+		local t = start()
+		-- A's gun is in B's hands, and A loses the connection before B is out.
+		local a, b = t.inventory.person(t.a), t.inventory.person(t.b)
+		local gun = a.parts.primary
+		a.parts.primary, b.parts.primary = nil, gun
+		t.raid.quit(t.a)
+		t.raid.pass(1)
+		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
+		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
+		t.raid.pass(9)
+		assert(t.raid.last(t.b, "RaidResult")[1].outcome == "extracted")
+		local back = again(t, 1, t.raid)
+		assert(back and back.Character, "the same soldier")
+		t.raid.pass(3)
+		assert(has(t.game.saved.player_2.person, gun.uid))
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
 	end,
 	["what was picked up for a quest is still there"] = function()
 		local t = start()
@@ -394,6 +412,23 @@ return {
 		local nobody, why = again(t)
 		assert(nobody == nil and string.find(why :: string, "ended", 1, true))
 		assert(times(t, "found_chain") == 0 and times(t, t.gun) == 0)
+	end,
+	["the new server may be a newer version than the one that went down"] = function()
+		local t = start()
+		t.b.humanoid.Health = 0
+		t.raid.pass(1)
+		t.raid.quit(t.b)
+		t.raid.quit(t.a)
+		down(t)
+		local keep = t.game.saved.player_1.away.keep
+		for _, name in { "builds", "lost", "unknown" } do
+			keep.data[name] = nil
+		end
+		keep.data.hideout.stands = nil
+		local back = again(t)
+		assert(back and back.Character and has(t.inventory.person(back), t.gun))
+		local data = t.game.saved.player_1
+		assert(data.builds and data.unknown and data.hideout.stands)
 	end,
 	["they get out of the new server with everything, once"] = function()
 		local t = start()
