@@ -10,6 +10,7 @@ local Air = require("./Air")
 local Builder = require(ReplicatedStorage.Shared.Map.Builder)
 local Cellar = require(ReplicatedStorage.Shared.Hideout.Cellar)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
+local Glow = require(ReplicatedStorage.Shared.Hideout.Glow)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
 local HideoutRange = require("./HideoutRange")
 local HideoutShow = require("./HideoutShow")
@@ -44,8 +45,9 @@ local EARLY = 0.1 -- seconds between two rooms that are built before anybody com
 
 -- What belongs to the look down here; the rest of the lobby has its own.
 local AIR: { [string]: any } = {
-	Ambient = Color3.fromRGB(88, 88, 94),
-	OutdoorAmbient = Color3.fromRGB(88, 88, 94),
+	-- The same with and without power: gloomy, but one finds the way. Lamps only add to it.
+	Ambient = Color3.fromRGB(122, 120, 128),
+	OutdoorAmbient = Color3.fromRGB(122, 120, 128),
 	Brightness = 0,
 	ClockTime = 0,
 	EnvironmentDiffuseScale = 0,
@@ -55,7 +57,6 @@ local AIR: { [string]: any } = {
 	FogStart = 400,
 	FogEnd = 4000,
 }
-local DARK = Color3.fromRGB(122, 120, 128) -- Ambient without power: gloomy, but one finds the way
 local SHADE_COLOUR = Color3.fromRGB(6, 8, 12)
 local HIGH_UP = -- from above (Hideout/View)
 	Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
@@ -335,11 +336,21 @@ local function refresh(state: Hideout.State)
 	end
 	lit = nil
 	glows, lamps, shadedAt = {}, {}, -SHADE
+	local bright: { Glow.Lamp } = {}
 	for _, each in built do
-		for _, layer in each.layers do -- the ceiling's may be put away
+		for name, layer in each.layers do -- the ceiling's may be put away
 			for _, part in layer:GetDescendants() do
 				if part:IsA("Light") and part.Parent and part.Parent:IsA("BasePart") then
 					table.insert(lamps, { light = part, at = part.Parent.Position })
+					local own = part:GetAttribute("Bright") or part.Brightness
+					part:SetAttribute("Bright", own)
+					local at = part.Parent.Position
+					table.insert(bright, {
+						at = { at.X, at.Y, at.Z },
+						range = (part :: any).Range,
+						bright = own,
+						fire = string.sub(name, 1, 4) == "fire",
+					})
 				end
 				-- A lamp's own light, a screen, a dial. `flame` needs no power.
 				if not part:IsA("BasePart") or part.Material ~= Enum.Material.Neon then
@@ -350,6 +361,9 @@ local function refresh(state: Hideout.State)
 				end
 			end
 		end
+	end
+	for i, share in Glow.shares(bright) do
+		lamps[i].light.Brightness = bright[i].bright * share
 	end
 	Builder.report("Hideout")
 end
@@ -589,9 +603,10 @@ function HideoutPlace.frame(
 	-- Ceiling and south wall are in the way from above, and there is another light.
 	local high = camera.CFrame.Position.Y
 	local open, aloft = high > View.LOW, View.aloft(high)
-	local ambient = (if lit then AIR.Ambient else DARK):Lerp(HIGH_UP, aloft)
+	local ambient = AIR.Ambient:Lerp(HIGH_UP, aloft)
 	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
-	air.wants.ExposureCompensation = Ease.lerp(AIR.ExposureCompensation, View.EXPOSURE, aloft)
+	air.wants.ExposureCompensation =
+		Ease.lerp(AIR.ExposureCompensation, View.exposure(Place.stage(levels)), aloft)
 	air.wants.Brightness = View.SUN * aloft
 	air.wants.ClockTime = if aloft > 0 then View.HOUR else AIR.ClockTime
 	air:put()

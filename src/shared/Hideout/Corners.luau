@@ -745,6 +745,7 @@ levels.gym = {
 		put(room, "wall_clock", 0, 11.8, 0, 9.6)
 		lamp(room, "ceiling_light", -4, 6, 1.6, COOL)
 		lamp(room, "ceiling_light", 4, 6, 1.6, COOL)
+		lantern(room, -6.5, 10.9, 0) -- burns without power too, like those below
 	end,
 }
 
@@ -764,6 +765,7 @@ local function boards(count: number): (room: Room) -> ()
 			put(room, "armchair", 3, 1, 160, 0, 0.9)
 		end
 		glow(room, 0, 3.6, 6.4, 12, 0.9, WARM)
+		lantern(room, -3.8, 4.6, 0)
 	end
 end
 
@@ -785,8 +787,10 @@ local function racks(count: number): (room: Room) -> ()
 		if count > 2 then
 			put(room, "gun_crate", 0, 2.6)
 			put(room, "ammo_boxes", 0, 2.6, 0, 2.45, 0.8)
+			lantern(room, -1.8, 2.6, 2.45)
 		else
 			put(room, "ammo_boxes", -5.4, 6.4, 20)
+			lantern(room, 5.4, 6.4, 0)
 		end
 		lamp(room, "ceiling_light", 0, 3.6, 1.6, WARM)
 		glow(room, 0, 6, 7.6, 12, 0.8, WARM)
@@ -817,6 +821,7 @@ local function stands(count: number): (room: Room) -> ()
 			slab(room, "paint", GOLD, { -0.5, 7.6, 6.84 }, { 5.9, 7.8, 6.92 })
 		end
 		glow(room, 1.6, 2.4, 8, 14, 1.1, WARM)
+		lantern(room, -2, 6, 0)
 		lamp(room, if count > 2 then "ceiling_light" else "cord_lamp", 0, 3, 1.1, WARM)
 	end
 end

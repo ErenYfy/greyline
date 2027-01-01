@@ -29,6 +29,9 @@ Walk.CLICK = 5 -- studs before a station that still count as there
 
 local STEP = 0.7 -- lower than this is stepped over
 local HEAD = 5.6
+-- What one looks at counts from further off. Without this the key named the neighbour
+-- of a gun wall one stood six studs before.
+local AHEAD = 16
 local LOOK = math.rad(10) -- stations this close together in the view: the nearer one
 
 local function solid(
@@ -221,12 +224,15 @@ function Walk.near(x: number, z: number, way: number?): string?
 		if
 			math.abs(side) < wide
 			and into < deep
-			and -into < Walk.CLICK
+			and -into < (if way then AHEAD else Walk.CLICK)
 			and math.abs(Place.floor(x, z) - spot.y) < 1
 		then
 			local bad = math.max(0, -into)
 			if way then
 				local off, far = aside(spot, x, z, way)
+				if -into >= Walk.CLICK and off >= LOOK then
+					continue
+				end
 				bad = math.floor(off / LOOK) * 100 + far
 			end
 			if bad < least then

@@ -27,7 +27,8 @@ View.FIELD = 20
 
 -- In Studio Ambient 92/98/110 at 0.35 left a floor at 19 of 255: this is about five times as bright.
 View.AMBIENT = { 205, 208, 214 } :: Colour
-View.EXPOSURE = 1.8
+local EXPOSURE = 1.8
+local PALER = { 0.7, 1.5 } -- less of it as walls and floors get their white paint (Place.stage)
 View.SUN = 1 -- Brightness
 View.HOUR = 10.4 -- so it comes from the side a little and walls look like walls
 
@@ -45,6 +46,10 @@ local HANG = 40 -- how high they hang, above everything
 -- Above this one looks in from outside: no ceilings, no south wall. Everybody who
 -- stands anywhere in it has their eyes below.
 View.LOW = 12
+
+function View.exposure(stage: number): number
+	return EXPOSURE - (PALER[stage] or 0)
+end
 
 -- How much one is above it all: 0 inside, 1 where the whole place is to be seen.
 function View.aloft(y: number): number
