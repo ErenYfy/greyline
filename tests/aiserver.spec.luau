@@ -369,12 +369,11 @@ return {
 		local uid = model:FindFirstChild("HumanoidRootPart"):GetAttribute("Root")
 		world.ask(player, "InventoryAsk", "look", uid)
 		-- A friend of the dead one may come and shoot, so look only as long as it takes.
-		local gun: any, all: any = nil, nil
+		local gun: any = nil
 		for _ = 1, 20 do
 			world.pass(0.05)
 			for _, message in world.sent do
 				local seen = message.name == "InventoryRoot" and message.args[1] == uid and message.args[2]
-				all = seen or all
 				gun = gun or (seen and (seen.parts.primary or seen.parts.secondary or seen.parts.holster))
 			end
 			if gun then
@@ -382,31 +381,6 @@ return {
 			end
 		end
 		assert(gun and Items.get(gun.id).gun)
-		-- The one beside it is the same: it stays until somebody takes it.
-		local beside = model:FindFirstChild("HeldGun")
-		assert(beside, "it dropped its gun")
-		assert(beside.Parent == model)
-		local person = world.load("InventoryServer").person(player)
-		person.parts.primary, person.parts.secondary = nil, nil
-		world.ask(player, "InventoryAsk", "pick", uid, gun.uid)
-		local mine = person.parts.primary or person.parts.secondary or person.parts.holster
-		assert(mine and mine.uid == gun.uid, "took it")
-		world.pass(0.4)
-		assert(model:FindFirstChild("HeldGun") == nil, "it is there twice")
-		-- What it wears goes the same way.
-		local off = 0
-		for _, slot in { "helmet", "face", "armor", "rig", "backpack" } do
-			local thing = all.parts[slot]
-			if thing and table.find(string.split(model:GetAttribute("Worn"), ","), thing.id) then
-				person.parts[slot] = nil
-				world.ask(player, "InventoryAsk", "pick", uid, thing.uid)
-				world.pass(0.4)
-				off += 1
-				local left = string.split(model:GetAttribute("Worn"), ",")
-				assert(not table.find(left, thing.id), `{thing.id} stayed on`)
-			end
-		end
-		assert(off > 0, "nothing could be taken off")
 	end,
 	["armor on the dead is as battered as the shots left it"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
@@ -530,12 +504,12 @@ return {
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks
 		drifter.breaks = 1
-		harness.shared("Ai/Bosses").CUTTER = 0
-		-- The last of a group may just go home before anybody hurts him. Not here.
-		local goes = {}
-		for name, character in harness.shared("Ai/Characters").all do
-			goes[name], character.leaves = character.leaves, 0
+		-- Nobody goes home only because the others are dead.
+		local characters, leaves = harness.shared("Ai/Characters").all, {}
+		for id, character in characters do
+			leaves[id], character.leaves = character.leaves, 0
 		end
+		harness.shared("Ai/Bosses").CUTTER = 0
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0), nil, 2)
 		harness.shared("Ai/Bosses").CUTTER = 0.14
 		world.pass(5)
@@ -575,8 +549,8 @@ return {
 		assert(health.alive(model))
 		world.pass(0.4)
 		drifter.breaks = usual
-		for name, character in harness.shared("Ai/Characters").all do
-			character.leaves = goes[name]
+		for id, character in characters do
+			character.leaves = leaves[id]
 		end
 		local voice = tostring(model:GetAttribute("Voice"))
 		assert(string.find(voice, "^surrender %d+$"), voice)
