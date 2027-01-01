@@ -31,11 +31,15 @@ function Fate.word(how: How): (string, Style.Colour)
 	return WORDS[how], COLOURS[how]
 end
 
--- One line for those who are still in it. Only what isn't part of the raid: who died
--- or got out they have to find out for themselves, and read afterwards.
+-- One line for those who are still in it. Friends here have no radio, and wouldn't know
+-- whether to wait, to help or to go and get what is lying there.
 function Fate.news(name: string, before: How?, how: How): string?
 	if how == before then
 		return nil
+	elseif how == "died" then
+		return `{name} died`
+	elseif how == "out" then
+		return `{name} got out`
 	elseif how == "lost" then
 		return `{name} lost the connection`
 	elseif how == "in" and before == "lost" then

@@ -2,12 +2,15 @@
 -- What stands in the world itself about your own squad: who is who, and what they
 -- call (Raid/Calls). As little as can be: everybody looks alike, so a small mark is
 -- always over a friend, but the name only when you look at them or they are near.
--- While you aim only the marks are left.
+-- While you aim only the marks are left. A hit shows on the mark, and where a friend fell
+-- an empty one stays: there is their gear.
 local Calls = require("./Calls")
 local Look = require("../Menu/Look")
 local Sheet = require("../Menu/Sheet")
 
-export type Mate = { name: string, at: Vector3 } -- over their head, seen from the camera
+-- `at` is over their head, seen from the camera. `hit` goes from 1 to 0 after a hit, `gone`
+-- is what became of whoever isn't on their feet any more.
+export type Mate = { name: string, at: Vector3, hit: number?, gone: ("died" | "lost")? }
 export type View = {
 	width: number,
 	height: number,
@@ -25,6 +28,7 @@ local NEAR, FAR = 30, 60 -- studs: names this near are always there, and gone fr
 local TOUCH = 5 -- studs: you stand in them, or look through their eyes
 local LOOK, BESIDE = 0.07, 0.13 -- shares of the height from the middle: looked at, and not any more
 local MARK, CALL = 8, 13 -- pixels
+local LAY = 11 -- the same for an empty one
 local WORDS = 2.5 -- seconds what was called stands there while you aim
 local LAST = 0.8 -- seconds a call takes to go
 
@@ -64,10 +68,22 @@ function MateLayout.solve(view: View): Sheet.Sheet
 		end
 		local off = math.sqrt((x - view.width / 2) ^ 2 + (y - view.height / 2) ^ 2) / view.height
 		local name = math.max(between(far, NEAR, FAR), between(off, LOOK, BESIDE)) * (1 - aim)
-		mark(sheet, x, y, px(MARK), Look.good, 0.9)
+		local hit, line = mate.hit or 0, mate.name
+		if mate.gone then
+			local colour = if mate.gone == "lost" then Look.amber else Look.text
+			mark(sheet, x, y, px(LAY), Look.back, 0.6)
+			sheet[#sheet].line = colour
+			line = if mate.gone == "lost" then `{line}: no connection` else `{line} fell here`
+		else
+			-- Bigger too, for whoever can't tell red from green.
+			mark(sheet, x, y, px(MARK + (CALL - MARK) * hit), if hit > 0 then Look.bad else Look.good, 0.9)
+		end
+		if far > FAR then
+			line = `{line}, {Calls.far(far)} m`
+		end
 		if name > 0.02 then
 			local wide = px(260)
-			Look.words(sheet, math.floor(x - wide / 2), math.floor(y) - px(34), wide, s, mate.name, {
+			Look.words(sheet, math.floor(x - wide / 2), math.floor(y) - px(34), wide, s, line, {
 				size = Look.small,
 				colour = Look.text, -- green can't be read on a yellow wall
 				align = "middle",

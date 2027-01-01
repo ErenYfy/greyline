@@ -494,7 +494,9 @@ return {
 		second.humanoid.Health = 0
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == 3, "on to the next one")
-		assert(raid.last(third, "ProgressNews") == nil, "nobody tells them who died")
+		assert(raid.last(third, "ProgressNews")[1] == "Player2 died")
+		local fate = raid.last(third, "SquadFate")
+		assert(fate[1] == 2 and fate[3] == "died" and fate[4], "not where they lie")
 		local told = raid.last(dead, "RaidSquad")[1]
 		assert(told.mates == 1 and #told.squad == 2, "who already reads the pages")
 		assert(told.squad[1].name == "Player2" and told.squad[1].how == "died")

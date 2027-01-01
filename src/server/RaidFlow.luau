@@ -407,7 +407,7 @@ local function tellFates(player: Player, runner: Runner)
 end
 
 -- Writes down what became of somebody, and tells their squad.
-local function note(squad: number, id: number, name: string, how: Fate.How)
+local function note(squad: number, id: number, name: string, how: Fate.How, body: Model?)
 	local list = fates[squad] or {}
 	fates[squad] = list
 	local mine: Fate.Fate? = nil
@@ -421,6 +421,14 @@ local function note(squad: number, id: number, name: string, how: Fate.How)
 		table.insert(list, { id = id, name = name, how = how })
 	end
 	local news = Fate.news(name, before, how)
+	local them = Players:GetPlayerByUserId(id)
+	local lies = body or (them and them.Character)
+	local root = lies and lies:FindFirstChild("HumanoidRootPart")
+	local at = if root
+			and root:IsA("BasePart")
+			and (how == "died" or how == "lost")
+		then root.Position
+		else nil
 	for mate, other in runners do
 		if other.squad ~= squad or mate.UserId == id then
 			continue
@@ -428,6 +436,7 @@ local function note(squad: number, id: number, name: string, how: Fate.How)
 			tellFates(mate, other)
 		elseif other.state == "in" and news then
 			Net.event("ProgressNews"):FireClient(mate, news)
+			Net.event("SquadFate"):FireClient(mate, id, name, how, at)
 		end
 	end
 end
@@ -1290,7 +1299,7 @@ function RaidFlow.start()
 			for squad, list in fates do
 				for _, fate in table.clone(list) do
 					if fate.id == death.sleeper then
-						note(squad, fate.id, fate.name, "died")
+						note(squad, fate.id, fate.name, "died", character)
 					end
 				end
 			end
