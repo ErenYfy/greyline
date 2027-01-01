@@ -3,6 +3,7 @@
 -- ways out of this raid, and where your quests lead. Never where you are.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charts = require(ReplicatedStorage.Shared.Map.Charts)
@@ -10,7 +11,10 @@ local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local HudLayout = require(ReplicatedStorage.Shared.Raid.HudLayout)
 local InventoryClient = require("./InventoryClient")
 local MapSheet = require(ReplicatedStorage.Shared.Menu.MapSheet)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Night = require(ReplicatedStorage.Shared.Raid.Night)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local ProgressClient = require("./ProgressClient")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 
@@ -21,6 +25,9 @@ local MapPage = {}
 local TOP, FOOT, EDGE = 84, 74, 36 -- free around it, at 1920 x 1080
 
 local exits: { Exit } = {}
+local pencil: Pencil.Kind = "cross" -- what the next click draws
+local drawn: { Pencil.Sheet } = {} -- yours, and that of the squad
+local told: () -> () = function() end
 
 -- The ways out of the raid that is on; none before it.
 function MapPage.exits(new: { Exit })
@@ -99,6 +106,46 @@ local function quests(chart: Charts.Chart): { MapSheet.Quest }
 	return list
 end
 
+-- The map was opened: what the others drew meanwhile.
+function MapPage.look()
+	Net.event("MapPencil"):FireServer()
+end
+
+-- A click on the map or on what stands beside it. Returns whether it was one.
+function MapPage.press(action: { name: string, arg: any }, x: number, y: number): boolean
+	if action.name == "pencil" then
+		pencil = action.arg
+	elseif action.name == "draw" then
+		local px, pz, reach = MapSheet.place(x, y)
+		if px == nil then
+			return true
+		end
+		local mine = if drawn[1] then drawn[1].marks else {}
+		local old = Pencil.near(mine, px, pz, reach)
+		if old then
+			Net.event("MapPencil"):FireServer(old.x, old.z)
+		else
+			Net.event("MapPencil"):FireServer(px, pz, pencil)
+		end
+	else
+		return false
+	end
+	return true
+end
+
+-- `changed` is called when somebody drew something.
+function MapPage.start(changed: () -> ())
+	told = changed
+	Net.event("MapPencil").OnClientEvent:Connect(function(new: { Pencil.Sheet })
+		for _, sheet in new do
+			local player = Players:GetPlayerByUserId(sheet.who)
+			sheet.name = if player and player ~= Players.LocalPlayer then Names.of(player) else nil
+		end
+		drawn = new
+		told()
+	end)
+end
+
 function MapPage.input(chart: Charts.Chart, width: number, height: number, s: number): MapSheet.Input
 	return {
 		x = EDGE * s,
@@ -109,6 +156,8 @@ function MapPage.input(chart: Charts.Chart, width: number, height: number, s: nu
 		chart = chart,
 		ways = ways(chart),
 		quests = quests(chart),
+		pencil = pencil,
+		drawn = drawn,
 		night = Night.depth(Lighting.ClockTime),
 	}
 end

@@ -937,6 +937,14 @@ local function act(self: any, player: any)
 				break
 			end
 		end
+	elseif roll < 0.98 then
+		world.ask(
+			player,
+			"MapPencil",
+			self.random() * 400 - 200,
+			self.random() * 400 - 100,
+			pick(self, { "cross", "loot" })
+		)
 	elseif roll < 0.985 then
 		world.ask(player, "Wanted", pick(self, { "bandage", "multitool", "marks" }))
 	elseif roll < 0.99 then

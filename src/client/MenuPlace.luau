@@ -23,6 +23,8 @@ local MenuPlace = {}
 local BELOW = Vector3.new(0, -70 - Set.PLACE.Y, -Set.PLACE.Z)
 local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
 local LATE = 6 -- seconds after which they are shown as they are, whatever is still missing
+local GLOW = { 128, 128, 124 } -- the light without any lamp, until they shine
+local HOLDS, DIMS = 0.5, 0.9 -- seconds of it, and until it is as it should be
 local FADE = 0.4 -- seconds the dark takes to go
 local APART = 3 -- seconds after which the squad's clothes may have lost their pictures
 local FLY = 0.55 -- seconds from one view to the next
@@ -70,7 +72,8 @@ local dark, darkAt = 1, 0 -- how dark it still is, and since when
 local home = false -- that one is meant now
 local trader: string? = nil -- or this trader's
 local shown: Place? = nil
-local air = Air.new(Set.AIR)
+local air = Air.new(table.clone(Set.AIR))
+local cold = -math.huge -- since when the lamps may still be out, because the camera came from a room
 local inside = false
 local rested = 0 -- since when
 local low, movedAt = false, 0 -- it hangs below the hideout, and since when it is where it is
@@ -168,14 +171,15 @@ local function enter()
 	if not inside then
 		if resting then
 			resting = false
+			cold = if low then os.clock() else cold
 			shadows(true)
 			local camera = workspace.CurrentCamera
 			local eye = if camera then camera.CFrame.Position else Vector3.zero
 			for _, place in all() do
-				if place.since and (place.at.Position - eye).Magnitude > FAR then
-					place.since = os.clock()
-				elseif place.since then
-					place.since = math.max(place.since, movedAt)
+				-- Lit without any lamp there is nothing to wait for.
+				if place.since and not low then
+					local far = (place.at.Position - eye).Magnitude > FAR
+					place.since = if far then os.clock() else math.max(place.since, movedAt)
 				end
 				if os.clock() - rested > APART then
 					undress(place, place == lobby)
@@ -190,6 +194,12 @@ local function enter()
 		inside = true
 		now, from, flown = goal, goal, 1
 	end
+	local lacks = 1 - Ease.smooth(math.clamp((os.clock() - cold - HOLDS) / DIMS, 0, 1))
+	local light = {}
+	for i, usual in Set.AIR.Ambient do
+		light[i] = Ease.lerp(usual, GLOW[i], lacks)
+	end
+	air.wants.Ambient, air.wants.OutdoorAmbient = light, light
 	air:put()
 end
 

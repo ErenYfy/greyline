@@ -455,6 +455,13 @@ local function seek()
 	seeker.glint.Visible = lit
 end
 
+-- Shown for the very first time it has no size yet: the page was laid out for nothing
+-- and the camera got lost.
+local function extent(): Vector2
+	local size = gui.AbsoluteSize
+	return if size.X < 1 or size.Y < 1 then workspace.CurrentCamera.ViewportSize else size
+end
+
 local function draw()
 	local person = InventoryClient.person()
 	if not open then
@@ -464,7 +471,7 @@ local function draw()
 		InventoryScreen.close()
 		return
 	end
-	local size = gui.AbsoluteSize
+	local size = extent()
 	local scale = Zoom.scale(size.X, size.Y)
 	local least = if tab == "Health" then HealthSheet.LEAST else 1920
 	local wide = math.max(size.X, math.floor(least * scale + 0.5))
@@ -955,7 +962,9 @@ local function press(more: boolean, how: Pointer.Press)
 	if action == nil then
 		action = pressable(x, y)
 	end
-	if action and not more then
+	if action and tab == "Map" and not more and MapPage.press(action, x, y) then
+		draw()
+	elseif action and not more then
 		if action.name == "tab" and action.arg == "Sets" then
 			if goTo then
 				InventoryScreen.close()
@@ -964,6 +973,7 @@ local function press(more: boolean, how: Pointer.Press)
 		elseif action.name == "tab" then
 			if action.arg == "Map" then
 				MenuSounds.play("loot/bag_open", 0.3)
+				MapPage.look()
 			end
 			tab = action.arg
 			scroll.worn, scroll.other = 0, 0
@@ -1273,11 +1283,7 @@ function InventoryScreen.soldier(): Set.Shot?
 	if not open or made == nil or mirror.frame.Visible or tab == "Map" then
 		return nil
 	end
-	local size, at = gui.AbsoluteSize, made.soldier
-	if size.X < 1 or size.Y < 1 then
-		-- Shown for the very first time it has no size yet, and the camera got lost.
-		size = workspace.CurrentCamera.ViewportSize
-	end
+	local size, at = extent(), made.soldier
 	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
@@ -1370,12 +1376,18 @@ function InventoryScreen.start()
 			InventoryScreen.open()
 		end
 	end)
+	MapPage.start(function()
+		if open and tab == "Map" then
+			draw()
+		end
+	end)
 	Input.onPressed("map", function()
 		if open and tab == "Map" then
 			InventoryScreen.close()
 		elseif MapPage.chart() then
 			InventoryScreen.open()
 			tab = "Map"
+			MapPage.look()
 			draw()
 		end
 	end)

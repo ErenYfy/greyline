@@ -29,7 +29,13 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
-	queue: { leavesAt: number, players: number, going: boolean, late: boolean, running: boolean? }?,
+	queue: {
+		leavesAt: number,
+		players: number,
+		going: boolean,
+		late: boolean,
+		running: boolean?, -- they go after a raid that has left already
+	}?,
 	drifter: Standing.State?, -- once your save is there
 	practice: boolean?, -- nobody else in there, and nothing of it counts
 	late: boolean?, -- the leader picked the other time of day

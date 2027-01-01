@@ -28,6 +28,7 @@ local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
+local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
@@ -74,6 +75,7 @@ export type Data = {
 	injuries: Injuries.State, -- what the last raid left, see server/Injuries
 	known: Examine.Known, -- kinds of items they have examined, see server/Habits
 	keys: Quick.Keys, -- what is on the keys 4 to 9
+	drawn: { [string]: { Pencil.Mark } }, -- on their map of each place, see server/Pencil
 	wanted: Wanted.List, -- kinds they look for, see server/Habits
 	builds: { Builds.Build }, -- how they had their guns, see server/Builds
 	outfits: { Outfits.Thing }, -- gear sets, see server/Outfits
@@ -115,6 +117,7 @@ local TEMPLATE: Data = {
 	injuries = Injuries.new(),
 	known = {},
 	keys = {},
+	drawn = {},
 	wanted = {},
 	builds = {},
 	outfits = {},
