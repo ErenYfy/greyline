@@ -4,6 +4,7 @@
 -- game without these models shows the room of Stations instead.
 local CellarRooms = require("./CellarRooms")
 local Draw = require("./Draw")
+local Renewed = require("../Map/Renewed")
 local Spots = require("./Spots")
 
 local Cellar = {}
@@ -59,6 +60,31 @@ function Cellar.hall(part: Draw.Part, stage: number)
 	for _, lamp in look.lamps do
 		part.fire:light(lamp.at[1], lamp.at[3], -lamp.at[2], lamp.range, lamp.bright, lamp.colour)
 	end
+end
+
+-- The furniture of the small corners in the same look: all of it or none.
+local renewed: { [string]: string } = {}
+for _, id in Renewed do
+	renewed[id] = `cellar_thing_{id}`
+end
+
+function Cellar.things(): { string }
+	local names = {}
+	for _, id in Renewed do
+		table.insert(names, `Props/{renewed[id]}`)
+	end
+	return names
+end
+
+function Cellar.renew(part: Draw.Part): Draw.Part
+	for _, sketch in { part.main, part.lid, part.near, part.fire } do
+		for _, piece in sketch.pieces do
+			if piece.kind == "prop" then
+				piece.id = renewed[piece.id] or piece.id
+			end
+		end
+	end
+	return part
 end
 
 function Cellar.dress(room: Draw.Room, level: number)

@@ -5,6 +5,8 @@
 export type Prop =
 	{ low: { number }, high: { number }, collide: "box" | "hull" | "exact" | "window" | "none" }
 
+local Renewed = require("./Renewed")
+
 local Props: { [string]: Prop } = {
 	ac_unit = { low = { -1.8, 0, -0.85 }, high = { 1.8, 3.05, 0.85 }, collide = "box" },
 	air_scrubber = { low = { -3.7, 0, -1.9 }, high = { 3.7, 9.63, 1.7 }, collide = "exact" },
@@ -569,6 +571,10 @@ local Rooms: { [string]: Prop } = {
 
 for id, room in Rooms do
 	Props[id] = room
+end
+
+for _, id in Renewed do
+	Props[`cellar_thing_{id}`] = Props[id]
 end
 
 return Props

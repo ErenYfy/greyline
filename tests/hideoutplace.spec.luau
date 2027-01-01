@@ -97,9 +97,12 @@ return {
 				end
 			end
 		end
+		for _, name in Cellar.things() do
+			assert(Props[string.sub(name, 7)], name)
+		end
 		for stage = 0, 2 do
 			for _, drawn in { false, true } do
-				each({ Place.shell(stage, drawn) }, function(piece)
+				each({ Cellar.renew(Place.shell(stage, drawn)) }, function(piece)
 					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
 				end)
 			end

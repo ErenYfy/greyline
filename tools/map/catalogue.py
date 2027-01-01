@@ -15,6 +15,8 @@ lines = [
     "",
     'export type Prop = { low: { number }, high: { number }, collide: "box" | "hull" | "exact" | "window" | "none" }',
     "",
+    'local Renewed = require("./Renewed")',
+    "",
     "local Props: { [string]: Prop } = {",
 ]
 for id in sorted(PROPS):
@@ -26,6 +28,6 @@ lines += ["}", "", "local Rooms: { [string]: Prop } = {"]
 for id, (lo, hi) in sorted(json.load(open(Path(__file__).with_name("rooms.json"))).items()):
     f = lambda n: "{ " + ", ".join(f"{v:g}" for v in n) + " }"
     lines.append(f'\t{id} = {{ low = {f(lo)}, high = {f(hi)}, collide = "none" }},')
-lines += ["}", "", "for id, room in Rooms do", "\tProps[id] = room", "end", "", "return Props", ""]
+lines += ["}", "", "for id, room in Rooms do", "\tProps[id] = room", "end", "", "for _, id in Renewed do", "\tProps[`cellar_thing_{id}`] = Props[id]", "end", "", "return Props", ""]
 (ROOT / "src/shared/Map/Props.luau").write_text("\n".join(lines))
 print(len(PROPS), "props")
