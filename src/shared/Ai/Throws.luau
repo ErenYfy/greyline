@@ -24,12 +24,14 @@ local NEAR: { [string]: number } = { frag = 9, flash = 24, smoke = 12 }
 type Way = { velocity: Vector3, toss: boolean, bang: Vector3, points: { Vector3 }, score: number }
 
 -- Where it flies over open ground at the height of the target. `points` go up
--- to where it first touches down.
+-- to where it first touches down. Given up once it is `most` studs away: it only
+-- ever goes on from there.
 local function fly(
 	from: Vector3,
 	velocity: Vector3,
 	floor: number,
-	fuse: number
+	fuse: number,
+	most: number?
 ): (Vector3, { Vector3 }, number)
 	local flight = Flight.new(from, velocity)
 	local function cast(at: Vector3, move: Vector3): { Position: Vector3, Normal: Vector3 }?
@@ -43,6 +45,10 @@ local function fly(
 		local piece = math.min(PIECE, fuse - time)
 		Flight.step(flight, piece, cast)
 		time += piece
+		local gone = flight.position - from
+		if most and gone.X * gone.X + gone.Z * gone.Z > most * most then
+			break
+		end
 		if flight.bounces == 0 then
 			table.insert(points, flight.position)
 		elseif landed == fuse then
@@ -82,6 +88,7 @@ function Throws.plan(
 			table.insert(speeds, hard[1])
 		end
 	end
+	local most = flat.Magnitude + NEAR[kind.kind]
 	local ways: { Way } = {}
 	for _, speed in speeds do
 		local toss = speed <= 32
@@ -89,7 +96,7 @@ function Throws.plan(
 			local angle = math.rad(degrees)
 			local direction = ahead * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)
 			local velocity = Grenades.velocity(direction, toss).Unit * speed
-			local bang, points, landed = fly(from, velocity, target.Y, kind.fuse)
+			local bang, points, landed = fly(from, velocity, target.Y, kind.fuse, most)
 			local off = (bang - target).Magnitude
 			if off <= NEAR[kind.kind] then
 				local late = if kind.kind == "frag" then math.max(0, LIES - (kind.fuse - landed)) else 0
