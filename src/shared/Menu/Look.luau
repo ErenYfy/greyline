@@ -480,9 +480,13 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.label or tile.name
-	-- A big one has the room for two full lines.
+	-- A big one has the room for two full lines. In one cell with a number at its
+	-- foot the second line is half behind the number, so there one line goes on longer.
 	local size = (if small then 17 else 19) * s
-	local least = if tile.apart and not small then math.floor(size * 0.9) else nil
+	local least = if tile.apart and not small
+		then math.floor(size * 0.9)
+		elseif tile.note and h < 70 * s then LEAST - 1
+		else nil
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), size, least)
 	local top = 0
 	if name and name ~= "" and (small or tile.apart or tile.sort ~= "gun" or h < 100 * s) then
