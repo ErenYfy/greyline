@@ -686,8 +686,7 @@ return {
 			end
 			-- Chest and gun together point exactly where the soldier looks.
 			for _, pitch in { -0.6, 0, 0.6 } do
-				local frame = CarryPose.waist(pitch, 0, false, CarryPose.turned(gun.rig, 1))
-					* CarryPose.gun(gun.rig, body, pitch, "aimed")
+				local frame = CarryPose.waist(pitch) * CarryPose.gun(gun.rig, body, pitch, "aimed")
 				harness.near(math.asin(frame.LookVector.Y), pitch, 1e-3)
 				harness.near(frame.LookVector.X, 0, 1e-3)
 			end
@@ -711,11 +710,10 @@ return {
 				local chest = hips * CarryPose.waist(pitch, 0, true) * CFrame.new(0, 1, 0)
 				harness.near(math.asin((chest * frame).LookVector.Y), pitch, 1e-3)
 				local height = 3 + (chest * frame).Position.Y
-				assert(height > 0.4 and height < 2.2, `gun {height} studs up`)
+				assert(height > 0.4 and height < 2, `gun {height} studs up`)
 			end
 			for _, lean in { -0.35, 0.35 } do
-				local frame = CarryPose.waist(0, lean, false, CarryPose.turned(gun.rig, 1))
-					* CarryPose.gun(gun.rig, body, 0, "aimed")
+				local frame = CarryPose.waist(0, lean) * CarryPose.gun(gun.rig, body, 0, "aimed")
 				harness.near(frame.LookVector.Y, 0, 1e-3)
 				assert((frame.UpVector.X > 0) == (lean > 0), "leans the wrong way")
 			end
