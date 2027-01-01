@@ -25,6 +25,7 @@ local WALL = 0.25 -- studs it stays away from one
 local LOW = Vector3.new(0, 0.35, 0) -- over the floor, where it lies
 local OVER = 0.6 -- an end in the air this far above the floor sticks out over an edge
 local STEEP = 0.9 -- how much stairs rise with every stud
+local SAME = 1 -- studs: nothing lies right on another thing, if there is any other room
 local CLOSE = 0.9 -- things may touch a little: they aren't boxes
 
 -- How far two things lie in each other, seen from above. Not at all below 0.
@@ -101,6 +102,7 @@ function Dropped.find(from: CFrame, long: number, wide: number, askew: number, r
 				local deep = inside({ at = here, long = long, wide = wide }, other)
 				if deep > 0 then
 					bad += 8 + deep * 3
+					bad += if (other.at.Position - on).Magnitude < SAME then 25 else 0
 				end
 			end
 			if bad < least then

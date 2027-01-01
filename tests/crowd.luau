@@ -821,7 +821,7 @@ local function act(self: any, player: any)
 			world.ask(player, "DoorUse", door, if how == "hand" then nil else how)
 			if how == "kick" and character:GetAttribute("HandsBusy") == "kick" then
 				crowd.note(self, "kicks")
-				if self.random() < 0.05 then
+				if self.quits ~= false and self.random() < 0.05 then
 					player.quitAt = world.now + 0.2
 				end
 			end
