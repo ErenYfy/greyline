@@ -16,6 +16,7 @@ local Loot = require("./Loot")
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Map = require(ReplicatedStorage.Shared.Map)
 local Marks = require(ReplicatedStorage.Shared.Map.Marks)
+local Near = require("./Near")
 local Players = game:GetService("Players")
 local Progress = require("./Progress")
 local RaidFlow = require("./RaidFlow")
@@ -60,7 +61,7 @@ local function choose(): (Vector3?, string)
 	end
 	local one = Rules.take(roll, left)
 	if one then
-		return one.at, `A supply crate is coming down {one.name}`
+		return one.at, `Supply crate landing {one.name}`
 	elseif Marks.small() then
 		return nil, ""
 	end
@@ -121,7 +122,7 @@ function Supply.drop(): Vector3?
 	end
 	local box = crate(land, roll() * math.pi * 2)
 	for _, player in Players:GetPlayers() do
-		Progress.say(player, words)
+		Progress.say(player, Rules.from(words, land, Near.position(player)))
 	end
 	task.delay(Rules.FALL, function()
 		clear(box)

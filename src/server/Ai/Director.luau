@@ -571,6 +571,9 @@ function Director.step(
 	end
 	local joined = {}
 	for i, kind in new.kinds do
+		if i > 1 then
+			task.wait() -- a body a frame: a whole group in one is felt by everybody
+		end
 		local angle = i / #new.kinds * 2 * math.pi
 		local out = if i == 1 then Vector3.zero else Vector3.new(math.cos(angle), 0, math.sin(angle)) * APART
 		local at = Eyes.ground(spot.position + out) or Eyes.ground(spot.position) or spot.position

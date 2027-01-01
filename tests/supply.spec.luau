@@ -77,11 +77,29 @@ return {
 	end,
 	["the line on the screen says where to look"] = function()
 		local sides = { { x = 0, z = 0, name = "Town centre" }, { x = 600, z = 0, name = "Rail yard" } }
-		assert(
-			Rules.words(Vector3.new(20, 0, 30), sides) == "A supply crate is coming down at the town centre"
-		)
+		assert(Rules.words(Vector3.new(20, 0, 30), sides) == "Supply crate landing at the town centre")
 		assert(string.find(Rules.words(Vector3.new(580, 0, 400), sides), "south of the rail yard"))
 		assert(string.find(Rules.words(Vector3.new(-300, 0, 20), sides), "west of the town centre"))
+	end,
+	["everybody is told which way it is from them"] = function()
+		local land = Vector3.new(100, 0, 100)
+		local function from(x: number, z: number): string
+			return Rules.from("Supply crate landing", land, Vector3.new(x, 40, z))
+		end
+		for way, at in
+			{
+				north = { 110, 500 },
+				south = { 90, -300 },
+				east = { -300, 120 },
+				west = { 500, 80 },
+				["north-east"] = { -200, 400 },
+				["south-west"] = { 400, -200 },
+			}
+		do
+			assert(from(at[1], at[2]) == `Supply crate landing, {way} of you`, way)
+		end
+		assert(from(130, 60) == "Supply crate landing, close to you")
+		assert(Rules.from("Supply crate landing", land, nil) == "Supply crate landing")
 	end,
 	["on the server it lands, can be searched and shows that it was opened"] = function()
 		local world = Server.new()
@@ -97,7 +115,7 @@ return {
 		world.pass(1)
 		local land = world.load("Supply").drop()
 		assert(land)
-		assert(string.find(world.last(player, "ProgressNews")[1], "supply crate"))
+		assert(string.find(world.last(player, "ProgressNews")[1], "^Supply crate landing.* you$"))
 		local box = world.tagged("SupplyCrate")[1]
 		assert(box and not box.CanCollide and #world.tagged("Loot") == 0)
 		player.Character.PivotTo = instances.move
