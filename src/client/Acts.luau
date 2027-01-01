@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ActPose = require(ReplicatedStorage.Shared.View.ActPose)
 local BodyMotion = require(ReplicatedStorage.Shared.View.BodyMotion)
 local BodyPose = require(ReplicatedStorage.Shared.View.BodyPose)
+local Cues = require(ReplicatedStorage.Shared.Cues)
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local ClimbPose = require(ReplicatedStorage.Shared.View.ClimbPose)
 local Grenades = require(ReplicatedStorage.Shared.Grenades)
@@ -48,15 +49,24 @@ local TREATS = Senses.carries(Senses.LOUDNESS.treat)
 local SEARCH = Senses.carries(Senses.LOUDNESS.search)
 local MOVES = Senses.carries(Senses.LOUDNESS.gear)
 local RUMMAGE, RUMMAGES = 0.4, 1.7 -- volume of hands in a bag, and seconds from one time to the next
-local KNOCK, KNOCKS = 0.45, 190 -- how loud a guard answers the Foreman, and how far
 local PALM = Vector3.new(0, -0.15, 0) -- of a hand, from its middle
+local WALL, WALLS = 2.8, 0.4 -- studs a hand finds a wall in, and seconds between two looks for it
 local STRUCK = 3.2 -- studs from the middle of a body a hit on it can be
 local SMALL, UNSEEN = 90, 190 -- studs at which small moves begin to fade, and are gone
 local RING_OFF = HandPose.RING_OFF * ActPose.PULL -- seconds
 
 -- What a leader's hand does while calling something (`Voice` says what).
-local SIGNALS: { [string]: "wave" | "radio" | "point" } =
-	{ charge = "wave", go = "wave", here = "wave", call = "radio", there = "point" }
+local SIGNALS: { [string]: ActPose.Signal } = {
+	charge = "wave",
+	go = "wave",
+	bomb = "wave",
+	ready = "knock",
+	lost = "knock",
+	clear = "knock",
+	here = "wave",
+	call = "radio",
+	there = "point",
+}
 
 type Joint = { motor: Motor6D, rest: CFrame }
 type Held = {
@@ -82,7 +92,8 @@ type Actor = {
 	verb: string?,
 	id: string,
 	since: number,
-	signal: ("wave" | "radio" | "point")?,
+	signal: ActPose.Signal?,
+	beats: { number }, -- of a signal that is knocked
 	signalAt: number,
 	item: ItemView.ItemView?,
 	reloadAt: number,
@@ -92,6 +103,9 @@ type Actor = {
 	kickedAt: number, -- a leg went for a door
 	quiet: (() -> ())?,
 	rummage: number, -- counts the times they began or stopped searching
+	wall: number?, -- studs to the one a hand lies on
+	walledAt: number, -- when that was looked up
+	toldAt: number, -- when it last told the others that it sees somebody
 	connections: { RBXScriptConnection },
 }
 
@@ -191,6 +205,31 @@ local function reloadTime(a: Actor): number?
 	return if type(seconds) == "number" then seconds else nil
 end
 
+-- What the friends of an enemy hear is heard by everybody.
+local function tells(a: Actor, word: string)
+	local now = os.clock()
+	local sees = word == "contact" or word == "there"
+	local known = sees and now - a.toldAt < Cues.AGAIN
+	if sees then
+		a.toldAt = now
+	elseif word == "clear" then
+		a.toldAt = -math.huge
+	end
+	if known then
+		return
+	end
+	local held = gunOf(a)
+	for _, cue in Cues.words[word] or {} do
+		task.delay(cue.after, function()
+			if actors[a.character] ~= a then
+				return
+			end
+			local takes = Cues.takes(cue, if held then held.gun.sounds else nil)
+			Sfx.at(takes, a.chest.Position, cue.volume, cue.reach, false, nil, cue.pitch)
+		end)
+	end
+end
+
 local function reloads(a: Actor)
 	local kind = a.character:GetAttribute("Reloading") :: Guns.ReloadKind?
 	local now = os.clock()
@@ -204,6 +243,22 @@ local function reloads(a: Actor)
 	end
 	local gun = held.gun
 	local length = reloadTime(a) or gun.reloadTime[kind] or 1
+	local drops = Cues.DROPS[kind]
+	if drops then
+		task.delay(drops * length, function()
+			if a.reloadAt == now and actors[a.character] == a then
+				Sfx.at(
+					Sounds.takes("loot/metal"),
+					a.root.Position - Vector3.new(0, 2.8, 0),
+					0.6,
+					LOADING,
+					false,
+					nil,
+					0.9
+				)
+			end
+		end)
+	end
 	local function round()
 		-- Not when it was cut short, or they fell.
 		if a.reloadAt ~= now or actors[a.character] ~= a then
@@ -389,12 +444,32 @@ local function struck(position: Vector3, way: Vector3?)
 	end
 end
 
+-- How far the wall on their left is, for the hand that lies on it.
+local function wallOf(a: Actor): number?
+	local now = os.clock()
+	if now - a.walledAt > WALLS then
+		a.walledAt = now
+		local params = RaycastParams.new()
+		params.CollisionGroup = "Debris" -- passes through people
+		params.RespectCanCollide = true
+		local at = a.root.CFrame
+		local from = at * Vector3.new(0, 1, -0.95)
+		local hit = workspace:Raycast(from, at.RightVector * -WALL, params)
+		a.wall = if hit then (hit.Position - from).Magnitude else nil
+	end
+	return a.wall
+end
+
 -- What the body does by itself, on top of what they are doing.
 local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: boolean, dt: number)
 	local character = a.character
 	local handsBusy = character:GetAttribute("HandsBusy") ~= nil
 	local doing, wound = character:GetAttribute("Doing"), character:GetAttribute("Wound")
 	local idle = character:GetAttribute("Idle")
+	local wall = if idle == "wall" then wallOf(a) else nil
+	if idle == "wall" and wall == nil then
+		idle = "look" -- out of reach after all
+	end
 	local laid, bed = Posture.bed(character, a.root.CFrame)
 	Reflex.step(a.reflex, {
 		speed = a.motion.velocity.Magnitude,
@@ -409,6 +484,7 @@ local function reflexes(a: Actor, solved: BodyPose.Output, held: Held?, acting: 
 		idle = if type(idle) == "string" then idle else nil,
 		near = a.near,
 		rig = held and held.gun.rig,
+		wall = wall,
 		laid = laid,
 		bed = bed,
 	}, solved, dt)
@@ -428,7 +504,7 @@ local function step(a: Actor, now: number, dt: number)
 		putAway(a)
 	end
 	if pose == nil and a.signal then
-		pose = ActPose.signal(a.signal, now - a.signalAt)
+		pose = ActPose.signal(a.signal, now - a.signalAt, a.beats)
 	end
 	local turned = a.last.LookVector:Cross(at.LookVector).Y
 	local moved = at:VectorToObjectSpace(at.Position - a.last.Position) / dt
@@ -534,6 +610,7 @@ local function add(character: Model): boolean
 		id = "",
 		since = 0,
 		signal = nil,
+		beats = {},
 		signalAt = 0,
 		item = nil,
 		reloadAt = 0,
@@ -543,6 +620,9 @@ local function add(character: Model): boolean
 		kickedAt = -10,
 		quiet = nil,
 		rummage = 0,
+		wall = nil,
+		walledAt = 0,
+		toldAt = -math.huge,
 		connections = {},
 	}
 	a.motion.seed = seed
@@ -574,12 +654,10 @@ local function add(character: Model): boolean
 	on("Voice", function()
 		local words = character:GetAttribute("Voice")
 		local word = if type(words) == "string" then string.split(words, " ")[1] else ""
-		if word == "here" then
-			Sfx.at(HandSounds.clang, a.chest.Position, KNOCK, KNOCKS, false, nil, 1.25) -- on the gun
-		end
+		tells(a, word)
 		local said = SIGNALS[word]
 		if said then
-			a.signal, a.signalAt = said, os.clock()
+			a.signal, a.signalAt, a.beats = said, os.clock(), Cues.knocks(word)
 		end
 	end)
 	table.insert(

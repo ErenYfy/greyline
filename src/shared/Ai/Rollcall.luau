@@ -7,6 +7,10 @@
 -- come looking. The iron carries through half the town, so whoever is out there
 -- knows early that he is in, where, and how long until the next time. The first
 -- time they fight anybody, one of them runs there and strikes it like mad.
+-- Players can strike it too. The guard out there knocks as if it was the Foreman
+-- and gives himself away; then he goes there himself with only the guard at his
+-- side, and the others stay. The second time they know: all his men come, on edge, and
+-- he stays. After that nobody falls for it.
 local Memory = require("./Memory")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
@@ -32,6 +36,20 @@ export type Roll = {
 	at: number, -- when he last thought of it
 	missed: number, -- how many of the dead he knows of by now
 	bell: Bell?,
+	lure: Lure?,
+	tricks: number, -- how often somebody else struck it
+	struckAt: number, -- when that was
+}
+
+-- Somebody else struck the iron.
+type Lure = {
+	iron: Haunt,
+	since: number,
+	sent: boolean, -- the others are on their way
+	spot: Vector3?, -- where he goes himself
+	there: number?, -- since when he is
+	turn: number?, -- how often he has looked another way
+	look: Vector3?,
 }
 
 -- The alarm of the first fight.
@@ -66,6 +84,16 @@ local FRONT = 3.1 -- studs he stands from it
 local ROUGHLY = 14 -- studs he may be wrong about where the missing one is
 local EDGE = 90 -- seconds they stay on edge then
 
+local HEARS = 170 -- studs from the iron he knows at once that it wasn't him
+local SAME = 25 -- seconds without a stroke after which it counts as another try
+local HARK = 2.6 -- seconds he stands and listens
+local COMES = 45 -- seconds he may take
+local LOOKS = 9 -- seconds he looks round there
+local TURN, OPEN = 137, 20 -- degrees from one look to the next, and studs there must be to see
+local OUTSIDE = 30 -- studs from him: too far away to see that he isn't at the iron
+local REPLY = 1.3 -- seconds until that one knocks
+local FALLS = 2 -- tries they fall for
+
 local BELL = 5 -- strokes in the first fight,
 local MAD = 0.75 -- and seconds between them
 local RUNS = 60 -- studs one of them runs there
@@ -95,6 +123,9 @@ local function rollOf(m: Mind, w: World): Roll
 			at = w.now,
 			missed = 0,
 			bell = nil,
+			lure = nil,
+			tricks = 0,
+			struckAt = -math.huge,
 		}
 		m.squad.roll = new
 		return new
@@ -128,6 +159,111 @@ local function missing(m: Mind, w: World, roll: Roll)
 		end
 	end
 	Squad.alarm(squad, w.now)
+end
+
+-- Somebody struck the iron at `at`, and it was none of them.
+function Rollcall.struck(m: Mind, w: World, here: Vector3, at: Vector3)
+	if m.kind.nature ~= "shift" or flat(here, at) > HEARS then
+		return
+	end
+	local roll = rollOf(m, w)
+	local again = w.now - roll.struckAt < SAME
+	roll.struckAt = w.now
+	if again or Squad.alarmed(m.squad, w.now) then
+		return
+	end
+	local iron: Haunt? = nil
+	for _, haunt in if w.haunts then w.haunts(at, SAME) else {} do
+		if haunt.kind == "iron" then
+			iron = haunt
+		end
+	end
+	if iron == nil or leashed(m, iron.at) then
+		return
+	end
+	roll.tricks += 1
+	if roll.tricks > FALLS then
+		for _, member in m.squad.members do
+			member.mind.wary = math.max(member.mind.wary, w.now + EDGE)
+		end
+		return
+	end
+	roll.lure = { iron = iron, since = w.now, sent = false, spot = nil, there = nil, turn = nil, look = nil }
+end
+
+-- The first way from `eye`, from `angle` degrees on, in which there is something to see.
+local function view(w: World, eye: Vector3, angle: number): Vector3?
+	for i = 0, 7 do
+		local way = math.rad(angle + i * 45)
+		local to = eye + Vector3.new(math.cos(way), 0, math.sin(way)) * OPEN
+		if w.clear(eye, to) then
+			return to
+		end
+	end
+	return nil
+end
+
+-- He hears his own iron: stands still, then goes to see who that is.
+local function lured(m: Mind, w: World, b: Body, roll: Roll, lure: Lure): Order?
+	local squad, iron = m.squad, lure.iron
+	local past = w.now - lure.since
+	if Squad.alarmed(squad, w.now) or (past > COMES and not lure.sent) then
+		roll.lure = nil -- something else came up
+		return nil
+	end
+	m.patrolTo, m.pause, m.post = nil, nil, nil
+	roll.at, roll.phase, roll.next = w.now, "off", math.max(roll.next, w.now + LATER)
+	local order = plain("post")
+	order.look = iron.at + Vector3.new(0, iron.high, 0)
+	if past < HARK then
+		return order
+	end
+	if not lure.sent then
+		lure.sent = true
+		local shield = Squad.shieldOf(squad, m)
+		for _, member in squad.members do
+			local mind = member.mind :: Mind
+			if roll.tricks > 1 and mind ~= m and mind ~= shield then
+				mind.wary = math.max(mind.wary, w.now + EDGE)
+				Memory.hear(mind.memory, nil, iron.at, 0.6, w.now)
+			end
+		end
+		local way = iron.way or Vector3.zAxis
+		lure.spot = w.ground(iron.at + way * FRONT) or w.ground(iron.at - way * FRONT)
+	end
+	local spot = lure.spot
+	if roll.tricks > 1 or spot == nil or (past > COMES and lure.there == nil) then
+		roll.lure = nil
+		return nil
+	end
+	order.state = "check"
+	local there = lure.there
+	if there == nil then
+		if flat(spot, b.position) > 1.5 and not b.stuck then
+			order.move = spot
+			if flat(spot, b.position) > 12 then
+				order.look = nil
+			end
+			return order
+		end
+		there = w.now
+		lure.there = there
+	end
+	assert(there, "never got there")
+	if w.now - there > LOOKS then
+		roll.lure = nil
+		return nil
+	end
+	-- First at the iron, then one way after the other, never into a wall.
+	local turn = math.floor((w.now - there) / 1.8)
+	if turn > 0 then
+		if lure.turn ~= turn then
+			lure.turn = turn
+			lure.look = view(w, b.position + Vector3.new(0, 4, 0), turn * TURN)
+		end
+		order.look = lure.look or order.look
+	end
+	return order
 end
 
 local function strikes(m: Mind, w: World, b: Body): Order?
@@ -332,6 +468,16 @@ end
 -- A knock on his own gun, one after the other.
 local function answers(m: Mind, w: World, order: Order)
 	local roll = m.squad.roll :: Roll?
+	local lure = roll and roll.lure
+	if roll and lure and roll.tricks == 1 and not lure.sent and not roll.heard[lure] then
+		local boss = Squad.one(m.squad, m.kind.ward :: string)
+		local he, own = boss and Squad.where(m.squad, boss), Squad.where(m.squad, m)
+		if he and own and flat(he, own) > OUTSIDE and w.now - lure.since >= REPLY then
+			roll.heard[lure] = true
+			order.say = "here"
+		end
+		return
+	end
 	if roll == nil or roll.phase ~= "listen" or roll.heard[m] then
 		return
 	end
@@ -390,6 +536,13 @@ end
 function Rollcall.step(m: Mind, w: World, b: Body): Order?
 	if m.kind.nature == "shift" then
 		local roll = m.squad.roll :: Roll?
+		local lure = roll and roll.lure
+		if roll and lure then
+			local order = lured(m, w, b, roll, lure)
+			if order then
+				return order
+			end
+		end
 		if roll and roll.phase == "again" and not Squad.alarmed(m.squad, w.now) then
 			return again(m, w, roll)
 		end
@@ -398,6 +551,10 @@ function Rollcall.step(m: Mind, w: World, b: Body): Order?
 		return nil
 	end
 	local boss = Squad.one(m.squad, m.kind.ward)
+	local roll = m.squad.roll :: Roll?
+	if boss and roll and roll.lure and roll.tricks == 1 and Squad.shieldOf(m.squad, boss) ~= m then
+		return plain("post") -- stays where he is until they are back
+	end
 	if boss and Rollcall.alone(m.squad, m) then
 		return walks(m, w, b, boss)
 	end

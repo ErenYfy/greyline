@@ -25,6 +25,8 @@ type Worth = { uid: string, price: number }
 
 local Kit = {}
 
+Kit.BANDAGE = "bandage"
+
 -- How often each thing is worn, for a drifter at the quiet edge and in the middle.
 local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "rig", low = 0.75, high = 1 },
@@ -207,12 +209,15 @@ local function light(kind: Kinds.Kind, person: Items.Item, gun: Items.Item, newU
 	end
 end
 
-local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+-- People who go about together are all of one sort (`sort` is their roll), so that
+-- one helmet says how the whole group will fight.
+local function pickLook(kind: Kinds.Kind, random: () -> number, sort: number?): Kinds.Look?
 	local looks = kind.looks
 	if looks == nil then
 		return nil
 	end
-	local roll = random()
+	local own = random()
+	local roll = if sort and looks[1].character then sort else own
 	for _, look in looks do
 		roll -= look.chance
 		if roll < 0 then
@@ -247,14 +252,15 @@ function Kit.make(
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid,
-	night: boolean?
+	night: boolean?,
+	sort: number?
 ): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
 	person.parts = parts
 
-	local look = pickLook(kind, random)
+	local look = pickLook(kind, random, sort)
 	local gunId = pickGun(kind, look, price, random)
 	local gun: Items.Item?, spare: (() -> Items.Item?)? = nil, nil
 	if gunId then
@@ -301,7 +307,13 @@ function Kit.make(
 	if night and gun and not kind.eyes.owl and random() >= WITHOUT then
 		light(kind, person, gun, newUid)
 	end
-	-- First what it is known for, so that always fits.
+	for _ = 1, if spare then kind.spares or 2 + math.floor(random() * 2) else 0 do
+		local more = (spare :: () -> Items.Item?)()
+		if more then
+			Inventory.stow(person, more)
+		end
+	end
+	-- Small things last, or they sit where a magazine belongs.
 	for _, belonging in kind.carries or {} do
 		if random() < (belonging.chance or 1) then
 			local item = Inventory.new(belonging.id, newUid())
@@ -309,11 +321,9 @@ function Kit.make(
 			Inventory.stow(person, item)
 		end
 	end
-	for _ = 1, if spare then 2 + math.floor(random() * 2) else 0 do
-		local more = (spare :: () -> Items.Item?)()
-		if more then
-			Inventory.stow(person, more)
-		end
+	-- What it patches itself up with is there to be found, unless it was needed.
+	for _ = 1, kind.heals do
+		Inventory.stow(person, Inventory.new(Kit.BANDAGE, newUid()))
 	end
 	local thrown: { Items.Def } = {}
 	for _, def in Items.list do
@@ -431,6 +441,16 @@ function Kit.spent(person: Items.Item, random: () -> number)
 	for _, uid in gone do
 		Inventory.remove(person, uid)
 	end
+end
+
+-- One of the bandages it still has.
+function Kit.bandage(person: Items.Item): Items.Item?
+	local found: Items.Item? = nil
+	Inventory.walk(person, function(item)
+		found = if item.id == Kit.BANDAGE then item else found
+		return found ~= nil
+	end)
+	return found
 end
 
 -- A grenade of this sort ("frag", "flash" or "smoke") in someone's pockets.

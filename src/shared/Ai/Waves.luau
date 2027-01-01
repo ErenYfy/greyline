@@ -16,12 +16,14 @@ Waves.CLEAR = 130 -- studs from any player
 Waves.QUIET_START = 170 -- studs from where players start, for the first ones
 -- The same in the new town; distances from players only. `full` players get the numbers
 -- below, one alone gets the share `alone` of them: its streets must not be empty for him.
+-- Measured with pretend players who play carefully:
+-- two in five get out alone or with a friend, three in ten in a full raid.
 Waves.SMALL = {
 	most = 18,
 	clear = 70,
 	start = 140,
 	boss = 200,
-	pull = 150,
+	pull = 120, -- studs from which a shot calls them over
 	calm = { 45, 280 },
 	early = 120, -- seconds: until then `start` counts for the first ones
 	full = 10,
@@ -63,6 +65,7 @@ Waves.areas = {
 	["Miners' flats"] = { start = 2, most = 3, raid = 7 },
 	["Upper street"] = { start = 2, most = 3, raid = 6 },
 	["Old street"] = { start = 2, most = 3, raid = 6 },
+	["Number 9"] = { start = 1, most = 2, raid = 4 },
 	["Allotments"] = { start = 0, most = 1, raid = 2 },
 } :: { [string]: Crowd }
 

@@ -11,6 +11,9 @@ local serde = require("@lune/serde")
 local arena = require("../../tests/arena")
 local harness = require("../../tests/harness")
 local ActPose = harness.shared("View/ActPose")
+local Cues = harness.shared("Cues")
+local Throws = harness.shared("Ai/Throws")
+local Grenades = harness.shared("Grenades")
 local Collapse = harness.shared("Health/Collapse")
 local Kinds = harness.shared("Ai/Kinds")
 local Squads = harness.shared("Ai/Squad")
@@ -57,7 +60,15 @@ local MINER = "uniform_miner+helmet_miner+rig_miner+head_miner_1"
 local ORANGE = "uniform_miner_or+helmet_miner_or+rig_strap+head_miner_2"
 local OLIVE = "uniform_field_olive+hat_ushanka+rig_grimwald_t56+head_drifter_1"
 local HOODIE = "uniform_drifter_hoodie_b+hat_watchcap+rig_bandolier+head_drifter_2"
-local W = Vector3.new(-1, 0, 0)
+local W, AHEAD = Vector3.new(-1, 0, 0), Vector3.zAxis
+local YARD = {
+	{ x0 = -12, x1 = 12, z0 = -1, z1 = 1, height = 9 },
+	{ x0 = -40, x1 = -30, z0 = -30, z1 = -28, height = 9 },
+	{ x0 = 28, x1 = 38, z0 = -34, z1 = -32, height = 9 },
+	{ x0 = -20, x1 = -10, z0 = -62, z1 = -60, height = 9 },
+	{ x0 = 8, x1 = 18, z0 = -66, z1 = -64, height = 9 },
+	{ x0 = -6, x1 = 4, z0 = -92, z1 = -90, height = 9 },
+}
 local BOSS = "uniform_foreman+helmet_mine4+armor_minecart+pack_rescue4+head_foreman"
 local SHIFT = "uniform_nightshift+helmet_nightshift+rig_haul4_bk+head_miner_"
 
@@ -208,6 +219,60 @@ local scenes: { [string]: any } = {
 		noise = { at = 15, from = Vector3.new(4, 0, -104) },
 		foe = { at = 15.1, from = Vector3.new(4, 0, -104) },
 	},
+	-- Somebody steps out from behind a wall and is gone again: what they tell each
+	-- other (Ai/Tells, Cues).
+	signs = {
+		people = {
+			person(0, 0, W, "vk47_bastion", "worker", MINER),
+			person(7, 4, W, "ar556_sentry", "loose", OLIVE),
+			person(12, -3, W, "vk47_bastion", "worker", ORANGE),
+		},
+		boxes = {
+			{ x0 = -60, x1 = 60, z0 = 12, z1 = 70, height = 14 },
+			{ x0 = -52, x1 = -48, z0 = -9, z1 = 3, height = 9 },
+			{ x0 = -14, x1 = -9, z0 = 5, z1 = 8, height = 3.6 },
+			{ x0 = -22, x1 = -18, z0 = -10, z1 = -7, height = 3.6 },
+		},
+		patrol = { Vector3.new(-20, 0, 1), Vector3.new(6, 0, 1) },
+		foe = { at = 3, from = Vector3.new(-54, 0, 6), till = 5.2 },
+	},
+	-- Miners knock and come all at once to where somebody hides.
+	crew = {
+		habits = true,
+		people = {
+			person(-12, -64, AHEAD, "vk47_bastion", "worker", MINER),
+			person(0, -67, AHEAD, "vk47_bastion", "worker", ORANGE),
+			person(14, -68, AHEAD, "vk47_bastion", "worker", MINER),
+		},
+		boxes = YARD,
+		foe = { at = 1, from = Vector3.new(16, 0, -2), till = 3, hides = Vector3.new(0, 0, 5) },
+	},
+	-- A drifter falls back from whoever walks up to him.
+	wary = {
+		habits = true,
+		people = { person(4, -58, AHEAD, "vk47_bastion", "loose", OLIVE) },
+		boxes = YARD,
+		foe = { at = 1, from = Vector3.new(16, 0, 10), walks = 12 },
+	},
+	-- A grenade comes flying over the wall: who sees it waves the others away.
+	bomb = {
+		habits = true,
+		people = {
+			person(-11, -66, AHEAD, "vk47_bastion", "worker", MINER),
+			person(3, -71, AHEAD, "vk47_bastion", "worker", ORANGE),
+			person(17, -70, Vector3.new(-1, 0, 0), "ar556_sentry", "worker", MINER),
+		},
+		boxes = YARD,
+		flies = { at = 2, from = Vector3.new(16, 5, 2), to = Vector3.new(3, 0, -58) },
+	},
+	-- One of theirs, for somebody who stays behind a wall.
+	toss = {
+		habits = true,
+		grenade = true,
+		people = { person(4, -58, AHEAD, "vk47_bastion", "loose", OLIVE) },
+		boxes = YARD,
+		foe = { at = 1, from = Vector3.new(16, 0, -2), till = 3, hides = Vector3.new(11, 0, 5) },
+	},
 	search = {
 		people = {
 			person(9, -9, W, "vk47_bastion", "worker", MINER),
@@ -265,12 +330,16 @@ for i, p in scene.people do
 		side = side,
 		skill = if p.team == "c" then Kinds.drafted() else nil,
 		kind = p.kind,
+		uniform = if scene.habits then p.worn[1] else nil,
 		torch = scene.torch,
 		at = p.at,
 		look = p.look,
 		squad = teams[side] or squad,
 		patrol = if scene.ways then scene.ways[side] else scene.patrol or { p.at },
 	})
+	if scene.grenade then
+		mind.grenades.frag = "grenade_frag"
+	end
 	if name == "search" then
 		mind.mind.kind = setmetatable({ loots = true }, { __index = mind.mind.kind })
 	end
@@ -300,6 +369,9 @@ end
 local opened: number? = nil
 local rang: { number }, knocks: { number }, shots: { any } = {}, {}, {}
 local falls: { any } = {}
+local said: { any } = {} -- when, what, who
+local SIGNS: { [string]: string } =
+	{ there = "point", lost = "knock", clear = "knock", go = "wave", ready = "knock", bomb = "wave" } -- as client/Acts
 
 local function triple(v: any): { number }
 	return { v.X, v.Y, v.Z }
@@ -398,14 +470,35 @@ local function step(body: any)
 		body.words, body.waves = words, a.now
 		table.insert(knocks, a.now)
 	end
+	if order.say and order ~= body.told then
+		body.told = order
+		table.insert(said, { a.now, order.say, body.seed - 1 })
+		body.signal, body.signals = SIGNS[order.say] or body.signal, a.now
+		body.beats = Cues.knocks(order.say)
+	end
 	if order.eats then
 		body.meal = body.meal or a.now
 		pose = ActPose.use("taste", a.now - body.meal)
 	else
 		body.meal = nil
 	end
+	if p.pulled then
+		body.pulls = body.pulls or a.now
+		pose = ActPose.pull(a.now - body.pulls)
+	elseif body.pulls then
+		body.pulls, body.throws = nil, a.now
+	end
+	if body.throws and p.pulled == nil then
+		pose = if a.now - body.throws < ActPose.THROW then ActPose.throw(a.now - body.throws, false) else nil
+	end
+	body.act = pose
+	local stow = pose ~= nil
 	if pose == nil and body.waves then
 		pose = ActPose.signal("wave", a.now - body.waves)
+	end
+	if pose == nil and body.signal then
+		pose = ActPose.signal(body.signal, a.now - body.signals, body.beats)
+		body.signal = if pose then body.signal else nil
 	end
 	if p.shots > (body.shots or 0) then
 		body.shots, body.flash = p.shots, a.now
@@ -423,7 +516,7 @@ local function step(body: any)
 		pitch = math.asin(math.clamp(p.look.Y, -1, 1)),
 		gun = gun,
 		low = calm,
-		stow = free or pose ~= nil,
+		stow = free or stow,
 		act = pose,
 		limp = if p.health < 0.7 then 0.75 else 0,
 		mood = Mood.of(order),
@@ -454,6 +547,7 @@ end
 
 local doors, swings = {}, {}
 local foeShots: { number } = {}
+local bombs: { any }, bangs: { any }, live = {}, {}, {}
 local EYE = Vector3.new(0, 4.6, 0)
 for frame = 1, math.floor(SECONDS * FPS) do
 	local now = frame / FPS
@@ -462,8 +556,26 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			a:noise({ side = "a", name = "x" }, scene.noise.from, 90)
 			scene.noise = nil
 		end
+		if scene.flies and a.now >= scene.flies.at then
+			local f = scene.flies
+			local kind = Grenades.get("grenade_frag")
+			local plan = Throws.plan(kind, f.from, f.to, function(from: any, to: any): boolean
+				return arena.clear(a, from, to)
+			end)
+			a:throw({ side = "a", name = "x", position = f.from }, kind.id, f.from, assert(plan).velocity)
+			scene.flies = nil
+		end
 		if foe and a.now >= scene.foe.at then
-			foe.position, foe.lamp = scene.foe.from, not scene.foe.fires
+			local gone = scene.foe.till and a.now > scene.foe.till
+			foe.position = if gone then scene.foe.hides or Vector3.new(0, 0, -900) else scene.foe.from
+			if scene.foe.walks then
+				foe.health = 1
+				local way = (bodies[1].at - (foe.way or scene.foe.from)) * Vector3.new(1, 0, 1)
+				foe.velocity = if way.Magnitude > 16 then way.Unit * scene.foe.walks else Vector3.zero
+				foe.way = (foe.way or scene.foe.from) + foe.velocity * (a.now - (foe.walked or a.now))
+				foe.position, foe.walked = foe.way, a.now
+			end
+			foe.lamp = not scene.foe.fires
 			if scene.foe.fires and a.now >= (foe.fires or 0) and #foeShots < 14 then
 				foe.fires = a.now + (if #foeShots % 4 == 3 then 0.9 else 0.12)
 				table.insert(foeShots, a.now)
@@ -475,7 +587,18 @@ for frame = 1, math.floor(SECONDS * FPS) do
 			end
 		end
 		a:step()
+		for _, bomb in live do
+			if not table.find(a.bombs, bomb) then
+				table.insert(bangs, { a.now, triple(bomb.flight.position) })
+			end
+		end
+		live = table.clone(a.bombs)
 	end
+	local flying = {}
+	for i, bomb in live do
+		flying[i] = triple(bomb.flight.position)
+	end
+	table.insert(bombs, flying)
 	for _, body in bodies do
 		if not body.person.alive and not body.dead then
 			body.dead = true
@@ -525,8 +648,9 @@ for frame = 1, math.floor(SECONDS * FPS) do
 						* (root * placed.UpperTorso * body.solved.look).Rotation
 						* body.act.item
 						* CFrame.new(
-							if body.meal
-								then Vector3.new(0, -0.2, 0)
+							if scene.grenade
+								then Vector3.zero
+								elseif body.meal then Vector3.new(0, -0.2, 0)
 								else -Melee.get("melee_ram30").points.grip
 						)
 				)
@@ -589,6 +713,7 @@ fs.writeFile(
 		swings = swings,
 		rang = rang,
 		knocks = knocks,
+		said = said,
 		shots = shots,
 		iron = pieces,
 		boxes = scene.boxes,
@@ -599,6 +724,8 @@ fs.writeFile(
 		pull = Collapse.PULL,
 		heavy = Collapse.HEAVY,
 		foe = foeShots,
+		bombs = bombs,
+		bangs = bangs,
 		scene = name,
 		fps = FPS,
 	})

@@ -2,6 +2,7 @@
 -- What an enemy decides to do. It knows only what its Memory holds, asks the
 -- map through World, and answers with an Order. The server carries orders out
 -- in Roblox; the tests carry them out in a small made-up world.
+local Apart = require("./Apart")
 local Fights = require("./Fights")
 local Instincts = require("./Instincts")
 local Kinds = require("./Kinds")
@@ -9,6 +10,7 @@ local Memory = require("./Memory")
 local Natures = require("./Natures")
 local Quiet = require("./Quiet")
 local Rollcall = require("./Rollcall")
+local Tells = require("./Tells")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
 
@@ -26,6 +28,7 @@ export type Mind = Thoughts.Mind
 local Mind = {}
 
 local NOTICE = 0.35 -- seconds until it understands what just landed there
+local OWN_BLAST = 42 -- studs
 local DUD = 5 -- seconds it stays away from one that never goes off
 local FIGHT = 25 -- seconds without a round until it is over
 local WAKES = 0.3 -- how loud a noise has to arrive to wake somebody
@@ -58,6 +61,14 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		hurtAt = -math.huge,
 		wary = 0,
 		shouted = -math.huge,
+		does = nil,
+		pressed = 0,
+		gives = nil,
+		nextGive = 0,
+		nextCreep = 0,
+		blocked = false,
+		aside = nil,
+		nextAside = 0,
 		patrolTo = nil,
 		restTill = 0,
 		lane = Squad.lane(squad),
@@ -191,9 +202,11 @@ function Mind.grenade(m: Mind, w: World, position: Vector3, at: Vector3)
 	bomb.position = position
 end
 
--- It went off. Whatever it was running from is over.
-function Mind.bang(m: Mind)
-	m.bomb = nil
+-- One went off at `at`. Whatever it was running from is over, if it was that one.
+function Mind.bang(m: Mind, at: Vector3)
+	if m.bomb and flat(m.bomb.position, at) < 15 then
+		m.bomb = nil
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -244,7 +257,12 @@ local function decide(m: Mind, w: World, b: Body): Order
 	if bomb and w.now - bomb.since >= NOTICE then
 		m.fight = nil
 		Squad.stopFlanking(m.squad, m)
-		return Instincts.dodge(w, b, bomb)
+		local order = Instincts.dodge(w, b, bomb)
+		if not bomb.told then
+			bomb.told, order.say = true, "bomb"
+			Squad.warn(m.squad, m, bomb.position, w.now)
+		end
+		return order
 	end
 	if b.blind then
 		return Instincts.blinded(m, w, b, threat)
@@ -299,11 +317,13 @@ local function decide(m: Mind, w: World, b: Body): Order
 	return Quiet.calm(m, w, b)
 end
 
--- What it does when all is quiet.
-local QUIET: { [string]: boolean } = { patrol = true, follow = true, post = true }
+local QUIET = Tells.QUIET
 
 function Mind.think(m: Mind, w: World, b: Body): Order
+	local stuck = b.stuck
+	b.stuck = stuck or m.blocked
 	local order = decide(m, w, b)
+	b.stuck = stuck
 	if Memory.worst(m.memory, b.position) or (Squad.alarmed(m.squad, w.now) and not QUIET[order.state]) then
 		Squad.alarm(m.squad, w.now)
 	elseif not Squad.alarmed(m.squad, w.now) and m.kind.nature == "shift" then
@@ -327,6 +347,17 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if not b.armed then
 		order.target, order.blind, order.reload = nil, false, false
 	end
+	-- Nobody walks into what a friend has thrown.
+	local blast, goal = m.squad.blast, order.move
+	if blast and goal and w.now < blast.till and order.state ~= "dodge" then
+		local ends = flat(goal, blast.at)
+		if ends < OWN_BLAST and ends < flat(b.position, blast.at) then
+			order.move = nil
+		end
+	end
+	m.does = order.state
+	Apart.step(m, w, b, order)
+	Tells.step(m, w, order)
 	return order
 end
 
@@ -337,7 +368,7 @@ function Mind.threw(m: Mind, w: World, throw: Throw, bang: Vector3?)
 		m.squad.nextThrow = math.max(m.squad.nextThrow, w.now + 3)
 		return
 	end
-	Squad.threw(m.squad, w.now)
+	Squad.threw(m.squad, w.now, if throw.sort == "frag" then bang else nil)
 	local f = m.fight
 	if throw.sort == "flash" and f then
 		m.flashedFor = f.who
@@ -355,6 +386,9 @@ function Mind.sent(m: Mind, w: World, to: Vector3)
 	m.wary = w.now + 60
 	Memory.hear(m.memory, nil, to, 1, w.now)
 end
+
+-- Somebody struck the hanging rail, and it wasn't one of them.
+Mind.struck = Rollcall.struck
 
 -- Others are at it somewhere. It keeps its eyes open and stays where it is.
 function Mind.listens(m: Mind, now: number)

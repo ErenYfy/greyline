@@ -27,6 +27,7 @@ export type Walker = {
 local Walker = {}
 
 local SAME = 2.5 -- studs: this close to the old goal is the same goal
+local AGAIN = 1 -- and this close once it has got there
 local REACHED = 2.2
 local BRAKE = 0.18 -- seconds of their speed it still takes them to stop
 local EXACT = 1.3 -- on stairs, where cutting a corner ends at the wall between the flights
@@ -154,7 +155,8 @@ function Walker.step(w: Walker, goal: Vector3?, now: number)
 		return
 	end
 	local old = w.goal
-	if old == nil or (old - goal).Magnitude > SAME then
+	local there = #w.points > 0 and w.points[w.index] == nil
+	if old == nil or (old - goal).Magnitude > (if there then AGAIN else SAME) then
 		w.goal, w.stuck, w.tries = goal, false, 0
 		w.points, w.index = {}, 0
 		w.asked += 1

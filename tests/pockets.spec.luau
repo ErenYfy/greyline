@@ -40,6 +40,9 @@ end
 local function share(id: string, is: (def: any) -> boolean): number
 	local count, all = 0, 0
 	search(id, function(_, def)
+		if def.id == Kit.BANDAGE then
+			return -- everybody has those
+		end
 		all += 1
 		count += if is(def) then 1 else 0
 	end)

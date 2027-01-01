@@ -90,7 +90,11 @@ local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.C
 		broken.to = nil
 		local away = (b.position - threat.position) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 0.5 then away.Unit else about(w, Vector3.zero, 1)
-		local side = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
+		local side = away:Cross(Vector3.yAxis)
+		-- Where there is no going on, not back to where it came from.
+		local came = broken.way
+		local turn = if came then came:Dot(side) < 0 else w.random() < 0.5
+		side = if turn then -side else side
 		-- Another way each time, so it doesn't run into the same wall again.
 		local ways = { away, away + side * 0.6, away - side * 0.6, side, -side }
 		for i = 0, #ways * #RUNS - 1 do
@@ -100,7 +104,8 @@ local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.C
 				broken.to = w.ground(b.position + way.Unit * far)
 			end
 			if broken.to then
-				broken.tries += i + (if b.stuck then 1 else 0)
+				broken.tries = if b.stuck then broken.tries + i + 1 else 0
+				broken.way = way.Unit
 				break
 			end
 		end

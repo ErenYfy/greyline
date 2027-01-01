@@ -25,6 +25,7 @@ local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
@@ -49,7 +50,7 @@ local NOTICE = 4 -- seconds
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
-local late = false -- which of the two times of day the leader picked
+local late: boolean? = nil -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
@@ -187,6 +188,11 @@ local function press(action: Sheet.Action)
 end
 
 -- What the main menu and the pages before a raid have to know.
+-- Until they pick one themselves, a newcomer is offered the time of day with more light.
+local function bright(progress: Quests.Progress?): boolean
+	return progress ~= nil and Newcomer.is(progress.record) and Newcomer.late(workspace:GetServerTimeNow())
+end
+
 local function asked(width: number, height: number): Going.Screen
 	local progress, stash = ProgressClient.get(), InventoryClient.stash()
 	return {
@@ -201,7 +207,7 @@ local function asked(width: number, height: number): Going.Screen
 		person = InventoryClient.person(),
 		stash = stash,
 		notes = notes(),
-		late = late,
+		late = if late ~= nil then late else bright(progress),
 		step = step,
 		place = pin,
 		drifts = drifts,

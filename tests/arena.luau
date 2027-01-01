@@ -9,10 +9,12 @@ local Ballistics = harness.shared("Guns/Ballistics")
 local Flesh = harness.shared("Health/Body")
 local Builds = harness.shared("Ai/Builds")
 local Gunsmith = harness.shared("Gunsmith")
+local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local WearRules = harness.shared("Wear/Rules")
 local Zones = harness.shared("Health/Zones")
 local Cover = harness.shared("Ai/Cover")
+local Blast = harness.shared("Grenades/Blast")
 local Cloud = harness.shared("Grenades/Cloud")
 local Flash = harness.shared("Grenades/Flash")
 local Flight = harness.shared("Grenades/Flight")
@@ -225,6 +227,21 @@ function arena.add(self: any, spec: any): any
 				table.insert(person.armor, { armor = armor, item = item })
 			end
 		end
+		-- And the grenades in the pockets.
+		person.stock = {}
+		Inventory.walk(loadout.person, function(item)
+			local def = Items.get(item.id)
+			local grenade = def and def.grenade and Grenades.get(def.grenade)
+			if grenade then
+				local list = person.stock[grenade.kind] or {}
+				person.stock[grenade.kind] = list
+				table.insert(list, grenade.id)
+			end
+			return false
+		end)
+		for sort, list in person.stock do
+			person.grenades[sort] = table.remove(list)
+		end
 	end
 	person.state = GunState.new(person.gun, 4)
 	person.state.mode = table.find(person.gun.modes, "auto") or table.find(person.gun.modes, "semi") or 1
@@ -261,6 +278,26 @@ function arena.world(self: any, p: any): any
 			local at = Vector3.new(near.X, 0, near.Z)
 			return if arena.free(self, at.X, at.Z) then at else nil
 		end,
+		others = if self.mixed
+			then nil
+			else function(near, reach)
+				local list = {}
+				for _, other in self.people do
+					local goal = other.order and other.order.move
+					if
+						other ~= p
+						and other.side == p.side
+						and other.alive
+						and (
+							(other.position - near).Magnitude < reach
+							or (goal and (goal - near).Magnitude < reach)
+						)
+					then
+						table.insert(list, { at = other.position, goal = goal })
+					end
+				end
+				return list
+			end,
 		patrol = function()
 			return Routes.next(p.route, p.position, self.random)
 		end,
@@ -445,10 +482,10 @@ local function walkTo(self: any, p: any, goal: any?, speed: number, dt: number)
 		return
 	end
 	if goal == nil then
-		p.steps, p.goal, p.velocity = {}, nil, Vector3.zero
+		p.steps, p.goal, p.velocity, p.stuck = {}, nil, Vector3.zero, false -- as Walker.stop
 		return
 	end
-	if p.goal == nil or (p.goal - goal).Magnitude > 2 then
+	if p.goal == nil or (p.goal - goal).Magnitude > (if p.steps[1] then 2 else 1) then
 		p.goal = goal
 		local path = arena.path(self, p.position, goal)
 		p.stuck = path == nil
@@ -549,6 +586,48 @@ function arena.throw(self: any, by: any, id: string, from: any, velocity: any)
 	})
 end
 
+-- What is turned to a blast, as server/Health does it with real parts: zone, height
+-- over the feet and square studs.
+local PARTS = {
+	{ "head", 4.6, 1.44 },
+	{ "thorax", 3.4, 2.4 },
+	{ "stomach", 2.3, 0.9 },
+	{ "leftArm", 3, 2 },
+	{ "rightArm", 3, 2 },
+	{ "leftLeg", 1, 2 },
+	{ "rightLeg", 1, 2 },
+}
+
+local function blast(self: any, p: any, at: any, frag: any): boolean
+	local from, touched = at + Vector3.new(0, 0.4, 0), false
+	for _, part in PARTS do
+		local zone, high, face = part[1], part[2], part[3]
+		local middle = p.position + Vector3.new(0, if p.crouched then high * 0.65 else high, 0)
+		if p.flesh.dead or not arena.clear(self, from, middle) then
+			continue
+		end
+		local distance = (middle - from).Magnitude
+		local pressure = if zone == "thorax" or zone == "stomach" then Blast.pressure(frag, distance) else 0
+		if pressure > 0 then
+			touched = true
+			Flesh.hurt(p.flesh, zone, { damage = pressure, light = 0, heavy = 0, broken = 0 }, self.random)
+		end
+		local force = Blast.force(frag, distance)
+		for _ = 1, Blast.hits(frag, face, distance, self.random) do
+			touched = true
+			local result = Armor.resolve({
+				damage = frag.damage * force,
+				penetration = frag.penetration * force,
+				armorDamage = frag.armorDamage,
+				bleed = 1.5,
+			}, zone, nil, p.armor, self.random)
+			Flesh.hurt(p.flesh, zone, result.wound, self.random)
+		end
+	end
+	condition(p)
+	return touched
+end
+
 local function bang(self: any, bomb: any)
 	local at = bomb.flight.position
 	arena.noise(self, bomb.by, at, Senses.LOUDNESS[bomb.kind.kind], true)
@@ -558,7 +637,7 @@ local function bang(self: any, bomb: any)
 	end
 	for _, p in self.people do
 		if p.mind and bomb.kind.kind == "frag" then
-			Mind.bang(p.mind)
+			Mind.bang(p.mind, at)
 		end
 		local distance = (p.position - at).Magnitude
 		if not p.alive or not arena.clear(self, at + Vector3.new(0, 0.5, 0), chestOf(p)) then
@@ -567,8 +646,10 @@ local function bang(self: any, bomb: any)
 		if bomb.kind.kind == "flash" then
 			local ready = if p.side == bomb.by.side then 0.25 else 1
 			p.blindTill = self.now + Flash.BLIND * ready * Flash.exposure(eyeOf(p), p.look, at)
-		elseif distance < 32 then
-			batter(self, p, 1.3 * (1 - distance / 32))
+		elseif if p.flesh then blast(self, p, at, bomb.kind.frag) else distance < 32 then
+			if p.flesh == nil then
+				batter(self, p, 1.3 * (1 - distance / 32))
+			end
 			self.blasted = (self.blasted or 0) + (if p.side == bomb.by.side then 0 else 1)
 			self.own = (self.own or 0) + (if p.side == bomb.by.side then 1 else 0)
 			if p.health <= 0 then
@@ -608,10 +689,8 @@ local function throwing(self: any, p: any, order: any)
 			p.pulled = nil
 			p.busyTill = self.now + Grenades.AFTER
 			local kind = Grenades.get(pulled.id)
-			local plan = Throws.plan(kind, eyeOf(p), pulled.at, clear)
-			local velocity = if plan
-				then Throws.spread(plan.velocity, 3, self.random)
-				else Grenades.velocity(((pulled.at - eyeOf(p)) * Vector3.new(1, 0, 1)).Unit, false)
+			local plan = Throws.plan(kind, eyeOf(p), pulled.at, clear) or pulled.plan
+			local velocity = Throws.hand(kind, eyeOf(p), plan, 3, self.random, clear)
 			arena.throw(self, p, pulled.id, eyeOf(p), velocity)
 		end
 		return
@@ -624,8 +703,10 @@ local function throwing(self: any, p: any, order: any)
 	local plan = Throws.plan(Grenades.get(id), eyeOf(p), throw.at, clear)
 	Mind.threw(p.mind, arena.world(self, p), throw, plan and plan.bang)
 	if plan then
-		p.grenades[throw.sort] = nil
-		p.pulled = { id = id, at = throw.at, till = self.now + Grenades.PULL }
+		p.grenades[throw.sort] = if p.stock and p.stock[throw.sort]
+			then table.remove(p.stock[throw.sort])
+			else nil
+		p.pulled = { id = id, at = throw.at, plan = plan, till = self.now + Grenades.PULL }
 	end
 end
 
@@ -677,7 +758,7 @@ function arena.step(self: any)
 			for _, bomb in self.bombs do
 				local at = bomb.flight.position
 				if bomb.kind.kind == "frag" and arena.sees(self, eyeOf(p), at + Vector3.new(0, 0.3, 0)) then
-					if (at - eyeOf(p)).Unit:Dot(p.look) > 0.5 or (at - eyeOf(p)).Magnitude < 14 then
+					if (at - eyeOf(p)).Unit:Dot(p.look) > 0.5 or (at - eyeOf(p)).Magnitude < 20 then
 						Mind.grenade(p.mind, arena.world(self, p), at, p.position)
 					end
 				end
@@ -742,7 +823,9 @@ function arena.step(self: any)
 			p.searching = nil
 		end
 		p.lean = order.lean
-		p.crouched = order.crouch and (order.move == nil or order.state == "creep" or order.lean ~= nil)
+		p.crouched = if p.pulled
+			then p.crouched
+			else order.crouch and (order.move == nil or order.state == "creep" or order.lean ~= nil)
 		if order.heal and p.healTill == nil and p.heals > 0 then
 			p.healTill = self.now + 3
 		end
@@ -752,7 +835,7 @@ function arena.step(self: any)
 		walkTo(
 			self,
 			p,
-			if p.healTill then nil else order.move,
+			if p.healTill or p.pulled and order.state ~= "dodge" then nil else order.move,
 			(if p.crouched then 5 else SPEED[order.pace]) * hurt.speed,
 			dt
 		)

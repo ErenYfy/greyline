@@ -26,6 +26,8 @@ local Loot = require("./Loot")
 local Map = require(ReplicatedStorage.Shared.Map)
 local Marks = require("./Marks")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
+local Newcomers = require("./Newcomers")
 local Queue = require(ReplicatedStorage.Shared.Raid.Queue)
 local RaidLog = require("./RaidLog")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -506,6 +508,30 @@ function deploy(player: Player, runner: Runner)
 	end)
 end
 
+-- Newcomers get the start of the draw that is nearest to a way out (Raid/Newcomer).
+local function draw(squads: number): { number }
+	local new: { boolean }, any = table.create(squads, false), false
+	for player, runner in runners do
+		if not runner.drifter and runner.squad <= squads and Newcomers.is(player) then
+			new[runner.squad], any = true, true
+		end
+	end
+	if not any then
+		return Spawns.assign(places, squads, roll)
+	end
+	local draws = {}
+	for i = 1, Newcomer.DRAWS do
+		draws[i] = Spawns.assign(places, squads, roll)
+	end
+	return Newcomer.starts(draws, new, function(place)
+		local least = math.huge
+		for _, zone in zones do
+			least = math.min(least, (zone.at.Position - places[place][1].Position).Magnitude)
+		end
+		return least
+	end)
+end
+
 local function begin()
 	phase = "running"
 	startedAt = now()
@@ -514,7 +540,7 @@ local function begin()
 	placed = {}
 	starts = {}
 	local squads = if roster then #roster.squads else localSquads
-	starts = Spawns.assign(places, math.max(1, squads), roll)
+	starts = draw(math.max(1, squads))
 	for _, listener in startListeners do
 		task.spawn(listener)
 	end

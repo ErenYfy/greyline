@@ -73,6 +73,7 @@ export type Throw = { sort: string, at: Vector3 }
 -- "charge" sends one forward, "rage" is for a dead brother, "down" for any other
 -- friend it saw die or finds dead.
 -- "here" answers the Foreman (Rollcall), with a knock instead of a word.
+-- "lost" and "clear" are in Tells.
 -- "there" points at who was just seen, "go" waves a friend on.
 export type Words =
 	"contact"
@@ -85,11 +86,18 @@ export type Words =
 	| "rage"
 	| "down"
 	| "here"
+	| "lost"
+	| "clear"
+	| "ready"
+	| "bomb"
+	| "lostAlone"
+	| "clearAlone"
 
 -- What it does with itself while it waits. Only for show.
 export type Idle =
 	"look"
 	| "lean"
+	| "wall"
 	| "talk"
 	| "gun"
 	| "crouch"
@@ -144,7 +152,8 @@ export type Fight = {
 	post: Post?, -- where it waits for them
 	nextCover: number,
 	nextBlind: number,
-	step: Vector3?, -- side-step in the open
+	step: Vector3?,
+	side: Vector3?, -- which way the last step went -- side-step in the open
 	stepTill: number,
 	hits: number, -- taken behind this cover
 	peeks: number, -- since it last changed its place
@@ -166,10 +175,17 @@ export type Pause = { what: Idle, at: Vector3, look: Vector3, till: number }
 -- Where someone would come into view, asked for again now and then.
 export type Aim = { of: Vector3, from: Vector3, at: Vector3 }
 
-export type Bomb = { position: Vector3, since: number, to: Vector3? }
+export type Bomb = { position: Vector3, since: number, to: Vector3?, told: boolean? }
 
 -- Lost its courage: hands up, or as far away as it can get.
-export type Broken = { up: boolean, till: number, hurtAt: number, to: Vector3?, tries: number }
+export type Broken = {
+	up: boolean,
+	till: number,
+	hurtAt: number,
+	to: Vector3?,
+	way: Vector3?, -- it came this way
+	tries: number,
+}
 
 export type Search = {
 	around: Vector3,
@@ -200,6 +216,7 @@ export type Mind = {
 	hurtAt: number,
 	wary: number, -- until when it's on edge
 	shouted: number,
+	does: string?, -- the state of its last order
 	patrolTo: Vector3?,
 	restTill: number,
 	lane: Vector3, -- how far beside its friends it walks when all go the same way
@@ -239,6 +256,14 @@ export type Mind = {
 	beside: Vector3?, -- where it walks to beside a friend
 	aim: Aim?,
 	stalk: any?, -- how its hunt goes (Stalk)
+	pressed: number, -- how often it gave way in this fight
+	gives: { spot: Vector3, till: number, back: boolean }?, -- to the next corner (Natures)
+	nextGive: number,
+	nextCreep: number,
+	guards: number?, -- which side of the one it shields
+	blocked: boolean, -- somebody stands where it wanted to go (Apart)
+	aside: { at: Vector3, till: number }?, -- makes room
+	nextAside: number,
 	beat: { to: Vector3, angle: number, till: number, rest: number? }?, -- walks alone (Rollcall)
 }
 

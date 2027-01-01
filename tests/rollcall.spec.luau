@@ -11,6 +11,7 @@ local Here = harness.shared("Map/Here")
 local Iron = harness.shared("Map/Iron")
 local Kinds = harness.shared("Ai/Kinds")
 local Marks = harness.shared("Map/Marks")
+local Mind = harness.shared("Ai/Mind")
 local Rollcall = harness.shared("Ai/Rollcall")
 local Squad = harness.shared("Ai/Squad")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -260,6 +261,52 @@ return {
 		end
 		assert(waited > 0 and hidden / waited > 0.8, `out of sight {hidden} of {waited}`)
 	end,
+	["struck by somebody else, the guard out there knocks, and he comes with only one of them"] = function()
+		local came, looked, knocked = 0, 0, 0
+		for seed = 1, 6 do
+			local a, party, iron = night(seed)
+			local boss = party[1]
+			a:run(100, function()
+				return #(a.struck or {}) == 3
+			end)
+			a:run(25) -- his own round is over
+			local function ring(): (boolean, boolean)
+				Mind.struck(boss.mind, a:world(boss), boss.position, iron.at)
+				local he, they = false, false
+				a:run(45, function()
+					he = he or (boss.position - iron.at).Magnitude < 5
+					for i = 2, 4 do
+						they = they or (party[i].position - iron.at).Magnitude < 12
+					end
+					return false
+				end)
+				return he, they
+			end
+			local heard = said(party, "here")
+			came += if ring() then 1 else 0
+			knocked += said(party, "here") - heard
+			assert(#a.struck == 3, "strikes it himself in the middle of that")
+			local roll = boss.mind.squad.roll
+			assert(roll.tricks == 1 and roll.lure == nil, "never done with it")
+			local _, they = ring()
+			looked += if they then 1 else 0
+			assert(roll.tricks == 2)
+			ring()
+			assert(roll.tricks == 3 and roll.lure == nil, "falls for it a third time")
+		end
+		assert(came == 6, `he came {came} times`)
+		assert(looked == 6, `they looked {looked} times`)
+		assert(knocked >= 3 and knocked <= 6, `{knocked} knocks`)
+	end,
+	["a way through the rail meets it, one beside it doesn't"] = function()
+		local at = CFrame.new(10, 7, 20)
+		local function meets(x: number, y: number, wide: number, far: number?): boolean
+			return Iron.crossed(at, Vector3.new(x, y, 14), Vector3.new(x, y, far or 26), wide)
+		end
+		assert(meets(10, 7, 0.05) and meets(11.2, 7.3, 0.05))
+		assert(not meets(11.6, 7, 0.05) and meets(11.6, 7, 0.35))
+		assert(not meets(10, 7.6, 0.05) and not meets(10, 7, 0.35, 19))
+	end,
 	["the iron hangs in the goods yard, close to where he starts"] = function()
 		Here.set(function(name)
 			return if name == "Places" then "station_street,miners_flats,station" else nil
@@ -296,6 +343,29 @@ return {
 		assert((list[1].at - Vector3.new(10, 3, 20)).Magnitude < 0.01, tostring(list[1].at))
 		assert(list[1].way.Z > 0.9)
 	end,
+	["a blade or a bullet makes it ring, but not twice at once"] = function()
+		local world = Server.new()
+		local part = instances.new("Part", "Iron", world.workspace)
+		part.CFrame = CFrame.new(10, 7, 20)
+		part.Position = Vector3.new(10, 7, 20)
+		part:SetAttribute("High", 3.7)
+		part:AddTag("Iron")
+		world.boot({ Range = { build = function() end, hit = function() end } })
+		local path: any = nil
+		world.load("GunServer").onPath = function(listener: any)
+			path = listener
+		end
+		world.load("Irons").start()
+		local player = world.join(1, Vector3.new(0, 3, 0))
+		path(Vector3.new(10, 9, 0), Vector3.new(10, 9, 40))
+		assert(world.last(player, "IronStruck") == nil, "rang although it went over it")
+		path(Vector3.new(10, 7, 0), Vector3.new(10, 7, 40))
+		local at = world.last(player, "IronStruck")
+		assert(at and (at[1] - part.Position).Magnitude < 0.01, "didn't ring")
+		local count = #world.sent
+		path(Vector3.new(10, 7, 0), Vector3.new(10, 7, 40))
+		assert(#world.sent == count, "rang twice at once")
+	end,
 	["in a raid players hear every stroke, and see him swing"] = function()
 		local list = Bosses.list
 		local chance = {}
@@ -311,6 +381,7 @@ return {
 			{ Zone = "foreman", Kind = "foreman", Danger = 0.9 }
 		)
 		field.marker(world, "Iron", Vector3.new(320, 4.3, 0), { High = 4.3 })
+		field.veterans(world)
 		world.boot({ Range = { build = function() end, hit = function() end } })
 		local player = world.join(1, Vector3.new(-520, 3, 0))
 		local swung = false

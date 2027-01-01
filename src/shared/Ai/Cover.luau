@@ -11,11 +11,16 @@ export type Spot = {
 
 export type Peek = { at: Vector3, lean: Vector3 }
 
+-- The feet of one of them, and where it is going.
+export type Other = { at: Vector3, goal: Vector3? }
+
 export type Map = {
 	-- True when a bullet gets from one point to the other.
 	clear: (from: Vector3, to: Vector3) -> boolean,
 	-- The ground near this point if someone fits there, else nil.
 	ground: (near: Vector3) -> Vector3?,
+	-- Everybody else on their side around here, other groups too (Apart).
+	others: ((at: Vector3, reach: number) -> { Other })?,
 }
 
 type Try = { at: Vector3, low: boolean, score: number }
@@ -32,6 +37,11 @@ Cover.LEAN, Cover.LEAN_GUN = 0.85, 0.5
 -- Eye and gun of somebody crouched, a bit low to be sure.
 local DOWN_EYE, DOWN_GUN = Vector3.new(0, 2.9, 0), Vector3.new(0, 2.3, 0)
 
+Cover.APART = 4.5 -- studs between two of them
+local ROOM = 9 -- studs within which two are enough
+local LOOKS = 14 -- studs around a place where others count
+local FLOOR = 4 -- studs up or down is another floor
+
 local KNEE = Vector3.new(0, 1.2, 0)
 
 local RINGS = { 5, 11, 18, 27, 38 }
@@ -41,9 +51,34 @@ local TURNS = { 180, 135, -135, 90, -90, 45, -45, 0 } -- degrees off where the g
 local PEEK = 3.6 -- studs to step out sideways where leaning isn't enough
 local SHORT_STEPS = { 1.9, 2.4, 2.9 } -- and before leaning; the shorter, the less of them shows
 local SLACK = 0.4 -- studs they may stop short of that
+local BEST = 8 -- places looked at closely
+local SWAY = 6 -- studs they may move until it is there
 local TOO_CLOSE = 14 -- studs from the threat
 local ALONG = { 4, 8, 12 } -- studs along a wall to its other end
 local ELSEWHERE = 3.5 -- studs from where they expect the next head
+
+-- Whether others fill this place already: a small room takes two.
+-- Only who is `there` by now counts, or also who is on the way.
+function Cover.full(map: Map, at: Vector3, there: boolean?): boolean
+	local others = map.others
+	if others == nil then
+		return false
+	end
+	local many = 0
+	for _, other in others(at, LOOKS) do
+		local place = if there then other.at else other.goal or other.at
+		if math.abs(place.Y - at.Y) > FLOOR then
+			continue
+		end
+		local far = ((place - at) * Vector3.new(1, 0, 1)).Magnitude
+		if far < Cover.APART and not there then
+			return true
+		elseif far < ROOM and map.clear(at + Cover.CHEST, place + Cover.CHEST) then
+			many += 1
+		end
+	end
+	return many >= 2
+end
 
 function Cover.shields(map: Map, spot: Spot, threat: Vector3): boolean
 	return not map.clear(threat, spot.position + (if spot.low then Cover.LOW else Cover.EYE))
@@ -134,6 +169,12 @@ function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot
 	return nil
 end
 
+local function steady(map: Map, try: Try, threat: Vector3): boolean
+	local way = ((threat - try.at) * Vector3.new(1, 0, 1)).Unit:Cross(Vector3.yAxis) * SWAY
+	local head = try.at + (if try.low then Cover.LOW else Cover.EYE)
+	return not map.clear(threat + way, head) and not map.clear(threat - way, head)
+end
+
 -- The best spot within `reach`. `threat` is the eye it must hide from. With
 -- `far`, getting away matters more than being able to shoot back.
 function Cover.find(
@@ -162,7 +203,7 @@ function Cover.find(
 			for _, other in taken or {} do
 				crowded = crowded or (other - at).Magnitude < 5
 			end
-			local ground = if crowded then nil else map.ground(at)
+			local ground = if crowded or Cover.full(map, at) then nil else map.ground(at)
 			if ground == nil then
 				continue
 			end
@@ -182,10 +223,13 @@ function Cover.find(
 	table.sort(tries, function(a: Try, b: Try): boolean
 		return a.score < b.score
 	end)
-	for i, try in tries do
-		if i > 8 then
-			break
-		end
+	-- First what still hides after they took a step to either side: right at the edge
+	-- it would be off to the next one as soon as it's there.
+	local list: { Try }, edge: { Try } = {}, {}
+	for i = 1, math.min(BEST, #tries) do
+		table.insert(if steady(map, tries[i], threat) then list else edge, tries[i])
+	end
+	for _, try in table.move(edge, 1, #edge, #list + 1, list) do
 		local peek, lean = peekFrom(map, try.at, try.low, threat)
 		if peek then
 			local below = under(map, try.at, threat)
