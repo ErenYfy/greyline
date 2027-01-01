@@ -10,6 +10,7 @@ local WORDS: { [string]: string } = {
 	fall = "Fell too far",
 	thirst = "Died of thirst",
 	hunger = "Starved",
+	train = "Run over by the train",
 }
 
 function Cause.words(cause: string, zone: Zones.Zone?, weapon: string?, hits: number?): string

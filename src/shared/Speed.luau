@@ -7,8 +7,11 @@ export type Level = {
 	lamps: number, -- studs up to which the map's lamps shine
 	shadows: number, -- how many of the nearest lamps throw shadows
 	gearShadows: number, -- studs up to which worn gear and guns throw shadows
+	casts: number, -- studs a thing of the town has to be long to throw a shadow
+	full: number, -- soldiers smaller than this on a 1080 screen wear light models (Wear/Light)
 	pictures: number, -- soldiers smaller than this on a 1080 screen wear plain colours
 	pixels: number, -- pieces of a soldier smaller than this on a 1080 screen are left out
+	small: number, -- and slight things of the town, see Speed.slight
 	puffs: number, -- share of the particles
 	marks: number, -- on walls and floors at once
 	cases: number, -- lying about
@@ -34,8 +37,11 @@ Speed.LEVELS = {
 		lamps = 90,
 		shadows = 0,
 		gearShadows = 0,
+		casts = 2,
+		full = 160,
 		pictures = 28,
 		pixels = 4,
+		small = 10,
 		puffs = 0.3,
 		marks = 25,
 		cases = 10,
@@ -48,8 +54,11 @@ Speed.LEVELS = {
 		lamps = 180,
 		shadows = 3,
 		gearShadows = 40,
+		casts = 1,
+		full = 100,
 		pictures = 20,
 		pixels = 3,
+		small = 6,
 		puffs = 0.6,
 		marks = 60,
 		cases = 24,
@@ -62,8 +71,11 @@ Speed.LEVELS = {
 		lamps = 320,
 		shadows = 8,
 		gearShadows = 90,
+		casts = 0,
+		full = 80,
 		pictures = 16,
 		pixels = 2,
+		small = 4,
 		puffs = 1,
 		marks = 140,
 		cases = 48,
@@ -75,9 +87,9 @@ Speed.LEVELS = {
 -- What the parts of the settings page (Settings.DRAWN) are made of.
 local PARTS: { [string]: { string } } = {
 	grass = { "grass" },
-	shadows = { "shadows", "gearShadows" },
+	shadows = { "shadows", "gearShadows", "casts" },
 	effects = { "puffs", "marks", "cases", "rain" },
-	distance = { "trees", "lamps", "pictures", "pixels", "hits" },
+	distance = { "trees", "lamps", "full", "pictures", "pixels", "small", "hits" },
 }
 
 -- What is drawn at `level`, with the parts a player wants at another one. In
@@ -142,6 +154,16 @@ end
 -- the camera's angle in degrees, so a scope brings small pieces back.
 function Speed.seen(size: number, away: number, view: number, pixels: number): boolean
 	return size * 540 >= pixels * away * math.tan(math.rad(view / 2))
+end
+
+-- Whether a thing of the town may be left out when it is only a few pixels big.
+-- Nobody may see more on a low level than on a high one: what a head could be
+-- behind is always drawn. So are leaves, whoever asks has to see to that.
+local LONG, HEAD = 2.5, 1.2 -- studs
+function Speed.slight(size: Vector3): boolean
+	local longest = math.max(size.X, size.Y, size.Z)
+	local middle = size.X + size.Y + size.Z - longest - math.min(size.X, size.Y, size.Z)
+	return longest <= LONG and middle < HEAD
 end
 
 -- How long a soldier may stand in one pose before the next: every frame close

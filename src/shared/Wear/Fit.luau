@@ -9,6 +9,7 @@
 --    the straps between them get longer.
 --  * Helmet parts sit where their own model says for that helmet, and hinged
 --    ones swing around their own hinge.
+local Pressed = require("./Pressed")
 local Shapes = require("./Shapes")
 local Surface = require("./Surface")
 local Types = require("./Types")
@@ -20,6 +21,7 @@ export type Pose = {
 	packEmptied: number?, -- of a dead one that was searched: 1 is half of it, 2 all
 	visorDown: boolean?,
 	nightVisionDown: boolean?,
+	lying: boolean?,
 }
 
 local Fit = {}
@@ -31,6 +33,8 @@ local BAND = 0.02
 -- A mask with a piece bigger than this every way goes over the head, and a cap that much
 -- bigger clears every hood there is.
 local HOOD, OVER = 1.2, 1.06
+-- Lying down the head is far back, where the top of a bag was: it slides down the back.
+local SLIDES_DOWN = 0.4
 local LAYERS: { [string]: number } = { uniform = 0, armor = 1, carrier = 1, rig = 2, pack = 3 }
 
 local function layer(id: string): number?
@@ -45,7 +49,7 @@ local function place(list: { Placed }, id: string, shape: Shape, move: (Types.Pi
 	end
 end
 
-local function torso(list: { Placed }, ids: { string })
+local function torso(list: { Placed }, ids: { string }, lying: boolean)
 	local worn: { [Surface.Face]: Surface.Map } = { front = {}, back = {}, top = {} }
 	table.sort(ids, function(a, b)
 		return (layer(a) :: number) < (layer(b) :: number)
@@ -55,7 +59,8 @@ local function torso(list: { Placed }, ids: { string })
 		local surface: { [string]: string } = shape.surface or {}
 		local function push(face: Surface.Face, up: number): number
 			local inside = surface[face .. "In"]
-			return if inside then Surface.push(face, worn[face], Surface.read(inside), up) else 0
+			local straps = shape.kind == "pack" and face == "front"
+			return if inside then Surface.push(face, worn[face], Surface.read(inside), up, straps) else 0
 		end
 		local up = push("top", 0)
 		local front, back = push("front", up), push("back", up)
@@ -69,7 +74,8 @@ local function torso(list: { Placed }, ids: { string })
 				return CFrame.new(centre), size
 			end
 			local near, far = depth(centre.Z - size.Z / 2), depth(centre.Z + size.Z / 2)
-			return CFrame.new(centre.X, centre.Y + up, (near + far) / 2),
+			local down = if lying and shape.kind == "pack" and centre.Z > MIDDLE then SLIDES_DOWN else 0
+			return CFrame.new(centre.X, centre.Y + up - down, (near + far) / 2),
 				Vector3.new(size.X, size.Y, far - near)
 		end)
 		local function add(face: Surface.Face, out: number)
@@ -135,25 +141,33 @@ local function head(
 	shape: Shape,
 	seat: Types.Seat?,
 	down: boolean,
-	slide: number
+	slide: number,
+	reach: number -- studs the arm of a mount is pulled out, to keep hold of what slides on it
 )
-	local move = if seat then CFrame.new(seat.move) else CFrame.identity
+	local move = if seat
+		then CFrame.Angles(math.rad(seat.turn or 0), 0, 0) * CFrame.new(seat.move)
+		else CFrame.identity
 	local scale = seat and seat.scale or Vector3.one
 	local hinge = shape.hinge
 	place(list, id, shape, function(piece)
-		local offset = CFrame.new(piece.centre * scale)
+		local offset, size = CFrame.new(piece.centre * scale), piece.size * scale
 		if hinge and table.find(hinge.moving, piece.name) then
 			local up = CFrame.Angles(math.rad(hinge.up), 0, 0)
 			-- Slides along the arm, which points up with the rest of the mount.
 			if shape.mount or (shape.slides and table.find(shape.slides, piece.name)) then
 				offset += up:VectorToWorldSpace(Vector3.new(0, 0, -slide))
+			elseif shape.slides and reach > 0 then
+				local pivot = hinge.pivot * scale
+				local longer = 1 + reach / (piece.size * scale).Y
+				offset = CFrame.new(pivot + (offset.Position - pivot) * Vector3.new(1, longer, longer))
+				size *= Vector3.new(1, longer, longer)
 			end
 			if down then
 				local pivot = CFrame.new(hinge.pivot * scale)
 				offset = pivot * up:Inverse() * pivot:Inverse() * offset
 			end
 		end
-		return move * offset, piece.size * scale
+		return move * offset, size
 	end)
 end
 
@@ -185,6 +199,59 @@ local function slacken(list: { Placed }, flatter: number)
 	end
 end
 
+-- A scarf around the head gives way to the cap over it: in, and down around the neck.
+local function pressed(cap: string?, id: string, shape: Shape): Types.Seat?
+	local one = cap and Shapes.get(cap)
+	local by = cap and (Pressed.masks[cap] or (one and one.colourOf and Pressed.masks[one.colourOf]))
+	local press = by and by[id]
+	if press == nil then
+		return nil
+	end
+	local low = box(shape.pieces)
+	return {
+		move = Vector3.new(0, low.Y * (1 - press.high) + press.up, 0),
+		scale = Vector3.new(press.wide, press.high, press.wide),
+		turn = press.turn,
+	}
+end
+
+-- A hat over a hood, and over goggles or a headband that push it up.
+local function lifted(hat: string, worn: { string }, mask: Shape?): Types.Seat?
+	local seat = around(mask)
+	local by = 0
+	for other, up in Pressed.lifts[hat] or {} do
+		if table.find(worn, other) then
+			by = math.max(by, up)
+		end
+	end
+	return if by > 0 then { move = Vector3.new(0, by, 0), scale = seat and seat.scale } else seat
+end
+
+-- How much further forward the arm of a mount has to be, so what hangs on it stands
+-- in front of the goggles or the mask and not in them.
+local FACE, SOFT = 0.6, 0.04 -- an eyecup is rubber and gives a little
+local function forward(helmet: string, worn: { string }, slide: number): number
+	local deep, ahead = 0, math.huge
+	for _, id in worn do
+		deep = math.max(deep, Pressed.deep[id] or 0)
+		local final, shape, seat = Pressed.ends[id], Shapes.get(id), Shapes.seat(helmet, id)
+		local hinge = shape and shape.hinge
+		if final == nil or shape == nil or seat == nil or hinge == nil then
+			continue
+		end
+		local scale = seat.scale or Vector3.one
+		for _, piece in shape.pieces do
+			if piece.name == final.mesh then
+				local pivot = CFrame.new(hinge.pivot * scale)
+				local swing = pivot * CFrame.Angles(math.rad(-hinge.up), 0, 0) * pivot:Inverse()
+				local at = swing * ((piece.centre + piece.size * final.at) * scale) + seat.move
+				ahead = -at.Z + slide - FACE
+			end
+		end
+	end
+	return if deep > 0 then math.max(0, deep - SOFT - ahead) else 0
+end
+
 -- Where every mesh of the worn items goes. Items with no model are left out.
 function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	local pose: Pose = posed or {}
@@ -192,12 +259,15 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 	local layers: { string } = {}
 	local bands: { string } = {}
 	local helmet: string? = nil
+	local hat: string? = nil
 	local mask: Shape? = nil
-	local slide = 0
+	local slide, reach = 0, 0
 	for _, id in worn do
 		local shape = Shapes.get(id)
 		if shape and shape.kind == "helmet" then
 			helmet = id
+		elseif shape and shape.kind == "hat" then
+			hat = id
 		elseif shape and shape.kind == "face" then
 			mask = shape
 		end
@@ -207,6 +277,8 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 		if helmet and shape and shape.mount then
 			local seat = Shapes.seat(helmet, id)
 			slide = (seat and seat.slide) or 0
+			reach = forward(helmet, worn, slide)
+			slide += reach
 		end
 	end
 	for _, id in worn do
@@ -220,17 +292,18 @@ function Fit.solve(worn: { string }, posed: Pose?): { Placed }
 			table.insert(bands, id)
 			continue
 		end
-		local seat = if helmet
-			then Shapes.seat(helmet, id)
-			elseif shape.kind == "hat" then around(mask)
+		local seat = if shape.kind == "face"
+			then pressed(helmet or hat, id, shape)
+			elseif helmet then Shapes.seat(helmet, id)
+			elseif shape.kind == "hat" then lifted(id, worn, mask)
 			else nil
 		if seat or shape.fits == nil then
 			local nightVision = shape.mount ~= nil or shape.slides ~= nil
 			local down = if nightVision then pose.nightVisionDown else pose.visorDown
-			head(list, id, shape, seat, down == true, slide)
+			head(list, id, shape, seat, down == true, slide, reach)
 		end
 	end
-	torso(list, layers)
+	torso(list, layers, pose.lying == true)
 	for _, id in bands do
 		band(list, id, Shapes.get(id) :: Shape, layers)
 	end

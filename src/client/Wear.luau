@@ -3,6 +3,7 @@
 -- goes is worked out in Shared/Wear/Fit; the models are on
 -- the shelf Wear (client/Models), one MeshPart per piece.
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,8 +11,10 @@ local TweenService = game:GetService("TweenService")
 
 local Models = require("./Models")
 local Check = require(ReplicatedStorage.Shared.Wear.Check)
+local Cloth = require(ReplicatedStorage.Shared.Wear.Cloth)
 local Far = require(ReplicatedStorage.Shared.Wear.Far)
 local Fit = require(ReplicatedStorage.Shared.Wear.Fit)
+local Light = require(ReplicatedStorage.Shared.Wear.Light)
 local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Shapes = require(ReplicatedStorage.Shared.Wear.Shapes)
 local Types = require(ReplicatedStorage.Shared.Wear.Types)
@@ -30,7 +33,11 @@ local function headOf(character: Model): string
 	return if type(own) == "string" and not Models.missing(`Wear/{own}`) then own else HEAD
 end
 
-local SWINGS = { "NightVisionDown", "VisorDown", "PackEmptied" }
+local NEXT = "NextGear"
+local CLEAR = 0.98
+local SOON, LATE = 0.25, 4 -- seconds new gear needs at least, and at most
+
+local SWINGS = { "NightVisionDown", "VisorDown", "Prone", "PackEmptied" }
 
 local HANDS = 9 -- studs somebody who searches a body is away from it at most
 local LIFT = 0.5 -- of the way to them what they take is seen to go
@@ -47,6 +54,8 @@ type Dressed = {
 	turns: { [string]: CFrame },
 	looks: { { mesh: MeshPart, look: SurfaceAppearance, far: Color3 } },
 	plain: boolean, -- in plain colours, its pictures not in memory
+	meshes: { { mesh: MeshPart, item: string, name: string } }, -- what has a light model as well
+	light: boolean, -- and wears it
 }
 local dressed: { [Model]: Dressed } = {}
 -- By character: dress it again soon. Someone who walks out of sight and back
@@ -100,6 +109,56 @@ local function paint(now: Dressed, plain: boolean)
 	end
 end
 
+-- The light model of this item, or nothing while it is on its way.
+local lights: { [string]: Meshes } = {} -- by the light model's own name: colours share one
+local function lightOf(item: string): Meshes?
+	local id = Light[item]
+	if lights[id] == nil then
+		lights[id] = {}
+		Models.with({ `WearLite/{id}` }, function()
+			local source = Models.find("WearLite", id)
+			if source == nil then
+				return -- this copy doesn't have it: they keep the full one
+			end
+			ContentProvider:PreloadAsync({ source }) -- or the gear would be gone for a moment
+			for _, mesh in source:GetDescendants() do
+				if mesh:IsA("MeshPart") then
+					lights[id][mesh.Name] = mesh
+				end
+			end
+		end)
+	end
+	return if next(lights[id]) then lights[id] else nil
+end
+
+-- Puts the light models on somebody, or the full ones. The pictures stay.
+function Wear.light(character: Model, light: boolean)
+	local now = dressed[character]
+	if now == nil or now.light == light then
+		return
+	end
+	local from: { [string]: Meshes } = {}
+	for _, piece in now.meshes do
+		local meshes = if light then lightOf(piece.item) else load(piece.item)
+		if meshes == nil then
+			if light and Models.missing(`WearLite/{Light[piece.item]}`) then
+				continue -- this copy has none: that one thing stays full
+			end
+			return -- again in a moment: all of it, or the coat would fit badly to itself
+		end
+		from[piece.item] = meshes
+	end
+	now.light = light
+	for _, piece in now.meshes do
+		local source = (from[piece.item] or {})[piece.name]
+		if source then
+			local size = piece.mesh.Size
+			piece.mesh:ApplyMesh(source)
+			piece.mesh.Size = size
+		end
+	end
+end
+
 -- Takes the pictures off somebody's gear, or puts them back.
 function Wear.plain(character: Model, plain: boolean)
 	local now = dressed[character]
@@ -113,10 +172,12 @@ local function pose(character: Model): Fit.Pose
 		packEmptied = character:GetAttribute("PackEmptied") :: number?,
 		nightVisionDown = character:GetAttribute("NightVisionDown") == true,
 		visorDown = character:GetAttribute("VisorDown") == true,
+		lying = character:GetAttribute("Prone") == true,
 	}
 end
 
--- Only a visor or night vision moved, or a pack was emptied: move it instead of dressing again.
+-- Only a visor, night vision or the pack of someone who lies down or was searched moved: move it
+-- instead of dressing again.
 local function swing(character: Model, now: Dressed)
 	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
 		local key = `{piece.item}/{piece.name}`
@@ -187,16 +248,22 @@ local function strip(
 		next:Destroy()
 	end
 	local hands = taker(character)
-	local looks = {}
+	local kept: { [Instance]: boolean } = {}
+	for key in stays do
+		kept[now.welds[key].Part1 :: BasePart] = true
+	end
+	local looks, meshes = {}, {}
 	for _, one in now.looks do
-		for key in stays do
-			if now.welds[key].Part1 == one.mesh then
-				table.insert(looks, one)
-				break
-			end
+		if kept[one.mesh] then
+			table.insert(looks, one)
 		end
 	end
-	now.looks = looks
+	for _, one in now.meshes do
+		if kept[one.mesh] then
+			table.insert(meshes, one)
+		end
+	end
+	now.looks, now.meshes = looks, meshes
 	for key, weld in now.welds do
 		local piece, mesh, body = stays[key], weld.Part1, weld.Part0
 		if piece then
@@ -241,6 +308,47 @@ local function own(character: Model, ids: { string }): { [string]: Looks.Piece }
 	return pieces
 end
 
+-- New gear is white until its pictures are there. So it hangs on the body all but
+-- invisible at first, which makes them load, and the old gear stays until then.
+local function follow(character: Model, now: Dressed, gear: Model)
+	local clear: { [MeshPart]: number } = {}
+	for _, mesh in gear:GetChildren() do
+		if mesh:IsA("MeshPart") then
+			clear[mesh] = mesh.Transparency
+			mesh.Transparency = math.max(mesh.Transparency, CLEAR)
+		end
+	end
+	gear.Name = NEXT
+	gear.Parent = character
+	local done = false
+	local function change()
+		if done or gear.Parent ~= character then
+			return -- something newer came
+		end
+		done = true
+		for mesh, before in clear do
+			mesh.Transparency = before
+		end
+		local old = character:FindFirstChild("Gear")
+		if old then
+			old:Destroy()
+		end
+		gear.Name = "Gear"
+		local was = dressed[character]
+		if was and was.plain ~= now.plain then
+			paint(now, was.plain)
+		end
+		dressed[character] = now
+		swing(character, now)
+	end
+	task.delay(LATE, change)
+	task.spawn(function()
+		ContentProvider:PreloadAsync(gear:GetChildren())
+		task.wait(SOON)
+		change()
+	end)
+end
+
 local function dress(character: Model)
 	-- In the lobby everybody has a soldier, but only your own, your squad's and the
 	-- traders are ever shown.
@@ -282,7 +390,8 @@ local function dress(character: Model)
 	local gear = Instance.new("Model")
 	gear.Name = "Gear"
 	local placed = Fit.solve(ids, pose(character))
-	local now: Dressed = { worn = text, welds = {}, turns = {}, looks = {}, plain = false }
+	local now: Dressed =
+		{ worn = text, welds = {}, turns = {}, looks = {}, plain = false, meshes = {}, light = false }
 	for _, piece in placed do
 		local body = character:FindFirstChild(piece.body)
 		local source = load(piece.item)[piece.name]
@@ -297,6 +406,9 @@ local function dress(character: Model)
 		end
 		local mesh = source:Clone()
 		mesh.Size = piece.size
+		if Light[piece.item] then
+			table.insert(now.meshes, { mesh = mesh, item = piece.item, name = piece.name })
+		end
 		mesh.Anchored = false
 		mesh.Massless = true
 		mesh.CanCollide = false
@@ -308,17 +420,27 @@ local function dress(character: Model)
 			mesh.CastShadow = false
 		end
 		local look = mesh:FindFirstChildOfClass("SurfaceAppearance")
+		if look == nil and mesh.TextureID ~= "" and Cloth.is(piece.item, piece.name) then
+			mesh.Material = Enum.Material.Fabric
+		end
 		local far = Far[piece.item] and Far[piece.item][piece.name]
 		local isHead = part ~= nil and string.sub(piece.item, 1, 5) == "head_"
 		if part and piece.item ~= HEAD then
 			local colour = Color3.fromRGB(part.colour[1], part.colour[2], part.colour[3])
 			mesh.Color = colour -- a face is clear where the skin is
+			if isHead and look and look.AlphaMode == Enum.AlphaMode.Opaque then
+				mesh.Color = body.Color -- seen only until its picture is there
+			end
 			if look and not isHead then
 				look.Color = colour -- hair is grey
 			end
 			-- Hair that is painted on would be a solid cap without its picture.
 			if look and look.AlphaMode ~= Enum.AlphaMode.Transparency then
-				table.insert(now.looks, { mesh = mesh, look = look, far = colour })
+				-- A face without its picture is skin.
+				table.insert(
+					now.looks,
+					{ mesh = mesh, look = look, far = if isHead then body.Color else colour }
+				)
 			end
 		elseif look and far and mesh.Transparency == 0 then
 			table.insert(now.looks, { mesh = mesh, look = look, far = Color3.fromHex(far) })
@@ -358,11 +480,19 @@ local function dress(character: Model)
 	elseif Wear.isFar and Wear.isFar(character) then
 		paint(now, true)
 	end
-	dressed[character] = now
 	local old = character:FindFirstChild("Gear")
-	gear.Parent = character
-	if old then
-		old:Destroy()
+	local next = character:FindFirstChild(NEXT)
+	if next then
+		next:Destroy()
+	end
+	if old and before and not now.plain then
+		follow(character, now, gear)
+	else
+		dressed[character] = now
+		gear.Parent = character
+		if old then
+			old:Destroy()
+		end
 	end
 end
 

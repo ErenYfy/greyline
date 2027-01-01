@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pool = require("./Pool")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
@@ -36,7 +37,7 @@ local function tinkle(at: Vector3, volume: number)
 end
 
 local function window(at: CFrame, size: Vector3, blow: Vector3)
-	Sfx.at(Sounds.takes("breaks/window"), at.Position, 1.3, 320)
+	Sfx.at(Sounds.takes("breaks/window"), at.Position, 1.3, Senses.carries(Senses.LOUDNESS.window))
 	tinkle(at.Position, 0.25)
 	if Pool.lost(at.Position) then
 		return
@@ -64,7 +65,7 @@ local function add(part: Instance)
 		Sounds.takes(if lamp then "breaks/lamp" else "breaks/bottle"),
 		part.Position,
 		if lamp then 0.6 else 0.9,
-		170
+		Senses.carries(if lamp then Senses.LOUDNESS.lamp else Senses.LOUDNESS.bottle)
 	)
 	tinkle(part.Position, 0.15)
 	if not Pool.lost(part.Position) then

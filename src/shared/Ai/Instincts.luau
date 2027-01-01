@@ -68,6 +68,8 @@ function Instincts.blinded(m: Mind, w: World, b: Body, threat: Memory.Contact?):
 	return order
 end
 
+local RUNS = { 45, 22, 11 } -- studs it runs, as far as there is room
+
 -- Runs until nobody is near, never shooting back.
 local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.Contact?): Order?
 	local quiet = w.now - m.hurtAt > 6
@@ -88,22 +90,33 @@ local function flee(m: Mind, w: World, b: Body, broken: Broken, threat: Memory.C
 		broken.to = nil
 		local away = (b.position - threat.position) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 0.5 then away.Unit else about(w, Vector3.zero, 1)
-		local side = away:Cross(Vector3.yAxis) * (if w.random() < 0.5 then 1 else -1)
+		local side = away:Cross(Vector3.yAxis)
+		-- Where there is no going on, not back to where it came from.
+		local came = broken.way
+		local turn = if came then came:Dot(side) < 0 else w.random() < 0.5
+		side = if turn then -side else side
 		-- Another way each time, so it doesn't run into the same wall again.
 		local ways = { away, away + side * 0.6, away - side * 0.6, side, -side }
-		for i = 0, #ways - 1 do
+		for i = 0, #ways * #RUNS - 1 do
 			local way = ways[(broken.tries + i) % #ways + 1]
+			local far = RUNS[i // #ways + 1] * between(w, 0.8, 1.2)
 			if way.Magnitude > 0.1 then
-				broken.to = w.ground(b.position + way.Unit * between(w, 35, 55))
+				broken.to = w.ground(b.position + way.Unit * far)
 			end
 			if broken.to then
-				broken.tries += i + (if b.stuck then 1 else 0)
+				broken.tries = if b.stuck then broken.tries + i + 1 else 0
+				broken.way = way.Unit
 				break
 			end
 		end
 	end
 	order.move = broken.to
-	order.crouch = broken.to == nil -- cornered
+	if broken.to == nil then
+		order.crouch = true -- cornered
+		if b.armed and b.rounds <= 0 and not b.spares and threat.visible then
+			order.state, order.look = "yield", threat.position + REACH -- and nothing to shoot with
+		end
+	end
 	return order
 end
 
@@ -179,6 +192,18 @@ function Instincts.losingIt(m: Mind, w: World, b: Body, threat: Memory.Contact?)
 	return order
 end
 
+-- An empty gun, nothing to load, and they see it: hands up or as far away as it
+-- can get. Only some ever give up.
+function Instincts.empty(m: Mind, w: World, b: Body, threat: Memory.Contact): Order?
+	if m.rage or m.kind.nature == "shift" or m.kind.nature == "command" or m.kind.nature == "brother" then
+		m.running, m.runTill = nil, 0 -- a boss doesn't run, he looks for something better to stand behind
+		return nil
+	end
+	local up = m.kind.breaks > 0 and flat(threat.position, b.position) < HANDS_UP and w.random() < 0.5
+	m.broken = { up = up, till = w.now + between(w, 5, 9), hurtAt = m.hurtAt, to = nil, tries = 0 }
+	return Instincts.losingIt(m, w, b, threat)
+end
+
 function Instincts.wantsOut(m: Mind, w: World, b: Body, threat: Memory.Contact?): boolean
 	if b.healing then
 		return true
@@ -198,10 +223,10 @@ function Instincts.getAway(m: Mind, w: World, b: Body, threat: Memory.Contact?):
 	end
 	local eye = threat.position + Cover.EYE
 	local spot = m.running
-	if spot == nil or (w.now > m.runTill and not Cover.shields(w, spot, eye)) then
+	if w.now > m.runTill and (spot == nil or not Cover.shields(w, spot, eye)) then
 		spot = Cover.find(w, b.position, eye, 40, true, w.random(), Squad.taken(m.squad, m))
 		m.running = spot
-		m.runTill = w.now + 3
+		m.runTill = w.now + (if spot then 3 else 1)
 	end
 	local distance = flat(threat.position, b.position)
 	if b.grenades.smoke and threat.visible and distance > 22 and Squad.mayThrow(m.squad, w.now) then

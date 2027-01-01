@@ -6,11 +6,13 @@ local field = require("./field")
 local harness = require("./harness")
 local instances = require("./instances")
 local Bosses = harness.shared("Ai/Bosses")
+local Newcomer = harness.shared("Raid/Newcomer")
 local Inventory = harness.shared("Inventory")
 local Items = harness.shared("Items")
 local Kinds = harness.shared("Ai/Kinds")
 local Kit = harness.shared("Ai/Kit")
 local Map = harness.shared("Map")
+local Rollcall = harness.shared("Ai/Rollcall")
 local Vector3 = harness.Vector3
 local CFrame = harness.CFrame
 
@@ -131,6 +133,7 @@ local function newUid(): () -> string
 end
 
 local function boot(world: any)
+	field.veterans(world)
 	world.boot({ Range = { build = function() end, hit = function() end } })
 end
 
@@ -163,7 +166,10 @@ local function certain(play: () -> ())
 		party.chance = 1
 	end
 	Bosses.LOOKOUT = 1
+	local new = Newcomer.RAIDS
+	Newcomer.RAIDS = 0 -- and everybody has been here often enough for a boss
 	local ok, problem = pcall(play)
+	Newcomer.RAIDS = new
 	for i, party in Bosses.list do
 		party.chance = chances[i]
 	end
@@ -186,7 +192,8 @@ return {
 			for _, p in party do
 				assert(p.order.dark == false, `{p.name}'s lamp is out in peace`)
 				local away = (p.position - boss.position).Magnitude
-				assert(away < 18, `{p.name} is {away} studs from him`)
+				local alone = Rollcall.alone(p.mind.squad, p.mind)
+				assert(away < 18 or alone, `{p.name} is {away} studs from him`)
 			end
 			enemies(a)
 			local lit: number? = nil
@@ -332,7 +339,18 @@ return {
 			a:add({ side = "a", kind = "lookout", at = Vector3.zero, patrol = { Vector3.new(80, 0, 0) } })
 		a:add({ side = "b", at = Vector3.new(0, 0, -220), brain = false })
 		a:run(40)
-		assert(e.position.Magnitude < 4 and (e.states.watch or 0) > 1, `{e.position}`)
+		assert(e.position.Magnitude < 4 and (e.states.shoot or 0) > 1, `{e.position}`)
+		-- Right in front of him: he shoots and doesn't stay where he is, but near it.
+		local c = arena.new({ { x0 = 5, x1 = 9, z0 = -4, z1 = 2, height = 8 } }, 6, 300)
+		local near = c:add({ side = "a", kind = "lookout", at = Vector3.zero })
+		c:add({ side = "b", at = Vector3.new(0, 0, -28), brain = false })
+		local most = 0
+		c:run(12, function()
+			most = math.max(most, near.position.Magnitude)
+			return false
+		end)
+		assert(near.shots > 0, "he only watches")
+		assert(most > 2 and most < 24, `{most} studs from his place`)
 		local b = arena.new({}, 7, 300)
 		local cutter = b:add({ side = "a", kind = "cutter", at = Vector3.zero })
 		b:add({ side = "b", at = Vector3.new(0, 0, -45), brain = false })
@@ -340,6 +358,32 @@ return {
 			return b:left("b") == 0
 		end)
 		assert(b:left("b") == 0 and cutter.shots == 0, "the cutter didn't cut")
+	end,
+	["somebody with a blade stays at arm's length, steps back after a blow and goes round"] = function()
+		local a = arena.new({}, 9, 300)
+		local cutter = a:add({ side = "a", kind = "cutter", at = Vector3.zero })
+		local other = a:add({ side = "b", at = Vector3.new(0, 0, -30), brain = false })
+		local nearest, out, there, ways = math.huge, 0, 0, {}
+		a:run(25, function()
+			other.health = 1 -- takes it all, so that it goes on
+			local offset = cutter.position - other.position
+			local distance = offset.Magnitude
+			nearest = math.min(nearest, distance)
+			if distance < 7 then
+				there += 1
+				out += if distance > 4.4 then 1 else 0
+				ways[math.round(math.atan2(offset.X, offset.Z) * 2)] = true
+			end
+			return false
+		end)
+		local many = 0
+		for _ in ways do
+			many += 1
+		end
+		assert(nearest > 2.6, `as close as {nearest}`)
+		assert(cutter.hits >= 8 and cutter.hits < 24, `{cutter.hits} blows`)
+		assert(out / there > 0.2 and out / there < 0.8, `{out} of {there} looks out of reach`)
+		assert(many >= 3, "never goes round")
 	end,
 	["bosses carry their trophy, which is nowhere else"] = function()
 		for kind, trophy in TROPHIES do
@@ -413,6 +457,9 @@ return {
 			party.at = { 0, 0 }
 			local world = field.new({}, 6)
 			spot(world, Vector3.new(300, 0, 0))
+			-- By night some walk their round with it on.
+			world.workspace:SetAttribute("SkyHour", 12)
+			world.workspace:SetAttribute("SkyKind", "cloudy")
 			boot(world)
 			local player = world.join(1, Vector3.new(-520, 3, 0))
 			world.pass(25)
@@ -424,6 +471,8 @@ return {
 			end
 			local hit = group[1]
 			local wound = { damage = 1, penetration = 60, armorDamage = 0, by = player.Character }
+			-- By day hardly anybody needs it.
+			world.workspace:SetAttribute("SkyHour", 1)
 			world.load("Health").damage(hit, "leftArm", wound)
 			world.pass(2)
 			assert(hit:GetAttribute("Lamps") == "light", `dark while {hit:GetAttribute("Doing")}`)
@@ -492,5 +541,42 @@ return {
 		bodies.empty(taker, own)
 		assert(Inventory.contains(own, "pot") and not Inventory.contains(dead, "pot"), "took nothing")
 		assert(bodies.near(taker, at) == nil, "searched twice")
+	end,
+	["a patrol of the cordon runs into drifters, and they fight"] = function()
+		local Clashes = harness.shared("Ai/Clashes")
+		local plan, chances = Clashes.plan, {}
+		Clashes.plan = function()
+			return { { at = 12 } }
+		end
+		for i, party in Bosses.list do
+			chances[i], party.chance = party.chance, 0
+		end
+		local ok, problem = pcall(function()
+			local wall = field.block("Wall", Vector3.new(98, 0, -400), Vector3.new(102, 30, 400))
+			local world = field.new({ wall }, 9)
+			for i, x in { 200, 330, 560 } do
+				local at = Vector3.new(x, 0, 0)
+				field.marker(world, "EnemySpawn", at, { Zone = `Yard {i}`, Danger = 0.9 })
+				field.marker(world, "EnemyPatrol", at, { Zone = `Yard {i}` })
+			end
+			boot(world)
+			world.join(1, Vector3.new(0, 3, 0))
+			local most, dead = 0, 0
+			world.load("Health").onDeath(function(model)
+				dead += if model:GetAttribute("Enemy") then 1 else 0
+			end)
+			for _ = 1, 180 do
+				world.pass(1)
+				local soldiers = living(world).cordon or {}
+				most = math.max(most, #soldiers)
+			end
+			assert(most == 2 or most == 3, `{most} soldiers came`)
+			assert(dead > 0, "they passed each other by")
+		end)
+		Clashes.plan = plan
+		for i, party in Bosses.list do
+			party.chance = chances[i]
+		end
+		assert(ok, problem)
 	end,
 }

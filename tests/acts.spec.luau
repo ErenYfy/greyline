@@ -112,6 +112,51 @@ return {
 			end, 21)
 		end
 	end,
+	["a hurt leg or right arm is treated where it is, as smoothly"] = function()
+		for _, id in { "bandage", "tourniquet", "splint", "splint_alu", "medkit_field", "surgery_suture" } do
+			local seconds, use = Items.get(id).medical.time, Using.get(id)
+			local shape = shapeOf(use)
+			for _, zone in { "leftLeg", "rightLeg", "rightArm" } do
+				local function at(now: number): any
+					return UsePose.solve(use, now, seconds, shape, zone)
+				end
+				local late = at(seconds * 0.8)
+				assert((late.leg ~= nil) == (zone ~= "rightArm"), `{id} {zone}`)
+				if zone == "rightArm" then
+					local usual = UsePose.solve(use, seconds * 0.8, seconds, shape)
+					assert((late.right - usual.left * Vector3.new(-1, 1, 1)).Magnitude < 1e-4)
+				end
+				for _, side in { "right", "left" } do
+					smooth(`{id} {zone} {side}`, seconds, function(now)
+						return at(now)[side]
+					end, 21)
+				end
+				smooth(`{id} {zone} leg`, seconds, function(now)
+					local leg = at(now).leg
+					return leg and leg.cframe.Position
+				end, 21)
+			end
+		end
+	end,
+	["the stitches show how far it is"] = function()
+		local use = Using.get("surgery_suture")
+		local function stitches(share: number): number
+			local count = 0
+			for _, bit in UsePose.solve(use, 18 * share, 18, shapeOf(use)).bits do
+				if bit.kind == "thread" and bit.size.Z < 0.02 then
+					count += 1
+				end
+			end
+			return count
+		end
+		local before = -1
+		for _, share in { 0.1, 0.3, 0.5, 0.65, 0.8 } do
+			local now = stitches(share)
+			assert(now > before, `{now} at {share}`)
+			before = now
+		end
+		assert(stitches(0.95) == 0, "a bandage goes over them")
+	end,
 	["every sound comes at the moment the hand gets there"] = function()
 		local function moved(id: string, name: string, length: number, what: (pose: any) -> any)
 			local use = Using.get(id)

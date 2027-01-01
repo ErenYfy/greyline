@@ -13,7 +13,7 @@ return {
 		Muzzle = Vector3.new(0.0000, 0.0000, -0.6225),
 		PistolGrip = Vector3.new(0.0000, -0.3034, 0.1674),
 		Port = Vector3.new(0.0535, 0.0321, 0.1726),
-		RearAperture = Vector3.new(0.0000, 0.1250, 0.0748),
+		RearAperture = Vector3.new(0.0000, 0.1361, 0.0748),
 		Trigger = Vector3.new(0.0000, -0.1357, 0.0000),
 	} :: { [string]: Vector3 },
 	pivots = {

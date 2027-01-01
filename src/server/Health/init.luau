@@ -40,7 +40,7 @@ export type Shot = {
 	by: Model?, -- whose bullet it was
 	weapon: string?, -- name shown to whoever dies from it
 	bleed: number?, -- 1 for a bullet; blades cut more, fragments too
-	cause: ("shot" | "melee" | "blast")?, -- a shot when left out
+	cause: ("shot" | "melee" | "blast" | "train")?, -- a shot when left out
 }
 
 export type Death = {
@@ -49,7 +49,7 @@ export type Death = {
 	by: Model?, -- who gets the kill, also when the wound killed later
 	weapon: string?,
 	zone: Zone?,
-	cause: "shot" | "melee" | "blast" | "fall" | "other" | Body.Cause,
+	cause: "shot" | "melee" | "blast" | "train" | "fall" | "other" | Body.Cause,
 }
 
 type Using = { uid: string, zone: Zone?, endsAt: number }
@@ -125,12 +125,13 @@ local function showEffects(patient: Patient)
 end
 
 -- `hit` is how much a blow just took, so the screen can flinch, and
--- `way` which way it went, so they know where it came from.
-local function tell(patient: Patient, hit: number?, way: Vector3?)
+-- `way` which way it went, so they know where it came from. `zone` is where it
+-- landed, and `stopped` that armor held it.
+local function tell(patient: Patient, hit: number?, way: Vector3?, zone: Zone?, stopped: boolean?)
 	patient.changed = false
 	showEffects(patient)
 	if patient.player then
-		Net.event("HealthState"):FireClient(patient.player, patient.body, hit, way)
+		Net.event("HealthState"):FireClient(patient.player, patient.body, hit, way, zone, stopped)
 	end
 end
 
@@ -381,7 +382,8 @@ local function injure(
 	wound: Body.Wound,
 	death: Death,
 	struck: BasePart?,
-	direction: Vector3?
+	direction: Vector3?,
+	stopped: boolean?
 )
 	remember(patient, death)
 	local before = Body.total(patient.body)
@@ -397,7 +399,7 @@ local function injure(
 	elseif patient.blow then
 		patient.blow += hit
 	else
-		tell(patient, hit, direction)
+		tell(patient, hit, direction, zone, stopped)
 	end
 end
 
@@ -471,7 +473,26 @@ local function strike(
 		weapon = shot.weapon,
 		zone = zone,
 		cause = shot.cause or "shot",
-	}, struck, direction)
+	}, struck, direction, result.stopped)
+end
+
+-- Everybody alive whose middle is in a box.
+function Health.within(at: CFrame, size: Vector3): { Model }
+	local list: { Model } = {}
+	for character, patient in patients do
+		local root = patient.humanoid.RootPart
+		if root and not patient.body.dead then
+			local p = at:PointToObjectSpace(root.Position)
+			if
+				math.abs(p.X) <= size.X / 2
+				and math.abs(p.Y) <= size.Y / 2
+				and math.abs(p.Z) <= size.Z / 2
+			then
+				table.insert(list, character)
+			end
+		end
+	end
+	return list
 end
 
 -- Hurts a zone of a character, through its armor. False if it has no health.
@@ -661,10 +682,13 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 		return false
 	end
 	local time: number
+	local at: Zone? = nil -- where it goes, for the hands
 	if def.medical then
-		if Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone) == nil then
+		local plan = Treat.plan(patient.body, def.medical, Treat.left(def.medical, item), zone)
+		if plan == nil then
 			return false
 		end
+		at = plan.zone
 		time = def.medical.time * ((character:GetAttribute("SkillTreat") :: number?) or 1)
 	elseif def.food then
 		time = def.food.time
@@ -675,7 +699,7 @@ function Health.use(player: Player, uid: string?, zone: Zone?): boolean
 		return false
 	end
 	patient.using = { uid = item.uid, zone = zone, endsAt = os.clock() + time }
-	Net.event("HealthUse"):FireClient(player, item.id, time)
+	Net.event("HealthUse"):FireClient(player, item.id, time, at)
 	return true
 end
 

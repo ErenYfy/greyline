@@ -13,6 +13,7 @@ local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local UsePose = require(ReplicatedStorage.Shared.View.UsePose)
 local Using = require(ReplicatedStorage.Shared.Health.Using)
+local Zones = require(ReplicatedStorage.Shared.Health.Zones)
 
 local Treating = {}
 
@@ -20,6 +21,7 @@ type Given = { id: string, view: ItemView.ItemView }
 type Hand = {
 	view: ItemView.ItemView,
 	use: Using.Use,
+	zone: Zones.Zone?, -- where the wound is
 	shape: UsePose.Shape,
 	since: number,
 	takes: number,
@@ -63,21 +65,22 @@ function Treating.stop()
 	end
 end
 
--- `placed` things are set down instead of used up.
-function Treating.begin(id: string, takes: number, placed: boolean?)
+-- `placed` things are set down instead of used up. `zone` is what gets treated.
+function Treating.begin(id: string, takes: number, placed: boolean?, zone: Zones.Zone?)
 	Treating.stop()
 	local use = Using.get(id, placed)
-	local view = ItemView.held(id)
+	local view = ItemView.held(id, nil, Using.size(id))
 	local shape = view:shape()
 	local beats = UsePose.beats(use, takes, shape)
 	local long = whole(beats)
 	local given: { Given } = {}
 	for _, other in use.gives or {} do
-		table.insert(given, { id = other, view = ItemView.world(other) })
+		table.insert(given, { id = other, view = ItemView.world(other, Using.size(other)) })
 	end
 	hand = {
 		view = view,
 		use = use,
+		zone = zone,
 		shape = shape,
 		since = os.clock(),
 		takes = takes,
@@ -136,7 +139,7 @@ local function step(dt: number)
 			table.remove(now.beats, 1) -- too late for these
 		end
 	end
-	local pose = UsePose.solve(now.use, at, now.takes, now.shape)
+	local pose = UsePose.solve(now.use, at, now.takes, now.shape, now.zone)
 	local world = arms:step(camera, dt, pose.head)
 	now.view:use(pose, world)
 	give(now, pose.given, world)

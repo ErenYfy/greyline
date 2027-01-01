@@ -35,6 +35,8 @@ export type View = {
 	near: string?, -- the room you can use from where you walk
 	offer: string?, -- what the key does on the range
 	armed: boolean?, -- with a gun in the hands
+	has: { lamps: boolean, light: boolean, tubes: boolean }?, -- what can be switched on at the range
+	tried: boolean?, -- they came from the gunsmith to try a gun
 	spots: { [string]: { x: number, y: number } }?, -- where rooms are on the screen
 	pointed: string?, -- the room under the mouse, or whose tile is
 	news: { string },
@@ -942,6 +944,23 @@ function HideoutLayout.solve(view: View): Sheet.Sheet
 			end
 		end
 		local list = walkKeys(view)
+		local has = view.has
+		if has and view.device ~= "pad" then
+			for i, key in
+				{
+					if has.lamps then { key = "[L]", text = "Gun light" } else false,
+					if has.light then { key = "[I]", text = "Helmet light" } else false,
+					if has.tubes then { key = "[N]", text = "Night vision" } else false,
+				} :: { any }
+			do
+				if key then
+					table.insert(list, math.min(i, #list), key)
+				end
+			end
+		end
+		if view.tried then
+			list[#list].text = "Back to the gunsmith"
+		end
 		local wide = 0
 		for _, key in list do
 			wide += Look.width(Look.named(key.key) .. key.text, Look.small, s) + px(52)

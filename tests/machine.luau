@@ -549,6 +549,7 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 	function methods.Raycast()
 		return nil
 	end
+	function methods.SetTextureOffset() end
 	function methods.GetPartBoundsInRadius()
 		return {}
 	end

@@ -37,7 +37,7 @@ local figures: { [string]: Figures } = {
 		weight = 2.88,
 		moa = 2,
 		rounds = 30,
-		price = 24500,
+		price = 26500,
 		sounds = "ar556",
 	},
 	sr308_longrun = {
@@ -303,7 +303,7 @@ local figures: { [string]: Figures } = {
 		weight = 1.99,
 		moa = 4.5,
 		rounds = 7,
-		price = 13500,
+		price = 11000,
 		sounds = "monarch",
 	},
 	r357_lantern = {
@@ -359,7 +359,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.5,
 		moa = 8,
 		rounds = 5,
-		price = 22000,
+		price = 18000,
 		sounds = "brute",
 	},
 	b20_coach = {
@@ -387,7 +387,7 @@ local figures: { [string]: Figures } = {
 		weight = 6.8,
 		moa = 0.7,
 		rounds = 5,
-		price = 98000,
+		price = 54000,
 		sounds = "ridge",
 	},
 	b300_crest = {
@@ -401,7 +401,7 @@ local figures: { [string]: Figures } = {
 		weight = 6.5,
 		moa = 0.7,
 		rounds = 5,
-		price = 72000,
+		price = 36000,
 		sounds = "magnum",
 	},
 	hn300_sable = {
@@ -415,7 +415,7 @@ local figures: { [string]: Figures } = {
 		weight = 5.5,
 		moa = 0.7,
 		rounds = 5,
-		price = 72000,
+		price = 38000,
 		sounds = "magnum",
 	},
 	hn308_vantage = {
@@ -429,7 +429,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.0,
 		moa = 0.8,
 		rounds = 5,
-		price = 19000,
+		price = 14000,
 		sounds = "bolt308",
 	},
 	ov762_verdict = {
@@ -443,7 +443,7 @@ local figures: { [string]: Figures } = {
 		weight = 6.1,
 		moa = 0.7,
 		rounds = 10,
-		price = 28000,
+		price = 18000,
 		sounds = "bolt308",
 	},
 	ov50_menhir = {
@@ -457,7 +457,7 @@ local figures: { [string]: Figures } = {
 		weight = 13.8,
 		moa = 0.8,
 		rounds = 7,
-		price = 115000,
+		price = 84000,
 		sounds = "fifty",
 	},
 	vd98_boreal = {
@@ -471,7 +471,7 @@ local figures: { [string]: Figures } = {
 		weight = 5.8,
 		moa = 0.9,
 		rounds = 10,
-		price = 24000,
+		price = 15500,
 		sounds = "boreal",
 	},
 	vm91_ploughman = {
@@ -485,7 +485,7 @@ local figures: { [string]: Figures } = {
 		weight = 4.0,
 		moa = 2.5,
 		rounds = 5,
-		price = 11500,
+		price = 9000,
 		sounds = "ploughman",
 	},
 	bg50_colossus = {
@@ -541,7 +541,7 @@ local figures: { [string]: Figures } = {
 		weight = 4.85,
 		moa = 1,
 		rounds = 20,
-		price = 66000,
+		price = 62000,
 		sounds = "dmr762",
 	},
 	dw28_marshal = {
@@ -569,7 +569,7 @@ local figures: { [string]: Figures } = {
 		weight = 4.1,
 		moa = 2.5,
 		rounds = 20,
-		price = 38000,
+		price = 46000,
 		sounds = "battle762",
 	},
 	hn76_paladin = {
@@ -583,7 +583,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.9,
 		moa = 2.5,
 		rounds = 20,
-		price = 39500,
+		price = 51000,
 		sounds = "battle762",
 	},
 	pdw57_gale = {
@@ -611,7 +611,7 @@ local figures: { [string]: Figures } = {
 		weight = 1.8,
 		moa = 3.5,
 		rounds = 40,
-		price = 34000,
+		price = 37000,
 		sounds = "flint",
 	},
 	pp9_sable = {
@@ -697,7 +697,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.6,
 		moa = 2,
 		rounds = 30,
-		price = 33000,
+		price = 29000,
 		sounds = "bullpup556",
 	},
 	mr556_carillon = {
@@ -725,7 +725,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.82,
 		moa = 2,
 		rounds = 30,
-		price = 27000,
+		price = 25000,
 		sounds = "bullpup556",
 	},
 	hn16_meridian = {
@@ -739,7 +739,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.04,
 		moa = 2,
 		rounds = 30,
-		price = 34500,
+		price = 27000,
 		sounds = "rifle556",
 	},
 	dw36_granit = {
@@ -753,7 +753,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.3,
 		moa = 2,
 		rounds = 30,
-		price = 32000,
+		price = 29500,
 		sounds = "short556",
 	},
 	tg55_alder = {
@@ -767,7 +767,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.2,
 		moa = 2,
 		rounds = 30,
-		price = 35500,
+		price = 30000,
 		sounds = "short556",
 	},
 	sw20_tanager = {
@@ -781,7 +781,7 @@ local figures: { [string]: Figures } = {
 		weight = 3.5,
 		moa = 2,
 		rounds = 30,
-		price = 36500,
+		price = 31500,
 		sounds = "rifle556",
 	},
 	kx556_vigil = {

@@ -6,9 +6,9 @@ local SoundService = game:GetService("SoundService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local HandSounds = require(ReplicatedStorage.Shared.HandSounds)
 local Hearing = require(ReplicatedStorage.Shared.Hearing)
 local InventoryClient = require("./InventoryClient")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local Ears = {}
 
@@ -44,15 +44,30 @@ function Ears.deafen(strength: number, seconds: number)
 	end
 	deaf, length, left = strength, seconds, seconds
 	muffler.Enabled = true
-	if ringing == nil and #HandSounds.ringing > 0 then
+	local tones = Sounds.either("hurt/ringing", "combat/ringing")
+	if ringing == nil and #tones > 0 then
 		local tone = Instance.new("Sound")
-		tone.SoundId = HandSounds.ringing[1]
+		tone.SoundId = tones[1]
 		tone.Looped = true
 		tone.Volume = 0
 		tone.Parent = SoundService
 		tone:Play()
 		ringing = tone
 	end
+end
+
+local REST, BACK = 10, 8 -- seconds after a shot, and until everything else is as loud as before
+local fought = -math.huge
+
+-- Somebody shot within hearing.
+function Ears.fight()
+	fought = os.clock()
+end
+
+-- 0 while there is shooting, 1 when it has been quiet for a while: whatever only
+-- makes the place feel alive steps back behind a fight.
+function Ears.calm(): number
+	return math.clamp((os.clock() - fought - REST) / BACK, 0, 1)
 end
 
 function Ears.setVolume(volume: number)
@@ -74,7 +89,7 @@ function Ears.start()
 			return
 		end
 		left = math.max(0, left - dt)
-		local now = deaf * (left / length)
+		local now = deaf * (left / length) ^ 0.7 -- slowly at first
 		group.Volume = base * (1 - 0.85 * now)
 		muffler.HighGain, muffler.MidGain = -60 * now, -22 * now
 		if ringing then

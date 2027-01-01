@@ -7,13 +7,14 @@ local RunService = game:GetService("RunService")
 
 local ItemView = require("./ItemView")
 local Rules = require(ReplicatedStorage.Shared.Raid.Supply)
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local Supply = {}
 
 local PLANE = 3000 -- studs, so the whole map hears it
-local LANDING = 420
+local LANDING = Senses.carries(Senses.LOUDNESS.supply) -- in the small town too: everybody may want it
 local FOLDS = 6 -- seconds the chute stays after landing
 local ON_TOP = CFrame.new(0, Rules.SIZE.Y, 0)
 

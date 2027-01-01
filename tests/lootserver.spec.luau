@@ -4,7 +4,9 @@ local harness = require("./harness")
 local instances = require("./instances")
 local Server = require("./server")
 local Inventory = harness.shared("Inventory")
+local Dropped = harness.shared("View/Dropped")
 local Items = harness.shared("Items")
+local Sizes = harness.shared("View/Sizes")
 local Worn = harness.shared("Wear/Worn")
 local Vector3, CFrame = harness.Vector3, harness.CFrame
 
@@ -73,6 +75,43 @@ return {
 		assert(told == #marks, `{told} of {#marks}`)
 		world.ask(player, "InventoryAsk", "look", marks[1]:GetAttribute("Root"))
 		assert(world.last(player, "InventoryRoot")[2].uid == marks[1]:GetAttribute("Root"))
+	end,
+	["whoever walks about knows of all that is near, and forgets what is far"] = function()
+		local world, _, player = start()
+		local loot, spots = world.load("Loot"), {}
+		for x = -300, 300, 37 do
+			for z = -300, 300, 41 do
+				loot.drop(Inventory.new("bandage", `b_{x}_{z}`), CFrame.new(x, 3, z))
+			end
+		end
+		for _, mark in tagged(world) do
+			table.insert(spots, mark.CFrame.Position) -- a drop may slide aside a little
+		end
+		for _, at in
+			{ Vector3.new(-3, 3, 4), Vector3.new(90, 3, -127), Vector3.new(-201, 3, -64), Vector3.zero }
+		do
+			instances.move(player.Character, CFrame.new(at))
+			world.load("Characters").moved(player, at)
+			world.pass(0.6)
+			local known, near, kept = {}, 0, 0
+			for _, args in world.told(player, "LootNear") do
+				for uid, thing in args[1] do
+					known[uid] = thing.at.Position
+				end
+				for _, uid in args[2] do
+					known[uid] = nil
+				end
+			end
+			for _, place in spots do
+				near += if (place - at).Magnitude <= 100 then 1 else 0
+			end
+			for _, place in known do
+				local away = (place - at).Magnitude
+				assert(away <= 130, `still knows of something {away} studs away`)
+				kept += if away <= 100 then 1 else 0
+			end
+			assert(kept == near and near > 10, `knows of {kept} of {near} things`)
+		end
 	end,
 	["a dropped gun lies on the floor and can be taken back"] = function()
 		local world, inventory, player = start()
@@ -185,6 +224,35 @@ return {
 		end
 		local loot = world.load("Loot")
 		local body = player.Character:FindFirstChild("HumanoidRootPart").CFrame
+		-- Whatever way they happen to be turned.
+		local size = Sizes.ar556_sentry
+		local room = {
+			free = function(from: any, way: any): number
+				local hit = world.wall(from, way)
+				return if hit then (hit.Position - from).Magnitude / way.Magnitude else 1
+			end,
+			floor = function(at: any): any
+				return Vector3.new(at.X, 0, at.Z)
+			end,
+			others = {} :: { any },
+		}
+		local dice = 7
+		for try = 1, 300 do
+			table.clear(room.others)
+			for i = 1, 5 do
+				dice = dice * 16807 % 2147483647
+				local askew = (dice / 2147483647 - 0.5) * 0.4
+				local at = Dropped.find(body, size[1], size[3], askew, room)
+				for _, other in room.others do
+					local away = (other.at.Position - at.Position).Magnitude
+					assert(away > 0.9, `try {try}: thing {i} lies on another`)
+				end
+				table.insert(
+					room.others,
+					{ at = at + Vector3.new(0, 0.2, 0), long = size[1], wide = size[3] }
+				)
+			end
+		end
 		for i = 1, 5 do
 			loot.drop({ uid = `drop{i}`, id = "ar556_sentry" }, body)
 		end

@@ -341,6 +341,45 @@ local function dress(self: any, player: any, data: any)
 	end
 end
 
+-- The last page before a raid: everything full, whole and there with one click, sets,
+-- labels and locks, and what mates lost back to them.
+local function prepare(self: any, player: any, data: any)
+	local lobby = self.lobby
+	local roll = self.random()
+	if roll < 0.5 then
+		local what =
+			pick(self, { "fill", "fill", "mend", "care", "spare", "again", "again", "save", "forget" })
+		local before = crowd.amount(data.person) + crowd.amount(data.stash)
+		lobby.ask(player, "Outfits", what, 1)
+		local told = lobby.last(player, "Outfits")
+		local after = crowd.amount(data.person) + crowd.amount(data.stash)
+		if what == "save" or what == "forget" or (told and told[2]) then
+			assert(before == after, `{what} changed the rounds or the money`)
+		end
+		journey.note(self, `{what}{if told and told[2] then ": " .. told[2] else ""}`)
+	elseif roll < 0.65 and #data.outfits > 0 then
+		lobby.ask(
+			player,
+			"Outfits",
+			"wear",
+			1 + math.floor(self.random() * #data.outfits),
+			self.random() < 0.7
+		)
+		journey.note(self, "sets put on")
+	elseif roll < 0.9 then
+		local root = if self.random() < 0.7 then data.stash else data.person
+		local item = pick(self, everything(root))
+		if item and self.random() < 0.6 then
+			lobby.ask(player, "InventoryAsk", "label", root.uid, item.uid, self.random() < 0.8)
+			journey.note(self, if item.locked then "things locked" else "things unlocked")
+		elseif item then
+			lobby.ask(player, "InventoryAsk", "label", root.uid, item.uid, math.floor(self.random() * 14))
+		end
+	else
+		lobby.ask(player, "InsuranceAsk", "giveBack", 1 + math.floor(self.random() * self.count))
+	end
+end
+
 local function act(self: any, id: number, at: any)
 	local player = at.player
 	local data = self.lobby.load("Saves").data(player)
@@ -354,6 +393,7 @@ local function act(self: any, id: number, at: any)
 		end
 		return
 	end
+	crowd.age(self.lobby, player)
 	if #data.stash.grids[1] < POOR then
 		give(self, data, "marks", 200000)
 	end
@@ -364,6 +404,8 @@ local function act(self: any, id: number, at: any)
 		screens.all(self.random, data, id, view and view[1], shelves(self), now)
 	elseif roll < 0.08 then
 		dress(self, player, data)
+	elseif roll < 0.15 then
+		prepare(self, player, data)
 	elseif roll < 0.3 then
 		tidy(self, player, data)
 	elseif roll < 0.45 then
@@ -463,6 +505,10 @@ local function weather(self: any)
 		sky.slow = 5
 	elseif roll < 0.6 then
 		sky.down = true
+		if self.long then
+			self.change += 60 + self.random() * 180
+			journey.note(self, "long outages")
+		end
 	end
 	-- So do the lists of the raids and the teleports.
 	local lists, teleports = self.random() < 0.2, self.random() < 0.2
@@ -554,6 +600,8 @@ local function calm(self: any, world: any)
 	elseif text and self.shared.cloud and string.find(text, "^%[Meets%]") then
 		return
 	elseif text and self.shared.cloud and string.find(text, "^%[Travel%]") then
+		return
+	elseif text and self.shared.cloud and string.find(text, "^%[Spare%]") then
 		return
 	end
 	assert(text == nil, text)

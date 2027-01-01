@@ -12,6 +12,7 @@ export type Kind =
 	| "search"
 	| "pull"
 	| "brace"
+	| "plant"
 	| "down"
 	| "up"
 	| "cap"
@@ -36,6 +37,7 @@ ReachPose.TIMES = {
 	search = 1.1,
 	pull = 1.3,
 	brace = 0.6,
+	plant = 0.66,
 	down = 0.85,
 	up = 0.8,
 	cap = 0.75,
@@ -49,6 +51,7 @@ ReachPose.DONE = {
 	search = 0,
 	pull = 0,
 	brace = 0,
+	plant = 0,
 	down = 0.3,
 	up = 0.3,
 	cap = 0.36,
@@ -177,6 +180,21 @@ local function edge(spot: Vector3): Vector3
 	return ReachPose.toward(Vector3.new(spot.X, spot.Y, -ahead), false, low, 0.7)
 end
 
+-- Flat on the ground ahead of somebody who gets down to it or crawls. It stays in
+-- the picture while the weight is on it, and slides out under it.
+local GROUND = 0.5 -- studs down for every stud ahead
+
+local function ground(spot: Vector3): Vector3
+	local ahead = math.max(0.5, -spot.Z)
+	local deep = math.clamp(ahead, 0.7, DEEP)
+	local passing = Ease.ramp(-spot.Z, 1.3, 0.3)
+	return Vector3.new(
+		math.clamp(spot.X * deep / ahead, -0.72, -0.3),
+		math.clamp((spot.Y + PALM.Y) * deep / ahead, -GROUND * deep, -0.35) - 0.75 * passing,
+		-deep
+	)
+end
+
 -- On the helmet, just over the picture, and where what hangs on it is once it's
 -- in front of the eyes.
 local BROW = Vector3.new(-0.2, 0.62, -0.62)
@@ -207,6 +225,13 @@ local function solve(kind: Kind, t: number, from: Vector3, spot: Vector3, lets: 
 		local there = math.max(REACHES, PACE * (at - from).Magnitude)
 		local hand = from:Lerp(at, Ease.land(t, 0, there, 0.2)) + weight
 		return { hand = hand:Lerp(from, Ease.ramp(t, 0.3, 0.6)), item = nil, down = 0 }
+	elseif kind == "plant" then
+		-- Over what lies there, down on it, and the arm gives a little under the weight.
+		local down = ground(spot)
+		local lifted = Vector3.new(0, 0.16, 0) * Ease.window(t, 0, 0.12, 0.12, 0.24)
+		local weight = Vector3.new(0, -0.06, 0.03) * Ease.window(t, 0.2, 0.3, 0.3, 0.5)
+		local hand = from:Lerp(down, Ease.land(t, 0, 0.24, 0.35)) + lifted + weight
+		return { hand = hand:Lerp(from, Ease.ramp(t, 0.36, 0.66)), item = nil, down = 0 }
 	elseif kind == "down" or kind == "up" then
 		-- Takes hold of it, swings it, lets go.
 		local first, last = BROW, EYES

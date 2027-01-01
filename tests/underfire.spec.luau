@@ -145,6 +145,9 @@ local function free(c: any): boolean
 	end
 	m.key("Tab")
 	c:wait(0.3)
+	if not c.world.load("Health").alive(m.me.Character) then
+		return false -- bled to death in just this moment: no page opens any more
+	end
 	if c.where() ~= "gear" then
 		c:note("Tab doesn't open the gear")
 	end

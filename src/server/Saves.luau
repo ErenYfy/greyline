@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Collection = require(ReplicatedStorage.Shared.Progress.Collection)
@@ -26,14 +27,17 @@ local Looks = require(ReplicatedStorage.Shared.Wear.Looks)
 local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
 local Outfits = require(ReplicatedStorage.Shared.Inventory.Outfits)
 local Market = require(ReplicatedStorage.Shared.Economy.Market)
+local Newcomer = require(ReplicatedStorage.Shared.Raid.Newcomer)
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Pencil = require(ReplicatedStorage.Shared.Raid.Pencil)
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
 local Settings = require(ReplicatedStorage.Shared.Settings)
+local Spare = require("./Spare")
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
+local Travel = require("./Travel")
 local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
 -- Where their soldier still stands. The save next to it is the one of somebody
@@ -65,6 +69,7 @@ export type Data = {
 	uniform: string?, -- picked in the lobby, see Wear/Uniforms
 	soldier: Looks.Soldier?, -- made once in the lobby, see server/Soldiers
 	parcels: { Parcels.Parcel }, -- on the way or waiting, see server/Post
+	notes: { string }, -- parcels others sent them, so none comes twice
 	offers: { Market.Mine }, -- on the player market
 	deals: { Market.Deal }, -- bought there, and not here yet
 	ends: { Market.End }, -- what the market has still to be told
@@ -86,19 +91,29 @@ export type Data = {
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
 	before: any?, -- on a practice raid: the whole save as it was, see Saves.rehearse
+	theirs: { Belongings.Theirs }?, -- gear of fallen squad mates they carried out
+	sending: { Belongings.Sending }?, -- and what of it is on its way back
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
+	aside: Items.Item?, -- while in a raid: was in things of theirs that somebody else got out with
+	raid: boolean?, -- went into a raid with this gear, and nobody has said how it ended
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
+	unknown: { Items.Item }, -- this version of the game doesn't have them, maybe a newer one does
 }
 
 local START_MARKS = 60000 -- for a first look at the traders
 
+-- Goes up when a save changes so much that an older server would break it. Those
+-- run on for a while after an update, and send such players on to a new one.
+local VERSION = 1
+
 local TEMPLATE: Data = {
-	version = 1,
+	version = VERSION,
 	person = nil,
 	stash = nil,
 	traders = {},
 	progress = Quests.new(),
 	parcels = {},
+	notes = {},
 	offers = {},
 	deals = {},
 	ends = {},
@@ -117,12 +132,16 @@ local TEMPLATE: Data = {
 	watch = Suspicion.new(),
 	stamp = 0,
 	lost = {},
+	unknown = {},
 }
 
 local Saves = {}
 
 local SAVE_WAIT = 20 -- seconds
 local TRIES = 5 -- to load a save
+local SLOW = 15 -- seconds to load a save before its player is told why
+local AGAIN = { 5, 10, 20 } -- seconds before something that isn't stored is sent again
+local LAST = 8 -- seconds a last save may take before it goes to Spare as well
 
 local store = (ProfileStore :: any).New("Players_1", TEMPLATE)
 -- A place that was never published has no saves, so use a pretend store there.
@@ -140,6 +159,11 @@ local entered: { (player: Player, person: Items.Item) -> () } = {}
 type Settled = (player: Player, data: Data, out: { Items.Item }, alive: boolean) -> ()
 local settled: { Settled } = {}
 local messages: { (player: Player, data: Data, message: any) -> () } = {}
+local stored: { [Player]: number } = {} -- the newest stamp that is safe
+local brought: { [Player]: { [string]: number } } = {} -- what came in stacks when they went in
+local insisting: { [Player]: boolean } = {}
+local lasts = 0 -- last saves that aren't stored yet
+local sending = 0 -- messages to others that aren't stored yet
 local losing: { (player: Player) -> boolean } = {}
 local resting: { [number]: Resting } = {} -- by user id
 local woken: { (player: Player) -> () } = {}
@@ -154,20 +178,65 @@ function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
 end
 
-local function everything(person: Items.Item): { Items.Item }
-	local list: { Items.Item } = {}
-	for _, item in person.parts or {} do
-		table.insert(list, item)
+-- How much of each kind that comes in stacks, and rounds wherever they are in.
+local function amounts(roots: { Items.Item }): { [string]: number }
+	local all: { [string]: number } = {}
+	for _, root in roots do
+		Inventory.walk(root, function(item)
+			local def = Items.get(item.id)
+			if def and def.stack > 1 then
+				all[item.id] = (all[item.id] or 0) + Inventory.count(item)
+			end
+			for _, round in item.rounds or {} do
+				all[round] = (all[round] or 0) + 1
+			end
+			if item.chamber then
+				all[item.chamber] = (all[item.chamber] or 0) + 1
+			end
+			return false
+		end)
 	end
-	for _, grid in person.grids or {} do
-		for _, placed in grid do
-			table.insert(list, placed.item)
-		end
-	end
-	return list
+	return all
 end
 
-local function prepare(player: Player, data: Data)
+-- Things an older server didn't know are back in the game.
+local function welcome(data: Data, loose: { Items.Item })
+	for i = #data.unknown, 1, -1 do
+		if Items.get(data.unknown[i].id) then
+			table.insert(loose, table.remove(data.unknown, i) :: Items.Item)
+		end
+	end
+end
+
+-- Two different things with one uid are no copies, so the second gets its own.
+local function apart(person: Items.Item, stash: Items.Item)
+	local ids: { [string]: string } = {}
+	for _, root in { person, stash } do
+		Inventory.walk(root, function(item)
+			if (ids[item.uid] or item.id) ~= item.id then
+				item.uid = Saves.newUid()
+			end
+			ids[item.uid] = item.id
+			return false
+		end)
+	end
+end
+
+-- Something of the wrong kind would only break later, with half of it changed.
+local function fits(data: any, template: any, name: string)
+	for key, value in template do
+		local there = data[key]
+		if type(there) ~= type(value) then
+			error(`{name}{key} is a {type(there)}`)
+		elseif type(value) == "table" then
+			fits(there, value, `{name}{key}.`)
+		end
+	end
+end
+
+-- `back` when they are in a raid again: then what they carry is the same things.
+local function prepare(player: Player, data: Data, back: boolean)
+	fits(data, TEMPLATE, "")
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
 	if data.person == nil then
@@ -176,8 +245,15 @@ local function prepare(player: Player, data: Data)
 		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
 	end
 	data.person, data.stash = person, stash
-	local loose = Inventory.repair(person)
-	for _, item in Inventory.repair(stash) do
+	apart(person, stash)
+	local seen: { [string]: boolean } = {}
+	local loose = Inventory.repair(person, Saves.newUid, seen)
+	welcome(data, loose)
+	if data.aside and not back then
+		table.move(Inventory.within(data.aside), 1, #Inventory.within(data.aside), #loose + 1, loose)
+		data.aside = nil
+	end
+	for _, item in Inventory.repair(stash, Saves.newUid, seen) do
 		table.insert(loose, item)
 	end
 	-- A room may have fewer levels than when this was saved.
@@ -202,7 +278,7 @@ local function prepare(player: Player, data: Data)
 		end
 	end
 	for _, item in Extras.kept(data.hideout) do
-		for _, broken in Inventory.repair(item) do
+		for _, broken in Inventory.repair(item, Saves.newUid) do
 			table.insert(loose, broken)
 		end
 	end
@@ -222,18 +298,20 @@ local function prepare(player: Player, data: Data)
 		for _, item in Kit.give(person, stash, Saves.newUid) do
 			table.insert(loose, item)
 		end
+	elseif Newcomer.is(data.progress.record) then
+		Kit.dress(person, stash, Saves.newUid)
 	end
 	-- What was in something that is gone from the game is still there.
 	local i = 1
 	while i <= #loose do
 		local item = loose[i]
 		if Items.get(item.id) == nil then
-			for _, inner in everything(item) do
+			for _, inner in Inventory.within(item) do
 				table.insert(loose, inner)
 			end
 			item.parts, item.grids = nil, nil
 		else
-			for _, inner in Inventory.repair(item) do
+			for _, inner in Inventory.repair(item, Saves.newUid) do
 				table.insert(loose, inner)
 			end
 		end
@@ -252,7 +330,7 @@ local function prepare(player: Player, data: Data)
 		elseif over and not copied and Items.get(over.id) then
 			table.insert(waits, over)
 		elseif over then
-			table.insert(data.lost, over)
+			table.insert(if copied then data.lost else data.unknown, over)
 			warn(`[Saves] {player.UserId}: {over.id} had no place, kept aside`)
 		end
 	end
@@ -295,14 +373,14 @@ local function unrehearse(data: Data)
 	if before == nil then
 		return
 	end
-	local stamp, settings = data.stamp, data.settings
+	local stamp, settings, watch = data.stamp, data.settings, data.watch
 	for key in all do
 		all[key] = nil
 	end
 	for key, value in before do
 		all[key] = value
 	end
-	data.stamp, data.settings = stamp, settings
+	data.stamp, data.settings, data.watch = stamp, settings, watch -- cheating counts there too
 end
 
 -- They are back where their soldier stands: everything is as it was.
@@ -321,7 +399,7 @@ local function wake(player: Player, data: Data): Items.Item?
 		rest = { id = away.id, data = keep.data, person = keep.person }
 	end
 	resting[player.UserId] = nil
-	local all, stamp = data :: any, data.stamp
+	local all, stamp, watch = data :: any, data.stamp, data.watch
 	local settings = data.settings -- they may have changed some meanwhile
 	for key in all do
 		all[key] = nil
@@ -329,28 +407,112 @@ local function wake(player: Player, data: Data): Items.Item?
 	for key, value in rest.data :: any do
 		all[key] = value
 	end
-	data.stamp, data.settings = stamp, settings
+	data.stamp, data.settings, data.watch = stamp, settings, watch
 	for _, callback in woken do
 		callback(player)
 	end
 	return rest.person
 end
 
+-- True when everything that was decided for them is stored.
+function Saves.safe(player: Player): boolean
+	local profile = profiles[player]
+	return profile == nil or (stored[player] or 0) >= profile.Data.stamp
+end
+
+-- ProfileStore sends a save only once and tries again minutes later.
+local function insist(player: Player, profile: any)
+	if insisting[player] then
+		return
+	end
+	insisting[player] = true
+	local try = 1
+	while profiles[player] == profile and not Saves.safe(player) do
+		task.wait(AGAIN[math.min(try, #AGAIN)])
+		try += 1
+		if profiles[player] == profile and not Saves.safe(player) then
+			profile:Save()
+		end
+	end
+	insisting[player] = nil
+end
+
+-- Saves now, and until it works.
+local function send(player: Player, profile: any)
+	profile.Data.stamp += 1
+	profile:Save()
+	if not Saves.safe(player) then
+		task.spawn(insist, player, profile)
+	end
+end
+
 local function save(player: Player)
 	if not ending[player] then
-		profiles[player]:Save()
+		send(player, profiles[player])
 	end
+end
+
+-- A session is over. Its last save is tried until it works, but this server may
+-- go down before that, so after a while it is put somewhere else as well.
+local function watchLast(player: Player, profile: any)
+	local done = false
+	lasts += 1
+	profile.OnAfterSave:Connect(function(saved: Data)
+		if not done and saved.stamp >= profile.Data.stamp then
+			done = true
+			lasts -= 1
+		end
+	end)
+	task.delay(LAST, function()
+		if not done then
+			Spare.put(player.UserId, profile.SessionLoadCount, profile.Data)
+			lasts -= if done then 0 else 1
+			done = true
+		end
+	end)
+end
+
+-- Runs with everything in the save as it was if it goes wrong.
+local function repaired(player: Player, data: Data, back: boolean): boolean
+	local before = deepCopy(data)
+	local ok, problem = pcall(prepare, player, data, back)
+	if not ok then
+		warn(`[Saves] {player.UserId}: {problem}`)
+		table.clear(data :: any)
+		for key, value in before do
+			(data :: any)[key] = value
+		end
+	end
+	return ok
 end
 
 local function join(player: Player)
 	local profile: any = nil
+	local told = false
+	task.delay(SLOW, function()
+		if profile == nil and player.Parent == Players then
+			told = true
+			Travel.tell(
+				player,
+				{ text = "Roblox's storage is slow right now. Your gear is safe, we keep trying" }
+			)
+		end
+	end)
 	for try = 1, TRIES do
-		profile = store:StartSessionAsync(`player_{player.UserId}`, {
-			Cancel = function()
-				return player.Parent ~= Players
-			end,
-		})
-		-- Whoever quits and comes right back can get caught in their own leaving.
+		-- Whoever quits and comes right back can get caught in their own leaving: then
+		-- there is nothing, or an error when this server still has the old session.
+		local ok, found = pcall(function(): any
+			return store:StartSessionAsync(`player_{player.UserId}`, {
+				Cancel = function()
+					return player.Parent ~= Players
+				end,
+			})
+		end)
+		if ok then
+			profile = found
+		else
+			warn(`[Saves] {player.UserId}: {found}`)
+		end
 		if profile or player.Parent ~= Players or ProfileStore.IsClosing then
 			break
 		end
@@ -360,7 +522,24 @@ local function join(player: Player)
 		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
+	if told then
+		Travel.tell(player, nil)
+	end
 	profile:AddUserId(player.UserId)
+	local spare = Spare.take(player.UserId, profile.SessionLoadCount)
+	if spare and profile:IsActive() then
+		profile.Data = spare
+		profile:Save() -- it can't be fetched from there a second time
+	end
+	if not profile:IsActive() then
+		player:Kick("You joined from somewhere else")
+		return
+	end
+	if (profile.Data.version or 0) > VERSION then
+		profile:EndSession()
+		player:Kick("The game was just updated. Please join again")
+		return
+	end
 	unrehearse(profile.Data)
 	profile:Reconcile()
 	local data: Data = profile.Data
@@ -400,19 +579,42 @@ local function join(player: Player)
 		end
 	end)
 	profile.OnSessionEnd:Connect(function()
-		profiles[player] = nil
-		raids[player], borrowed[player] = nil, nil
-		player:Kick("You joined from somewhere else")
+		watchLast(player, profile)
+		if profiles[player] == profile then
+			local inRaid = raids[player] ~= nil and not borrowed[player]
+			profiles[player], stored[player] = nil, nil
+			raids[player], borrowed[player] = nil, nil
+			if not ProfileStore.IsClosing then
+				player:Kick("You joined from somewhere else")
+			elseif inRaid then
+				player:Kick("This server went down. You have everything you went in with. Join again")
+			else
+				player:Kick("This server is closing. Your gear is saved. Join again")
+			end
+		end
 	end)
 	if player.Parent ~= Players then
 		profile:EndSession()
 		return
 	end
 	local person = wake(player, profile.Data)
-	prepare(player, profile.Data)
-	profiles[player] = profile
+	if person then
+		profile:Reconcile() -- that save may be from before an update
+	end
+	if not repaired(player, profile.Data, person ~= nil) then
+		player:Kick("Something in your save can't be read. Nothing was changed, please tell us about it")
+		profile:EndSession()
+		return
+	end
+	profiles[player], stored[player] = profile, profile.Data.stamp
+	profile.OnAfterSave:Connect(function(saved: Data)
+		if profiles[player] == profile then
+			stored[player] = math.max(stored[player] or 0, saved.stamp)
+		end
+	end)
 	if person then
 		raids[player] = person
+		brought[player] = amounts({ profile.Data.person :: Items.Item })
 		for _, callback in entered do
 			callback(player, Inventory.copy(profile.Data.person)) -- what they went in with
 		end
@@ -442,7 +644,7 @@ local function leave(player: Player)
 		abandon(player)
 	end
 	raids[player], borrowed[player] = nil, nil
-	profiles[player] = nil
+	profiles[player], stored[player], brought[player] = nil, nil, nil
 	profile:EndSession()
 end
 
@@ -483,10 +685,11 @@ function Saves.rest(
 		return nil, nil
 	end
 	local rest: Resting = { id = away.id, data = deepCopy(data), person = Inventory.copy(person) }
+	-- From here on `person` is the body: with a tag, and without what the dead keep.
 	local body = Saves.die(player)
 	away.keep = {
 		data = deepCopy(rest.data),
-		person = Inventory.copy(person),
+		person = Inventory.copy(rest.person), -- dying took their secure box out of `person`
 		at = place.at,
 		body = deepCopy(place.body),
 		runner = deepCopy(place.runner),
@@ -542,13 +745,172 @@ end
 
 -- Leaves a message in someone's save, wherever they are. Yields.
 function Saves.message(userId: number, message: any): boolean
-	return store:MessageAsync(`player_{userId}`, message)
+	sending += 1
+	local ok = store:MessageAsync(`player_{userId}`, message)
+	sending -= 1
+	return ok
+end
+
+-- Before somebody is sent away. As long as they are here this server stays up and
+-- goes on trying; alone, it would be closed with what it knows. Yields.
+function Saves.settle(player: Player)
+	local since, told = os.clock(), false
+	while player.Parent == Players and not (Saves.safe(player) and sending == 0) do
+		if not told and os.clock() - since > 2 then
+			told = true
+			Travel.tell(
+				player,
+				{ text = "Roblox's storage is slow right now. Saving how your raid ended, please stay" }
+			)
+		end
+		task.wait(0.2)
+	end
+	if told then
+		Travel.tell(player, nil)
+	end
 end
 
 local function settle(player: Player, data: Data, out: { Items.Item }, alive: boolean)
+	data.raid, data.aside = nil, nil
 	for _, callback in settled do
-		callback(player, data, out, alive)
+		-- Nothing that goes wrong there may keep them from getting their things.
+		local ok, problem = pcall(callback, player, data, out, alive)
+		if not ok then
+			warn(`[Saves] {problem}`)
+		end
 	end
+end
+
+-- Takes that many of a kind out of somebody's save, loose ones first. Returns
+-- how many it didn't find.
+local function lessen(person: Items.Item, id: string, count: number): number
+	local empty: { string } = {}
+	Inventory.walk(person, function(item)
+		if item.id == id and count > 0 then
+			local take = math.min(count, Inventory.count(item))
+			count -= take
+			if take == Inventory.count(item) then
+				table.insert(empty, item.uid)
+			else
+				item.count = Inventory.count(item) - take
+			end
+		end
+		return false
+	end)
+	for _, uid in empty do
+		Inventory.remove(person, uid)
+	end
+	Inventory.walk(person, function(item)
+		local rounds = item.rounds or {}
+		for i = #rounds, 1, -1 do
+			if rounds[i] == id and count > 0 then
+				table.remove(rounds, i)
+				count -= 1
+			end
+		end
+		if item.freeRounds then
+			item.freeRounds = math.min(item.freeRounds, #rounds)
+		end
+		return false
+	end)
+	return count
+end
+
+-- Everyone else who is in the raid with their save in it: what it says they have
+-- and what they carry. Also whoever lost the connection and may come back.
+type Inside = { data: Data, person: Items.Item, carries: Items.Item, save: () -> () }
+local function others(player: Player): { Inside }
+	local list: { Inside } = {}
+	for other, carries in raids do
+		local data = if other ~= player and not borrowed[other] then Saves.data(other) else nil
+		if data and data.person then
+			table.insert(list, {
+				data = data,
+				person = data.person,
+				carries = carries,
+				save = function()
+					save(other)
+				end,
+			})
+		end
+	end
+	for _, rest in resting do
+		if rest.data.person then
+			table.insert(list, {
+				data = rest.data,
+				person = rest.data.person,
+				carries = rest.person,
+				save = function() end, -- it is saved when they are back
+			})
+		end
+	end
+	return list
+end
+
+-- The same as handOver for what has no name of its own, like Marks and rounds: as
+-- far as somebody leaves with more than they brought, and others in there have
+-- less than in their save, it may have been theirs.
+local function handOverStacks(player: Player, out: { Items.Item })
+	local more = amounts(out)
+	for id, count in brought[player] or {} do
+		more[id] = (more[id] or 0) - count
+	end
+	for _, other in others(player) do
+		local aside = other.data.aside
+		local now, changed = amounts({ other.carries }), false
+		for id, count in amounts({ other.person, aside } :: { Items.Item }) do
+			local take = math.min(more[id] or 0, count - (now[id] or 0))
+			if take > 0 then
+				more[id] -= take
+				changed = true
+				local left = lessen(other.person, id, take)
+				if aside and left > 0 then
+					lessen(aside, id, left)
+				end
+			end
+		end
+		if changed then
+			other.save()
+		end
+	end
+end
+
+-- Somebody got out with these. Whoever went in with one of them and is still in
+-- there has it in their save, for when the server goes down; it would be there twice.
+local function handOver(player: Player, out: { Items.Item })
+	local has: { [string]: boolean } = {}
+	for _, root in out do
+		Inventory.walk(root, function(item)
+			has[item.uid] = true
+			return false
+		end)
+	end
+	for _, other in others(player) do
+		local data, person = other.data, other.person
+		local gone: { string } = {}
+		for _, root in { person, data.aside } :: { Items.Item } do
+			Inventory.walk(root, function(item)
+				if has[item.uid] then
+					table.insert(gone, item.uid)
+				end
+				return false
+			end)
+		end
+		for _, uid in gone do
+			local item = Inventory.remove(person, uid) or (data.aside and Inventory.remove(data.aside, uid))
+			-- What was in it and isn't out there stays theirs. Not in the stash: they
+			-- still carry it in the raid, and may lose it or hand it over as well.
+			for _, one in if item then Inventory.within(item) else {} do
+				local aside = data.aside or Inventory.new("@person", Saves.newUid())
+				data.aside = aside
+				table.insert((aside.grids :: any)[1], { item = one, x = 0, y = 0, turned = false })
+			end
+		end
+		if #gone > 0 then
+			other.save()
+		end
+	end
+	handOverStacks(player, out)
 end
 
 -- Saves now and waits for it. False when that didn't work. A save that was on its
@@ -558,19 +920,16 @@ function Saves.flush(player: Player): boolean
 	if profile == nil then
 		return false
 	end
-	local done = false
-	profile.Data.stamp += 1
-	local stamp = profile.Data.stamp
-	local connection = profile.OnAfterSave:Connect(function(saved: Data)
-		done = done or saved.stamp >= stamp
-	end)
+	local stamp = profile.Data.stamp + 1
+	local function done(): boolean
+		return (stored[player] or 0) >= stamp
+	end
 	local till = os.clock() + SAVE_WAIT
-	profile:Save()
-	while not done and profiles[player] == profile and os.clock() < till do
+	send(player, profile)
+	while not done() and profiles[player] == profile and os.clock() < till do
 		task.wait(0.1)
 	end
-	connection:Disconnect()
-	return done
+	return profiles[player] == profile and done()
 end
 
 -- From here on nothing counts for them: the whole save is kept as it is now, and the
@@ -601,10 +960,12 @@ function Saves.enter(player: Player): Items.Item?
 		end)
 	end
 	raids[player], borrowed[player] = person, nil
-	data.taken = nil
+	brought[player] = amounts({ person })
+	data.taken, data.raid, data.aside = nil, true, nil
 	for _, callback in entered do
 		callback(player, person)
 	end
+	save(player)
 	return person
 end
 
@@ -612,17 +973,20 @@ end
 -- What they bring out comes in a parcel.
 function Saves.borrow(player: Player, person: Items.Item)
 	raids[player], borrowed[player] = person, true
+	brought[player] = amounts({ person })
 end
 
 function Saves.extract(player: Player)
 	local data, person = Saves.data(player), raids[player]
 	if data and person then
 		if borrowed[player] then
-			local out = everything(person)
+			local out = Inventory.within(person)
+			handOver(player, out)
 			settle(player, data, out, true)
 			table.insert(data.parcels, Parcels.new("drifter", out, os.time(), Saves.newUid()))
 		else
 			data.person = person
+			handOver(player, { person })
 			settle(player, data, { person }, true)
 		end
 		raids[player], borrowed[player] = nil, nil
@@ -651,12 +1015,20 @@ function Saves.die(player: Player): Items.Item?
 	if data.stash and Kit.needed(kept, data.stash) then
 		Kit.give(kept, data.stash, Saves.newUid) -- what finds no room is free anyway
 	end
+	handOver(player, { kept })
 	settle(player, data, { kept }, false)
 	save(player)
 	return body
 end
 
 function Saves.start()
+	-- Roblox gives a closing server half a minute for this.
+	game:BindToClose(function()
+		task.wait(1) -- ProfileStore ends the sessions first
+		while lasts > 0 do
+			task.wait(0.2)
+		end
+	end)
 	Players.PlayerAdded:Connect(join)
 	Players.PlayerRemoving:Connect(leave)
 	for _, player in Players:GetPlayers() do

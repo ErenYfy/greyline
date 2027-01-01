@@ -1,15 +1,14 @@
 --!strict
 -- Working the action by hand between two shots, as shares of the time it takes.
 -- One for every kind of action, like the reloads.
-local Reloads = require("./Reloads")
-
+export type Lean = { at: number, turn: Vector3, move: Vector3? }
 export type Cycle = {
 	hand: "trigger" | "support", -- which one does it
 	lift: { number }?, -- a bolt handle turns up from, to, and down again from, to
 	rack: { number }, -- back from, to, forward from, to
-	sounds: { { at: number, name: string } },
+	sounds: { { at: number, name: string } }, -- each as it arrives: handle up, bolt back, shut, handle down
 	out: number, -- the empty case flies out
-	lean: { Reloads.Lean }, -- the gun goes with the hand that works it
+	lean: { Lean }, -- the gun goes with the hand that works it
 	bumps: { { at: number, turn: Vector3, back: number } }, -- degrees and studs a second, as it stops
 }
 
@@ -24,10 +23,10 @@ local cycles: { [string]: Cycle } = {
 		lift = { 0.18, 0.28, 0.7, 0.8 },
 		rack = { 0.28, 0.46, 0.52, 0.7 },
 		sounds = {
-			{ at = 0.2, name = "boltUp" },
-			{ at = 0.32, name = "chamberBack" },
-			{ at = 0.58, name = "chamberForward" },
-			{ at = 0.74, name = "boltDown" },
+			{ at = 0.28, name = "boltUp" },
+			{ at = 0.46, name = "chamberBack" },
+			{ at = 0.7, name = "chamberForward" },
+			{ at = 0.8, name = "boltDown" },
 		},
 		out = 0.44,
 		lean = {
@@ -49,7 +48,7 @@ local cycles: { [string]: Cycle } = {
 	pump = {
 		hand = "support",
 		rack = { 0, 0.4, 0.48, 0.9 },
-		sounds = { { at = 0.12, name = "chamberBack" }, { at = 0.6, name = "chamberForward" } },
+		sounds = { { at = 0.4, name = "chamberBack" }, { at = 0.9, name = "chamberForward" } },
 		out = 0.36,
 		lean = {
 			{ at = 0, turn = Vector3.zero },

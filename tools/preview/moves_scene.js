@@ -75,6 +75,7 @@ const cloth = await build(scene, models.sleeves || []);
 const dressed = Object.keys(cloth).length > 0;
 const arms = [block(), block(), block(), block()];
 const bits = [];
+const brick = new THREE.BoxGeometry(1, 1, 1), coin = new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
 const caseShape = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8);
 const brassLook = new THREE.MeshStandardMaterial({ color: 0xc49c54, metalness: 0.9, roughness: 0.35 });
 const cases = [];
@@ -97,8 +98,29 @@ const pivot = new THREE.Matrix4().makeTranslation(...data.pivot).invert();
 // A round lies along the barrel; its model stands on its base.
 const lying = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
 
-// An empty list comes out of Lune as {}.
-for (const f of data.frames) for (const key of ["sleeves", "bits", "brass"]) if (!Array.isArray(f[key])) f[key] = [];
+// What pain and fear do to the picture: client/Health/Screen and Effects/Nerves.
+const flat = Object.assign(document.createElement("canvas"), { width: W, height: H });
+function hurt(picture, f) {
+  const edges = f.edges || [], fear = f.dark || 0;
+  if (Math.max(fear, f.grey || 0, ...edges, 0) < 0.004) return picture;
+  const pen = flat.getContext("2d");
+  pen.filter = `saturate(${1 - (f.grey || 0)}) blur(${((f.blur || 0) * H) / 1080}px)`;
+  pen.drawImage(picture, 0, 0);
+  pen.filter = "none";
+  const strip = (side, wide, strong, stops) => {
+    const [x, y] = [[0, 0], [W, 0], [0, 0], [0, H]][side];
+    const [u, v] = [[wide * W, 0], [W - wide * W, 0], [0, wide * H], [0, H - wide * H]][side];
+    const fade = pen.createLinearGradient(x, y, side < 2 ? u : 0, side < 2 ? 0 : v);
+    for (const [at, share] of stops) fade.addColorStop(at, `rgba(12,11,11,${strong * share})`);
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, W, H);
+  };
+  for (let side = 0; side < 4; side++) {
+    strip(side, side < 2 ? 0.28 : 0.32, Math.min(0.92, edges[side] || 0), [[0, 1], [1, 0]]);
+    strip(side, 0.36, fear, [[0, 1], [0.45, 0.38], [1, 0]]);
+  }
+  return flat;
+}
 
 window.count = data.frames.length;
 window.draw = (i, small) => {
@@ -109,7 +131,7 @@ window.draw = (i, small) => {
     if (name === "Magazine") {
       ob.visible = !!f.magazine;
       if (f.magazine) ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
-    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base);
+    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1));
   }
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
   // Under the sleeve only its open ends show, as in the game.
@@ -119,6 +141,7 @@ window.draw = (i, small) => {
     if (cloth[p.name]) (cloth[p.name].visible = true), cloth[p.name].matrix.copy(matrix(p.cframe)).scale(new THREE.Vector3(...p.size));
   (f.bits || []).forEach((b, n) => {
     if (!bits[n]) (bits[n] = block()), (bits[n].material = new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    bits[n].geometry = b.round ? coin : brick;
     bits[n].material.color.setHex(b.color);
     bits[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size));
   });
@@ -126,7 +149,7 @@ window.draw = (i, small) => {
   for (const [id, set] of Object.entries(given))
     for (const [name, ob] of Object.entries(set)) {
       ob.visible = !!f.given && f.given.id === id && (!f.given.core || f.given.core === name);
-      if (ob.visible) ob.matrix.copy(matrix(f.given.at));
+      if (ob.visible) ob.matrix.copy(matrix(f.given.at)).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.given.size || 1));
     }
   const useClip = f.clip && Object.keys(clip).length > 0;
   for (const [set, on] of [[round, !useClip], [clip, useClip]])
@@ -147,11 +170,12 @@ window.draw = (i, small) => {
   flash.position.set(...data.muzzle).applyMatrix4(base);
   flashLight.position.copy(flash.position);
   view.quaternion.setFromEuler(new THREE.Euler(...(f.head || [f.climb, f.turned, f.roll]), "YXZ")).invert();
+  view.position.y = (f.sunk || 0) * 9; // the picture is far off, a floor would be near
   scene.background.setHex(0x9db4cf);
   camera.fov = f.fov;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  if (!small) return renderer.domElement.toDataURL("image/jpeg", 0.92);
+  if (!small) return hurt(renderer.domElement, f).toDataURL("image/jpeg", 0.92);
   const sheet = document.createElement("canvas");
   (sheet.width = W), (sheet.height = H);
   const pen = sheet.getContext("2d");

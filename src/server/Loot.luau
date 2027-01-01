@@ -5,40 +5,45 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Carry = require("./Carry")
+local Cells = require(ReplicatedStorage.Shared.Core.Cells)
 local Containers = require("./Containers")
 local Dropped = require(ReplicatedStorage.Shared.View.Dropped)
+local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local InventoryServer = require("./InventoryServer")
 local Items = require(ReplicatedStorage.Shared.Items)
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
 local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Saves = require("./Saves")
 local Sizes = require(ReplicatedStorage.Shared.View.Sizes)
+local Turns = require("./Turns")
 local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Loot = {}
 
 local FALL = 60 -- studs to look down for the floor
 local LIFETIME = 60 * 30
+local LIES = 1.2 -- seconds until a body lies still enough to be searched
 
 local NEAR = 100 -- studs at which clients hear about it
 local AWAY = 130 -- and at which they forget it
 local EVERY = 0.5
 local FALLS = 1 -- seconds a drop is new: who hears of it then sees it fall
 local BESIDE = 7 -- studs around a drop in which it keeps clear of other things
+local CELL = 64
 
 local folder: Folder
 local known: { [Player]: { [string]: BasePart } } = {}
 local parts: { [string]: BasePart } = {}
+local marks = Cells.new(CELL) -- by root: those in `folder`, which never move
 local filled: { Items.Item } = {} -- what was there from the start
 local fresh: { [string]: { from: CFrame, till: number } } = {} -- just dropped, out of which hands
 local looks: { [string]: Items.Item } = {} -- guns and helmets on the ground
-local waited = 0
 local furniture: { [string]: Model } = {} -- by root: what it is the inside of
 
 local function floor(at: CFrame): Vector3
@@ -70,6 +75,7 @@ local function mark(uid: string, name: string, at: CFrame, look: string?, laid: 
 	part:AddTag("Loot")
 	part.Parent = folder
 	parts[uid] = part
+	marks:put(uid, at.Position)
 end
 
 -- What everybody can see of the only thing in it.
@@ -104,9 +110,13 @@ function Loot.body(item: Items.Item, character: Model?, at: () -> Vector3?)
 	end
 	middle:SetAttribute("Root", item.uid)
 	middle:SetAttribute("Item", item.id)
-	middle:AddTag("Loot")
 	parts[item.uid] = middle
 	Carry.lay(character :: Model, item)
+	middle:SetAttribute("Falls", true) -- nobody searches a man who is still falling
+	middle:AddTag("Loot")
+	task.delay(LIES, function()
+		middle:SetAttribute("Falls", nil)
+	end)
 	middle.Destroying:Once(function()
 		if parts[item.uid] == middle then
 			mark(item.uid, item.id, CFrame.new(floor(middle.CFrame)))
@@ -151,20 +161,44 @@ local function beside(id: string, body: CFrame): CFrame
 	})
 end
 
+local tell: (player: Player) -> ()
+
 -- Something a person dropped, `body` is the middle of them. It's cleared away after a while.
 function Loot.drop(item: Items.Item, body: CFrame)
 	local root = ground(item)
 	fresh[root.uid] = { from = body * CFrame.new(0, 0.4, -1), till = os.clock() + FALLS }
 	open(root, item.id, beside(item.id, body) + Vector3.new(0, 0.2, 0), nil, true)
-	waited = EVERY -- they look at it now
+	for _, player in Near.players(body.Position, NEAR) do -- they look at it now
+		task.spawn(tell, player)
+	end
 	task.delay(LIFETIME, function()
 		InventoryServer.close(root.uid)
 	end)
 end
 
+-- Those of the doors here, and of the ways out.
+local function keys(): { [string]: boolean }
+	local fit = {}
+	for _, point in CollectionService:GetTagged("DoorPoint") do
+		local key = point:GetAttribute("Key")
+		if type(key) == "string" then
+			fit[key] = true
+		end
+	end
+	for _, one in Marks.now() do
+		local def = if one.tag == "Extract" then Extracts.get(one.attributes.Id) else nil
+		if def and def.key then
+			fit[def.key] = true
+		end
+	end
+	return fit
+end
+
 -- Fills every LootPoint on the map and all furniture for this raid. A point with a `Space` is a
 -- spot on a table, a bed or a shelf: only what fits there turns up, and it lies just as the point does.
 function Loot.fill()
+	table.clear(filled) -- of a raid before this one
+	LootRoll.keys(if Marks.small() then keys() else nil)
 	local random = Random.new()
 	local function roll(): number
 		return random:NextNumber()
@@ -207,7 +241,7 @@ function Loot.empty()
 	table.clear(filled)
 end
 
-local function tell(player: Player)
+function tell(player: Player)
 	local at = Near.position(player)
 	if at == nil then
 		return
@@ -237,7 +271,9 @@ local function tell(player: Player)
 			fresh[uid] = nil
 		end
 	end
-	for uid, part in parts do
+	-- There are hundreds in the town, and this runs for everybody.
+	for _, uid: string in marks:near(at, NEAR) do
+		local part = parts[uid]
 		if knows[uid] == nil and part.Parent == folder and (part.Position - at).Magnitude <= NEAR then
 			knows[uid] = part
 			near[uid] = {
@@ -277,6 +313,7 @@ function Loot.start()
 	InventoryServer.onClosed(function(uid)
 		local part = parts[uid]
 		furniture[uid], looks[uid] = nil, nil
+		marks:remove(uid)
 		if part then
 			parts[uid] = nil
 			if part.Parent == folder then
@@ -289,15 +326,9 @@ function Loot.start()
 	Players.PlayerRemoving:Connect(function(player)
 		known[player] = nil
 	end)
-	RunService.Heartbeat:Connect(function(dt)
-		waited += dt
-		if waited >= EVERY then
-			waited = 0
-			for _, player in Players:GetPlayers() do
-				tell(player)
-			end
-		end
-	end)
+	Turns.every(EVERY, function()
+		return Players:GetPlayers()
+	end, tell)
 	Loot.fill()
 end
 

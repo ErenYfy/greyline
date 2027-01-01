@@ -59,6 +59,40 @@ return {
 			end
 		end)
 	end,
+	["the eye comes close to a sight with a ring, and stays back from a red dot"] = function()
+		local gun = Guns.get("hn16_meridian") :: any
+		local function away(of: any): number
+			local pose = GunPose.solve(of, { aim = 1, sprint = 0, wall = 0 })
+			return -(pose.gun * of.rig.points.RearAperture).Z
+		end
+		harness.near(away(gun), 0.26, 1e-3)
+		local dotted = table.clone(gun)
+		dotted.optic = true
+		assert(away(dotted) > 0.4, `{away(dotted)}`)
+		assert(away(Guns.get("vk47_bastion")) < 0.51, "its notch is a few pixels from the stock")
+		-- Its aim is approved as it is.
+		assert(away(Guns.get("ar556_sentry")) > 0.4, "the AR-556 came closer")
+	end,
+	["the view comes closer for irons, not for a red dot, a pistol or the AR-556"] = function()
+		local gun = Guns.get("vk47_bastion") :: any
+		assert(GunPose.irons(gun) < 0.95)
+		local dotted = table.clone(gun)
+		dotted.optic = true
+		for _, same in { dotted, Guns.get("ar556_sentry"), Guns.get("hn9_regent") } :: { any } do
+			assert(GunPose.irons(same) == 1, same.id)
+		end
+	end,
+	["the hands on a pistol go up with its kick, more than the gun does"] = function()
+		local gun = Guns.get("p9_warden") :: any
+		local kick = CFrame.Angles(math.rad(9), 0, 0)
+		local still = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0 })
+		local up = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, kick = kick })
+		for _, hand in { "support", "trigger" } do
+			local held = up.gun * (still.gun:Inverse() * (still :: any)[hand])
+			local more = (up :: any)[hand].Y - held.Y
+			assert(more > 0.05 and more < 0.15, `{hand}: {more}`)
+		end
+	end,
 	["shots land on the middle of the screen, aimed and from the hip"] = function()
 		each(function(gun)
 			for _, case in { { aim = 1, at = GunPose.ZERO }, { aim = 0, at = 60 } } do
@@ -73,14 +107,13 @@ return {
 	["the gun is upright and on the right at the hip"] = function()
 		each(function(gun)
 			local pose = GunPose.solve(gun, STILL)
-			assert(pose.gun.UpVector.Y > 0.99, "tilted")
+			assert(pose.gun.UpVector.Y > 0.97, "tilted") -- short ones lean 11 degrees
 			local x, y = onScreen(pose.gun * gun.rig.points.Muzzle, 70)
 			assert(x > 0.05 and x < 0.4 and y < -0.05 and y > -0.5, `muzzle at {x}, {y}`)
 		end)
 	end,
 	["both arms reach the gun in every pose"] = function()
 		each(function(gun)
-			local hold = Holds[gun.hold]
 			local inputs: { any } = {
 				STILL,
 				{ aim = 1, sprint = 0, wall = 0 },
@@ -107,9 +140,20 @@ return {
 			end
 			for _, input in inputs do
 				local pose = GunPose.solve(gun, input)
-				local shoulder = hold.left.shoulder:Lerp(hold.leftAimed.shoulder, input.aim)
-				local left = ArmPose.solve(shoulder, pose.support, hold.left.pole)
-				local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+				local left = ArmPose.solve(
+					pose.left.shoulder,
+					pose.support,
+					pose.left.pole,
+					pose.left.back,
+					pose.left.wide
+				)
+				local right = ArmPose.solve(
+					pose.right.shoulder,
+					pose.trigger,
+					pose.right.pole,
+					pose.right.back,
+					pose.right.wide
+				)
 				assert(
 					left.stretched < 0.25 and right.stretched < 0.25,
 					`out of reach: {left.stretched}, {right.stretched}, aim {input.aim}, sprint {input.sprint}, wall {input.wall}, reload {input.reload and input.reload.kind} {input.reload and input.reload.progress}, looks {input.looks} {input.checked}`
@@ -149,8 +193,13 @@ return {
 				for p = 0, 0.999, 0.01 do
 					local pose = GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, cycle = p })
 					most = math.max(most, pose.charge)
-					local hold = Holds[gun.hold]
-					local right = ArmPose.solve(hold.right.shoulder, pose.trigger, hold.right.pole)
+					local right = ArmPose.solve(
+						pose.right.shoulder,
+						pose.trigger,
+						pose.right.pole,
+						pose.right.back,
+						pose.right.wide
+					)
 					assert(right.stretched < 0.25, "the bolt is out of reach")
 				end
 				assert(most > 0.95 and rest.charge == 0 and rest.lift == 0)
@@ -160,8 +209,16 @@ return {
 	["the support hand touches the handguard"] = function()
 		each(function(gun)
 			local pose = GunPose.solve(gun, STILL)
-			local gap = (pose.support - pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold])).Magnitude
-			assert(gap < ArmPose.WIDTH / 2, `{gap} studs away`)
+			-- From the surface of the hand, which may lie beside a small grip.
+			local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back).fore
+			local at = left.cframe:PointToObjectSpace(pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold]))
+			local half = left.size / 2
+			local gap = Vector3.new(
+				math.max(math.abs(at.X) - half.X, 0),
+				math.max(math.abs(at.Y) - half.Y, 0),
+				math.max(math.abs(at.Z) - half.Z, 0)
+			).Magnitude
+			assert(gap < 0.08, `{gap} studs away`)
 		end)
 	end,
 	["a reload has no jumps"] = function()
@@ -235,6 +292,17 @@ return {
 					harness.near((pose.support - rest.support).Magnitude, 0, 1e-3)
 					harness.near((pose.magazine.Position - rest.magazine.Position).Magnitude, 0, 1e-3)
 				end
+			end
+		end)
+	end,
+	["a magazine that the fists would hide is taken out to look at"] = function()
+		each(function(gun)
+			local lines = Reloads[gun.reload]
+			local timeline = GunPose.timelineOf(gun, "check")
+			assert(timeline == lines.check or timeline == lines.held, gun.id)
+			assert(gun.kind ~= "pistol" or lines.held == nil or timeline == lines.held, gun.id)
+			for kind in gun.reloadTime do
+				assert(GunPose.timelineOf(gun, kind) == lines[kind], `{gun.id}: {kind} changed`)
 			end
 		end)
 	end,

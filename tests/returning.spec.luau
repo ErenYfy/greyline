@@ -155,6 +155,27 @@ local function shoot(t: any, body: any, by: any)
 end
 
 return {
+	["bullets still meet a soldier whose player is gone"] = function()
+		local t = start()
+		local raid, body = t.raid, t.a.Character
+		raid.quit(t.a)
+		raid.pass(1)
+		local chest = body:FindFirstChild("UpperTorso")
+		-- From behind, whichever way they face: no arm in front.
+		local look = body:FindFirstChild("HumanoidRootPart").CFrame.LookVector
+		local from, move = chest.Position - look * 20, look * 40
+		local hit = raid.load("Rewind").cast(t.b.Character, from, from, move, 0.2, {})
+		assert(hit and hit.Instance == chest, "they go through them")
+		for _ = 1, 40 do
+			t.health.hit(
+				hit.Instance,
+				hit.Position,
+				move.Unit,
+				{ damage = 60, penetration = 60, armorDamage = 10 }
+			)
+		end
+		assert(not t.health.alive(body), "pulling the plug saves nobody")
+	end,
 	["whoever loses the connection comes back to the same soldier"] = function()
 		local t = start()
 		local raid, a = t.raid, t.a
@@ -355,7 +376,7 @@ return {
 		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
 		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
 		t.raid.pass(9)
-		assert(times(t, gun.uid) == 2, "with B, and in the save A came with")
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
 		t.raid.quit(t.b)
 		t.raid.quit(t.a)
 		down(t)
@@ -370,6 +391,24 @@ return {
 			end
 		end
 		assert(times(t, gun.uid) == 1 and t.game.saved.player_1.taken == nil)
+	end,
+	["what somebody got out with meanwhile isn't in their save when they are back"] = function()
+		local t = start()
+		-- A's gun is in B's hands, and A loses the connection before B is out.
+		local a, b = t.inventory.person(t.a), t.inventory.person(t.b)
+		local gun = a.parts.primary
+		a.parts.primary, b.parts.primary = nil, gun
+		t.raid.quit(t.a)
+		t.raid.pass(1)
+		t.b.Character:PivotTo(CFrame.new(800, 5, 0))
+		t.raid.load("Characters").moved(t.b, Vector3.new(800, 5, 0))
+		t.raid.pass(9)
+		assert(t.raid.last(t.b, "RaidResult")[1].outcome == "extracted")
+		local back = again(t, 1, t.raid)
+		assert(back and back.Character, "the same soldier")
+		t.raid.pass(3)
+		assert(has(t.game.saved.player_2.person, gun.uid))
+		assert(times(t, gun.uid) == 1, "only with B, also if the server goes down now")
 	end,
 	["what was picked up for a quest is still there"] = function()
 		local t = start()
@@ -395,6 +434,12 @@ return {
 		t.health.damage(t.a.Character, "leftLeg", { damage = 30, penetration = 60, armorDamage = 1 })
 		local before = t.health.condition(t.a.Character).health
 		local left = t.raid.load("RaidFlow").left()
+		local kept: { [string]: string } = {}
+		for _, slot in Inventory.KEPT do
+			local item = t.inventory.person(t.a).parts[slot]
+			kept[slot] = item and item.uid
+		end
+		assert(next(kept), "a secure box, say")
 		t.raid.quit(t.a)
 		down(t)
 		assert(times(t, "found_chain") == 0, "dead until they are back")
@@ -402,6 +447,11 @@ return {
 		local back = again(t)
 		assert(back.Character and has(t.inventory.person(back), "found_chain"))
 		assert(has(t.inventory.person(back), t.gun) and t.game.saved.player_1.away == nil)
+		local worn = t.inventory.person(back).parts
+		for slot, uid in kept do
+			assert(worn[slot] and worn[slot].uid == uid, `{slot} is gone`)
+		end
+		assert(worn.tag == nil, "they wear their own tag, as if dead")
 		local place = back.Character:FindFirstChild("HumanoidRootPart").Position
 		assert((place - at.Position).Magnitude < 2, tostring(place))
 		assert(math.abs(t.health.condition(back.Character).health - before) < 0.05)
@@ -414,6 +464,42 @@ return {
 		local nobody, why = again(t)
 		assert(nobody == nil and string.find(why :: string, "ended", 1, true))
 		assert(times(t, "found_chain") == 0 and times(t, t.gun) == 0)
+	end,
+	["in the new server they still have their secure box and the knife, and no tag of their own"] = function()
+		local t = start()
+		local person = t.inventory.person(t.a)
+		person.parts.secure = Inventory.new("secure_box_m", "my_box")
+		person.parts.melee = Inventory.new("melee_k4", "my_knife")
+		local coin = Inventory.new("gold_chain", "safe_chain")
+		assert(Inventory.add(person.parts.secure, coin) == nil)
+		t.raid.quit(t.a)
+		t.raid.quit(t.b)
+		t.raid.pass(1)
+		down(t)
+		local back = assert(again(t))
+		local there = t.inventory.person(back)
+		for slot, uid in { secure = "my_box", melee = "my_knife" } do
+			assert(there.parts[slot] and there.parts[slot].uid == uid, `{slot} is gone`)
+		end
+		assert(has(there, "safe_chain"), "the secure box is empty")
+		assert(there.parts.tag == nil, "they wear their own tag")
+	end,
+	["the new server may be a newer version than the one that went down"] = function()
+		local t = start()
+		t.b.humanoid.Health = 0
+		t.raid.pass(1)
+		t.raid.quit(t.b)
+		t.raid.quit(t.a)
+		down(t)
+		local keep = t.game.saved.player_1.away.keep
+		for _, name in { "builds", "lost", "unknown" } do
+			keep.data[name] = nil
+		end
+		keep.data.hideout.stands = nil
+		local back = again(t)
+		assert(back and back.Character and has(t.inventory.person(back), t.gun))
+		local data = t.game.saved.player_1
+		assert(data.builds and data.unknown and data.hideout.stands)
 	end,
 	["they get out of the new server with everything, once"] = function()
 		local t = start()

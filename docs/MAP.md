@@ -29,10 +29,12 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 | | `Space` | loose things only: a spot on a table, a bed or a shelf. Long, high and wide in studs, the part stands exactly there (middle of the underside, long side along X); only what fits turns up |
 | `QuestSpot` | `Id` | where something can be left |
 | `DoorPoint` | `Prop`, `Key`, `Ajar`, `Swing` | the hinge of a door; `Key` when it is locked |
-| `Fire` | `Size` | a fire that burns and lights its surroundings; `Sketch:fire(x, y, z)` also puts the drum there |
+| `Fire` | `Size` | a fire that burns and lights its surroundings, and that enemies warm up at (up to size 1.4); with `Lit` it adds no light of its own; `Sketch:fire(x, y, z)` also puts the drum there |
+| `Iron` | `High`, `Up` | a rail that hangs from two chains: the Foreman strikes it to count his guards. `High` is how far it hangs above the floor, `Up` how long the chains are; he stands behind the part (its +Z side), or in front if there is no floor, which needs about 3 studs of free floor |
 
 ## Areas that are laid out but not built
 
+- All of this is the old map. It is only built, and only has its edge, grass and canal, when Workspace names no other part in `Places` (`shared/Map/Here`). The new town is a model that stands in the place already.
 - `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas and is built too: `Roads` (markings and railway track), `Woods` (forest, hedges, field walls) and `Border` (the fence and signs at the edge, the canal weir).
 - `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
 - `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.

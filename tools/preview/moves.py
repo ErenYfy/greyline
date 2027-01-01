@@ -129,7 +129,7 @@ def film(job):
             everything["sleeves"] = sleeves(pack, uniform, here)
         elif uniform:
             arms = model(folder, uniform, here, True)
-            everything["sleeves"] = [mesh for mesh in arms if "Arm" in mesh["name"] or "Hand" in mesh["name"]]
+            everything["sleeves"] = [mesh for mesh in arms if any(limb in mesh["name"] for limb in ("Arm", "Hand", "LeftLowerLeg", "LeftFoot"))]
         json.dump(everything, open(f"{here}/model.json", "w"))
     if behind:
         with Image.open(behind) as image:
@@ -154,7 +154,8 @@ def track(data, folder):
         if found:
             files += ["-i", found[i % len(found)]]
             wait = round(sound["at"] * 1000)
-            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
+            how = f"volume={sound.get('volume', 1)},asetrate={round(44100 * sound.get('pitch', 1))}"
+            mixed.append(f"[{len(mixed) + 1}:a]aresample=44100,{how},aresample=44100,adelay={wait}:all=1[s{len(mixed)}]")
         else:
             print(f"no sound {sound['file']}")
     if not mixed:

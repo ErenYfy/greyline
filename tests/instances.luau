@@ -7,6 +7,8 @@ local instances = {}
 
 local CLASSES: { [string]: { string } } = {
 	Part = { "BasePart" },
+	MeshPart = { "BasePart" },
+	SurfaceAppearance = {},
 	SpawnLocation = { "BasePart" },
 	Motor6D = {},
 	AnimationConstraint = { "Constraint" },
@@ -64,6 +66,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 	local tags: { [string]: boolean } = {}
 	local values: { [string]: any } =
 		{ Name = name or class, ClassName = class, Destroying = instances.signal() }
+	if class == "Part" then
+		values.Material = require("@lune/roblox").Enum.Material.Plastic
+	end
 	local self: any = {}
 	local methods: { [string]: any } = {
 		IsA = function(_, other)
@@ -156,6 +161,9 @@ function instances.new(class: string, name: string?, parent: any?): any
 			return tags[tag] == true
 		end,
 		ApplyImpulse = function() end,
+		GetMass = function()
+			return 10
+		end,
 		SetTeleportData = function(me, data)
 			me.data = data
 		end,

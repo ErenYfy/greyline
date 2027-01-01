@@ -135,25 +135,23 @@ function Health.start()
 	Screen.start(gui, Own.screen("Shot at", OVER))
 	Treating.start()
 
-	Net.event("HealthState").OnClientEvent:Connect(function(new: Body.Body, hit: number?, way: Vector3?)
-		if body == nil or (body.dead and not new.dead) then
-			Screen.reset()
-			death = nil
-		end
-		body = new
-		Screen.show(new, hit, way)
-		if hit and hit > 0 then
-			GunController.jolt(math.clamp(hit / 30, 0.3, 2))
-		end
-		if os.clock() - doneAt < SOON and not new.dead then
-			doneAt = -math.huge
-			task.delay(BREATH, another)
-		end
-		for _, listener in listeners do
-			task.spawn(listener, new)
-		end
-	end)
-	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?)
+	Net.event("HealthState").OnClientEvent
+		:Connect(function(new: Body.Body, hit: number?, way: Vector3?, zone: Items.Zone?, stopped: boolean?)
+			if body == nil or (body.dead and not new.dead) then
+				Screen.reset()
+				death = nil
+			end
+			body = new
+			Screen.show(new, hit, way, zone, stopped)
+			if os.clock() - doneAt < SOON and not new.dead then
+				doneAt = -math.huge
+				task.delay(BREATH, another)
+			end
+			for _, listener in listeners do
+				task.spawn(listener, new)
+			end
+		end)
+	Net.event("HealthUse").OnClientEvent:Connect(function(id: string?, seconds: number?, zone: Items.Zone?)
 		local def = id and Items.get(id)
 		local words = if meant and meant.id == id then meant.words elseif def then def.name else ""
 		-- Nobody let go of it, so it is done.
@@ -161,7 +159,7 @@ function Health.start()
 		doneAt = if done then os.clock() else -math.huge
 		using = if id then { name = words, from = os.clock(), seconds = seconds or 1 } else nil
 		if id then
-			Treating.begin(id, seconds or 1)
+			Treating.begin(id, seconds or 1, false, zone)
 		else
 			Treating.stop()
 		end

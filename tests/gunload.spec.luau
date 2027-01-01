@@ -374,9 +374,15 @@ return {
 		local loose = Inventory.new("ammo_556_fmj", uid())
 		assert(Inventory.add(pack, loose) == nil)
 		assert(string.find(GunLoad.lacks(person, rifle), "loose rounds", 1, true))
+		assert(not GunLoad.packed(person, rifle), "loose rounds alone don't load it")
+		assert(Inventory.add(pack, magazine(0)) == nil and not GunLoad.packed(person, rifle))
 		assert(Inventory.add(pack, magazine(30)) == nil)
 		assert(string.find(GunLoad.lacks(person, rifle), "backpack", 1, true))
+		assert(GunLoad.packed(person, rifle))
 		person, rifle = soldier({ 5 })
 		assert(string.find(GunLoad.lacks(person, rifle), "fuller", 1, true))
+		person.parts.backpack = Inventory.new("@crate", uid())
+		assert(Inventory.add(person.parts.backpack, magazine(30)) == nil)
+		assert(not GunLoad.packed(person, rifle), "one is in reach")
 	end,
 }

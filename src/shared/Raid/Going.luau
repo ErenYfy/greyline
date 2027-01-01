@@ -3,6 +3,7 @@
 -- screen), and what follows from it. Raid/GoLayout draws it.
 local Early = require("../Progress/Early")
 local Items = require("../Items")
+local Belongings = require("../Economy/Belongings")
 local Injuries = require("../Health/Injuries")
 local Card = require("../Progress/Card")
 local Deals = require("../Traders/Deals")
@@ -60,6 +61,7 @@ export type Screen = {
 	money: number?,
 	xp: number?, -- your experience, once it's loaded
 	person: Items.Item?, -- what you have on
+	stash: Items.Item?,
 	step: Step?, -- nil is the main menu
 	place: string?, -- the pin that was clicked last
 	brought: number?, -- things a drifter of yours carried out, not collected yet
@@ -77,12 +79,13 @@ export type Screen = {
 	fixes: Refill.Fixes?, -- what is missing and can be had
 	refill: Refill.Plan?, -- what it takes to fill their magazines
 	injuries: { state: Injuries.State, speed: number }?, -- as the server saved them
+	theirs: { Belongings.Theirs }?, -- gear of squad mates you carried out
 }
 local Going = {}
 
 local WEATHER: { [string]: string } = {
-	clear = "Clear sky",
-	cloudy = "Light cloud",
+	clear = "Some cloud",
+	cloudy = "Cloudy",
 	overcast = "Dark clouds",
 	rain = "Rain",
 	fog = "Fog",

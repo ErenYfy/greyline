@@ -2,9 +2,11 @@
 -- Drops the supply crate: picks open ground, tells everyone, and once it has
 -- landed there is a solid box to search, with red smoke next to it. What it
 -- looks like on the way down is up to client/Supply.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ai = require("./Ai")
+local Beats = require("./Beats")
 local Characters = require("./Characters")
 local Grenades = require("./Grenades")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
@@ -13,19 +15,22 @@ local InventoryServer = require("./InventoryServer")
 local Loot = require("./Loot")
 local LootRoll = require(ReplicatedStorage.Shared.Inventory.LootRoll)
 local Map = require(ReplicatedStorage.Shared.Map)
+local Marks = require(ReplicatedStorage.Shared.Map.Marks)
+local Near = require("./Near")
 local Players = game:GetService("Players")
 local Progress = require("./Progress")
 local RaidFlow = require("./RaidFlow")
 local Rules = require(ReplicatedStorage.Shared.Raid.Supply)
 local Saves = require("./Saves")
+local Senses = require(ReplicatedStorage.Shared.Ai.Senses)
 
 local Supply = {}
 
-local LOUD = 420 -- studs at which enemies hear it land
-local SMOKE = "grenade_smoke_red"
+local SMOKE, FLARE = "grenade_smoke_red", "light_flare"
 local ABOVE = 260 -- studs over the ground from where to look down
 
 local random = Random.new()
+local places: { Rules.Place }? = nil -- those of the new town nothing has landed on yet
 
 local function roll(): number
 	return random:NextNumber()
@@ -40,6 +45,32 @@ local function top(x: number, z: number): (number, boolean)
 		return ground, false
 	end
 	return hit.Position.Y, math.abs(hit.Position.Y - ground) < 1.5
+end
+
+-- Where it lands and what to tell everybody. The new town is built close
+-- together, so it has places for it; the old map has open country.
+local function choose(): (Vector3?, string)
+	local left = places or {}
+	if #left == 0 then
+		for _, part in CollectionService:GetTagged("SupplySpot") do
+			if part:IsA("BasePart") then
+				table.insert(left, { at = part.Position, name = tostring(part:GetAttribute("Name")) })
+			end
+		end
+		places = left
+	end
+	local one = Rules.take(roll, left)
+	if one then
+		return one.at, `Supply crate landing {one.name}`
+	elseif Marks.small() then
+		return nil, ""
+	end
+	local land = Rules.spot(roll, top)
+	local sides = {}
+	for _, area in Map.areas do
+		table.insert(sides, { x = area.middle[1], z = area.middle[2], name = area.zone })
+	end
+	return land, if land then Rules.words(land, sides) else ""
 end
 
 -- The box everybody bumps into, and which clients see as the crate.
@@ -85,18 +116,13 @@ end
 
 -- One crate, now. Returns where it will land.
 function Supply.drop(): Vector3?
-	local land = Rules.spot(roll, top)
+	local land, words = choose()
 	if land == nil then
 		return nil
 	end
 	local box = crate(land, roll() * math.pi * 2)
-	local sides = {}
-	for _, area in Map.areas do
-		table.insert(sides, { x = area.middle[1], z = area.middle[2], name = area.zone })
-	end
-	local words = Rules.words(land, sides)
 	for _, player in Players:GetPlayers() do
-		Progress.say(player, words)
+		Progress.say(player, Rules.from(words, land, Near.position(player)))
 	end
 	task.delay(Rules.FALL, function()
 		clear(box)
@@ -108,18 +134,25 @@ function Supply.drop(): Vector3?
 				box:SetAttribute("Open", true)
 			end)
 		end
-		Grenades.flare(
-			SMOKE,
-			land + (box.CFrame.RightVector * (Rules.SIZE.X / 2 + 2)) + Vector3.new(0, 0.3, 0)
-		)
-		Ai.hear(land, LOUD, nil)
+		-- Smoke to find it by day, a flare by night.
+		local beside = box.CFrame.RightVector * (Rules.SIZE.X / 2 + 2)
+		Grenades.flare(FLARE, land - beside + Vector3.new(0, 0.3, 0))
+		Grenades.flare(SMOKE, land + beside + Vector3.new(0, 0.3, 0))
+		Ai.hear(land, if Marks.small() then Senses.LOUDNESS.supplyTown else Senses.LOUDNESS.supply, nil)
 	end)
 	return land
 end
 
 function Supply.start()
 	RaidFlow.onStart(function()
-		for _, seconds in Rules.times(roll) do
+		local train, now = RaidFlow.train(), workspace:GetServerTimeNow()
+		local stands = if train then train.stands - now else nil
+		local leaves = if train then train.leaves - now else nil
+		if stands then
+			Beats.add(stands)
+		end
+		for _, seconds in Rules.times(roll, stands, leaves) do
+			Beats.add(seconds)
 			task.delay(seconds, function()
 				Supply.drop()
 			end)

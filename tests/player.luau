@@ -271,8 +271,25 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 				steps[name] = step
 			end,
 		},
+		TweenService = {
+			Create = function()
+				return { Play = function() end, Cancel = function() end }
+			end,
+		},
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		Debris = { AddItem = function() end },
+		SoundService = {},
+		TweenService = {
+			Create = function(_, what: any, _, goal: { [string]: any })
+				return {
+					Play = function()
+						for name, value in goal do
+							what[name] = value
+						end
+					end,
+				}
+			end,
+		},
 		Lighting = if raid then world.lighting else thing("Lighting", full),
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		GuiService = {},
@@ -280,6 +297,12 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		CollectionService = {
 			GetTagged = function(_, tag: string)
 				return if raid then world.tagged(tag) else {}
+			end,
+			GetInstanceAddedSignal = function()
+				return { Connect = function() end }
+			end,
+			GetInstanceRemovedSignal = function()
+				return { Connect = function() end }
 			end,
 		},
 		ContentProvider = { PreloadAsync = function() end },
@@ -369,10 +392,20 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			early = nothing,
 			aloft = nothing,
 			frame = nothing,
-			hide = nothing,
-			near = nothing,
+			hide = function()
+				me.atRange = false
+			end,
+			near = function()
+				return if me.atRange then "bench" else nil
+			end,
 			spots = empty,
 			pointed = nothing,
+			toRange = function()
+				me.atRange = true
+			end,
+			switch = function()
+				return false, true
+			end,
 		},
 		Health = {
 			body = nothing,
@@ -421,16 +454,23 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			rummage = nothing,
 		},
 		Tripwires = { set = nothing },
-		Effects = { barrel = nothing, start = nothing },
+		Effects = { barrel = nothing, start = nothing, onLanded = nothing },
 		GunController = {
 			keys = nothing,
 			step = nothing,
 			practise = nothing,
 			current = nothing,
 			view = nothing,
+			slung = nothing,
 		},
 	}
 
+	stubs.Nearby = {
+		start = nothing,
+		glow = function()
+			return 0, nil
+		end,
+	}
 	if raid then
 		-- The real ones: there is a body here, and things around it.
 		stubs.Health, stubs.Interact = nil, nil
@@ -492,6 +532,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		workspace = space,
+		TweenInfo = { new = function() end },
 		RaycastParams = {
 			new = function()
 				return { AddToFilter = nothing }
@@ -516,6 +557,11 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		Enum = Enum,
+		TweenInfo = {
+			new = function()
+				return {}
+			end,
+		},
 		UDim = roblox.UDim,
 		UDim2 = UDim2,
 		Color3 = roblox.Color3,

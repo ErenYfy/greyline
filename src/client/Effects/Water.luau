@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Here = require(ReplicatedStorage.Shared.Map.Here)
 local Pool = require("./Pool")
 local Sfx = require("../Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -22,9 +23,10 @@ local UP = CFrame.lookAt(Vector3.zero, Vector3.yAxis, Vector3.xAxis)
 type Wader = { last: Vector3, moved: number, wet: boolean }
 local waders: { [Instance]: Wader } = setmetatable({}, { __mode = "k" }) :: any
 
--- Whether there is water at this place, not just air as low as the canal's.
+-- Whether there is water at this place, not just air as low as the canal's. The new
+-- town has none.
 function Water.at(place: Vector3): boolean
-	return Ground.height(place.X, place.Z) < Ground.WATER
+	return Here.has(Here.OLD) and Ground.height(place.X, place.Z) < Ground.WATER
 end
 
 local function surface(place: Vector3): CFrame

@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Net = {}
 
 export type Name =
-	"GunFire" -- client: muzzle, direction · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
+	"GunFire" -- client: muzzle, direction, who it was aimed at and where the screen drew them · server to others: character, gun id, muzzle, direction, loudness, speed, round id, what is on the muzzle
 	| "GunReload" -- client asks · server to owner: refused
 	| "GunMode" -- client: next fire mode
 	| "GunLamps" -- client: what the gun's lights should be, see Guns/Lamps.Mode
@@ -17,11 +17,12 @@ export type Name =
 	| "MapPencil" -- client: x, z and kind, without a kind to rub out, with nothing to see it · server: a list of Raid/Pencil.Sheet
 	| "SquadCall" -- client: kind and where, see Raid/Calls · server to the squad: kind, user id, position
 	| "Look" -- client: degrees up or down, so others see it
-	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went
-	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id and seconds, or nil when it stops
+	| "HealthState" -- server to owner: the whole body, damage of a blow just taken, which way that went, where it landed, whether armor stopped it
+	| "HealthUse" -- client: item uid or nil for the best one, zone or nil · server to owner: item id, seconds and the zone it treats, or nil when it stops
 	| "HealthCancel" -- client: stop using it
 	| "HealthDied" -- server to owner: cause, zone, weapon, and the Story of it
 	| "HitHeard" -- server to those nearby: "flesh", "stab", "plate" or "helmet", position, which way the blow went (nil for a fall and such), true for whoever did it
+	| "IronStruck" -- server to everyone: where the Foreman struck his piece of rail, see Ai/Rollcall
 	| "GrenadePick" -- client: next kind, or an item id for that kind · server to owner: item id and how many are left
 	| "GrenadePull" -- client: pull the pin · server to owner: item id in the hand, or nil when it's gone
 	| "GrenadeThrow" -- client: direction, a short toss or not
@@ -29,7 +30,7 @@ export type Name =
 	| "GrenadeBang" -- server: number, item id, position
 	| "Tripwire" -- client: item id to hang on a wire, a wire to take down, nil to stop · server to owner: item in the hands and seconds, nil when over, and what is wrong
 	| "MeleeSwing" -- client: heavy or not · server to owner: weapon id and heavy
-	| "MeleeStrike" -- client: direction, when the swing lands
+	| "MeleeStrike" -- client: direction, who it was meant for and where the screen drew them, when the swing lands
 	| "WearSwing" -- client: "nightVision" or "visor", down or up again; "headLight", on or off
 	| "Uniform" -- client: the id I want · server to owner: the id they have
 	| "Soldier" -- client in the lobby: the name and look I made, see Wear/Looks · server to owner: whether they have a soldier, and what is wrong with the name
@@ -58,8 +59,8 @@ export type Name =
 	| "ProgressState" -- server to owner: experience and quests, see Quests.Progress
 	| "ProgressNews" -- server to owner: one line to show for a moment
 	| "ProgressAsk" -- client in the lobby: take, give or finish, the quest id, and which gun goes
-	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels
-	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), or collect and a parcel id
+	| "ParcelState" -- server to owner: parcels on the way or waiting, see Economy/Parcels, and gear of mates they have, see Economy/Belongings
+	| "InsuranceAsk" -- client in the lobby: insure and a list of item ids (nil for all), collect and a parcel id, or giveBack and the user id of a mate
 	| "HideoutState" -- server to owner: rooms, work and power, see Hideout.State
 	| "HideoutAsk" -- client in the lobby: build, finish, collect, fuel or switch with a room id, make with a recipe id, all (take out what is finished), errand with room/<id> or make/<id>
 	| "MarketAsk" -- client in the lobby: look (shelf, item id or nil, page, Market.How), buy (shelf, offer id, price), sell (uid, price, how many or nil for all) or close (offer id), lately (item id)
@@ -70,7 +71,9 @@ export type Name =
 	| "Injuries" -- client in the lobby: treat me, or only this part (string?) · server: what still hurts, see Health/Injuries, and how fast it heals
 	| "Boards" -- client in the lobby: show me · server: rows by board, see Progress/Boards
 	| "Thunder" -- server, to all: a flash now, and the seconds until it is heard
+	| "Dog" -- server to those near: a dog barks here, because someone moved
 	| "DoorUse" -- client: opens, closes or unlocks this door model; "ease" moves it slowly until "stop"
+	| "MainsThrow" -- client: throws the town's main switch
 	| "KnownItems" -- server to owner: the kinds of items they have examined
 	| "Brought" -- server to owner: the kinds of items they have brought out of raids
 	| "Wanted" -- client: an item id for their wanted list, or off it · server to owner: the list, and what the hideout still takes
@@ -80,6 +83,7 @@ export type Name =
 	| "ContainerShows" -- server to those near: a piece of furniture that stands open, and what one sees in it
 	| "DoorNo" -- server to one player: this door is locked
 	| "MineClick" -- server, to all: where somebody stepped on a mine
+	| "TestNote" -- client: a list of { kind, text } for the notes of the private test place, see Shared/Notes
 	| "Settings" -- client: all my settings · server to owner: what was saved
 	| "Callout" -- client: id of what I say, see Callouts · server to those in earshot: user id, line id, position
 	| "QuestTake" -- client: spot id, to take the thing a quest wants from there
@@ -104,6 +108,7 @@ local NAMES: { Name } = {
 	"HealthCancel",
 	"HealthDied",
 	"HitHeard",
+	"IronStruck",
 	"GrenadePick",
 	"GrenadePull",
 	"GrenadeThrow",
@@ -142,6 +147,7 @@ local NAMES: { Name } = {
 	"ProgressAsk",
 	"QuestPlace",
 	"QuestTake",
+	"TestNote",
 	"Settings",
 	"Callout",
 	"ParcelState",
@@ -156,6 +162,7 @@ local NAMES: { Name } = {
 	"Boards",
 	"Injuries",
 	"Thunder",
+	"Dog",
 	"Models",
 	"LootNear",
 	"ContainerShows",
@@ -169,6 +176,7 @@ local NAMES: { Name } = {
 	"Outfits",
 	"Mail",
 	"DoorUse",
+	"MainsThrow",
 }
 
 -- What a client ever sends. Anything else that comes from one was sent by a
@@ -216,6 +224,8 @@ local FROM_CLIENT: { [Name]: boolean } = {
 	Outfits = true,
 	Mail = true,
 	DoorUse = true,
+	MainsThrow = true,
+	TestNote = true,
 	Settings = true,
 	Callout = true,
 	Models = true,

@@ -7,6 +7,7 @@ local Builds = require("./Builds")
 local Grenades = require("../Grenades")
 local GunLoad = require("../Inventory/GunLoad")
 local Gunsmith = require("../Gunsmith")
+local HeadLight = require("../Wear/HeadLight")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
 local Kinds = require("./Kinds")
@@ -24,6 +25,8 @@ type Worth = { uid: string, price: number }
 
 local Kit = {}
 
+Kit.BANDAGE = "bandage"
+
 -- How often each thing is worn, for a drifter at the quiet edge and in the middle.
 local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 	{ slot = "rig", low = 0.75, high = 1 },
@@ -36,6 +39,11 @@ local WORN: { { slot: Items.Slot, low: number, high: number } } = {
 }
 local WORST, KEPT_UP = 55, 80 -- condition of guns, armor and medicine: at least, of 100
 local POCKET_SHARE = 0.15 -- of what someone's gear is worth, for one thing in the pockets
+-- In the dark nearly everybody with a gun has a light, on it or on the head.
+local NIGHT_LIGHTS =
+	{ "tac_light_pointer", "tac_light", "tac_light_compact", "tac_scout_mini", "tac_pistol_harbor_s" }
+local NIGHT_HAT = "helmet_miner"
+local WITHOUT = 0.1
 local GUN_SHARE = 0.7 -- of what someone's gear is worth
 
 -- The rounds this gun takes, from the cheapest (`good` 0) to the best (1).
@@ -178,12 +186,38 @@ local function dress(
 	end
 end
 
-local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+local function light(kind: Kinds.Kind, person: Items.Item, gun: Items.Item, newUid: Inventory.NewUid)
+	local function lit(): boolean
+		return #Lamps.of(gun, assert(Gunsmith.gun(gun))) > 0
+	end
+	if lit() or HeadLight.of(Worn.list(person)) then
+		return
+	end
+	Builds.one(gun, NIGHT_LIGHTS, newUid)
+	-- Only drifters pick up a miner's hat. A boss in one is a joke, and a marksman
+	-- at a window stays dark.
+	if lit() or kind.id ~= "drifter" then
+		return
+	end
+	local parts = person.parts :: { [string]: Items.Item }
+	local own = parts.helmet
+	parts.helmet = nil
+	if Rules.clash(Worn.list(person), NIGHT_HAT) == nil then
+		parts.helmet = Inventory.new(NIGHT_HAT, newUid())
+	else
+		parts.helmet = own
+	end
+end
+
+-- People who go about together are all of one sort (`sort` is their roll), so that
+-- one helmet says how the whole group will fight.
+local function pickLook(kind: Kinds.Kind, random: () -> number, sort: number?): Kinds.Look?
 	local looks = kind.looks
 	if looks == nil then
 		return nil
 	end
-	local roll = random()
+	local own = random()
+	local roll = if sort and looks[1].character then sort else own
 	for _, look in looks do
 		roll -= look.chance
 		if roll < 0 then
@@ -212,19 +246,21 @@ local function pickStyle(styles: { Kinds.Style }, danger: number, random: () -> 
 end
 
 -- Returns the person, the gun item they hold (nil for someone with a blade),
--- their clothes, and their face if they have one of their own.
+-- their clothes, and their face if they have one of their own. `night`: they go out in the dark.
 function Kit.make(
 	kind: Kinds.Kind,
 	danger: number,
 	random: () -> number,
-	newUid: Inventory.NewUid
+	newUid: Inventory.NewUid,
+	night: boolean?,
+	sort: number?
 ): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
 	person.parts = parts
 
-	local look = pickLook(kind, random)
+	local look = pickLook(kind, random, sort)
 	local gunId = pickGun(kind, look, price, random)
 	local gun: Items.Item?, spare: (() -> Items.Item?)? = nil, nil
 	if gunId then
@@ -268,7 +304,16 @@ function Kit.make(
 			end
 		end
 	end
-	-- First what it is known for, so that always fits.
+	if night and gun and not kind.eyes.owl and random() >= WITHOUT then
+		light(kind, person, gun, newUid)
+	end
+	for _ = 1, if spare then kind.spares or 2 + math.floor(random() * 2) else 0 do
+		local more = (spare :: () -> Items.Item?)()
+		if more then
+			Inventory.stow(person, more)
+		end
+	end
+	-- Small things last, or they sit where a magazine belongs.
 	for _, belonging in kind.carries or {} do
 		if random() < (belonging.chance or 1) then
 			local item = Inventory.new(belonging.id, newUid())
@@ -276,11 +321,9 @@ function Kit.make(
 			Inventory.stow(person, item)
 		end
 	end
-	for _ = 1, if spare then 2 + math.floor(random() * 2) else 0 do
-		local more = (spare :: () -> Items.Item?)()
-		if more then
-			Inventory.stow(person, more)
-		end
+	-- What it patches itself up with is there to be found, unless it was needed.
+	for _ = 1, kind.heals do
+		Inventory.stow(person, Inventory.new(Kit.BANDAGE, newUid()))
 	end
 	local thrown: { Items.Def } = {}
 	for _, def in Items.list do
@@ -369,6 +412,45 @@ function Kit.spoils(body: Items.Item): { string }
 		table.insert(uids, one.uid)
 	end
 	return uids
+end
+
+local SPENT = { 0.25, 0.55 } -- of a gun's condition is left
+local USED = 0.5 -- how often a bandage, a grenade or a magazine is gone
+
+-- What a long fight among themselves leaves of somebody's things. Whoever comes
+-- afterwards finds a battered gun and half of the rest, not a shop.
+function Kit.spent(person: Items.Item, random: () -> number)
+	local gone: { string } = {}
+	Inventory.walk(person, function(item)
+		local def = Items.get(item.id)
+		if def == nil then
+			return false
+		elseif def.gun then
+			local left = SPENT[1] + (SPENT[2] - SPENT[1]) * random()
+			item.durability = math.ceil((item.durability or 100) * left)
+		elseif (def.medical or def.grenade) and random() < USED then
+			table.insert(gone, item.uid)
+		elseif item.rounds and def.magazine then
+			local rounds = item.rounds :: { any }
+			for _ = 1, math.floor(#rounds * random()) do
+				table.remove(rounds)
+			end
+		end
+		return false
+	end)
+	for _, uid in gone do
+		Inventory.remove(person, uid)
+	end
+end
+
+-- One of the bandages it still has.
+function Kit.bandage(person: Items.Item): Items.Item?
+	local found: Items.Item? = nil
+	Inventory.walk(person, function(item)
+		found = if item.id == Kit.BANDAGE then item else found
+		return found ~= nil
+	end)
+	return found
 end
 
 -- A grenade of this sort ("frag", "flash" or "smoke") in someone's pockets.

@@ -395,7 +395,11 @@ return {
 			h = 600,
 			s = 2 / 3,
 			chart = chart,
-			ways = { { name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" } },
+			ways = {
+				{ name = "Bus Stop", x = 104, z = 30, open = true, note = "Open" },
+				{ name = "Cut Fence", x = -78, z = -93, open = true, note = "Open" },
+				{ name = "Army Train", x = -24, z = -80, open = true, note = "" },
+			},
 			quests = {
 				{ text = "Leave it here", count = "0/1", x = 20, z = -20 },
 				{ text = "And this too", count = "0/1", x = 20, z = -20 },
@@ -404,6 +408,12 @@ return {
 		}
 		local marks: { any } = {}
 		local sheet = MapSheet.build(input)
+		local first, second
+		for _, e in sheet do
+			first = if e.text == "Cut Fence" and e.fill then e else first
+			second = if e.text == "Army Train" and e.fill then e else second
+		end
+		assert(second.y >= first.y + first.h or second.x >= first.x + first.w, "one name over the other")
 		assert(#sheet < 600, `{#sheet} pieces are too many for one page`)
 		-- Seen again it is the same paper, with nothing of the last time on it.
 		assert(#MapSheet.build(input) == #sheet)

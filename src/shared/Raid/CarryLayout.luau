@@ -1,6 +1,7 @@
 --!strict
 -- What you go into the raid with, in short, what is missing, and what can still be
 -- done about it: insuring it and treating wounds.
+local Belongings = require("../Economy/Belongings")
 local Going = require("./Going")
 local Injuries = require("../Health/Injuries")
 local Inventory = require("../Inventory")
@@ -25,7 +26,15 @@ local GAP = 8
 local HIGH, SLIM = 78, 56 -- of an offer; slim ones when there are more than two
 
 -- Something that can still be done before going: a line with a button.
-type Offer = { text: string, note: string, colour: any, button: string, price: number, action: string }
+type Offer = {
+	text: string,
+	note: string,
+	colour: any,
+	button: string,
+	price: number?,
+	action: string,
+	arg: any?,
+}
 local function offer(
 	sheet: Sheet.Sheet,
 	area: Page.Area,
@@ -45,15 +54,17 @@ local function offer(
 	if not slim then
 		Look.words(sheet, x + px(18), y + px(42), room, s, it.note, { size = Look.small, colour = Look.dim })
 	end
-	local can = screen.money ~= nil and screen.money >= it.price
+	local price = it.price or 0
+	local can = it.price == nil or screen.money ~= nil and screen.money >= price
 	local edge = if slim then px(6) else px(12)
 	local bx, by, high = x + w - button - px(12), y + edge, h - 2 * edge
 	Look.button(sheet, bx, by, button, high, s, {
 		text = it.button,
-		note = if it.price > 0 then Sheet.number(it.price) else nil,
+		note = if price > 0 then Sheet.number(price) else nil,
+		middle = it.price == nil,
 		noteSize = Look.body,
 		noteColour = if can then Look.text else Look.bad,
-		action = if can then { name = it.action, arg = nil } else nil,
+		action = if can then { name = it.action, arg = it.arg } else nil,
 	})
 	return y + h + px(GAP)
 end
@@ -167,13 +178,30 @@ function CarryLayout.draw(
 		end
 	end
 	local offers: { Offer } = {}
+	for _, theirs in screen.theirs or {} do
+		local roots: { Items.Item } = { person }
+		if screen.stash then
+			table.insert(roots, screen.stash)
+		end
+		local things = #Belongings.find(theirs, roots)
+		if things > 0 then
+			table.insert(offers, {
+				text = `{theirs.name}'s gear: {if things == 1 then "1 thing" else `{things} things`}`,
+				note = "You carried it out of the raid",
+				colour = Look.text,
+				button = "Give back",
+				action = "giveBack",
+				arg = theirs.owner,
+			})
+		end
+	end
 	local hurt = screen.injuries
 	local state = if hurt then Injuries.now(hurt.state, screen.now, hurt.speed) else nil
 	local wounds = if state then Injuries.words(state) else {}
 	if hurt and state and #wounds > 0 then
 		local more = if #wounds > 1 then ` and {#wounds - 1} more` else ""
 		table.insert(offers, {
-			text = `Injured: {string.lower(wounds[1])}{more}`,
+			text = `Not fit: {string.lower(wounds[1])}{more}`,
 			note = `Heals in {math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)} min`,
 			colour = Look.bad,
 			button = "Treat",

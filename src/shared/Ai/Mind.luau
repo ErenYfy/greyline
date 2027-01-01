@@ -2,12 +2,15 @@
 -- What an enemy decides to do. It knows only what its Memory holds, asks the
 -- map through World, and answers with an Order. The server carries orders out
 -- in Roblox; the tests carry them out in a small made-up world.
+local Apart = require("./Apart")
 local Fights = require("./Fights")
 local Instincts = require("./Instincts")
 local Kinds = require("./Kinds")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
 local Quiet = require("./Quiet")
+local Rollcall = require("./Rollcall")
+local Tells = require("./Tells")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
 
@@ -25,9 +28,20 @@ export type Mind = Thoughts.Mind
 local Mind = {}
 
 local NOTICE = 0.35 -- seconds until it understands what just landed there
+local OWN_BLAST = 42 -- studs
 local DUD = 5 -- seconds it stays away from one that never goes off
 local FIGHT = 25 -- seconds without a round until it is over
+local WAKES = 0.3 -- how loud a noise has to arrive to wake somebody
+local DROWSY = 0.6 -- and how much of it they really heard
+local UP, AWAKE = 0.6, 1.7 -- seconds to get up from the ground, and out of sleep
+local SEATED = 0.5 -- seconds after which nobody sits there any more
+local DAZZLED, FLAMES = 5, 0.45 -- seconds after a look into a fire, and how well they see the dark then
+local BRIGHT, MUFFLED = 400, 25 -- a louder shot flashes, a quiet one only shows this near
 local BLAST = 48 -- studs from a grenade at which it runs
+
+function Mind.asleep(m: Mind, now: number): boolean
+	return m.seat == "sleep" and now - m.seatAt < SEATED
+end
 
 function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character: Kinds.Character?): Mind
 	local m: Mind = {
@@ -47,6 +61,14 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		hurtAt = -math.huge,
 		wary = 0,
 		shouted = -math.huge,
+		does = nil,
+		pressed = 0,
+		gives = nil,
+		nextGive = 0,
+		nextCreep = 0,
+		blocked = false,
+		aside = nil,
+		nextAside = 0,
 		patrolTo = nil,
 		restTill = 0,
 		lane = Squad.lane(squad),
@@ -67,6 +89,10 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		nextBody = 0,
 		fallen = nil,
 		shock = nil,
+		seat = nil,
+		seatAt = -math.huge,
+		rise = 0,
+		gazed = -math.huge,
 		frozen = false,
 		fury = 0,
 		low = 0,
@@ -79,6 +105,8 @@ function Mind.new(kind: Kinds.Kind, home: Vector3, squad: Squad.Squad, character
 		nextPause = 0,
 		idleAt = -math.huge,
 		aim = nil,
+		stalk = nil,
+		beat = nil,
 	}
 	Squad.join(squad, m)
 	return m
@@ -100,11 +128,49 @@ function Mind.hurt(m: Mind, w: World, by: any?, from: Vector3?, at: Vector3)
 end
 
 -- A noise, or a bullet going past. `position` is already a guess.
-function Mind.hear(m: Mind, w: World, who: any?, position: Vector3, weight: number, at: Vector3)
-	if flat(position, at) <= m.kind.curious then
+function Mind.hear(
+	m: Mind,
+	w: World,
+	who: any?,
+	position: Vector3,
+	weight: number,
+	at: Vector3,
+	most: number? -- studs it goes for it on a small map
+)
+	if Mind.asleep(m, w.now) then
+		if weight < WAKES then
+			return
+		end
+		weight *= DROWSY
+	end
+	if flat(position, at) <= math.min(m.kind.curious, most or math.huge) then
 		Memory.hear(m.memory, who, position, weight, w.now)
 	end
 	m.wary = math.max(m.wary, w.now + 20)
+end
+
+-- A shot in the dark: whoever looks that way sees the flash, and knows where it was.
+-- One out of a suppressor hardly shows.
+function Mind.flash(
+	m: Mind,
+	now: number,
+	who: any,
+	at: Vector3,
+	eye: Vector3,
+	look: Vector3,
+	loudness: number
+)
+	local offset = at - eye
+	local far = offset.Magnitude
+	if far < 1 or Mind.asleep(m, now) or loudness < BRIGHT and far > MUFFLED then
+		return
+	end
+	local off = math.deg(math.acos(math.clamp(look.Unit:Dot(offset / far), -1, 1)))
+	if off <= m.kind.eyes.angle / 2 then
+		Memory.told(m.memory, who, at, now)
+		m.memory.contacts[who].flashAt = now
+		m.wary = now + 60
+	end
 end
 
 -- A bullet cracked past without hitting.
@@ -136,16 +202,54 @@ function Mind.grenade(m: Mind, w: World, position: Vector3, at: Vector3)
 	bomb.position = position
 end
 
--- It went off. Whatever it was running from is over.
-function Mind.bang(m: Mind)
-	m.bomb = nil
+-- One went off at `at`. Whatever it was running from is over, if it was that one.
+function Mind.bang(m: Mind, at: Vector3)
+	if m.bomb and flat(m.bomb.position, at) < 15 then
+		m.bomb = nil
+	end
 end
 
 ---------------------------------------------------------------------------
 
+-- Whoever sat on the ground when something happened has to get up first.
+local function rises(m: Mind, w: World, threat: Memory.Contact?): Order?
+	local seat = m.seat
+	if seat and w.now - m.seatAt >= SEATED then
+		m.seat = nil
+	elseif seat then
+		local hunch = Memory.hunch(m.memory)
+		local lead = Memory.freshLead(m.memory, w.now)
+		if
+			not (
+				threat
+				or hunch
+				or lead
+				or m.bomb
+				or m.fallen
+				or Squad.alarmed(m.squad, w.now)
+				or w.now - m.hurtAt < 1
+			)
+		then
+			return nil
+		end
+		m.seat = nil
+		m.rise = w.now + (if seat == "sleep" then AWAKE else UP) * (0.8 + 0.4 * w.random())
+	end
+	if w.now >= m.rise then
+		return nil
+	end
+	local order = plain("rise")
+	order.crouch = true
+	return order
+end
+
 local function decide(m: Mind, w: World, b: Body): Order
 	Squad.update(m.squad, m, b.position, w.now)
 	local threat = Memory.worst(m.memory, b.position)
+	local up = rises(m, w, threat)
+	if up then
+		return up
+	end
 	local bomb = m.bomb
 	if bomb and w.now - bomb.since > DUD then
 		m.bomb, bomb = nil, nil
@@ -153,7 +257,12 @@ local function decide(m: Mind, w: World, b: Body): Order
 	if bomb and w.now - bomb.since >= NOTICE then
 		m.fight = nil
 		Squad.stopFlanking(m.squad, m)
-		return Instincts.dodge(w, b, bomb)
+		local order = Instincts.dodge(w, b, bomb)
+		if not bomb.told then
+			bomb.told, order.say = true, "bomb"
+			Squad.warn(m.squad, m, bomb.position, w.now)
+		end
+		return order
 	end
 	if b.blind then
 		return Instincts.blinded(m, w, b, threat)
@@ -167,11 +276,21 @@ local function decide(m: Mind, w: World, b: Body): Order
 		return startled
 	end
 	if Instincts.wantsOut(m, w, b, threat) then
-		m.fight = nil
-		Squad.stopFlanking(m.squad, m)
-		return Instincts.getAway(m, w, b, threat)
+		local order = Instincts.getAway(m, w, b, threat)
+		-- Cornered with nowhere to run: goes on fighting, that keeps it moving.
+		local cornered = m.running == nil and threat and threat.visible and b.rounds > 0 and not b.healing
+		if not cornered then
+			m.fight = nil
+			Squad.stopFlanking(m.squad, m)
+			return order
+		end
+	else
+		m.running = nil
 	end
-	m.running = nil
+	local rings = Rollcall.alarm(m, w, b, threat)
+	if rings then
+		return rings
+	end
 	if threat then
 		return Fights.fighting(m, w, b, threat)
 	end
@@ -198,11 +317,13 @@ local function decide(m: Mind, w: World, b: Body): Order
 	return Quiet.calm(m, w, b)
 end
 
--- What it does when all is quiet.
-local QUIET: { [string]: boolean } = { patrol = true, follow = true, post = true }
+local QUIET = Tells.QUIET
 
 function Mind.think(m: Mind, w: World, b: Body): Order
+	local stuck = b.stuck
+	b.stuck = stuck or m.blocked
 	local order = decide(m, w, b)
+	b.stuck = stuck
 	if Memory.worst(m.memory, b.position) or (Squad.alarmed(m.squad, w.now) and not QUIET[order.state]) then
 		Squad.alarm(m.squad, w.now)
 	elseif not Squad.alarmed(m.squad, w.now) and m.kind.nature == "shift" then
@@ -218,7 +339,7 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if not QUIET[order.state] then
 		m.pause = nil
 	end
-	order.dark = Natures.dark(m, w.now)
+	order.dark = Natures.dark(m, w.now) or order.state == "rise" -- no light before the gun is up
 	if m.rage and m.charge == nil then
 		m.charge = { on = true, till = math.huge }
 		order.say = "rage"
@@ -226,6 +347,17 @@ function Mind.think(m: Mind, w: World, b: Body): Order
 	if not b.armed then
 		order.target, order.blind, order.reload = nil, false, false
 	end
+	-- Nobody walks into what a friend has thrown.
+	local blast, goal = m.squad.blast, order.move
+	if blast and goal and w.now < blast.till and order.state ~= "dodge" then
+		local ends = flat(goal, blast.at)
+		if ends < OWN_BLAST and ends < flat(b.position, blast.at) then
+			order.move = nil
+		end
+	end
+	m.does = order.state
+	Apart.step(m, w, b, order)
+	Tells.step(m, w, order)
 	return order
 end
 
@@ -236,7 +368,7 @@ function Mind.threw(m: Mind, w: World, throw: Throw, bang: Vector3?)
 		m.squad.nextThrow = math.max(m.squad.nextThrow, w.now + 3)
 		return
 	end
-	Squad.threw(m.squad, w.now)
+	Squad.threw(m.squad, w.now, if throw.sort == "frag" then bang else nil)
 	local f = m.fight
 	if throw.sort == "flash" and f then
 		m.flashedFor = f.who
@@ -255,9 +387,36 @@ function Mind.sent(m: Mind, w: World, to: Vector3)
 	Memory.hear(m.memory, nil, to, 1, w.now)
 end
 
+-- Somebody struck the hanging rail, and it wasn't one of them.
+Mind.struck = Rollcall.struck
+
+-- Others are at it somewhere. It keeps its eyes open and stays where it is.
+function Mind.listens(m: Mind, now: number)
+	m.wary = math.max(m.wary, now + 20)
+end
+
+-- Has somewhere to be: goes there as soon as nothing else is the matter.
+function Mind.seek(m: Mind, now: number, to: Vector3)
+	m.squad.holds, m.squad.nextOuting = false, now + 30
+	m.patrolTo, m.restTill = to, 0
+end
+
+-- The last one of his people goes along with others.
+function Mind.joins(m: Mind, squad: Squad.Squad)
+	Squad.leave(m.squad, m)
+	m.squad = squad
+	m.patrolTo, m.post, m.body = nil, nil, nil
+	Squad.join(squad, m)
+	m.lane = Squad.lane(squad)
+end
+
 -- On edge it notices people sooner.
 function Mind.sharpness(m: Mind, now: number): number
-	return if now < m.wary then 1.6 else 1
+	if Mind.asleep(m, now) then
+		return 0
+	end
+	local eyes = if now - m.gazed < DAZZLED then FLAMES else 1
+	return (if now < m.wary then 1.6 else 1) * eyes
 end
 
 -- Rounds have gone either way between them and somebody: nobody is surprised any

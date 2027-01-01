@@ -16,6 +16,7 @@ local function piece(name: string, size: any): any
 	local mesh = instances.new("MeshPart", name)
 	mesh.Size, mesh.CFrame, mesh.TextureID = size, CFrame.new(), ""
 	mesh.Transparency, mesh.LocalTransparencyModifier, mesh.CastShadow = 0, 0, true
+	mesh.ApplyMesh = function() end
 	instances.new("SurfaceAppearance", "Look", mesh)
 	mesh.Clone = function()
 		return piece(name, size)
@@ -24,10 +25,11 @@ local function piece(name: string, size: any): any
 end
 
 local found: { string } = {} -- the models that were looked for
+local came = instances.signal() -- a lamp that is there only now
 local players: { any } = {}
 local pulled: { any } = {} -- what was seen to go, and where to
 
-local function screen(soldiers: { any }): (any, (seconds: number) -> ())
+local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds: number) -> (), any)
 	local frame, clock = instances.signal(), 1000
 	local function shared(path: string): any
 		return setmetatable({ path = path }, {
@@ -65,10 +67,12 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 			end,
 		},
 		CollectionService = {
-			GetInstanceAddedSignal = instances.signal,
+			GetInstanceAddedSignal = function(_, tag)
+				return if tag == "MapLamp" then came else instances.signal()
+			end,
 			GetInstanceRemovedSignal = instances.signal,
 			GetTagged = function(_, tag)
-				return if tag == "Soldier" then soldiers else {}
+				return if tag == "Soldier" then soldiers elseif tag == "MapLamp" and lamp then { lamp } else {}
 			end,
 		},
 	}
@@ -78,12 +82,14 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 				return Speed.LEVELS[3]
 			end,
 		},
+		["./Own"] = { ray = function() end },
 		["./Models"] = {
+			with = function() end, -- no light models in this copy
 			here = function()
 				return true
 			end,
 			missing = function(name)
-				return name == "Wear/head_nobody"
+				return name == "Wear/head_nobody" or string.find(name, "WearLite/") ~= nil
 			end,
 			find = function(_, id)
 				table.insert(found, id)
@@ -119,8 +125,15 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 				delay = function(_, act, ...)
 					act(...)
 				end,
+				spawn = function() end, -- new gear is there after the longest wait, see delay
 			},
-			workspace = { CurrentCamera = camera, GetAttribute = function() end },
+			workspace = {
+				CurrentCamera = camera,
+				GetAttribute = function() end,
+				Raycast = function()
+					return wall
+				end,
+			},
 			game = {
 				GetService = function(_, service)
 					return services[service]
@@ -136,7 +149,8 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 	end
 	fakes["./Wear"] = load("Wear")
 	-- In this order, as in src/raid/client.
-	load("Nearby").start()
+	local nearby = load("Nearby")
+	nearby.start()
 	fakes["./Wear"].start()
 	return camera,
 		function(seconds)
@@ -144,7 +158,8 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 				clock += 0.35
 				frame.fire(0.35)
 			end
-		end
+		end,
+		nearby
 end
 
 local function soldier(away: number): any
@@ -173,6 +188,44 @@ local function pictures(body: any): (number, number)
 end
 
 return {
+	["a burning lamp close by lights the own gun, one far off or behind a wall doesn't"] = function()
+		local function glow(away: number, wall: any?): number
+			local lamp = instances.new("Part", "Lamp")
+			lamp.Position = Vector3.new(0, 10, -away)
+			local light = instances.new("PointLight", "Light", lamp)
+			light.Brightness, light.Range, light.Color = 2, 60, roblox.Color3.new(1, 0.8, 0.5)
+			local _, pass, nearby = screen({}, lamp, wall)
+			pass(1)
+			return (nearby.glow())
+		end
+		local near, far = glow(12), glow(40)
+		assert(near > 0.9 and far > 0 and far < near / 2 and glow(70) == 0)
+		assert(glow(12, { Position = Vector3.new(0, 3, -4) }) == 0)
+	end,
+	-- The map comes with all of its lamps burning. Lost once when work was joined.
+	["a lamp far away goes off, also one that comes later or burns only at night"] = function()
+		local function make(away: number, night: boolean?): (any, any)
+			local lamp = instances.new("Part", "Lamp")
+			lamp.Position = Vector3.new(0, 10, -away)
+			lamp:SetAttribute("Night", night)
+			local light = instances.new("PointLight", "Light", lamp)
+			light.Brightness, light.Range, light.Color = 2, 60, roblox.Color3.new(1, 0.8, 0.5)
+			light.Enabled = true
+			return lamp, light
+		end
+		for _, case in { { 20, nil, true }, { 900, nil, false }, { 20, true, false } } :: { any } do
+			local lamp, light = make(case[1], case[2])
+			local _, pass = screen({}, lamp)
+			pass(1)
+			assert(light.Enabled == case[3], `{case[1]} studs away, night {case[2]}`)
+		end
+		local _, pass = screen({})
+		pass(1)
+		local lamp, light = make(900)
+		came.fire(lamp)
+		pass(1)
+		assert(not light.Enabled, "one that came later burns on")
+	end,
 	["gear keeps its pictures close by and has none far away"] = function()
 		local near, far = soldier(30), soldier(500)
 		local camera, pass = screen({ near, far })

@@ -1,5 +1,22 @@
 {
+	"b20_coach": { "RearAperture": [0.0560, 0, 0.01849] },
+	"b300_crest": { "RearAperture": [0.012, 0, 0.03] },
+	"bg50_colossus": { "RearAperture": [-0.001, 0, 0.0535], "FrontPost": [0.509, 0, 0.0513] },
 	"dg556_falke": { "Mount_muzzle": [0.2854, 0, 0] },
+	"hn9_regent": { "RearAperture": [-0.0548, 0, 0.014] },
+	"k45p_thorn": { "RearAperture": [-0.05934, 0, 0.0197] },
 	"lmg556_anvil": { "Mount_muzzle": [0.5815, 0, 0] },
-	"t9_hornet": { "Mount_muzzle": [0.2961, 0, 0] }
+	"pp9_sable": { "RearAperture": [-0.02094, 0, 0.03812] },
+	"t9_hornet": { "Mount_muzzle": [0.2961, 0, 0] },
+	"tn75_heron": { "RearAperture": [-0.06475, 0, 0.01392] },
+	"va9_murmur": { "RearAperture": [0.21337, 0, 0.03644] },
+	"vd98_boreal": { "RearAperture": [0.165, 0, 0.033] },
+	"vk47_bastion": { "RearAperture": [0.152, 0, 0.0516] },
+	"vk74_stray": { "RearAperture": [0.152, 0, 0.0516] },
+	"vk74k_thistle": { "RearAperture": [0.163, 0, 0.052] },
+	"vm9a_nightjar": { "RearAperture": [-0.06689, 0, 0.01655] },
+	"vp20_shrike": { "RearAperture": [-0.015, 0, 0.036] },
+	"vp54_thresher": { "RearAperture": [0.0515, 0, 0.06927], "Handguard": [0.2, 0, -0.0463] },
+	"vs12_brute": { "RearAperture": [0.16238, 0, 0.04232] },
+	"vs9_hush": { "RearAperture": [0.21337, 0, 0.0365] }
 }

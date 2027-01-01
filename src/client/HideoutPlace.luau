@@ -22,15 +22,19 @@ local InventoryClient = require("./InventoryClient")
 local Lying = require("./Lying")
 local Models = require("./Models")
 local Mover = require("./Mover")
+local Papers = require(ReplicatedStorage.Shared.Hideout.Papers)
 local Place = require(ReplicatedStorage.Shared.Hideout.Place)
 local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local Practice = require(ReplicatedStorage.Shared.Hideout.Practice)
 local Settings = require("./Settings")
+local RangeTargets = require("./RangeTargets")
 local Sfx = require("./Sfx")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Steps = require("./Steps")
 local Speed = require("./Speed")
 local View = require(ReplicatedStorage.Shared.Hideout.View)
+local Vision = require("./Vision")
 local Walk = require(ReplicatedStorage.Shared.Hideout.Walk)
 local Warm = require("./Warm")
 local WorldSounds = require(ReplicatedStorage.Shared.WorldSounds)
@@ -63,6 +67,7 @@ local AIR: { [string]: any } = {
 	FogStart = 400,
 	FogEnd = 4000,
 }
+local NIGHT = Color3.fromRGB(7, 7, 9) -- on the range with its lamps off: to try lights and night vision
 local SHADE_COLOUR = Color3.fromRGB(6, 8, 12)
 local GLOOM = Color3.fromRGB(View.GLOOM[1], View.GLOOM[2], View.GLOOM[3])
 local DIM = 5 -- how fast it gets dark when the generator stops
@@ -119,6 +124,8 @@ local prepared, preparedAt = false, 0 -- all of them once, before anybody came
 local solids: { Walk.Solid } = {}
 local levels: { [string]: number } = {} -- of every station
 local lit: boolean? = nil
+local dim = false -- the range's own switch is off
+local dimmed = false -- and its lamps are
 local gloom: number? = nil -- how dark it is now, nil before the first look
 local lamps: { { light: Light, at: Vector3 } } = {}
 local shadedAt = -SHADE
@@ -363,6 +370,7 @@ local function refresh(state: Hideout.State)
 		return
 	end
 	changed = false
+	dimmed = false -- new lamps burn
 	local parts = { built.shell.part }
 	if built.home then
 		table.insert(parts, built.home.part)
@@ -444,6 +452,20 @@ local function burn(dt: number, on: boolean)
 	HideoutAlive.frame(dt, os.clock(), on)
 end
 
+local function inRange(at: Vector3): boolean
+	return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
+end
+
+-- The lamps of the range alone, by the switch on its wall.
+local function dusk(off: boolean)
+	if dimmed == off then
+		return
+	end
+	dimmed = off
+	RangeTargets.light(not off)
+	HideoutAlive.shut(if off then inRange else nil)
+end
+
 local function enter()
 	air:put()
 	if not inside then
@@ -486,8 +508,9 @@ function HideoutPlace.hide()
 	if not inside then
 		return
 	end
-	inside = false
+	inside, dim = false, false
 	HideoutRange.putDown()
+	HideoutRange.stand(false)
 	air:away()
 	if root then
 		root.Parent = nil
@@ -559,7 +582,7 @@ local function stroll(dt: number)
 	if stepped > stride then
 		stepped = 0
 		stride = WorldSounds.stride(speed)
-		Sfx.at((Steps.take("concrete", speed)), Vector3.new(x, feet, z), if runs then 0.36 else 0.22, 60)
+		Sfx.at((Steps.take({ "concrete" }, speed)), Vector3.new(x, feet, z), if runs then 0.36 else 0.22, 60)
 	end
 end
 
@@ -637,9 +660,15 @@ function HideoutPlace.frame(
 		camera.CFrame, camera.FieldOfView = at, field
 	end
 	shade(camera.CFrame.Position)
-	if how ~= "walk" or not shooting() then
+	RangeTargets.build(levels.range or 0, root)
+	local there = how == "walk" and shooting()
+	if not there then
+		dim = false -- nobody leaves it dark
 		HideoutRange.putDown()
-	elseif free and flown >= 1 and HideoutRange.holding() then
+	end
+	HideoutRange.stand(there)
+	dusk(dim)
+	if there and free and flown >= 1 then
 		HideoutRange.frame(dt)
 		-- The kick stays in the eyes.
 		pitch, yaw = camera.CFrame:ToOrientation()
@@ -652,10 +681,14 @@ function HideoutPlace.frame(
 	local now = gloom or dark
 	now += (dark - now) * (1 - math.exp(-dt * DIM))
 	gloom = now
-	local ambient = AIR.Ambient:Lerp(GLOOM, now):Lerp(HIGH_UP, aloft)
-	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
-	air.wants.ExposureCompensation =
+	local ambient = (if dim then NIGHT else AIR.Ambient:Lerp(GLOOM, now)):Lerp(HIGH_UP, aloft)
+	local exposure =
 		Ease.lerp(AIR.ExposureCompensation, View.exposure(Place.stage(levels)) - View.OUTAGE * now, aloft)
+	if there then
+		ambient, exposure = Vision.lift(ambient, exposure)
+	end
+	air.wants.Ambient, air.wants.OutdoorAmbient = ambient, ambient
+	air.wants.ExposureCompensation = exposure
 	air.wants.Brightness = View.SUN * aloft
 	air.wants.ClockTime = if aloft > 0 then View.HOUR else AIR.ClockTime
 	air:put()
@@ -682,6 +715,24 @@ function HideoutPlace.frame(
 			end
 		end
 	end
+end
+
+-- Straight behind the bench of the range, with the targets ahead.
+function HideoutPlace.toRange()
+	x, z, yaw, pitch = Papers.STAND, Papers.MIDDLE, -90, 0
+	feet = Place.floor(x, z)
+	target = "" -- no flight through the walls
+end
+
+-- At the switch of the range's lamps, and whether they burn.
+function HideoutPlace.switch(): (boolean, boolean)
+	return shooting() and Papers.atSwitch(x, z, yaw), not dim
+end
+
+function HideoutPlace.press()
+	dim = not dim
+	local at = Papers.SWITCH
+	Sfx.at(Sounds.takes("work/switch"), Vector3.new(at.x, at.y, at.z), 0.5, 40)
 end
 
 -- The room you can use from where you stand and look, or "bench" for the range's own.

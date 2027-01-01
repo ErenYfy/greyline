@@ -30,6 +30,7 @@ local Effects = {
 	shotBy = Shots.other,
 	-- A bullet on its way, own or not.
 	bullet = Bullets.fire,
+	onLanded = Bullets.onLanded,
 	-- Something else that hits a wall or the ground.
 	impact = Bullets.impact,
 }

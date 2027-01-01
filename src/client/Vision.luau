@@ -15,6 +15,7 @@ local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Wear.Vision)
 local Sfx = require("./Sfx")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Trying = require("./Trying")
 local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 
 local Vision = {}
@@ -25,7 +26,7 @@ local SPECK_TIME = 1 / 24
 local HINGE = 0.45 -- volume of something swinging on the helmet
 
 type Near = { model: Model, far: number }
-type Light = { ambient: Color3, outdoor: Color3, exposure: number }
+type Light = { ambient: Color3, outdoor: Color3, exposure: number, fog: Color3, black: number }
 
 local dice = Random.new()
 local colours: ColorCorrectionEffect
@@ -40,6 +41,7 @@ local blink: Frame
 
 local deviceIn, visorIn = 0, 0 -- 0 up, 1 down in front of the eyes
 local shown: Rules.Device? = nil
+local through: Rules.Device? = nil -- in the sight of the gun, with the eye at it
 local usual: Light? = nil -- the light without the device, to put back
 local lit: Light? = nil -- the light with it, as set here
 local glows: { [Model]: Highlight } = {}
@@ -92,29 +94,52 @@ local function brighter(colour: Color3, least: number): Color3
 	return Color3.new(math.max(colour.R, low), math.max(colour.G, low), math.max(colour.B, low))
 end
 
+-- The server's effect that hides what is too dark to see.
+local function grade(): ColorCorrectionEffect?
+	local found = Lighting:FindFirstChild("Grade")
+	return if found and found:IsA("ColorCorrectionEffect") then found else nil
+end
+
 local function readLight(): Light
+	local dark = grade()
 	return {
 		ambient = Lighting.Ambient,
 		outdoor = Lighting.OutdoorAmbient,
 		exposure = Lighting.ExposureCompensation,
+		fog = Lighting.FogColor,
+		black = if dark then dark.Brightness else 0,
 	}
 end
 
 -- The server moves the sun all the time (Weather). Whatever isn't as it was
 -- left here is new from there, and counts as the usual light from now on.
 local function light(device: Rules.Device)
+	if Trying.on() then
+		-- The hideout says every frame what the light is (Vision.lift), and it has no mist.
+		local look = Rules.look(device, 0, false)
+		colours.Brightness, colours.Contrast = look.brightness, look.contrast
+		return
+	end
 	local now = readLight()
 	local base, was = usual or now, lit or now
 	base = {
 		ambient = if now.ambient == was.ambient then base.ambient else now.ambient,
 		outdoor = if now.outdoor == was.outdoor then base.outdoor else now.outdoor,
 		exposure = if now.exposure == was.exposure then base.exposure else now.exposure,
+		fog = if now.fog == was.fog then base.fog else now.fog,
+		black = if now.black == was.black then base.black else now.black,
 	}
 	usual = base
-	local look = Rules.look(device, Rules.daylight(Lighting.ClockTime))
+	local look =
+		Rules.look(device, Rules.daylight(Lighting.ClockTime), workspace:GetAttribute("Mist") == true)
 	Lighting.Ambient = brighter(base.ambient, look.lift)
 	Lighting.OutdoorAmbient = brighter(base.outdoor, look.lift)
 	Lighting.ExposureCompensation = base.exposure + look.exposure
+	Lighting.FogColor = brighter(base.fog, look.mist)
+	local dark = grade()
+	if dark then
+		dark.Brightness = 0 -- a tube shows what eyes can't see
+	end
 	lit = readLight()
 	colours.Brightness = look.brightness
 	colours.Contrast = look.contrast
@@ -135,6 +160,11 @@ local function switchOff()
 	if usual then
 		Lighting.Ambient, Lighting.OutdoorAmbient = usual.ambient, usual.outdoor
 		Lighting.ExposureCompensation = usual.exposure
+		Lighting.FogColor = usual.fog
+		local dark = grade()
+		if dark then
+			dark.Brightness = usual.black
+		end
 		usual, lit = nil, nil
 	end
 	colours.Enabled = false
@@ -252,7 +282,7 @@ local function watchLife(thing: Instance)
 end
 
 local function step(gui: ScreenGui, dt: number)
-	local character = Players.LocalPlayer.Character
+	local character = Trying.body()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local text = character and character:GetAttribute("Worn")
 	local worn = if humanoid and humanoid.Health > 0 and type(text) == "string" then Worn.read(text) else {}
@@ -269,6 +299,9 @@ local function step(gui: ScreenGui, dt: number)
 	local size = gui.AbsoluteSize
 	-- The picture changes in the dark moment while it swings past the eyes.
 	local on = deviceIn >= 0.5 and device ~= nil
+	if through then
+		on, device = true, through
+	end
 	if shown and (not on or shown ~= device) then
 		switchOff()
 	end
@@ -277,7 +310,14 @@ local function step(gui: ScreenGui, dt: number)
 			switchOn(device)
 		end
 		light(device)
-		frameIt(device, size.X, size.Y)
+		if through then
+			picture.Visible = false -- client/ScopeView draws what is around it
+			for _, side in sides do
+				side.Visible = false
+			end
+		else
+			frameIt(device, size.X, size.Y)
+		end
 		local now = os.clock()
 		if now >= specksAt then
 			specksAt = now + SPECK_TIME
@@ -304,9 +344,24 @@ local function step(gui: ScreenGui, dt: number)
 	end
 end
 
+-- The hideout's light as the tubes show it: Ambient and ExposureCompensation.
+function Vision.lift(ambient: Color3, exposure: number): (Color3, number)
+	local device = shown
+	if device == nil then
+		return ambient, exposure
+	end
+	local look = Rules.look(device, 0, false)
+	return brighter(ambient, look.lift), exposure + look.exposure
+end
+
+-- What the eyes look through right now, if anything.
+function Vision.through(): string?
+	return if shown then shown.kind else nil
+end
+
 -- The hand goes to the helmet, and once it has hold of it the server swings it.
 local function swing(what: "nightVision" | "visor", attribute: string, sound: string)
-	local character = Players.LocalPlayer.Character
+	local character = Trying.body()
 	local text = character and character:GetAttribute("Worn")
 	local worn = if type(text) == "string" then Worn.read(text) else {}
 	local has = if what == "visor" then Rules.visor(worn) else Rules.device(worn)
@@ -317,9 +372,16 @@ local function swing(what: "nightVision" | "visor", attribute: string, sound: st
 	FreeHand.own(way, function()
 		return Vector3.zero
 	end, function()
-		Net.event("WearSwing"):FireServer(what)
+		if not Trying.swing(what) then
+			Net.event("WearSwing"):FireServer(what)
+		end
 		Sfx.at(Sounds.takes(`gear/{sound}_{way}`), workspace.CurrentCamera.CFrame.Position, HINGE, 20)
 	end)
+end
+
+-- Nil with the eye not at a sight that shows heat or the night.
+function Vision.look(device: Rules.Device?)
+	through = device
 end
 
 function Vision.start()

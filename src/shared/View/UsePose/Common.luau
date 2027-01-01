@@ -11,8 +11,8 @@ export type Shape = { size: Vector3, pieces: { [string]: { middle: Vector3, size
 
 export type Side = { shoulder: Vector3, pole: Vector3 }
 
--- A flat bit of what is used up, drawn as a plain block.
-export type Bit = { at: CFrame, size: Vector3, kind: Using.Cloth, shade: number? }
+-- A flat bit of what is used up, drawn as a plain block, or a disc if it's round.
+export type Bit = { at: CFrame, size: Vector3, kind: Using.Cloth, shade: number?, round: boolean? }
 
 export type Pose = {
 	item: CFrame,
@@ -24,6 +24,8 @@ export type Pose = {
 	from: Side?,
 	fromRight: Side?,
 	bits: { Bit }?,
+	-- The player's own shin, laid across the view to be treated.
+	leg: ArmPose.Block?,
 	-- The middle of something else taken out, by its number in Using.gives.
 	given: { which: number, at: CFrame }?,
 	-- What the head does along with it, in radians: pitch, yaw, roll.
@@ -34,9 +36,12 @@ export type Pose = {
 -- `kick` how the hands are jolted by it, in studs.
 export type Beat = { at: number, sound: string?, kick: Vector3? }
 
+-- What is treated: the left forearm, or the left shin pulled up in front.
+export type Limb = "arm" | "leg"
+
 -- The times of one move, worked out once. The pose and the sounds both go by it,
 -- so they can't drift apart.
-export type Plan = { beats: { Beat }, [string]: any }
+export type Plan = { beats: { Beat }, limb: Limb?, [string]: any }
 
 export type Move = {
 	plan: (use: Using.Use, till: number, shape: Shape) -> Plan,
@@ -107,7 +112,13 @@ local ACROSS: Side = { shoulder = ELBOW - Vector3.new(0.6, 0.62, 0.5), pole = Ve
 -- The other arm comes from further right, or it would cover what it works on.
 Common.CLEAR = { shoulder = Vector3.new(1.45, -1.3, -0.45), pole = Vector3.new(0.7, -1, 0.1) } :: Side
 
--- How it comes there, `t` 0 to 1 from the usual shoulder.
+-- A shin lies there the same way, with the boot where the hand would be.
+local LEG = 0.46 -- how wide
+local LEG_AT = Vector3.new(0.02, -0.17, -0.12) -- a bit lower and further off
+local LEG_LONG = 1.62
+Common.HOLDS = Vector3.new(-0.62, -0.34, -1.1) -- the left hand keeps it by the knee
+
+-- How the forearm comes there, `t` 0 to 1 from the usual shoulder.
 function Common.across(low: Vector3, t: number): Side
 	return {
 		shoulder = HandPose.LEFT.shoulder:Lerp(ACROSS.shoulder + low, t),
@@ -115,12 +126,61 @@ function Common.across(low: Vector3, t: number): Side
 	}
 end
 
--- A frame on the side that faces the eyes, `back` studs from the hand, with its
--- X across the arm (down in the view), and the same in the middle of the arm.
-function Common.forearm(back: number, low: Vector3): (CFrame, CFrame)
+-- Half as wide as the limb.
+function Common.half(limb: Limb?): number
+	return if limb == "leg" then LEG / 2 else Common.HALF
+end
+
+-- A frame on the side that faces the eyes, `back` studs from the hand or the
+-- ankle, with its X across the limb (down in the view), and the same in its middle.
+function Common.limb(limb: Limb?, back: number, low: Vector3): (CFrame, CFrame)
 	local fore = ArmPose.solve(ACROSS.shoulder, Common.LYING, ACROSS.pole).fore
-	local axis = CFrame.new(low) * fore.cframe * CFrame.new(0, 0, back - fore.size.Z / 2)
-	return axis * CFrame.new(0, Common.HALF, 0), axis
+	local base = if limb == "leg" then low + LEG_AT else low
+	local axis = CFrame.new(base) * fore.cframe * CFrame.new(0, 0, back - fore.size.Z / 2)
+	return axis * CFrame.new(0, Common.half(limb), 0), axis
+end
+
+-- Lays it there, `t` 0 to 1. `before` is where the left hand was until then, and
+-- `by` what moves something on the limb along with it.
+function Common.lay(
+	limb: Limb?,
+	low: Vector3,
+	t: number,
+	before: Vector3
+): { left: Vector3, from: Side?, leg: ArmPose.Block?, by: CFrame }
+	if limb ~= "leg" then
+		local left, from = before:Lerp(Common.LYING + low, t), Common.across(low, t)
+		local _, there = Common.limb("arm", 0, low)
+		local fore = ArmPose.solve(from.shoulder, left, from.pole).fore
+		local here = fore.cframe * CFrame.new(0, 0, -fore.size.Z / 2)
+		return { left = left, from = from, leg = nil, by = here * there:Inverse() }
+	end
+	local under = -Vector3.new(0.1, 1.3, -0.1) * (1 - t)
+	local _, axis = Common.limb("leg", 0, low + under)
+	return {
+		by = CFrame.new(under),
+		left = before:Lerp(Common.HOLDS + low, t),
+		from = nil,
+		leg = {
+			cframe = axis * CFrame.new(0, 0, LEG_LONG / 2 - 0.26),
+			size = Vector3.new(LEG, LEG, LEG_LONG),
+		},
+	}
+end
+
+-- Something lies on the left forearm, held level in front of the chest: where
+-- that arm is and the top of it, in the middle. `down` 1 is out of sight.
+local TRAY = Vector3.new(-0.02, -0.52, -0.22)
+function Common.tray(low: Vector3, further: Vector3, down: number): (Vector3, Side, CFrame)
+	local by = low + TRAY + further + Vector3.new(-0.2, -0.75, 0.1) * down
+	local top = Common.limb("arm", 0.52, by)
+	return Common.LYING + by, { shoulder = ACROSS.shoulder + by, pole = ACROSS.pole }, top
+end
+
+-- Where something is that the right fist holds by its end: half in, half out.
+function Common.held(side: Side, hand: Vector3, out: number): Vector3
+	local fore = ArmPose.solve(side.shoulder, hand, side.pole).fore.cframe
+	return hand + fore.LookVector * out + fore.UpVector * 0.07
 end
 
 -- What a jolt does `since` seconds after it.

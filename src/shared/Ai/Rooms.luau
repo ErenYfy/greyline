@@ -169,7 +169,7 @@ function Rooms.corner(w: World, place: Place, from: Vector3, taken: { Vector3 })
 		for _, aside in ASIDE do
 			for _, way in { first, -first } do
 				local try = place.at + n * back + place.side * way * (place.wide / 2 + aside)
-				if crowded(taken, try, APART) then
+				if crowded(taken, try, APART) or Cover.full(w, try) then
 					continue
 				end
 				local at = w.ground(try)
@@ -236,7 +236,12 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 			if place.kind == "window" then
 				local n = toward(place, from)
 				local at = w.ground(place.at + n * DARK)
-				if at and not crowded(spots, at, APART) and w.clear(at + Cover.EYE, place.at + Cover.EYE) then
+				if
+					at
+					and not crowded(spots, at, APART)
+					and not Cover.full(w, at)
+					and w.clear(at + Cover.EYE, place.at + Cover.EYE)
+				then
 					return { at = at, look = place.at - n * 40 + Cover.CHEST, place = place, till = 0 }
 				end
 			else
@@ -251,7 +256,7 @@ function Rooms.post(w: World, from: Vector3, taken: { Post }): Post?
 		local angle = w.random() * 2 * math.pi
 		local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local at = from + way * between(w, 6, 15)
-		if not crowded(spots, at, APART) then
+		if not crowded(spots, at, APART) and not Cover.full(w, at) then
 			local spot = w.ground(at)
 			if spot and w.clear(from + Cover.CHEST, spot + Cover.CHEST) then
 				return { at = spot, look = spot + way * 40 + Cover.CHEST, place = nil, till = 0 }

@@ -50,8 +50,8 @@ for _, shot: any in shots do
 		check = shot.check,
 		reload = shot.reload,
 	})
-	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole)
-	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole)
+	local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back)
+	local right = ArmPose.solve(pose.right.shoulder, pose.trigger, pose.right.pole, pose.right.back)
 	local moved = GunParts.solve(gun, {
 		sinceShot = 10,
 		boltOpen = shot.reload ~= nil and shot.reload.kind == "empty" and shot.reload.progress < 0.635,

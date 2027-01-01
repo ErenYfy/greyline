@@ -40,6 +40,16 @@ end
 local EAR, THERE = Vector3.new(0, 5, 0), Vector3.new(20, 3, 0)
 
 return {
+	["behind the back is a little duller, a storey below it booms"] = function()
+		local high, mid, low = Muffling.tone(0, false)
+		assert(high == 0 and mid == 0 and low == 0)
+		local back = Muffling.tone(1, false)
+		local _, wall = Muffling.effect(1)
+		assert(back < 0 and back > wall / 4, "never like a wall")
+		local _, dull, boom = Muffling.tone(0, true)
+		assert(dull < 0 and boom > 0)
+		assert(Muffling.wall("Glass") < Muffling.wall("Wood") and Muffling.wall("Brick") == 1)
+	end,
 	["in the open a sound is left alone and costs one look"] = function()
 		local looks = 0
 		local walls = Muffling.walls(EAR, THERE, function()

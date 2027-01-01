@@ -42,6 +42,7 @@ end
 function field.marker(world: any, tag: string, at: any, attributes: { [string]: any })
 	local part = instances.new("Part", tag, world.workspace)
 	part.Position = at
+	part.CFrame = CFrame.new(at)
 	part:AddTag(tag)
 	for name, value in attributes do
 		part:SetAttribute(name, value)
@@ -156,5 +157,13 @@ function field.new(walls: { Block }, seed: number?, together: any?): any
 end
 
 field.characters = characters
+
+-- Everyone who joins has many raids behind them. Newcomers among themselves meet no boss
+-- (Shared/Raid/Newcomer). Before `boot`.
+function field.veterans(world: any)
+	world.load("Saves").onLoaded(function(_, data)
+		data.progress.record.raids = 50
+	end)
+end
 
 return field

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Carry = require("./Carry")
 local HeadLight = require(ReplicatedStorage.Shared.Wear.HeadLight)
 local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -53,7 +54,7 @@ local function slacken(character: Model, item: Items.Item)
 	character:SetAttribute("PackEmptied", level)
 end
 
-local function show(character: Model, item: Items.Item)
+local function show(character: Model, item: Items.Item): { string }
 	local ids = Worn.list(item)
 	table.insert(ids, uniforms[character])
 	-- An attribute that is set to what it already was isn't sent again.
@@ -69,6 +70,7 @@ local function show(character: Model, item: Items.Item)
 	if character:GetAttribute("HeadLight") ~= nil then
 		character:SetAttribute("HeadLight", HeadLight.of(ids))
 	end
+	return ids
 end
 
 -- Keeps a character dressed in what `item` has on: a person, or a dead one that
@@ -141,7 +143,8 @@ function Wear.start()
 		end
 		waited = 0
 		for character, item in followed do
-			show(character, item)
+			-- Not when they are dressed first: the gun isn't in the hands yet then.
+			Carry.hang(character, item, show(character, item))
 		end
 	end)
 end

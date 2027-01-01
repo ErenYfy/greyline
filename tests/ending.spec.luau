@@ -3,6 +3,7 @@
 -- brought out.
 local harness = require("./harness")
 local Fallen = harness.shared("View/Fallen")
+local Leave = harness.shared("View/Leave")
 local Ride = harness.shared("View/Ride")
 local EndLayout = harness.shared("Raid/EndLayout")
 local Guns = harness.shared("Guns")
@@ -127,7 +128,7 @@ return {
 			return words(sheet)
 		end
 		assert(at(0) == "" and at(1) == "", "still in the world")
-		assert(not at(EndLayout.LEAVE):find("NEXT"))
+		assert(not at(EndLayout.leave(nil)):find("NEXT"))
 		assert(at(30):find("SURVIVED") and at(30):find("Bus Stop") and at(30):find("NEXT"))
 		assert(at(30, 2):find("KILLS") and at(30, 2):find("Drifter") and at(30, 2):find("and %d+ more"))
 		assert(at(30, 3):find("+30,000", 1, true) and at(30, 3):find("Headshots"))
@@ -168,7 +169,7 @@ return {
 		result.standing, result.haul, result.kills, result.found = 0.4, {}, {}, 0
 		assert(#ResultLayout.pages(result) == 3 and at(30, 1):find("Drifter run"))
 		assert(at(30, 2):find("NOBODY") and at(30, 3):find("NOTHING"))
-		assert(not EndLayout.ready(result, 5, true) and EndLayout.ready(result, 7, true))
+		assert(not EndLayout.ready(result, 5, "bus") and EndLayout.ready(result, 7, "bus"))
 	end,
 	["what the experience is made of adds up"] = function()
 		local list: { any } = {}
@@ -227,6 +228,54 @@ return {
 				assert(seen, `{across} {since}`)
 			end
 		end
+	end,
+	["a road over a hill: as text and back, and the bus lies on it"] = function()
+		local points = { Vector3.new(0, 0, 0), Vector3.new(40, 0, 0), Vector3.new(80, 10, 0) }
+		local road = Ride.road(Ride.read(Ride.write(points)))
+		assert(#road.points == 3)
+		harness.near(road.length, 40 + math.sqrt(1700), 0.1)
+		harness.near(Ride.along(road, 20).X, 20, 0.1)
+		harness.near(Ride.along(road, road.length).X, 80, 0.1)
+		assert(math.abs(Ride.stand(road, 20, false).LookVector.Y) < 0.01)
+		assert(Ride.stand(road, 62, false).LookVector.Y > 0.2, "it climbs")
+		assert(#Ride.read("") == 0 and #Ride.read("nonsense") == 0)
+	end,
+	["walking out: from where you stood and looked, smoothly, never backwards"] = function()
+		local points =
+			{ Vector3.new(0, 0, 0), Vector3.new(10, 0, 0), Vector3.new(14, -2, 8), Vector3.new(14, -2, 60) }
+		for _, feet in { Vector3.new(-3, 0, 2), Vector3.new(4, 0, -3), Vector3.new(0, 0, 0) } do
+			local from = CFrame.lookAt(feet + Vector3.new(0, 4.5, 0), feet + Vector3.new(-20, 4, 3))
+			local way = Leave.way(feet, points)
+			local last = Leave.walk(way, from, 0)
+			assert((last.Position - from.Position).Magnitude < 0.2, "the eyes jump")
+			assert(last.LookVector:Dot(from.LookVector) > 0.999, "the look jumps")
+			for i = 1, 60 * Leave.WALK do
+				local eye = Leave.walk(way, from, i / 60)
+				assert((eye.Position - last.Position).Magnitude < 0.3, `a jump at {i / 60}`)
+				assert(eye.LookVector:Dot(last.LookVector) > math.cos(math.rad(9)), `a jerk at {i / 60}`)
+				last = eye
+			end
+			assert(last.LookVector.Z > 0.9, "looks where it goes")
+		end
+		assert(Leave.steps(0) == 0 and Leave.steps(Leave.WALK) >= 6)
+		for _, how in { "bus", "walk", "train" } do
+			assert(Leave.dark(how, 0) == 0 and Leave.dark(how, Leave.time(how)) == 1, how)
+		end
+		assert(Leave.dark("walk", 2.5) == 0 and Leave.dark(nil, Leave.PLAIN) == 1)
+	end,
+	["walking out: never through a car when there is a way around it"] = function()
+		local points = { Vector3.new(0, 0, 0), Vector3.new(10, 0, 0), Vector3.new(20, 0, 0) }
+		local feet = Vector3.new(1, 0, 6)
+		assert(Leave.way(feet, points).points[2].X == 10, "the nearest one lies behind")
+		local way = Leave.way(feet, points, function(_, to)
+			return to.X > 15
+		end)
+		assert(way.points[2].X == 20)
+		-- Nothing is free: as if there was nothing in between.
+		local blocked = Leave.way(feet, points, function()
+			return false
+		end)
+		assert(blocked.points[2].X == 0)
 	end,
 	["dying: the camera stays behind the body and keeps the shot in sight"] = function()
 		local body, way = Vector3.new(10, 1, 5), Vector3.new(0, 0, -1)

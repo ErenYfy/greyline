@@ -13,12 +13,6 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 local SquadCalls = {}
 
 local limiter = RateLimiter.new(1, 4)
-local listeners: { (by: Player, kind: Calls.Kind) -> () } = {}
-
--- For whoever wants to know of the calls.
-function SquadCalls.onCall(listener: (by: Player, kind: Calls.Kind) -> ())
-	table.insert(listeners, listener)
-end
 
 local function call(player: Player, kind: unknown, position: unknown)
 	local character = player.Character
@@ -45,9 +39,6 @@ local function call(player: Player, kind: unknown, position: unknown)
 		if RaidFlow.sameSquad(player, other) then
 			Net.event("SquadCall"):FireClient(other, known, player.UserId, at)
 		end
-	end
-	for _, listener in listeners do
-		task.spawn(listener, player, known)
 	end
 end
 

@@ -195,6 +195,10 @@ local function when(): string
 	)}`
 end
 
+local function showFor(seconds: number)
+	showUntil = math.max(showUntil, os.clock() + seconds)
+end
+
 -- The first words wait until the loading screen (src/first) is gone.
 local function arrive(there: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
@@ -202,11 +206,8 @@ local function arrive(there: boolean)
 		arrivedAt = nil
 	elseif there and arrivedAt == nil and gui and gui:FindFirstChild("Loading") == nil then
 		arrivedAt = os.clock()
+		showFor(START_SHOW)
 	end
-end
-
-local function showFor(seconds: number)
-	showUntil = math.max(showUntil, os.clock() + seconds)
 end
 
 -- What the first raids are reminded of (Raid/Reminders).
@@ -220,9 +221,12 @@ local function remind(): string?
 	local view, character = GunController.view(), player.Character
 	local body = Health.body()
 	local free = gun ~= nil and held ~= nil and held.reload == nil
+	local empty = free and GunState.rounds(held :: any) == 0
+	local loads = empty and GunState.canReload(gun :: any, held :: any)
 	local found = Reminders.pick(reminded, {
 		jammed = free and (held :: GunState.State).wear.jammed ~= nil,
-		empty = free and GunState.rounds(held :: any) == 0 and GunState.canReload(gun :: any, held :: any),
+		empty = loads,
+		packed = empty and not loads and GunController.packed(),
 		wounds = body ~= nil and not body.dead and Reminders.wounded(body) and Health.remedy() ~= nil,
 		lamp = view ~= nil
 			and #view.lamps > 0
@@ -340,9 +344,6 @@ function RaidHud.start()
 	local sheet: Sheet.Sheet = {}
 
 	Net.event("RaidState").OnClientEvent:Connect(function(new: State)
-		if new.phase == "running" and #new.exits > 0 and (state.phase ~= "running" or result) then
-			showFor(START_SHOW)
-		end
 		if new.phase == "running" and (state.phase ~= "running" or result) then
 			ProgressClient.mark()
 		end
@@ -464,7 +465,7 @@ function RaidHud.start()
 			outlook = Outlook.share(),
 			endsAt = state.endsAt,
 			exits = known(),
-			showing = os.clock() < showUntil and not Input.inMenu(),
+			showing = black == 0 and os.clock() < showUntil and not Input.inMenu(),
 			exit = exit,
 			has = exit ~= nil and carries(),
 			result = result,

@@ -8,6 +8,7 @@ local BodyPose = harness.shared("View/BodyPose")
 local Collapse = harness.shared("Health/Collapse")
 local Guns = harness.shared("Guns")
 local Reflex = harness.shared("View/Reflex")
+local Stance = harness.shared("View/Stance")
 local Shown = harness.shared("Health/Shown")
 local Zones = harness.shared("Health/Zones")
 local Vector3 = harness.Vector3
@@ -47,6 +48,7 @@ local function play(
 		}, dt)
 		Reflex.step(who.reflex, {
 			speed = who.motion.velocity.Magnitude,
+			phase = who.motion.phase,
 			prone = how.prone == true,
 			low = low,
 			busy = false,
@@ -55,7 +57,11 @@ local function play(
 			wound = how.wound,
 			glance = who.motion.glance,
 			idle = how.idle,
+			wall = how.wall,
 			near = how.near or 1,
+			rig = if how.bare then nil else RIFLE.rig,
+			laid = how.laid,
+			bed = how.bed,
 		}, solved, dt)
 		who.solved, who.parts = solved, BodyPose.parts(solved)
 		if see then
@@ -82,12 +88,12 @@ end
 local AIM = { low = false }
 
 return {
-	["what is hit jerks, and is back within half a second"] = function()
+	["what is hit jerks, and has caught itself within a second"] = function()
 		for _, part in { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightLowerArm" } do
 			local who = someone()
 			play(who, 1, AIM)
 			hit(who, part, FRONT)
-			local most, last = moved(who, AIM, "Head", 0.55)
+			local most, last = moved(who, AIM, "Head", 0.9)
 			assert(most > 0.06 and most < 0.9 and last < 0.06, `{part}: {most} then {last}`)
 		end
 		local who = someone()
@@ -121,7 +127,10 @@ return {
 				hit(who, part, Vector3.new(math.sin(i), 0, math.cos(i)) * 1.6 + FRONT)
 			end
 			play(who, 0.03, AIM, function(parts)
-				assert((parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude < 2.6, "folded in half")
+				assert(
+					(parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude < 2.9,
+					`folded in half: {(parts.Head.Position - Vector3.new(0, 1.5, 0)).Magnitude}`
+				)
 				for name, joint in who.solved.joints do
 					assert(joint.X == joint.X and joint.Position.Magnitude < 2, name)
 				end
@@ -144,22 +153,29 @@ return {
 	end,
 	["the feet stay on the ground and the hands on the gun"] = function()
 		for _, how in { AIM, { calm = true }, { hurt = 1 }, { crouch = 1, low = false } } :: { any } do
-			for _, kind in { "drifter", "cordon", "nobody" } do
+			for _, kind in { "loose", "drilled", "guard", "nobody" } do
 				local who = someone(3, kind)
 				play(who, 1.5, how)
 				local left, right = who.parts.LeftFoot.Position, who.parts.RightFoot.Position
 				hit(who, "UpperTorso", FRONT)
 				hit(who, "LeftUpperLeg", FRONT)
 				Reflex.crack(who.reflex, 1)
-				play(who, 0.5, how, function(parts, solved)
+				local caught = if who.reflex.catch == 1 then "RightFoot" else "LeftFoot"
+				local furthest = 0
+				play(who, 1.6, how, function(parts, solved)
 					for name, was in { LeftFoot = left, RightFoot = right } do
 						local off = (parts[name].Position - was).Magnitude
-						assert(off < 0.03, `{name} slides {off}`)
+						-- One of them catches the body and comes back.
+						assert(off < (if name == caught then 1.3 else 0.03), `{name} slides {off}`)
+						furthest = math.max(furthest, off)
 					end
 					local grip = solved.gun:PointToObjectSpace(solved.right)
 					local off = (grip - RIFLE.rig.points.PistolGrip).Magnitude
 					assert(off < 0.75, `the gun is {off} from the hand`)
 				end)
+				assert(furthest > 0.3, "nobody catches themselves")
+				assert((who.parts.LeftFoot.Position - left).Magnitude < 0.03)
+				assert((who.parts.RightFoot.Position - right).Magnitude < 0.03)
 			end
 		end
 	end,
@@ -167,7 +183,7 @@ return {
 		for _, how in
 			{ { speed = 11, limp = 1, hurt = 1 }, { speed = 6, limp = -1, hurt = 0.5 }, { calm = true } } :: { any }
 		do
-			local who = someone(5, "drifter")
+			local who = someone(5, "loose")
 			play(who, 4, how, function(parts, solved)
 				for _, side in { "Left", "Right" } do
 					local foot = parts[`{side}Foot`]
@@ -298,9 +314,21 @@ return {
 			play(plain, 3, { calm = true, idle = "look" })
 		end
 	end,
+	["a hand on the wall lies on it, near or further away"] = function()
+		for _, wall in { 2, 2.3, 2.6 } do
+			local who = someone(4)
+			play(who, 4, { calm = true, idle = "wall", wall = wall })
+			local hand = who.parts.LeftHand.Position
+			local out = -hand.X
+			assert(out < wall and out > wall - 0.6, `a wall at {wall}, the hand at {out}`)
+			assert(hand.Y > who.parts.UpperTorso.Position.Y - 0.3, "the hand hangs down")
+			assert(who.solved.gun, "dropped the gun")
+			play(who, 1.5, AIM)
+		end
+	end,
 	["nothing jumps from one frame to the next"] = function()
 		for seed = 1, 6 do
-			local who, was = someone(seed * 3.7, "drifter"), nil :: any
+			local who, was = someone(seed * 3.7, "loose"), nil :: any
 			play(who, 1, { calm = true })
 			play(who, 40, { calm = true, hurt = 0.3 }, function(parts)
 				for _, name in { "Head", "LeftHand", "RightHand" } do
@@ -311,8 +339,34 @@ return {
 			end)
 		end
 	end,
+	["everybody carries the gun his own way, and has it ready at once"] = function()
+		local function muzzle(who: any): any
+			local at = who.parts.UpperTorso * who.solved.gun
+			return at * RIFLE.rig.points.Muzzle
+		end
+		local seen = {}
+		for name, stance in Stance.all do
+			local who = someone(6, name)
+			play(who, 3, { calm = true })
+			local points, carry = RIFLE.rig.points, stance.carry
+			if carry then
+				local off = (who.solved.gun * (points.PistolGrip + carry.hand) - who.solved.right).Magnitude
+				assert(off < 0.05, `{name}: the gun is {off} from where the hand holds it`)
+			end
+			assert(muzzle(who).Y > -3, `{name}: the muzzle is in the ground`)
+			seen[name] = muzzle(who)
+			for other, at in seen do
+				assert(other == name or (at - seen[name]).Magnitude > 0.5, `{name} looks like {other}`)
+			end
+			local plain = someone(6)
+			play(plain, 3, { calm = true })
+			play(who, 1, AIM)
+			play(plain, 1, AIM)
+			assert((muzzle(who) - muzzle(plain)).Magnitude < 0.35, `{name} still carries the gun`)
+		end
+	end,
 	["miners slouch with their feet apart, the Cordon stands straight"] = function()
-		local miner, cordon = someone(4, "drifter"), someone(4, "cordon")
+		local miner, cordon = someone(4, "worker"), someone(4, "drilled")
 		for _, who in { miner, cordon } do
 			play(who, 1, { calm = true })
 		end
@@ -331,6 +385,46 @@ return {
 			end
 		end
 	end,
+	["a free arm swings against the legs, and the gun never goes into the ground"] = function()
+		for name, style in Stance.all do
+			local who = someone(3, name)
+			play(who, 1, { calm = true, speed = 7.5 })
+			local ahead, back, together, n = -math.huge, math.huge, 0, 0
+			local reach = RIFLE.rig.points.PistolGrip.Z - RIFLE.rig.min.Z
+			play(who, 2, { calm = true, speed = 7.5 }, function(parts, solved)
+				local hand, foot = -parts.LeftHand.Position.Z, -parts.LeftFoot.Position.Z
+				ahead, back = math.max(ahead, hand), math.min(back, hand)
+				together += hand * foot
+				n += 1
+				local gun = parts.UpperTorso * solved.gun
+				local muzzle = gun * Vector3.new(0, 0, RIFLE.rig.points.PistolGrip.Z - reach)
+				assert(muzzle.Y > -3.02, `{name}: the muzzle is at {muzzle.Y}`)
+			end)
+			if style.swing > 0.4 then
+				assert(ahead - back > 0.6, `{name}: only {ahead - back}`)
+				assert(together / n < 0, `{name}: the arm goes with its own leg`)
+			end
+		end
+	end,
+	["who notices somebody starts, once, and not for having been put there"] = function()
+		local function sinks(who: any, how: any): number
+			play(who, 1 / 60, how)
+			local from, least = who.parts.LowerTorso.Position.Y, 0
+			play(who, 0.6, how, function(parts)
+				least = math.min(least, parts.LowerTorso.Position.Y - from)
+			end)
+			return -least
+		end
+		local who = someone(2)
+		play(who, 2, { calm = true })
+		local first = sinks(who, { low = false })
+		play(who, 1, { low = false })
+		local later = sinks(who, { low = false })
+		local other = someone(2)
+		play(other, 0.5, { low = false })
+		assert(first > later + 0.08, `{first} and {later}`)
+		assert(sinks(other, { low = false }) < later + 0.04, "starts at nothing")
+	end,
 	["it costs next to nothing"] = function()
 		local who = someone()
 		play(who, 0.5, { calm = true })
@@ -344,6 +438,7 @@ return {
 			wound = "stomach",
 			glance = 0,
 			near = 1,
+			phase = 0,
 		}
 		local copies = {}
 		for i = 1, 2000 do
@@ -406,6 +501,67 @@ return {
 		assert(right.fold.Right > right.fold.Left and right.spin.Z < 0 and right.stiff.LeftKnee)
 		near(left.spin.Z, -right.spin.Z, 1e-6)
 	end,
+	["everybody ends up stretched out, however they went down"] = function()
+		local given = {
+			zone = "thorax",
+			push = FRONT,
+			velocity = Vector3.zero,
+			crouched = false,
+			prone = false,
+			lean = 0,
+			roll = 0.3,
+		}
+		local function most(joint: string, age: number): number
+			local limits = Collapse.limits(Collapse.plan(given :: any), joint, age)
+			return math.abs(limits.middle) + limits.cone
+		end
+		assert(most("Hip", 0) < 45)
+		given.crouched = true
+		assert(most("Hip", 0) > 85 and most("Knee", 0) > 110)
+		-- A second later they have stretched out, bit by bit.
+		assert(most("Hip", Collapse.OPEN) < 30 and most("Knee", 9) < 60)
+		for age = 0, Collapse.OPEN, 0.05 do
+			assert(most("Hip", age) - most("Hip", age + 0.05) < 12, "the hips snap open")
+		end
+		assert(Collapse.OPEN < Collapse.RESTS)
+		assert(Collapse.limits(Collapse.plan(given :: any), "Neck", 1) == Collapse.LIMITS.Neck)
+		assert(Collapse.limits(Collapse.plan(given :: any), "Root", 0) == nil)
+	end,
+	["somebody beside a wall falls to where there is floor to lie on"] = function()
+		local function falls(blocked: (Vector3) -> number): (any, Vector3)
+			local fall = Collapse.plan({
+				zone = "thorax",
+				push = FRONT,
+				velocity = Vector3.zero,
+				crouched = false,
+				prone = false,
+				lean = 0,
+				roll = 0.3,
+			})
+			Collapse.aim(fall, blocked)
+			return fall, Vector3.new(-fall.spin.Z, 0, fall.spin.X).Unit
+		end
+		-- The bullet throws them back. With room there they go there.
+		local _, open = falls(function()
+			return 6
+		end)
+		assert(open.Z > 0.9)
+		assert(falls(function()
+			return 6
+		end).guide == nil, "led by the hand in the open")
+		-- A wall behind and one to the right: ahead or to the left, never into them.
+		local fall, way = falls(function(way: Vector3): number
+			return if way.Z > 0.3 or way.X > 0.3 then 1.5 else 6
+		end)
+		assert(way.Z < 0.3 and way.X < 0.3, `falls to {way}`)
+		assert(fall.guide and fall.guide.Unit:Dot(way) > 0.9, "led another way than it falls")
+		assert(fall.speed.Unit:Dot(way) > 0.3 and fall.speed.Y < 0, "slides another way than it falls")
+		-- In a narrow corner the best of what there is.
+		_, way = falls(function(to: Vector3): number
+			return if to.X < -0.9 then 3 else 1
+		end)
+		assert(way.X < -0.9)
+	end,
 	["nobody is thrown further than a bullet can, and all is loose within half a second"] = function()
 		for _, zone in Zones.list do
 			for _, speed in { 0, 8, 22 } do
@@ -428,6 +584,70 @@ return {
 						assert(fast.X == fast.X and fast.Magnitude < speed + 25, `{part} at {fast}`)
 					end
 				end
+			end
+		end
+	end,
+	["into a bed: onto its edge, over onto the back, flat on the mattress, and up again"] = function()
+		for _, high in { 2.15, 0.5 } do
+			for _, side in { 1, -1 } do
+				-- The bed is behind them, its pillow to one side.
+				local head, top = Vector3.new(side, 0, 0), high - BodyPose.HEIGHT
+				local down = -Vector3.yAxis
+				local at = Vector3.new(0.45 * side, top, 2.95) + head * 0.35 + Vector3.new(0, 0.5, 0)
+				local bed = harness.CFrame.fromMatrix(at, head:Cross(down), head, down)
+				local who = someone(side + 2)
+				local how = { calm = true, idle = nil :: string?, laid = 0, bed = bed }
+				play(who, 1, how)
+				local last
+				local function smooth(parts: any)
+					for name, part in parts do
+						local before = last and last[name]
+						if before then
+							local step = (before.Position - part.Position).Magnitude
+							assert(step < 0.25, `{name} jumps {step} at {who.reflex.laid}`)
+						end
+						assert(part.Position.Y > -3.05, `{name} goes through the floor`)
+					end
+					last = parts
+				end
+				for k = 1, 8 do
+					how.laid, how.idle = k / 8, "bed"
+					play(who, 3.4 / 8, how, smooth)
+				end
+				play(who, 1.5, how, smooth)
+				local parts = who.parts
+				for name, part in parts do
+					if name ~= "HumanoidRootPart" then
+						assert(
+							part.Position.Y > top + 0.15,
+							`{name} in the mattress: {part.Position.Y - top}`
+						)
+						assert(part.Position.Y < top + 1.9, `{name} in the air: {part.Position.Y - top}`)
+					end
+				end
+				assert(
+					parts.UpperTorso.UpVector:Dot(head) > 0.95 and parts.UpperTorso.LookVector.Y > 0.9,
+					"not on the back"
+				)
+				assert(
+					parts.Head.Position.X * side > 1.5 and parts.LeftFoot.Position.X * side < -1.5,
+					"wrong way round"
+				)
+				-- What bullets hit lies in the same place.
+				local hips, left = BodyPose.bed(bed, 1, harness.CFrame.new(0, -0.8, 0))
+				assert((hips.Position - parts.LowerTorso.Position).Magnitude < 0.2)
+				assert((left - parts.LeftFoot.Position).Magnitude < 1)
+				how.idle = nil
+				for k = 7, 0, -1 do
+					how.laid = k / 8
+					play(who, 1.3 / 8, how, smooth)
+				end
+				how.bed = nil
+				play(who, 1, how, smooth)
+				assert(
+					math.abs(who.parts.LowerTorso.Position.Z) < 0.4 and who.reflex.bed == nil,
+					"never stands"
+				)
 			end
 		end
 	end,

@@ -16,6 +16,7 @@ export type Squad = {
 	sent: { mind: any, at: number }?, -- who was just told to go round, and when
 	nextFlank: number,
 	nextThrow: number,
+	blast: { at: Vector3, till: number }?, -- where one of theirs goes off
 	calls: { Call },
 	holds: boolean, -- stays in its building instead of walking about
 	shield: any?, -- the guard who stays right in front of whoever they guard
@@ -23,6 +24,18 @@ export type Squad = {
 	alarmTill: number,
 	dead: { Vector3 }, -- friends nobody has found yet
 	most: number, -- how many they were
+	outing: any?, -- what they are doing together in peace (Outings)
+	nextOuting: number,
+	camps: boolean, -- spends the night at a fire or in a house (Waves.CAMPS)
+	strips: boolean, -- takes along what the dead have, whoever they are
+	nextThrough: number, -- when somebody may shoot through a door again
+	through: any?, -- who does now
+	throughTill: number,
+	roll: any?, -- the Foreman counts his men (Rollcall)
+	rush: { by: any, go: number, stop: number }?, -- they come all at once (Natures)
+	nextRush: number,
+	sort: number?, -- picks whether all of them are miners (Ai/Kit)
+	tell: any?, -- what they have told each other about somebody (Tells)
 }
 
 local Squad = {}
@@ -32,6 +45,8 @@ local PASS_ON = 0.6 -- seconds before friends know
 local FLANK_AGAIN = 14
 local WAVES = 2 -- seconds in which a friend still waves at someone who set off
 local THROW_AGAIN = 13
+local WARNS = 48 -- studs from the grenade
+local THROWN = 5.5 -- seconds from the pin to the bang
 local RUN, BREATH = 5, 0.8 -- seconds one of them may run, and until the next one does
 local SPACING = 9
 local LANE = 13
@@ -51,7 +66,11 @@ function Squad.new(radio: boolean?): Squad
 		runTill = 0,
 		radio = radio == true,
 		nextFlank = 0,
+		nextThrough = 0,
+		through = nil,
+		throughTill = 0,
 		nextThrow = 0,
+		blast = nil,
 		calls = {},
 		holds = false,
 		shield = nil,
@@ -59,6 +78,15 @@ function Squad.new(radio: boolean?): Squad
 		alarmTill = -math.huge,
 		dead = {},
 		most = 0,
+		outing = nil,
+		nextOuting = 0,
+		camps = false,
+		strips = false,
+		roll = nil,
+		tell = nil,
+		rush = nil,
+		nextRush = 0,
+		sort = nil,
 	}
 end
 
@@ -74,6 +102,11 @@ end
 function Squad.join(squad: Squad, mind: any)
 	table.insert(squad.members, { mind = mind, position = mind.home, facing = -Vector3.zAxis })
 	squad.most = math.max(squad.most, #squad.members)
+end
+
+function Squad.index(squad: Squad, mind: any): number
+	local _, index = find(squad, mind)
+	return index
 end
 
 -- When the leader dies the next one takes over.
@@ -133,6 +166,8 @@ end
 
 -- How far back and to the side everybody walks, in steps of SPACING. Never two
 -- in line, so one burst doesn't hit them all.
+-- Only two of them walk side by side.
+local BESIDE = { 0.2, 0.62 }
 local LOOSE = { { 0.8, 0.75 }, { 1.5, -0.55 }, { 2.3, 0.95 }, { 2.9, -0.8 }, { 3.6, 0.35 } }
 
 -- The side this one keeps to when everybody goes to the same place. The first one
@@ -153,10 +188,16 @@ function Squad.place(squad: Squad, mind: any): Vector3?
 	if index <= 1 or leader == nil then
 		return nil
 	end
-	local loose = LOOSE[(index - 2) % #LOOSE + 1]
+	local loose = if #squad.members == 2 then BESIDE else LOOSE[(index - 2) % #LOOSE + 1]
 	local side = leader.facing:Cross(Vector3.yAxis)
 	local apart = SPACING * mind.character.apart
 	return leader.position - leader.facing * apart * loose[1] + side * apart * loose[2]
+end
+
+-- Which way this one last walked.
+function Squad.facing(squad: Squad, mind: any): Vector3?
+	local member = find(squad, mind)
+	return if member then member.facing else nil
 end
 
 -- Round the leader instead: the first two ahead of him to both sides, the third
@@ -359,8 +400,19 @@ function Squad.mayThrow(squad: Squad, now: number): boolean
 	return now >= squad.nextThrow
 end
 
-function Squad.threw(squad: Squad, now: number)
+function Squad.threw(squad: Squad, now: number, blast: Vector3?)
 	squad.nextThrow = now + THROW_AGAIN
+	squad.blast = if blast then { at = blast, till = now + THROWN } else nil
+end
+
+-- Somebody saw a grenade: whoever stands near it knows a moment later.
+function Squad.warn(squad: Squad, mind: any, bomb: Vector3, now: number)
+	for _, member in squad.members do
+		local other = member.mind
+		if other ~= mind and other.bomb == nil and (member.position - bomb).Magnitude < WARNS then
+			other.bomb = { position = bomb, since = now + 0.15, to = nil, told = true }
+		end
+	end
 end
 
 function Squad.where(squad: Squad, mind: any): Vector3?
@@ -428,6 +480,15 @@ function Squad.searched(squad: Squad, mind: any): { Vector3 }
 		end
 	end
 	return list
+end
+
+-- One at a time shoots through a door, for `seconds`, and then nobody for a while.
+function Squad.shootsThrough(squad: Squad, mind: any, now: number, seconds: number, pause: number): boolean
+	if now >= squad.nextThrough then
+		squad.through, squad.nextThrough = mind, now + seconds + pause
+		squad.throughTill = now + seconds
+	end
+	return squad.through == mind and now < squad.throughTill
 end
 
 return Squad

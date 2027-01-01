@@ -2,9 +2,9 @@
 -- The moment a raid ends, before its pages (Raid/ResultLayout): dead, who did it
 -- and how, small beside the picture of where you lie; missing, that nobody came;
 -- out, the world going dark. client/Ending shows the rest behind the words.
+local Leave = require("../View/Leave")
 local Look = require("../Menu/Look")
 local ResultLayout = require("./ResultLayout")
-local Ride = require("../View/Ride")
 local Sheet = require("../Menu/Sheet")
 local Zones = require("../Health/Zones")
 
@@ -18,7 +18,7 @@ export type View = {
 	now: number,
 	result: Result?,
 	since: number?, -- seconds since the result; without it everything is there
-	ride: boolean?, -- the bus is seen leaving first (View/Ride)
+	ride: Leave.How?, -- what is seen first after getting out
 	death: Death?,
 	open: number?, -- how much of the picture behind the words is there, 0 to 1
 	mark: { x: number, y: number, text: string, shown: number? }?, -- where the shot came from
@@ -33,7 +33,6 @@ export type View = {
 local EndLayout = {}
 
 EndLayout.LOST = 1.5 -- seconds until it's dark when time ran out
-EndLayout.LEAVE = 3.4 -- after getting out the world is still there, going dark
 EndLayout.LEAST = 2.2 -- whoever dies is still pressing keys, that must not skip it
 local TITLE = 0.6 -- the title comes up
 
@@ -51,8 +50,8 @@ local function smooth(share: number): number
 end
 
 -- Seconds from the result until you're home.
-function EndLayout.leave(ride: boolean?): number
-	return if ride then Ride.LEAVE else EndLayout.LEAVE
+function EndLayout.leave(ride: Leave.How?): number
+	return Leave.time(ride)
 end
 
 -- The page it begins with.
@@ -190,7 +189,7 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 end
 
 -- Whether the keys do something yet.
-function EndLayout.ready(result: Result, since: number, ride: boolean?): boolean
+function EndLayout.ready(result: Result, since: number, ride: Leave.How?): boolean
 	return since >= if result.outcome == "extracted" then EndLayout.leave(ride) + TITLE else EndLayout.LEAST
 end
 
@@ -201,7 +200,7 @@ function EndLayout.draw(sheet: Sheet.Sheet, view: View, s: number)
 		if result.outcome == "extracted" then
 			local leave = EndLayout.leave(view.ride)
 			if since < leave then
-				local dark = if view.ride then Ride.dark(since) else smooth(since / leave)
+				local dark = Leave.dark(view.ride, since)
 				if dark > 0 then
 					Sheet.box(sheet, 0, 0, view.width, view.height, Look.back, 1 - dark)
 				end
