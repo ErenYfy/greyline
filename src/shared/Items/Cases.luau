@@ -49,9 +49,9 @@ local function storage(
 end
 
 return {
-	case("secure_box_s", "Small secure container", 2, 2, 0.6),
-	case("secure_box_m", "Medium secure container", 3, 2, 0.9),
-	case("secure_box_l", "Large secure container", 3, 3, 1.3),
+	case("secure_box_s", "Small secure box", 2, 2, 0.6),
+	case("secure_box_m", "Medium secure box", 3, 2, 0.9),
+	case("secure_box_l", "Large secure box", 3, 3, 1.3),
 	storage("case_keys", "Key case", "Keys", { w = 1, h = 1 }, { w = 4, h = 4 }, { "key" }, 0.4, 95000, true),
 	storage(
 		"case_money",
@@ -75,7 +75,7 @@ return {
 	),
 	storage(
 		"case_ammo",
-		"Ammunition case",
+		"Ammo case",
 		"Ammo",
 		{ w = 2, h = 2 },
 		{ w = 7, h = 7 },

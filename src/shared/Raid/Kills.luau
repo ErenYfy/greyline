@@ -66,7 +66,7 @@ function Kills.gains(list: { Kill }, time: number?, found: number, gained: numbe
 	end
 	add("Survived", if through then "Run through" else "", out)
 	add("Kills", tostring(bodies), kills)
-	add("Hits to the head", tostring(heads), heads * Levels.head())
+	add("Headshots", tostring(heads), heads * Levels.head())
 	add("Things brought out", `{Sheet.number(found)} Marks`, loot)
 	add("First of their kind", tostring(#(new or {})), first)
 	add(

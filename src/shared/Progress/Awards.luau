@@ -147,7 +147,7 @@ Awards.list = {
 	count("enemies_500", "Quiet streets", "Kill 500 enemies", 500, enemies),
 	count("players_10", "Not alone out here", "Kill 10 players", 10, players),
 	count("players_100", "Feared", "Kill 100 players", 100, players),
-	count("heads_50", "Steady hand", "Kill 50 with a shot to the head", 50, function(record)
+	count("heads_50", "Steady hand", "Kill 50 with a headshot", 50, function(record)
 		return record.heads
 	end),
 	count("far_30", "Long look", "Kill from 30 meters away", 30, function(record)

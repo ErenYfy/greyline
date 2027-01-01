@@ -4,6 +4,7 @@
 -- the hideout, so a new item is in it by itself.
 local Features = require("../Features")
 local Guns = require("../Guns")
+local Here = require("../Map/Here")
 local Hideout = require("../Hideout")
 local Items = require("../Items")
 local Kinds = require("../Traders/Kinds")
@@ -12,6 +13,7 @@ local Quests = require("../Progress/Quests")
 local Rooms = require("../Hideout/Rooms")
 local Sheet = require("./Sheet")
 local Sorts = require("../Guns/Sorts")
+local There = require("../Items/There")
 local Traders = require("../Traders")
 local Types = require("../Items/Types")
 
@@ -48,7 +50,7 @@ local WORN: { { slot: string, name: string } } = {
 	{ slot = "armor", name = "Body armor" },
 	{ slot = "rig", name = "Rigs" },
 	{ slot = "backpack", name = "Backpacks" },
-	{ slot = "secure", name = "Secure cases" },
+	{ slot = "secure", name = "Secure boxes" },
 	{ slot = "helmet", name = "Helmets and hats" },
 	{ slot = "headset", name = "Headsets" },
 	{ slot = "eyes", name = "Eyewear" },
@@ -108,7 +110,7 @@ local function groupOf(def: Types.Def, kind: string, place: number): (string, nu
 	return Kinds.names[kind], place + 10
 end
 
-local shelves: { [boolean]: { Shelf } } = {} -- with and without quests
+local shelves: { [string]: { Shelf } } = {} -- by what the game has now
 
 local function caliberOf(def: Types.Def): string
 	local rounds: { caliber: string }? = def.magazine or def.ammo
@@ -117,7 +119,8 @@ end
 
 -- Cheap things first in every group, rounds of one caliber next to each other.
 function Handbook.shelves(): { Shelf }
-	local known = shelves[Features.quests]
+	local key = `{Here.version} {Features.quests}`
+	local known = shelves[key]
 	if known then
 		return known
 	end
@@ -131,6 +134,9 @@ function Handbook.shelves(): { Shelf }
 	end
 	local places: { [Group]: number } = {}
 	for _, def in Items.list do
+		if not There.is(def) then
+			continue
+		end
 		local kind = Kinds.of(def.id)
 		local spot = assert(home[kind], `{def.id} is on no shelf`)
 		local shelf = made[spot.at]
@@ -167,7 +173,7 @@ function Handbook.shelves(): { Shelf }
 			end)
 		end
 	end
-	shelves[Features.quests] = made
+	shelves[key] = made
 	return made
 end
 
@@ -330,7 +336,7 @@ function Handbook.needed(id: string, progress: Quests.Progress?, home: Hideout.S
 	for _, recipe in Rooms.recipes do
 		for _, need in recipe.needs do
 			local gives = Items.get(recipe.gives.id)
-			if need.id == id and gives then
+			if need.id == id and gives and There.is(gives) then
 				table.insert(lists.later, { text = `Makes {gives.name}`, more = tostring(need.count) })
 			end
 		end

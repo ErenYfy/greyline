@@ -516,7 +516,7 @@ local function join(player: Player)
 		task.wait(try)
 	end
 	if profile == nil then
-		player:Kick("Your gear couldn't be loaded. Please join again.")
+		player:Kick("Your gear couldn't be loaded. Please join again")
 		return
 	end
 	if told then
@@ -529,7 +529,7 @@ local function join(player: Player)
 		profile:Save() -- it can't be fetched from there a second time
 	end
 	if not profile:IsActive() then
-		player:Kick("You joined from somewhere else.")
+		player:Kick("You joined from somewhere else")
 		return
 	end
 	if (profile.Data.version or 0) > VERSION then
@@ -552,7 +552,7 @@ local function join(player: Player)
 			profile:EndSession() -- the way back stays open
 			return
 		elseif not profile:IsActive() then
-			player:Kick("You joined from somewhere else.")
+			player:Kick("You joined from somewhere else")
 			return
 		end
 		data.away = nil
@@ -582,7 +582,7 @@ local function join(player: Player)
 			profiles[player], stored[player] = nil, nil
 			raids[player], borrowed[player] = nil, nil
 			if not ProfileStore.IsClosing then
-				player:Kick("You joined from somewhere else.")
+				player:Kick("You joined from somewhere else")
 			elseif inRaid then
 				player:Kick("This server went down. You have everything you went in with. Join again")
 			else

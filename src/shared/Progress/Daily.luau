@@ -133,7 +133,7 @@ end
 local WEEKLY: { [string]: { name: string, text: string } } = {
 	["Hunting Season"] = { name = "A Quiet Week", text = "I want to hear birds again. See to it." },
 	["Above the Collar"] = { name = "Straight Through", text = "Aim higher. All week." },
-	["Thin the Field"] = { name = "Bad Neighbours", text = "Others work this town too. Not for long." },
+	["Thin the Field"] = { name = "Bad Neighbors", text = "Others work this town too. Not for long." },
 	["Still Breathing"] = { name = "Long Odds", text = "Nobody else bets on you for a whole week. I do." },
 	["Kitchen Duty"] = { name = "The Big Pot", text = "A whole week of soup. I need more than one can." },
 	["Odds and Ends"] = {

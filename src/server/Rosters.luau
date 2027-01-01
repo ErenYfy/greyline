@@ -16,7 +16,8 @@ local YOUNG = 6 -- raids that have just left, to look for one that is nearly emp
 local RUNNING = 60 -- raids remembered for drifters; the record must stay small
 
 -- "open" points at the raid that is filling up now, "open_late" at the one at
--- the other time of day; every raid has its own record. `before` are the ones that
+-- the other time of day, and "open_new" and "open_new_late" at those for newcomers
+-- among themselves; every raid has its own record. `before` are the ones that
 -- have just left, the youngest first.
 type Left = { id: string, leavesAt: number }
 type Pointer = { id: string, leavesAt: number, before: { Left }? }
@@ -66,11 +67,13 @@ local function follow(key: string, squad: Queue.Squad): Queue.Raid?
 	return nil
 end
 
--- Yields. Returns the raid they are in now, or nil when it didn't work. It may have
--- left already: then they go after it at once.
-function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
+-- `new`: they only meet other newcomers (Newcomer.among). Yields. Returns the raid they
+-- are in now, or nil when it didn't work. It may have left already: then they go
+-- after it at once.
+function Rosters.join(squad: Queue.Squad, late: boolean, new: boolean): Queue.Raid?
+	local mark = if new then true else nil
 	local ok, result = pcall(function(): Queue.Raid?
-		local key = if late then "open_late" else "open"
+		local key = `open{if new then "_new" else ""}{if late then "_late" else ""}`
 		local running = follow(key, squad)
 		if running then
 			return running
@@ -78,7 +81,7 @@ function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 		local full: string? = nil
 		for _ = 1, TRIES do
 			local now = os.time()
-			local fresh = Queue.new(HttpService:GenerateGUID(false), now, late)
+			local fresh = Queue.new(HttpService:GenerateGUID(false), now, late, mark)
 			local open: Pointer = { id = fresh.id, leavesAt = fresh.leavesAt }
 			store():UpdateAsync(key, function(old: Pointer?)
 				if old and old.id ~= full and old.leavesAt - Rules.LOCK > now then
@@ -91,7 +94,7 @@ function Rosters.join(squad: Queue.Squad, late: boolean): Queue.Raid?
 			local joined: Queue.Raid? = nil
 			store():UpdateAsync(open.id, function(old: Queue.Raid?)
 				joined = Queue.add(
-					old or { id = open.id, leavesAt = open.leavesAt, squads = {}, late = late },
+					old or { id = open.id, leavesAt = open.leavesAt, squads = {}, late = late, new = mark },
 					squad,
 					now
 				)

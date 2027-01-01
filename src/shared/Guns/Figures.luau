@@ -405,7 +405,7 @@ local figures: { [string]: Figures } = {
 		sounds = "magnum",
 	},
 	hn300_sable = {
-		name = "Halberg & Ness HN-300 Sable",
+		name = "Halberg & Ness HN-300 Marten",
 		short = "HN-300",
 		feed = "magazine",
 		action = "bolt",

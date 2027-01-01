@@ -406,8 +406,8 @@ local list: { Types.Part } = {
 		id = "stock_k45_fold",
 		kind = "stock",
 		brand = "Draxen Werk",
-		name = "K45 folding stock",
-		short = "K45 folding",
+		name = "K-45 folding stock",
+		short = "K-45 folding",
 		codes = { "k45" },
 	},
 	{
@@ -1914,7 +1914,7 @@ local list: { Types.Part } = {
 		id = "stock_sable_std",
 		kind = "stock",
 		brand = "Corvel",
-		name = "Sable chassis stock",
+		name = "Marten chassis stock",
 		short = "Chassis",
 		codes = { "SABLE" },
 		slots = {

@@ -728,12 +728,7 @@ local function making(
 	y: number,
 	w: number
 )
-	local recipes: { Hideout.Recipe } = {}
-	for _, recipe in Hideout.recipes do
-		if recipe.room == id then
-			table.insert(recipes, recipe)
-		end
-	end
+	local recipes = Hideout.makes(id)
 	if #recipes == 0 then
 		return
 	end
