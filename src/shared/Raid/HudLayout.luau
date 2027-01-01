@@ -54,6 +54,8 @@ export type View = {
 
 local HudLayout = {}
 
+HudLayout.LINE = 76 -- letters that fit in a line of news
+
 local QUESTS = 5 -- at most this many lines
 local TOP = 58 -- pixels the compass needs, at every size
 
@@ -179,10 +181,17 @@ end
 local function news(sheet: Sheet.Sheet, view: View, s: number)
 	local x, row = px(StatusLayout.EDGE, s), px(36, s)
 	if #view.news > 0 then
-		Look.shade(sheet, 0, x - px(12, s), px(760, s), #view.news * row + px(22, s), "right")
+		Look.shade(sheet, 0, x - px(12, s), px(960, s), #view.news * row + px(22, s), "right")
 	end
 	for i, line in view.news do
-		Look.words(sheet, x, x + (i - 1) * row, px(660, s), s, line)
+		Look.words(
+			sheet,
+			x,
+			x + (i - 1) * row,
+			math.ceil(Look.width(string.rep("m", HudLayout.LINE), Look.body, s)),
+			s,
+			line
+		)
 	end
 end
 

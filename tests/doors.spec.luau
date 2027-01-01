@@ -54,6 +54,11 @@ local function stand(world: any, player: any, x: number, z: number)
 end
 
 return {
+	["a locked door says what it takes"] = function()
+		assert(string.find(Doors.why(true, nil), "Signal Box"))
+		assert(string.find(Doors.why(false, "Number 9 work room key"), "Number 9 work room key", 1, true))
+		assert(Doors.why(false, nil) == "Shut")
+	end,
 	["a door opens away from whoever opens it"] = function()
 		local world, player, doors = raid({ {}, { swing = 1 }, { ajar = 40 } })
 		local door = doors[1]

@@ -204,12 +204,13 @@ local function words(model: Model): string
 		local def = Items.get(key)
 		return `[F]  Unlock with {if def then def.name else "the key"}`
 	end
-	if model:GetAttribute("Mains") then
-		return "Electric lock, no power"
+	local mains = model:GetAttribute("Mains") == true
+	if not mains and stubborn(model) then
+		return "[F]  Barred, kick it in"
 	end
-	return if stubborn(model)
-		then "[F]  Barred, kick it in"
-		else if model:GetAttribute("Key") then "Locked" else "Shut"
+	local needs = model:GetAttribute("Key")
+	local def = if type(needs) == "string" then Items.get(needs) else nil
+	return Layout.why(mains, if def then def.name else nil)
 end
 
 local GRIP = 0.16 -- studs from the axis of a handle to where the hand takes it

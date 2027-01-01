@@ -27,6 +27,6 @@ return {
 	key("key_yard_office", "Rail yard office key", "Yard office", 15, 26000),
 	key("key_garage_locker", "Petrol station garage key", "Garage", 15, 20000),
 	key("key_flat_1_right", "Miners' flats key, first floor right", "Flat 1R", 10, 34000),
-	key("key_n9_workroom", "Station Street 9 work room key", "No. 9", 12, 30000),
+	key("key_n9_workroom", "Number 9 work room key", "No. 9", 12, 30000),
 	key("key_sawmill_shed", "Sawmill shed key", "Shed", 20, 15000),
 }
