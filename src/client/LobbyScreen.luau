@@ -424,6 +424,14 @@ function LobbyScreen.start()
 			MenuPlace.frame(dt, here.shot(whole, pan))
 		elseif beside then
 			MenuPlace.frame(dt, beside, alone)
+		elseif page == "traders" and TraderScreen.lists() then
+			local at = Pointer.onPage()
+			local over = Sheet.at(shown or {}, at.X, at.Y)
+			MenuPlace.visit(
+				dt,
+				TraderScreen.shot(whole, pan),
+				if over and over.name == "trader" then over.arg else nil
+			)
 		elseif page == nil then
 			local stage: Going.Stage = if view and not gear
 				then Going.stage(view, know)
