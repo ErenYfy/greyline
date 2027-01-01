@@ -37,10 +37,11 @@ function ArriveLayout.title(
 	w: number,
 	s: number,
 	place: string,
-	when: string
+	when: string,
+	fade: number?
 ): number
-	y = Look.words(sheet, x, y, w, s, string.upper(place), { size = 100, bold = true })
-	return Look.words(sheet, x, y - px(4, s), w, s, when, { size = 34, colour = Look.dim })
+	y = Look.words(sheet, x, y, w, s, string.upper(place), { size = 100, bold = true, fade = fade })
+	return Look.words(sheet, x, y - px(4, s), w, s, when, { size = 34, colour = Look.dim, fade = fade })
 end
 
 export type Wait = {

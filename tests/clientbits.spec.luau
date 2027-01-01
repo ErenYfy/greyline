@@ -291,7 +291,8 @@ return {
 			RunService = {},
 		}, { ["./Own"] = {}, ["./Input"] = {}, Net = {} })
 		assert(Curtain.share(5, nil, 10) == 1, "it opened before anything was here")
-		assert(Curtain.share(1, 0, 10) == 1, "it opened before arms and gun were made")
+		assert(Curtain.share(0.5, 0, 10) == 1, "it opened before the eyes stood right")
+		assert(Curtain.share(1, 0.5, 10, true) < 1, "all was here, and it stays black")
 		assert(Curtain.share(5.5, 5, 10) == 1, "it opened before it was drawn")
 		assert(Curtain.share(8, 5, 10) == 0, "it stayed shut")
 		assert(Curtain.share(12, nil, 10) == 0, "it waits for ever")
