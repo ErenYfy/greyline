@@ -42,7 +42,7 @@ return {
 				assert(gun.rig.points[name], `no point {name}`)
 			end
 			assert(gun.rig.pivots.Magazine, "no magazine pivot")
-			assert(Holds[gun.hold], `no hold {gun.hold}`)
+			assert(Holds.kinds[gun.hold], `no hold {gun.hold}`)
 			assert(Reloads[gun.reload], `no reload {gun.reload}`)
 			assert(Sounds.list[gun.sounds], `no sounds {gun.sounds}`)
 			assert(gun.rig.points.Muzzle.Z < gun.rig.points.PistolGrip.Z, "the muzzle points backwards")
@@ -211,7 +211,8 @@ return {
 			local pose = GunPose.solve(gun, STILL)
 			-- From the surface of the hand, which may lie beside a small grip.
 			local left = ArmPose.solve(pose.left.shoulder, pose.support, pose.left.pole, pose.left.back).fore
-			local at = left.cframe:PointToObjectSpace(pose.gun * GunPose.supportAt(gun.rig, Holds[gun.hold]))
+			local at =
+				left.cframe:PointToObjectSpace(pose.gun * GunPose.supportAt(gun.rig, Holds.kinds[gun.hold]))
 			local half = left.size / 2
 			local gap = Vector3.new(
 				math.max(math.abs(at.X) - half.X, 0),
@@ -336,6 +337,52 @@ return {
 				local _, y = onScreen(pose.gun * (foot + Vector3.new(0, 0.1, 0)), 70)
 				assert(y > -1, `the magazine well is at {y}`)
 			end
+		end)
+	end,
+	["neither arm hides the magazine while it is out of the gun"] = function()
+		local function hides(block: any, point: any): boolean
+			local eye, to =
+				block.cframe:PointToObjectSpace(Vector3.zero), block.cframe:PointToObjectSpace(point)
+			for i = 1, 40 do
+				local at = eye:Lerp(to, i / 40)
+				local half = block.size / 2
+				if math.abs(at.X) < half.X and math.abs(at.Y) < half.Y and math.abs(at.Z) < half.Z then
+					return true
+				end
+			end
+			return false
+		end
+		local function arm(a: any, hand: any): any
+			return ArmPose.solve(a.shoulder, hand, a.pole, a.back, a.wide).fore
+		end
+		each(function(small)
+			local gun = Size.own(small)
+			if gun.reloadTime.loaded == nil then
+				return
+			end
+			local pivot = gun.rig.pivots.Magazine
+			local foot = (gun.rig.grips.magazine or pivot) - pivot
+			-- Its middle; in a pistol both points are at its foot.
+			local middle = if foot.Magnitude > 0.15 then foot / 2 else foot + Vector3.new(0, 0.25, 0)
+			local seen = 0
+			for p = 0, 1, 0.01 do
+				local pose = GunPose.solve(
+					gun,
+					{ aim = 0, sprint = 0, wall = 0, reload = { kind = "loaded", progress = p } }
+				)
+				if pose.magazine then
+					local at = pose.magazine * middle
+					local _, y = onScreen(at, 70)
+					local out = (pose.magazine.Position - pose.gun * pivot).Magnitude
+					local hidden = hides(arm(pose.left, pose.support), at)
+						or hides(arm(pose.right, pose.trigger), at)
+					if out > 0.3 and y > -1 and not hidden then
+						seen += 1
+					end
+				end
+			end
+			-- A long or heavy one only comes by.
+			assert(seen >= 1, `{gun.id}: its magazine is seen for {seen} hundredths of the reload`)
 		end)
 	end,
 	["reload timelines run in order"] = function()
