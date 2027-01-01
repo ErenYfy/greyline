@@ -181,6 +181,24 @@ local function around(mask: Shape?): Types.Seat?
 	return nil
 end
 
+-- A pack with little in it lies flatter: what stands out behind the cut comes in towards it.
+local FLATTER = { 0.75, 0.5 }
+local function slacken(list: { Placed }, flatter: number)
+	local bag: { Placed } = {}
+	local cut = math.huge
+	for _, placed in list do
+		local shape = Shapes.get(placed.item)
+		if shape and shape.kind == "pack" and placed.body == "UpperTorso" and placed.offset.Z > MIDDLE then
+			table.insert(bag, placed)
+			cut = math.min(cut, placed.offset.Z - placed.size.Z / 2)
+		end
+	end
+	for _, placed in bag do
+		placed.offset += Vector3.new(0, 0, (placed.offset.Z - cut) * (flatter - 1))
+		placed.size *= Vector3.new(1, 1, flatter)
+	end
+end
+
 -- A scarf around the head gives way to the cap over it: in, and down around the neck.
 local function pressed(cap: string?, id: string, shape: Shape): Types.Seat?
 	local one = cap and Shapes.get(cap)
@@ -232,24 +250,6 @@ local function forward(helmet: string, worn: { string }, slide: number): number
 		end
 	end
 	return if deep > 0 then math.max(0, deep - SOFT - ahead) else 0
-end
-
--- A pack with little in it lies flatter: what stands out behind the cut comes in towards it.
-local FLATTER = { 0.75, 0.5 }
-local function slacken(list: { Placed }, flatter: number)
-	local bag: { Placed } = {}
-	local cut = math.huge
-	for _, placed in list do
-		local shape = Shapes.get(placed.item)
-		if shape and shape.kind == "pack" and placed.body == "UpperTorso" and placed.offset.Z > MIDDLE then
-			table.insert(bag, placed)
-			cut = math.min(cut, placed.offset.Z - placed.size.Z / 2)
-		end
-	end
-	for _, placed in bag do
-		placed.offset += Vector3.new(0, 0, (placed.offset.Z - cut) * (flatter - 1))
-		placed.size *= Vector3.new(1, 1, flatter)
-	end
 end
 
 -- Where every mesh of the worn items goes. Items with no model are left out.

@@ -6,6 +6,7 @@
 local harness = require("./harness")
 local street = require("./street")
 local town = require("./town")
+local Body = harness.shared("Health/Body")
 local Daily = harness.shared("Progress/Daily")
 local Deals = harness.shared("Traders/Deals")
 local Here = harness.shared("Map/Here")
@@ -70,6 +71,7 @@ export type Sort = {
 	quick: number,
 	insures: boolean,
 	minutes: number?, -- leaves after so long; else 14 to 26
+	poor: boolean?, -- always goes with the free gear, and never spends on better
 }
 
 career.sorts = {
@@ -110,6 +112,16 @@ export type Life = {
 	slow: { [string]: number }, -- quests that took more than ten raids
 	took: { [string]: number }, -- raids for each finished quest
 	stuck: { [string]: number }, -- and for those still open at the end
+	each: { { worth: number, marks: number, built: number, out: boolean, level: number } }, -- after every raid
+	food: Food,
+}
+-- What hunger and thirst did.
+export type Food = {
+	meals: number, -- bought at home
+	paid: number, -- Marks for them
+	inside: number, -- things eaten in a raid because it was that or going hungry
+	low: number, -- raids that ended with less than a third of either
+	found: number, -- food and drink brought home
 }
 
 local START = 60000 -- as in server/Saves
@@ -247,7 +259,10 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		news = {},
 		took = {},
 		stuck = {},
+		each = {},
+		food = { meals = 0, paid = 0, inside = 0, low = 0, found = 0 },
 	}
+	local hunger = Injuries.new()
 	local shot: { [string]: number } = {} -- kills by gun
 	local taken: { [string]: number } = {} -- raid in which a quest was taken
 	local freshAt = 0
@@ -538,7 +553,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 	local function gear()
 		person.parts = person.parts or {}
 		if Kit.needed(person, stash) then
-			if life.raids > 0 and marks() > 90000 and buy("ar556_sentry", 1e9) then
+			if life.raids > 0 and not sort.poor and marks() > 90000 and buy("ar556_sentry", 1e9) then
 				for _, id in { "mag_ar556_30", "mag_ar556_30", "mag_ar556_30", "ammo_556_fmj" } do
 					buy(id, 1e9)
 				end
@@ -560,7 +575,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				Inventory.put(person, gun, { holder = person.uid, slot = "primary" })
 			end
 		end
-		local purse = marks() * 0.12
+		local purse = if sort.poor then 0 else marks() * 0.12
 		for _, slot in SLOTS do
 			if person.parts[slot] == nil then
 				local best = nil
@@ -596,6 +611,19 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 					item.insured = 1
 				end
 			end
+		end
+	end
+
+	-- Has a meal made when it is worth a word. Food itself is only eaten in raids.
+	local function eat()
+		local now = Injuries.now(hunger, unix, 1)
+		hunger = { at = unix, parts = {}, energy = now.energy, water = now.water }
+		local price = Injuries.price(hunger)
+		if price > 0 and Deals.pay(stash, "marks", price) then
+			life.food.meals += 1
+			life.food.paid += price
+			life.spent += price
+			hunger = Injuries.new()
 		end
 	end
 
@@ -801,6 +829,20 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 
 		Quests.home(progress, alive)
+		local body = Injuries.body(hunger)
+		body.energy -= Body.ENERGY_USE * minutes * 60
+		body.water -= Body.WATER_USE * minutes * 60
+		for _, need in { "energy", "water" } do
+			if body[need] < 10 then
+				life.food.inside += 1
+				body[need] = math.max(body[need], 0) + 45
+			elseif body[need] < 33 then
+				life.food.low += 1
+			end
+		end
+		local home = unix + minutes * 60
+		hunger = Injuries.after(if alive then body else nil, Quests.level(progress), home)
+		hunger.parts = {} -- wounds are paid for below
 		if alive then
 			life.outs += 1
 			local seek = wanted()
@@ -821,6 +863,7 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 				if cells(item) <= free and kilos + w <= HEAVIEST then
 					free, kilos = free - cells(item), kilos + w
 					brought += Traders.value(item)
+					life.food.found += if Items.get(item.id).food then 1 else 0
 					if through then
 						Inventory.unfind(item)
 					end
@@ -875,13 +918,33 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 		end
 	end
 
+	local function owned(): number
+		local worth = 0
+		for _, placed in stash.grids[1] do
+			worth += worthOf(placed.item)
+		end
+		for _, item in person.parts or {} do
+			worth += worthOf(item)
+		end
+		return worth
+	end
+
 	while played < hours * HOURLY do
+		local outs = life.outs
 		quests()
 		build()
+		eat()
 		sell()
 		gear()
 		raid()
 		quests()
+		table.insert(life.each, {
+			worth = owned(),
+			marks = marks(),
+			built = life.built,
+			out = life.outs > outs,
+			level = Quests.level(progress),
+		})
 		while #life.hours < played // HOURLY and #life.hours < hours do
 			local trust, finished, open = {}, 0, 0
 			for _, id in TRADERS do
@@ -896,16 +959,9 @@ function career.play(sort: Sort, hours: number, seed: number): Life
 			for _, one in Hideout.list do
 				built += Hideout.level(hideout, one.id) + (if hideout.work[one.id] then 1 else 0)
 			end
-			local worth = 0
-			for _, placed in stash.grids[1] do
-				worth += worthOf(placed.item)
-			end
-			for _, item in person.parts or {} do
-				worth += worthOf(item)
-			end
 			table.insert(life.hours, {
 				level = Quests.level(progress),
-				worth = worth,
+				worth = owned(),
 				marks = marks(),
 				trust = trust,
 				quests = finished,

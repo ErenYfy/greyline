@@ -176,8 +176,8 @@ local function pose(character: Model): Fit.Pose
 	}
 end
 
--- Only a visor, night vision, a pack that was emptied or the bag of someone who lies down moved:
--- swing it instead of dressing again.
+-- Only a visor, night vision or the pack of someone who lies down or was searched moved: move it
+-- instead of dressing again.
 local function swing(character: Model, now: Dressed)
 	for _, piece in Fit.solve(Worn.read(now.worn), pose(character)) do
 		local key = `{piece.item}/{piece.name}`
