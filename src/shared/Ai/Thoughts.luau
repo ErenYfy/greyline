@@ -27,10 +27,11 @@ export type World = Cover.Map & {
 }
 
 export type Haunt = {
-	kind: "fire" | "search" | "iron",
-	at: Vector3, -- its foot
+	kind: "fire" | "search" | "iron" | "bed",
+	at: Vector3, -- its foot; beside a bed, where one gets in
 	way: Vector3?, -- flat, its front
 	high: number, -- studs up to where the hands go
+	lies: CFrame?, -- in a bed: the middle of a body (View/BodyPose.bed)
 	by: any?, -- the squad that is there
 	till: number?,
 	done: number?, -- nobody goes there again before
@@ -99,6 +100,7 @@ export type Idle =
 	| "sit"
 	| "eat"
 	| "sleep"
+	| "bed"
 
 export type Order = {
 	state: string,
@@ -122,6 +124,7 @@ export type Order = {
 	lights: boolean?, -- shines its light about
 	eats: string?, -- the food in its hands
 	opens: Vector3?, -- the cupboard it goes through
+	lies: CFrame?, -- in this bed
 	strikes: Vector3?, -- the iron it hits, once
 	hurries: boolean?, -- and fast
 }

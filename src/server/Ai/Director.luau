@@ -29,6 +29,7 @@ type Group = {
 	near: Vector3?, -- and it comes from not too far away
 	seeks: Squad.Squad?, -- a patrol that is about to run into these
 	dead: number?, -- gives up looking for a place then
+	camps: boolean, -- for the night
 }
 
 -- `next` is when it may get more drifters, `came` how many it had.
@@ -55,6 +56,7 @@ local invited = false
 local areas: { [string]: Area } = {}
 local waiting: { Group } = {}
 local clashes: { Clashes.Clash } = {}
+local camps = 0 -- so far in this raid
 local meeting: { patrol: Squad.Squad, found: Squad.Squad, since: number, fell: Vector3, most: number }? = nil
 local alone: { [BasePart]: Visits.Wait } = {} -- by player: when an enemy was last near
 local leaving: { { squad: Squad.Squad, from: number } } = {}
@@ -72,6 +74,7 @@ local function group(kinds: { string }, place: string): Group
 		near = nil,
 		seeks = nil,
 		dead = nil,
+		camps = false,
 	}
 end
 
@@ -185,11 +188,21 @@ local function plan(time: number, players: number, alive: { Enemy.Enemy }, place
 			all,
 			if small then Waves.SMALL.most else nil
 		)
+		local camp = first
+			and small
+			and size > 0
+			and camps < Waves.CAMPS.most
+			and workspace:GetAttribute("Dark") == true
+			and Enemy.random() < Waves.CAMPS.chance
+		if camp then
+			camps += 1
+			size = Waves.CAMPS.size
+		end
 		area.came += size
 		count(zone, size)
-		for _, some in Waves.groups(size, Enemy.random) do
+		for _, some in if camp then { size } else Waves.groups(size, Enemy.random) do
 			local new = group(Bosses.drifters(some, Enemy.random), "drifter")
-			new.zone, new.from, new.first = zone, time, first
+			new.zone, new.from, new.first, new.camps = zone, time, first, camp
 			new.dead = os.clock() + WAITS
 			table.insert(waiting, new)
 		end
@@ -531,9 +544,11 @@ function Director.step(
 		return {}
 	end
 	local squad = Squad.new(new.radio)
+	squad.camps = new.camps
 	-- Some have settled in the building they were in.
 	squad.holds = new.place == "drifter"
 		and not new.roams
+		and not new.camps
 		and new.to == nil
 		and Rooms.inside(MAP, spot.position)
 		and Enemy.random() < HOLDS

@@ -9,7 +9,9 @@ const W = Number(ask.get("w")), H = Number(ask.get("h"));
 const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) => fetch(f).then((r) => r.json())));
 const yard = data.scene === "foreman";
 const camp = data.scene === "night", clash = data.scene === "clash";
-const night = data.scene === "fire" || camp || yard, indoors = data.scene === "search";
+// A real room of the town: room/ beside the frames, made by room.py.
+const beds = data.scene === "beds";
+const night = data.scene === "fire" || camp || yard || beds, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.shadowMap.enabled = true;
@@ -63,11 +65,36 @@ const planks = indoors && rows(512, 42, [104, 80, 58], "#2a2018", 0.35, [20, 20]
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), indoors ? planks : rows(64, 43, [104, 100, 92], "#4a463e", 0.4, [44, 44]));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
-scene.add(floor);
+if (!beds) scene.add(floor);
 
 let flames = [], glow, open = [];
 let hung;
-if (yard) {
+if (beds) {
+  const parts = await (await fetch("room/room.json")).json(), all = await (await fetch("room/room.bin")).arrayBuffer();
+  const load = new THREE.TextureLoader();
+  for (const [name, p] of Object.entries(parts)) {
+    const n = new Float32Array(all, p.off, p.verts * 11), shape = new THREE.BufferGeometry(), all_ = new THREE.InterleavedBuffer(n, 11);
+    for (const [what, size, at] of [["position", 3, 0], ["normal", 3, 3], ["uv", 2, 6], ["color", 3, 8]])
+      shape.setAttribute(what, new THREE.InterleavedBufferAttribute(all_, size, at));
+    shape.setIndex(new THREE.BufferAttribute(new Uint32Array(all, p.off + p.verts * 44, p.tris * 3), 1));
+    const look = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+    for (const [slot, file] of [["map", p.Color], ["normalMap", p.Normal]]) if (file) {
+      const t = await load.loadAsync(file);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping, t.flipY = false, t.anisotropy = 8;
+      if (slot === "map") t.colorSpace = THREE.SRGBColorSpace;
+      look[slot] = t;
+    }
+    if (name === "glass") look.transparent = true, look.opacity = 0.12;
+    const ob = new THREE.Mesh(shape, look);
+    ob.castShadow = name !== "glass", ob.receiveShadow = true;
+    scene.add(ob);
+  }
+  const moon = new THREE.SpotLight(0x9db4dc, 1500, 90, 0.5, 0.4, 1.6);
+  moon.position.set(22, 15, 132), moon.target.position.set(-9, 1, 138);
+  moon.castShadow = true, moon.shadow.mapSize.set(2048, 2048), moon.shadow.normalBias = 0.05;
+  scene.add(moon, moon.target);
+  scene.environmentIntensity = Number(ask.get("light") || 0.3);
+} else if (yard) {
   const boards = rows(512, 46, [84, 68, 54], "#1c1611", 0.35, [10, 3]), wood = rows(512, 100, [92, 74, 54], "#201811", 0.3, [1, 1]);
   const beam = paint(0x4a3a2c), iron = paint(0x3b3632, 0.7, { metalness: 0.4 });
   box(0, 8, 7, 120, 16, 1, boards), box(0, 9.4, 1.6, 120, 0.25, 9.6, paint(0x4c4742, 0.8, { metalness: 0.3 }));
@@ -251,7 +278,7 @@ function gunLamp() {
   scene.add(beam, beam.target);
   return (f) => {
     const gun = matrix(f.gun), at = new THREE.Vector3(0, 0, -2.6).applyMatrix4(gun), way = new THREE.Vector3(...f.look);
-    beam.intensity = f.light ? 900 : 0;
+    beam.intensity = f.light ? (beds ? 260 : 900) : 0;
     glow.visible = !!f.light;
     beam.position.copy(at), beam.target.position.copy(at).addScaledVector(way, 20);
     glow.position.copy(at);
@@ -296,7 +323,7 @@ async function soldier(person) {
   const lamp = yard && hatLamp(data.people.indexOf(person));
   const held = (camp || (yard && data.people.indexOf(person) === 0)) && (await build(scene, models.items.held));
   const fire = (yard || camp || clash) && flashLight();
-  const torch = camp && gunLamp();
+  const torch = (camp || beds) && gunLamp();
   return (i) => {
     const f = person.frames[i];
     if (lamp) lamp(f);

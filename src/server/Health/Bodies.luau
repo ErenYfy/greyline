@@ -85,13 +85,14 @@ end
 -- What the last hit and their own speed do to them, seen from the body.
 local function plan(character: Model, root: BasePart, struck: BasePart?, direction: Vector3?): Collapse.Fall
 	local at = root.CFrame
-	local lean = character:GetAttribute("Lean")
+	local lean, far = character:GetAttribute("Lean"), character:GetAttribute("Laid")
+	local laid = type(far) == "number" and far > 0.6
 	local fall = Collapse.plan({
 		zone = if struck then Zones.of(struck.Name) else nil,
 		push = if direction then at:VectorToObjectSpace(direction) else Vector3.zero,
 		velocity = at:VectorToObjectSpace(root.AssemblyLinearVelocity),
 		crouched = Movement.depth(character) > 0.5,
-		prone = character:GetAttribute("Prone") == true,
+		prone = character:GetAttribute("Prone") == true or laid,
 		lean = if type(lean) == "number" then lean else 0,
 		roll = math.random(),
 	})
@@ -182,11 +183,28 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 	end)
 end
 
+-- Somebody in a bed stands beside it for the game (Ai/Enemy): the middle of the
+-- body goes to where the body is, or it would swing around a point far off.
+local function rise(character: Model, root: BasePart)
+	local hips = character:FindFirstChild("LowerTorso")
+	local joint = hips and hips:FindFirstChild("Root")
+	if character:GetAttribute("Laid") == nil then
+		return
+	end
+	if hips and hips:IsA("BasePart") and joint and joint:IsA("Motor6D") then
+		local at = hips.CFrame
+		joint.C0 = CFrame.new(0, -root.Size.Y / 2, 0)
+		root.CFrame = at * joint.C1 * joint.C0:Inverse()
+	end
+	root.Anchored = false
+end
+
 -- Drops the character. `struck` is the part the last bullet hit. With `now` the
 -- body is cut loose at once, before Roblox clears up after a leaving player.
 function Bodies.drop(character: Model, player: Player?, now: boolean, struck: BasePart?, direction: Vector3?)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
+		rise(character, root)
 		fallDown(character, root, plan(character, root, struck, direction))
 	end
 	if struck and direction then

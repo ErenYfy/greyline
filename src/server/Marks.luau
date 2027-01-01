@@ -32,11 +32,14 @@ function Marks.lay()
 		part.Name = mark.tag
 		part.Size = mark.size or Vector3.one
 		part.Transparency = 1
+		part.Material = if mark.solid then Enum.Material.Fabric else Enum.Material.Plastic
 		part.Anchored = true
-		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+		part.CanCollide, part.CanQuery, part.CanTouch = mark.solid == true, mark.solid == true, false
 		-- Those who start look into the town.
 		local ahead = Vector3.new(middle.X, mark.at.Y, middle.Z)
-		part.CFrame = if mark.tag == "PlayerSpawn" then CFrame.lookAt(mark.at, ahead) else CFrame.new(mark.at)
+		part.CFrame = if mark.tag == "PlayerSpawn"
+			then CFrame.lookAt(mark.at, ahead)
+			else CFrame.new(mark.at) * (mark.way or CFrame.identity)
 		for name, value in mark.attributes do
 			part:SetAttribute(name, value)
 		end
