@@ -49,6 +49,11 @@ local RUSH_AFTER, RUSH_FROM, RUSH_TO = 7, 18, 28
 local RUSH_SIGNAL, RUSH_LASTS, RUSH_KNOWS = 2.6, 9, 14
 local RUSH_UNSEEN, RUSH_SHOOT = 1, 85
 local RUSH_FAR, RUSH_NEAR, RUSH_STOP = 100, 24, 14
+-- The one who stays and shoots meanwhile: seconds in which that is settled, share of
+-- a magazine he needs, studs he steps out for it, how much of the way to them his
+-- shots must have, and how near the others are when he comes after them.
+local STAYS, ENOUGH_LEFT, STEPS_OUT, MOST, CLOSED_IN = 4, 0.35, 12, 0.8, 26
+local IN_HIS_WAY, AIMS = 1, 1.2 -- seconds
 -- Drifters: studs at which they give way, studs per second that count as coming,
 -- how often, and seconds until the next time.
 local GIVES, COMES, ENOUGH, GIVES_AGAIN = 80, 4, 2, 3
@@ -56,6 +61,7 @@ local GIVES, COMES, ENOUGH, GIVES_AGAIN = 80, 4, 2, 3
 -- how near.
 local UNSEEN, CREEPS, HOP, NEAREST = 3, { 3, 6 }, 26, 42
 local SEARCH_BODY = 4.5 -- studs
+local GUN = Vector3.new(0, 3.6, 0) -- from the feet to a gun at the shoulder
 
 ---------------------------------------------------------------------------
 -- In a fight
@@ -510,9 +516,63 @@ local function creep(m: Mind, w: World, b: Body, c: Memory.Contact, turn: number
 	return nil
 end
 
+-- Whether shots from there get most of the way to where somebody hides, past walls
+-- and friends.
+local function reaches(m: Mind, w: World, from: Vector3, c: Memory.Contact): boolean
+	local way = c.position - from
+	return w.clear(from + GUN, from + GUN + way * MOST) and not Squad.ahead(m.squad, m, from, way)
+end
+
+-- The first of them who can keeps shooting at where somebody hides while the others
+-- run, and comes after them once they are nearly there or in his way. He takes aim
+-- while the last knocks sound.
+local function keepsBusy(m: Mind, w: World, b: Body, c: Memory.Contact, rush: any): Order?
+	local f, reach = m.fight, m.kind.reach or b.reach or math.huge
+	if f == nil or flat(c.position, b.position) > reach then
+		return nil -- with a shotgun he is no help from here
+	elseif rush.stays == nil and not (w.now < rush.go + STAYS and b.rounds > b.magSize * ENOUGH_LEFT) then
+		return nil
+	elseif rush.stays ~= nil and rush.stays ~= m then
+		return nil
+	end
+	local free, from = reaches(m, w, b.position, c), rush.from
+	if from == nil or not (free or reaches(m, w, from, c)) then
+		-- From where he is, where he last saw them from, or a few steps to the side.
+		local saw = if f.saw and flat(f.saw, b.position) < STEPS_OUT then f.saw else nil
+		from = nil
+		for _, at in
+			{ b.position, saw or b.position, w.ground(about(w, b.position, STEPS_OUT)) or b.position }
+		do
+			if reaches(m, w, at, c) and w.clear(b.position + GUN, at + GUN) then
+				from = at
+				break
+			end
+		end
+	end
+	if from then
+		rush.stays, rush.from, rush.shut = m, from, nil
+	elseif rush.stays == nil then
+		return nil
+	else
+		rush.shut = rush.shut or w.now -- they may be past in a moment
+	end
+	local nearly = Squad.nearest(m.squad, m, c.position) < CLOSED_IN
+	if b.rounds <= 0 or nearly or (rush.shut and w.now - rush.shut > IN_HIS_WAY) then
+		rush.stays = false -- his turn to run
+		return nil
+	end
+	local order = plain("shoot")
+	order.look = c.position + REACH
+	if w.now > rush.go - AIMS then
+		order.target, order.blind = c, not c.visible
+	end
+	order.move, order.pace = if free or b.stuck then nil else from, "jog"
+	return order
+end
+
 -- Miners do everything together. They stay down and shoot from where they are until
--- one of them knocks faster and faster on his gun. Then all of them come at once,
--- for a few seconds, and whoever is left needs a long breath. Who hears the knocks
+-- one of them knocks faster and faster on his gun. Then they come all at once, for a
+-- few seconds, while one stays and shoots. Whoever is left needs a long breath. Who hears the knocks
 -- has time to get out of the way, or to wait for them.
 local function crew(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
 	local squad, distance = m.squad, flat(c.position, b.position)
@@ -562,7 +622,7 @@ local function crew(m: Mind, w: World, b: Body, c: Memory.Contact, since: number
 			return nil -- alone he stays where he is
 		end
 		local go = w.now + RUSH_SIGNAL
-		squad.rush = { by = m, go = go, stop = go + RUSH_LASTS }
+		squad.rush = { by = m, go = go, stop = go + RUSH_LASTS, stays = nil, from = nil, shut = nil }
 		local order = plain("wait")
 		order.crouch, order.look, order.say = true, c.position + REACH, "ready"
 		return order
@@ -571,12 +631,20 @@ local function crew(m: Mind, w: World, b: Body, c: Memory.Contact, since: number
 		if c.visible and m ~= rush.by then
 			return nil
 		end
+		local stays = if m ~= rush.by and able then keepsBusy(m, w, b, c, rush) else nil
+		if stays then
+			return stays
+		end
 		local order = plain("wait")
 		order.crouch, order.look = true, c.position + REACH
 		order.reload = b.rounds < b.magSize * 0.7 and b.spares
 		return order
 	elseif not able or b.reloading then
 		return nil
+	end
+	local stays = keepsBusy(m, w, b, c, rush)
+	if stays then
+		return stays
 	end
 	local order = goAt(m, w, b, c, RUSH_STOP)
 	if order and c.visible and distance < RUSH_SHOOT then
