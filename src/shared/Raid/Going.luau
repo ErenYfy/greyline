@@ -84,8 +84,8 @@ export type Screen = {
 local Going = {}
 
 local WEATHER: { [string]: string } = {
-	clear = "Clear sky",
-	cloudy = "Light cloud",
+	clear = "Some cloud",
+	cloudy = "Cloudy",
 	overcast = "Dark clouds",
 	rain = "Rain",
 	fog = "Fog",

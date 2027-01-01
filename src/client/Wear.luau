@@ -242,16 +242,22 @@ local function strip(
 		next:Destroy()
 	end
 	local hands = taker(character)
-	local looks = {}
+	local kept: { [Instance]: boolean } = {}
+	for key in stays do
+		kept[now.welds[key].Part1 :: BasePart] = true
+	end
+	local looks, meshes = {}, {}
 	for _, one in now.looks do
-		for key in stays do
-			if now.welds[key].Part1 == one.mesh then
-				table.insert(looks, one)
-				break
-			end
+		if kept[one.mesh] then
+			table.insert(looks, one)
 		end
 	end
-	now.looks = looks
+	for _, one in now.meshes do
+		if kept[one.mesh] then
+			table.insert(meshes, one)
+		end
+	end
+	now.looks, now.meshes = looks, meshes
 	for key, weld in now.welds do
 		local piece, mesh, body = stays[key], weld.Part1, weld.Part0
 		if piece then

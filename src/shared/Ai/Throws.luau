@@ -103,7 +103,7 @@ function Throws.plan(
 	target: Vector3,
 	clear: (from: Vector3, to: Vector3) -> boolean
 ): Throw?
-	local flat = (target - from) * FLAT
+	local flat = (target - from) * Vector3.new(1, 0, 1)
 	if flat.Magnitude < 1 then
 		return nil
 	end

@@ -191,42 +191,6 @@ local function build(name: string, look: string, make: () -> { Place.Part }, dra
 	changed = true
 end
 
--- Whether this room comes as it was drawn in one piece. Nil while it isn't known
--- yet whether the game has the models.
-local function drawn(names: { string }?): boolean?
-	if names == nil then
-		return false
-	elseif not Models.here(names) then
-		Models.with(names, function() end)
-		return nil
-	end
-	for _, name in names do
-		if Models.missing(name) then
-			return false
-		end
-	end
-	return true
-end
-
--- What lies about in a drawn room.
-local function scatter(id: string, items: { Homecoming.Lies })
-	local folder = Instance.new("Folder")
-	folder.Name = `{id}_items`
-	folder.Parent = root
-	built[id].layers.items = folder
-	for _, item in items do
-		Lying.model(item.id, item.look, function(model: Model, size: Vector3)
-			if folder.Parent == nil then
-				model:Destroy() -- the room looks otherwise by now
-				return
-			end
-			local across = item.along and size.Z > size.X
-			model:PivotTo(item.at * CFrame.Angles(0, if across then math.pi / 2 else 0, 0))
-			model.Parent = folder
-		end, item.upright)
-	end
-end
-
 -- Hangs the panes before the rooms, when what they tell has changed.
 local function hang(state: Hideout.State, parent: Folder)
 	local rooms: { [string]: View.Room }, look = {}, ""
@@ -273,6 +237,42 @@ local function hang(state: Hideout.State, parent: Folder)
 	under.Size = Vector3.new(2000, 1, 2000)
 	under.CFrame = CFrame.new(View.AT.X, -12, View.AT.Z)
 	under.Parent = folder
+end
+
+-- Whether this room comes as it was drawn in one piece. Nil while it isn't known
+-- yet whether the game has the models.
+local function drawn(names: { string }?): boolean?
+	if names == nil then
+		return false
+	elseif not Models.here(names) then
+		Models.with(names, function() end)
+		return nil
+	end
+	for _, name in names do
+		if Models.missing(name) then
+			return false
+		end
+	end
+	return true
+end
+
+-- What lies about in a drawn room.
+local function scatter(id: string, items: { Homecoming.Lies })
+	local folder = Instance.new("Folder")
+	folder.Name = `{id}_items`
+	folder.Parent = root
+	built[id].layers.items = folder
+	for _, item in items do
+		Lying.model(item.id, item.look, function(model: Model, size: Vector3)
+			if folder.Parent == nil then
+				model:Destroy() -- the room looks otherwise by now
+				return
+			end
+			local across = item.along and size.Z > size.X
+			model:PivotTo(item.at * CFrame.Angles(0, if across then math.pi / 2 else 0, 0))
+			model.Parent = folder
+		end, item.upright)
+	end
 end
 
 -- The hall and what belongs to all rooms is in the middle.
@@ -452,6 +452,10 @@ local function burn(dt: number, on: boolean)
 	HideoutAlive.frame(dt, os.clock(), on)
 end
 
+local function inRange(at: Vector3): boolean
+	return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
+end
+
 -- The lamps of the range alone, by the switch on its wall.
 local function dusk(off: boolean)
 	if dimmed == off then
@@ -459,20 +463,7 @@ local function dusk(off: boolean)
 	end
 	dimmed = off
 	RangeTargets.light(not off)
-	local range = built.range
-	HideoutAlive.dim(off, function(part: BasePart)
-		if range == nil then
-			return false
-		end
-		for _, layer in range.layers do
-			if part:IsDescendantOf(layer) then
-				return true
-			end
-		end
-		-- Of the hall's own piece what stands in there.
-		local at = part.Position
-		return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
-	end)
+	HideoutAlive.shut(if off then inRange else nil)
 end
 
 local function enter()

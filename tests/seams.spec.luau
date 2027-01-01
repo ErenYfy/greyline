@@ -56,6 +56,18 @@ return {
 		local Items = harness.shared("Items")
 		local person, stash = Inventory.new("@person", "p"), Inventory.new("@stash", "s")
 		assert(Kit.needed(person, stash))
+		-- Rounds of every caliber and every magazine: what is missing is only the gun.
+		local n = 0
+		for _, def in Items.list do
+			if def.ammo or def.magazine then
+				n += 1
+				table.insert(
+					stash.grids[1],
+					{ x = 0, y = n, turned = false, item = Inventory.new(def.id, `s{n}`) }
+				)
+			end
+		end
+		assert(Kit.needed(person, stash))
 		for _, def in Items.list do
 			if def.gun then
 				local caliber = (Guns.get(def.gun) :: any).caliber
