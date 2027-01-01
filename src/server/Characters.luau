@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Climb = require(ReplicatedStorage.Shared.Climb)
 local Guard = require("./Guard")
 local Ground = require(ReplicatedStorage.Shared.Map.Ground)
+local Here = require(ReplicatedStorage.Shared.Map.Here)
 local Movement = require(ReplicatedStorage.Shared.Movement)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
@@ -142,7 +143,7 @@ end
 local SLAB = Vector3.new(3.4, 0.1, 3.4)
 
 local function grounded(position: Vector3): boolean
-	if position.Y < Ground.WATER + HIP then
+	if position.Y < Ground.WATER + HIP and Here.has(Here.OLD) then
 		return true -- swimming in the canal
 	end
 	local params = RaycastParams.new()
