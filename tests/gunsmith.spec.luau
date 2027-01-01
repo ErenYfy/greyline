@@ -463,4 +463,82 @@ return {
 			end
 		end
 	end,
+	["a new piece takes along only what it replaces"] = function()
+		local function own(id: string, path: string, part: string): { [string]: any }
+			local gun = new(id)
+			must(gun, path, part)
+			return Build.layout(gun).own
+		end
+		-- These lost their whole body, or what they're held by.
+		assert(own("t9_hornet", "receiver", "recv_hornet_rail").Receiver ~= false, "only a rail on top")
+		-- These kept a front sight hanging in the air.
+		for _, one in
+			{
+				{ "vp54_thresher", "barrel", "barrel_vp54_short" },
+				{ "hn16_meridian", "rail_ext", "hg_meridian_ext" },
+			}
+		do
+			assert(own(one[1], one[2], one[3]).SightFront == false, one[3])
+		end
+	end,
+	["a magnifier stands behind a sight as high as itself"] = function()
+		local gun = new("sr308_longrun")
+		must(gun, "optic", "optic_dot_micro")
+		must(gun, "magnifier", "optic_mag_3x")
+		local _, problem, _, other = put(gun, "optic", "optic_dot_patrol")
+		assert(problem == "blocked", `{problem}`)
+		assert(other ~= nil)
+		must(gun, "magnifier", nil)
+		must(gun, "optic", "optic_dot_patrol")
+		_, problem = put(gun, "magnifier", "optic_mag_3x")
+		assert(problem == "blocked", `{problem}`)
+		-- On the swing base it's as high as that one.
+		must(gun, "magnifier", "mount_swing")
+		must(gun, "magnifier/magnifier", "optic_mag_3x")
+	end,
+	["folding sights lie flat under a sight"] = function()
+		local function shown(gun: any): boolean
+			for _, part in Build.layout(gun).parts do
+				if part.id == "irons_fold_poly" then
+					return true
+				end
+			end
+			return false
+		end
+		local gun = new("sr308_longrun")
+		must(gun, "irons", "irons_fold_poly")
+		assert(shown(gun))
+		must(gun, "optic", "optic_dot_micro")
+		assert(not shown(gun))
+		must(gun, "optic", nil)
+		assert(shown(gun))
+	end,
+	["one always aims from a rear sight to a front sight before it"] = function()
+		for _, base in Guns.list do
+			local whole = new(base.id)
+			for _, slot in Data[base.id].slots do
+				for _, part in Parts.list do
+					if not Fit.fits(base.id, slot, part.id) then
+						continue
+					end
+					local gun = new(base.id)
+					local _, problem = put(gun, slot.name, part.id)
+					local built = problem == nil and Build.gun(gun)
+					if built then
+						local points = built.rig.points
+						local name = `{base.id} {slot.name} {part.id}`
+						assert(points.FrontPost.Z < points.RearAperture.Z, name)
+						if part.kind == "barrel" or part.kind == "slide" then
+							local before = (Build.gun(whole) :: any).rig.points
+							local tip = points.FrontPost.Z - points.Muzzle.Z
+							assert(
+								tip > -0.02 or before.FrontPost.Z < before.Muzzle.Z,
+								`{name}: sight past the muzzle {tip}`
+							)
+						end
+					end
+				end
+			end
+		end
+	end,
 }

@@ -30,10 +30,12 @@ local PAIR = 1.5 -- studs between a lamp and its glow
 local OUT = Color3.fromRGB(46, 46, 44)
 local GLASS = Vector3.new(1.06, 1.1, 1.06) -- hides the bulb, which is one piece with others
 
+local BY_DAY = 0.3 -- of a way out's green lamp: at full strength it paints whole walls
 local FAINT = 0.55 -- of the glowing mist around lamps is enough in the dark
 
 local lamps = Cells.new(CELL)
 local halos: { BillboardGui } = {}
+local green: { [Light]: number } = {} -- the lamps at the ways out, and how bright they are at night
 local cut: { [Lamp]: boolean } = {} -- those without power at night
 
 -- A glass of its own goes dark; one that hangs together with others gets a cover.
@@ -101,6 +103,9 @@ local function power()
 	local on = workspace:GetAttribute("Power") ~= false
 	for _, gui in halos do
 		gui.Brightness = if on then 1 else FAINT
+	end
+	for light, bright in green do
+		light.Brightness = bright * (if on then BY_DAY else 1)
 	end
 	for lamp in cut do
 		show(lamp)
@@ -208,6 +213,9 @@ function TownLamps.start()
 		local halo = part:FindFirstChildWhichIsA("BillboardGui")
 		if halo then
 			table.insert(halos, halo)
+		end
+		if part:GetAttribute("WayOut") then
+			green[light] = light.Brightness
 		end
 		-- Street lamps reach far and light only what is under them.
 		part:SetAttribute("Inside", light.Range < 30 or nil)

@@ -103,11 +103,28 @@ local function roll(slot: Slot): CFrame
 end
 
 -- Back to front, how sights line up on one rail.
-local ROW = { "magnifier", "optic", "offset", "clipon" }
+local ROW = { "magnifier", "optic", "offset", "clipon", "frontsight" }
 local OVERHANG = 0.04 -- studs a foot can stick out over the end of a rail
 local PAIR_FOOT = 0.05 -- half of what one folding sight takes up
 
 type Row = { [string]: { shift: number, crowded: boolean, stretch: number } }
+
+-- How far a scope's tube goes out past the front of its foot.
+local function overhang(optic: Item?): number
+	local part = optic and Parts.get(optic.id)
+	if optic == nil or part == nil or part.foot == nil then
+		return 0
+	end
+	local reach = part.reach
+	local held = optic.parts and optic.parts.optic -- in rings, on a riser
+	local one = held and Parts.get(held.id)
+	for _, slot in part.slots or {} do
+		if slot.name == "optic" and one and one.reach then
+			reach = { one.reach[1] + slot.at.Z, one.reach[2] + slot.at.Z }
+		end
+	end
+	return if reach then math.max(0, part.foot[2] - reach[2]) else 0
+end
 
 -- Slides the sights on a rail along until none stands in another. The first
 -- choice is where each slot is.
@@ -131,9 +148,18 @@ local function lineUp(slots: { Slot }, fitted: { [string]: Item }): Row
 	local on: { { name: string, z: number, foot: { number } } } = {}
 	for _, name in ROW do
 		local part = fitted[name] and Parts.get(fitted[name].id)
-		if at[name] and part and part.foot then
-			table.insert(on, { name = name, z = at[name].at.Z, foot = part.foot })
+		if at[name] == nil or part == nil or part.foot == nil or part.apart then
+			continue
 		end
+		local z, foot = at[name].at.Z, part.foot
+		if name == "frontsight" and (z > rail[1] or z < rail[2]) then
+			continue -- on a rail of its own
+		end
+		if name == "clipon" or name == "frontsight" then
+			-- As tall as a scope's tube, so it can't stand under the front of one.
+			foot = { (part.reach or foot)[1] + overhang(fitted.optic), foot[2] }
+		end
+		table.insert(on, { name = name, z = z, foot = foot })
 	end
 	if #on == 0 or (#on == 1 and row.irons == nil) then
 		return row
@@ -181,7 +207,7 @@ function Fit.spots(gun: Item): { Spot }
 			if
 				part
 				and part.place
-				and before == ""
+				and (before == "" or part.kind == "gasblock" and data.art[holder.id] ~= nil)
 				and (part.placeOn == nil or has(part.placeOn, gun.id))
 			then
 				at = CFrame.new(part.place)
@@ -193,6 +219,11 @@ function Fit.spots(gun: Item): { Spot }
 				at = CFrame.new(at.Position)
 			elseif part and part.hangs then
 				at *= CFrame.Angles(0, 0, math.pi)
+			end
+			local shifts = data.shift
+			local shift = shifts and shifts[path]
+			if shift and data.art[holder.id] then
+				at += shift
 			end
 			table.insert(spots, {
 				path = path,
@@ -226,6 +257,11 @@ function Fit.spots(gun: Item): { Spot }
 	return spots
 end
 
+-- Not a small sight beside or on top of the one that's looked through first.
+function Fit.main(spot: Spot): boolean
+	return string.find(spot.path, "offset", 1, true) == nil and string.find(spot.path, "/dot", 1, true) == nil
+end
+
 function Fit.spot(gun: Item, holder: string, slot: string): Spot?
 	for _, spot in Fit.spots(gun) do
 		if spot.holder.uid == holder and spot.slot.name == slot then
@@ -247,6 +283,47 @@ function Fit.means(rule: string, part: Part): boolean
 		return has(part.codes, string.sub(rule, 2))
 	end
 	return rule == part.id
+end
+
+local LEVEL = 0.02 -- studs the two halves of iron sights can differ
+
+-- Whether a rear sight bought by itself is as high as the gun's own front sight.
+function Fit.lined(data: Types.GunSlots, spot: Spot): boolean
+	local points = spot.part and spot.part.points
+	local rear = points and points.RearAperture
+	local own = spot.part ~= nil and data.art[spot.part.id] ~= nil
+	if own or data.post == nil or rear == nil or (points and points.FrontPost) then
+		return true
+	end
+	return math.abs((spot.frame * rear).Y - data.post) < LEVEL
+end
+
+local TUBE = 0.03 -- studs a magnifier's middle can be off the sight's
+
+-- Whether a magnifier stands behind a sight and as high as it, otherwise one
+-- looks at the sight's foot. The second is a sight that stands wrong.
+function Fit.behind(spots: { Spot }, spot: Spot): (boolean, Part?)
+	local own = spot.part and spot.part.points
+	local eye = own and own.EyeRear
+	local wrong: Part? = nil
+	if eye == nil then
+		return true, nil
+	end
+	local middle = spot.frame * eye
+	for _, other in spots do
+		local part = other.part
+		local points = part and part.points
+		local to = points and points.EyeRear
+		if part == nil or part.kind ~= "optic" or to == nil or not Fit.main(other) then
+			continue
+		end
+		local at = other.frame * to
+		if at.Z < middle.Z and math.abs(at.Y - middle.Y) < TUBE then
+			return true, nil
+		end
+		wrong = part
+	end
+	return false, wrong
 end
 
 -- The first thing that's wrong with the gun as it is put together, and the
@@ -291,6 +368,21 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 				if other ~= part and Fit.means(rule, other) then
 					return "blocked", part, other
 				end
+			end
+		end
+		if part.kind == "irons" and data.post and not Fit.lined(data, spot) then
+			local front = false
+			for _, other in on do
+				front = front or other.kind == "frontsight"
+			end
+			if not front then
+				return "needs", part, Parts.get("irons_fix_front")
+			end
+		end
+		if part.kind == "magnifier" then
+			local even, wrong = Fit.behind(spots, spot)
+			if not even then
+				return if wrong then "blocked" else "needs", part, wrong or Parts.get("optic_dot_tube")
 			end
 		end
 		if part.needs then

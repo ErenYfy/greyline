@@ -147,6 +147,9 @@ local function factor(change: number, least: number): number
 	return math.max(least, 1 + change)
 end
 
+-- Parts of the gun itself that can have iron sights on them.
+local CARRIES = { barrel = true, slide = true, gasblock = true, receiver = true, stock = true }
+
 -- Where the bullet comes out, with this barrel and whatever is screwed on it.
 local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlots): Vector3
 	local at = base.points.Muzzle
@@ -157,7 +160,8 @@ local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlot
 		end
 		local part = spot.part
 		local point = part and part.points and part.points.Muzzle
-		if spot.slot.name == "barrel" and point then
+		if (spot.slot.name == "barrel" or spot.slot.name == "stock") and point then
+			-- A sawn-off stock brings its own end of the barrel.
 			at = spot.frame * point
 		elseif spot.slot.name == "muzzle" then
 			local bare = part == nil
@@ -177,9 +181,7 @@ local function muzzleAt(spots: { Fit.Spot }, base: Guns.Rig, data: Types.GunSlot
 end
 
 -- The top sight is the one to look through, not the small one next to it.
-local function main(spot: Fit.Spot): boolean
-	return string.find(spot.path, "offset", 1, true) == nil and string.find(spot.path, "/dot", 1, true) == nil
-end
+local main = Fit.main
 
 -- The gun to shoot with. Nil when a part it can't do without is missing.
 function Build.gun(item: Item): Guns.Gun?
@@ -194,7 +196,7 @@ function Build.gun(item: Item): Guns.Gun?
 	points.Muzzle = muzzleAt(spots, base.rig, data)
 	local grips, max = table.clone(base.rig.grips), base.rig.max
 	local busy: { { number } } = {}
-	local zoom, sighted = 1, false
+	local zoom, sighted, ironed = 1, false, false
 	local magnifies: Guns.Magnifies? = nil
 	local sight: string?, magnified, clip: string? = nil, false, nil
 	local caliber = base.caliber
@@ -212,12 +214,31 @@ function Build.gun(item: Item): Guns.Gun?
 			zoom *= Fit.zoom(part.id)
 			magnifies = Fit.magnifies(part.id)
 			points.RearAperture, points.FrontPost = spot.frame * rear, spot.frame * front
+		elseif part.kind == "irons" and not sighted and (rear or front) and not (rear and front) then
+			-- Half a pair: the other half is the gun's own, or a part of its own.
+			if rear then
+				ironed = true
+				points.RearAperture = spot.frame * rear
+			else
+				points.FrontPost = spot.frame * (front :: Vector3)
+			end
+		elseif part.kind == "frontsight" and ironed and not sighted and front then
+			points.FrontPost = spot.frame * front
+		elseif CARRIES[part.kind] and not sighted and not spot.closed and not ironed then
+			-- Brings its own front sight, or the rear one too.
+			if has.RearAperture then
+				points.RearAperture = spot.frame * has.RearAperture
+			end
+			if has.FrontPost then
+				points.FrontPost = spot.frame * has.FrontPost
+			end
 		elseif part.kind == "magnifier" then
 			zoom *= Fit.zoom(part.id)
 			magnified = true
 		elseif part.kind == "clipon" then
 			clip = part.id
 		elseif part.kind == "irons" and not sighted and rear and front and math.abs(rear.X) < 0.02 then
+			ironed = true
 			points.RearAperture = spot.frame * rear
 			points.FrontPost = spot.frame * (front - Vector3.new(0, 0, spot.stretch))
 		elseif part.kind == "foregrip" then
@@ -303,6 +324,11 @@ function Build.layout(gun: Item): Layout
 		end
 	end
 	local scoped = false
+	local fronted = false -- has a front sight that was bought
+	for _, spot in Fit.spots(gun) do
+		scoped = scoped or (spot.part ~= nil and spot.part.kind == "optic" and not spot.closed and main(spot))
+		fronted = fronted or (spot.part ~= nil and spot.part.kind == "frontsight")
+	end
 	local hidden: { string } = {}
 	local fitted: { [string]: Fitted } = {} -- by the item's uid
 	for _, spot in Fit.spots(gun) do
@@ -332,8 +358,14 @@ function Build.layout(gun: Item): Layout
 				table.insert(hidden, mesh)
 			end
 		end
+		if part.folds and scoped then
+			continue -- flat, out of the scope's picture
+		end
 		if part.kind == "sling" or part.kind == "switch" then
 			continue -- a strap and a cable: they'd have to bend to fit each gun
+		end
+		for _, mesh in if fronted and part.kind == "irons" then {} else part.keeps or {} do
+			layout.own[mesh] = CFrame.new()
 		end
 		if meshes and before[part.id] then
 			for _, mesh in meshes do
