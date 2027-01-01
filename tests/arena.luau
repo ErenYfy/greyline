@@ -39,6 +39,7 @@ local CELL = 3
 local SPEED = { walk = 7, jog = 12, run = 16 }
 local EYE = Vector3.new(0, 4.6, 0)
 local CHEST = Vector3.new(0, 3.2, 0)
+local BARREL, SHUT = Vector3.new(0, 3.6, 0), 1.3 -- the gun at the shoulder, with `sills` on
 local SEARCH = 9 -- seconds with the head in a crate
 local BULLET, CRACK = 400, 9 -- studs, and how close a miss is noticed
 
@@ -472,9 +473,14 @@ end
 local GLOWS = 20 -- studs a burning drum lights
 
 -- `torch` is a light they only use when they want to.
+-- On whenever something is up and on their rounds, like in server/Ai/Enemy.
+local CALM = { post = true, loot = true }
 local function shines(p: any): boolean
+	local order = p.order
 	return p.lamp == true
-		or p.torch == true and p.order ~= nil and (p.order.lights == true or p.order.target ~= nil)
+		or p.torch == true
+			and order ~= nil
+			and (order.lights == true or order.target ~= nil or CALM[order.state] == nil)
 end
 
 -- With `dark` it's night: only who stands in somebody's light is seen well.
@@ -695,6 +701,7 @@ function arena.step(self: any)
 				},
 				stuck = p.stuck == true,
 				armed = p.armed,
+				shut = if p.shutAt then self.now - p.shutAt else nil,
 				swung = if p.swingAt > 0 then self.now - p.swingAt + 1 else nil,
 				reach = if p.side == "enemy" then Gunner.reach(p.gun.caliber) else nil,
 			})
@@ -796,6 +803,14 @@ function arena.step(self: any)
 			pull = false
 		end
 		if pull and target and p.healTill == nil and p.pulled == nil and self.now >= p.busyTill then
+			local barrel = p.position + BARREL
+			if self.sills and target.visible and not order.crouch then
+				local free = arena.clear(self, barrel, target.point) or arena.clear(self, barrel, target.head)
+				p.shutAt = if free then nil else p.shutAt or self.now
+				if not free and self.now - p.shutAt < SHUT then
+					continue
+				end
+			end
 			while Gunner.ready(p.gunner) and GunState.fire(p.gun, p.state, self.now, dt) do
 				p.shots += 1
 				p.firstShot = p.firstShot or self.now
@@ -829,7 +844,8 @@ function arena.step(self: any)
 	-- Footsteps, twice a second.
 	if self.now % 0.5 < dt then
 		for _, p in self.people do
-			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched) else nil
+			local floor = if self.floor then self.floor(p.position) else nil
+			local loud = if p.alive then Senses.steps(p.velocity.Magnitude, p.crouched, nil, floor) else nil
 			if loud then
 				arena.noise(self, p, p.position, loud)
 			end

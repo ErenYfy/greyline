@@ -8,6 +8,7 @@ local Kinds = require("./Kinds")
 local Memory = require("./Memory")
 local Natures = require("./Natures")
 local Quiet = require("./Quiet")
+local Rollcall = require("./Rollcall")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
 
@@ -259,6 +260,10 @@ local function decide(m: Mind, w: World, b: Body): Order
 		end
 	else
 		m.running = nil
+	end
+	local rings = Rollcall.alarm(m, w, b, threat)
+	if rings then
+		return rings
 	end
 	if threat then
 		return Fights.fighting(m, w, b, threat)

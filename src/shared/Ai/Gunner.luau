@@ -40,6 +40,7 @@ export type Input = {
 local Gunner = {}
 
 local TOLERANCE = 2.5 -- degrees the barrel may still trail behind
+local NEAR = 60 -- shared by the studs to them: up close a good deal more
 local FLOOR = 7 -- studs above or below the line of fire where nobody is hit
 local GRAVITY = 35
 local FAR = 160 -- studs, from here on it takes single shots
@@ -149,7 +150,7 @@ function Gunner.step(g: Gunner, skill: Kinds.Skill, input: Input, dt: number, ra
 	local aim = (want + side * x + up * y).Unit
 	g.direction = toward(g.direction, aim, skill.turn * dt)
 
-	if g.wait > 0 or between(g.direction, aim) > TOLERANCE then
+	if g.wait > 0 or between(g.direction, aim) > math.max(TOLERANCE, math.min(NEAR / distance, 14)) then
 		return false
 	end
 	if g.burst <= 0 then

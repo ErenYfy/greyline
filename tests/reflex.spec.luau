@@ -531,11 +531,15 @@ return {
 			return 6
 		end)
 		assert(open.Z > 0.9)
+		assert(falls(function()
+			return 6
+		end).guide == nil, "led by the hand in the open")
 		-- A wall behind and one to the right: ahead or to the left, never into them.
 		local fall, way = falls(function(way: Vector3): number
 			return if way.Z > 0.3 or way.X > 0.3 then 1.5 else 6
 		end)
 		assert(way.Z < 0.3 and way.X < 0.3, `falls to {way}`)
+		assert(fall.guide and fall.guide.Unit:Dot(way) > 0.9, "led another way than it falls")
 		assert(fall.speed.Unit:Dot(way) > 0.3 and fall.speed.Y < 0, "slides another way than it falls")
 		-- In a narrow corner the best of what there is.
 		_, way = falls(function(to: Vector3): number

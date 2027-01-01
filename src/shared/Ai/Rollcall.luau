@@ -5,7 +5,8 @@
 -- guard answers with a knock. When one of them is dead and nobody has found him,
 -- an answer is missing: he strikes again, fast, all their lamps go out and they
 -- come looking. The iron carries through half the town, so whoever is out there
--- knows early that he is in, where, and how long until the next time.
+-- knows early that he is in, where, and how long until the next time. The first
+-- time they fight anybody, one of them runs there and strikes it like mad.
 local Memory = require("./Memory")
 local Squad = require("./Squad")
 local Thoughts = require("./Thoughts")
@@ -30,6 +31,20 @@ export type Roll = {
 	heard: { [any]: boolean }, -- who has answered
 	at: number, -- when he last thought of it
 	missed: number, -- how many of the dead he knows of by now
+	bell: Bell?,
+}
+
+-- The alarm of the first fight.
+type Bell = {
+	at: number, -- not before
+	runner: any?,
+	till: number, -- the time the runner has
+	iron: Haunt?,
+	spot: Vector3?,
+	strokes: number,
+	beat: number,
+	failed: { [any]: boolean }, -- who couldn't get there
+	done: boolean,
 }
 
 type Beat = { to: Vector3, angle: number, till: number, rest: number? }
@@ -50,6 +65,13 @@ local REACH = 90 -- studs he walks to an iron
 local FRONT = 3.1 -- studs he stands from it
 local ROUGHLY = 14 -- studs he may be wrong about where the missing one is
 local EDGE = 90 -- seconds they stay on edge then
+
+local BELL = 5 -- strokes in the first fight,
+local MAD = 0.75 -- and seconds between them
+local RUNS = 60 -- studs one of them runs there
+local HOLDS = 16 -- studs: with somebody this close nobody turns to the iron
+local GIVES = 15 -- seconds the runner has
+local BUSY, SELF = 12, 10 -- studs further it counts for who sees somebody, and for the Foreman
 
 local MANY = 3 -- of them, or nobody goes alone
 local NEAR, OUT = 42, 68 -- studs from the Foreman's place to where the lone one walks
@@ -72,6 +94,7 @@ local function rollOf(m: Mind, w: World): Roll
 			heard = {},
 			at = w.now,
 			missed = 0,
+			bell = nil,
 		}
 		m.squad.roll = new
 		return new
@@ -195,6 +218,113 @@ local function again(m: Mind, w: World, roll: Roll): Order
 	elseif roll.strokes <= 0 and w.now >= roll.beat then
 		roll.phase, roll.next = "off", w.now + between(w, AGAIN_FROM, AGAIN_TO)
 		missing(m, w, roll)
+	end
+	return order
+end
+
+-- Who of them has the shortest way to the iron, or nobody.
+local function runner(m: Mind, w: World, bell: Bell): any?
+	local iron = bell.iron
+	if iron == nil then
+		return nil
+	end
+	local best, least = nil, RUNS
+	for _, member in m.squad.members do
+		local mind = member.mind :: Mind
+		local away = flat(member.position, iron.at)
+		local threat = Memory.worst(mind.memory, member.position)
+		if threat and threat.visible then
+			away += BUSY
+		end
+		if mind.kind.nature == "shift" then
+			away += SELF
+		end
+		if away < least and not bell.failed[mind] then
+			best, least = mind, away
+		end
+	end
+	return best
+end
+
+-- Once in every raid: they know of somebody, and one runs to the iron. Whoever
+-- is out there hears that they are awake, and where the one who strikes stands.
+function Rollcall.alarm(m: Mind, w: World, b: Body, threat: Memory.Contact?): Order?
+	if m.kind.nature ~= "shift" and m.kind.ward == nil then
+		return nil
+	end
+	local roll = rollOf(m, w)
+	local bell = roll.bell
+	if bell and bell.done then
+		return nil
+	elseif bell == nil then
+		if threat or Squad.alarmed(m.squad, w.now) then
+			local new: Bell = {
+				at = w.now + between(w, 1, 3),
+				runner = nil,
+				till = 0,
+				iron = nearest(w, m, b.position),
+				spot = nil,
+				strokes = BELL,
+				beat = 0,
+				failed = {},
+				done = roll.missed > 0, -- everybody knows already
+			}
+			roll.bell = new
+		end
+		return nil
+	end
+	if w.now < bell.at then
+		return nil
+	end
+	if bell.runner == nil or Squad.index(m.squad, bell.runner) == 0 or w.now > bell.till then
+		if bell.runner then
+			bell.failed[bell.runner] = true
+		end
+		bell.at = w.now + 1.5 -- asks again in a moment
+		bell.iron = bell.iron or nearest(w, m, b.position)
+		bell.runner, bell.till, bell.spot = runner(m, w, bell), w.now + GIVES, nil
+	end
+	local iron = bell.iron
+	if bell.runner ~= m or iron == nil then
+		return nil
+	end
+	bell.at = w.now
+	if threat and threat.visible and flat(threat.position, b.position) < HOLDS and bell.beat == 0 then
+		return nil -- has other things to do; the time runs on
+	end
+	local way = iron.way or Vector3.zAxis
+	local spot = bell.spot or w.ground(iron.at + way * FRONT) or w.ground(iron.at - way * FRONT)
+	if spot == nil then
+		bell.till = 0
+		return nil
+	end
+	bell.spot = spot
+	m.fight, m.search, m.patrolTo, m.pause, m.post = nil, nil, nil, nil, nil
+	Squad.stopFlanking(m.squad, m)
+	if flat(spot, b.position) > 1.2 and bell.beat == 0 then
+		if b.stuck then
+			bell.till = 0
+		end
+		local order = plain("cover")
+		order.move, order.pace = spot, "run"
+		return order
+	end
+	if bell.beat == 0 then
+		bell.beat = w.now + 0.4
+		bell.till = w.now + BELL * MAD + 3
+	end
+	local order = plain("post")
+	order.look = iron.at + Vector3.new(0, iron.high, 0)
+	order.idle, order.hurries = "strike", true
+	if w.now >= bell.beat then
+		bell.strokes -= 1
+		bell.beat = w.now + MAD
+		order.strikes = iron.at
+		if bell.strokes <= 0 then
+			bell.done = true
+			roll.phase, roll.next = "off", w.now + LATER
+			Squad.alarm(m.squad, w.now)
+		end
 	end
 	return order
 end

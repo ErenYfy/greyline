@@ -49,7 +49,7 @@ local MOST = 3 -- cupboards in one go
 local RING = 3.8 -- studs from the middle of the fire to the middle of a body
 local ANGLES = { 0, 74, -74, 148, -148 } -- degrees round it, first come first served
 local WATCHES = 3 -- so many and one of them keeps an eye on the dark instead
-local OUT = 14 -- studs that one stands away
+local OUT = 18 -- studs that one stands away
 local ROUND = { 70, 50, 100, 30 } -- degrees on to where they stand next
 local FRONT = { 2.7, 3.3, 2.1 } -- studs before a cupboard
 local LOW = 1.7 -- studs: below this they squat down to it
@@ -57,7 +57,8 @@ local GUARD = { { 6, 3 }, { 6, -3 }, { 4, 5 }, { 4, -5 }, { 3, 0 } } -- away fro
 local AGAIN_FROM, AGAIN_TO = 45, 130 -- seconds until the next one
 local LATE = 60 -- seconds they may take to get there
 local TURNS = 9 -- seconds the one on watch looks one way
-local LIGHTS, SHINES = 0.7, 6 -- how often that one takes the light, and for how many seconds
+local LIGHTS, SHINES = 0.8, 7 -- how often that one takes the light, and for how many seconds
+local CLOSE, FAR = 26, 58 -- studs out the light falls on the ground
 local TIRED, HUNGRY = 0.6, 0.7 -- how likely somebody sleeps or eats next
 local MEETS = 6.5 -- studs between two who change over
 local MEALS = { "stew_can", "ration_can", "sprats_tin" }
@@ -217,7 +218,8 @@ local function watching(w: World, b: Body, order: Order, out: Vector3, index: nu
 	if w.dark and what < LIGHTS and since < SHINES then
 		-- And now and then the light goes over the ground out there, from side to side.
 		local swing = CFrame.Angles(0, 0.6 * math.cos(since / SHINES * math.pi), 0):VectorToWorldSpace(side)
-		order.look, order.lights = b.position + swing * 32, true
+		local far = CLOSE + (FAR - CLOSE) * (what / LIGHTS)
+		order.look, order.lights = b.position + swing * far, true
 		order.state, order.idle = "check", nil -- the light sits on the gun, so that has to come up
 	end
 end
