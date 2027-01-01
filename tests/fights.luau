@@ -70,6 +70,10 @@ local OUTFIT = table.clone((MINER.looks :: any)[1])
 OUTFIT.chance = 1
 MINER.looks = { OUTFIT }
 
+-- And one who certainly isn't.
+local TOWNSMAN = table.clone(Kinds.get("drifter"))
+TOWNSMAN.looks = nil
+
 local MIDDLE = { "helmet_eldmark_ac", "carrier_lowline4" }
 local TOP = { "helmet_kordava_z12", "armor_rampart" }
 
@@ -165,10 +169,10 @@ function fights.fight(
 			loadout = playerKit(gear),
 		})
 	end
-	local group = a:squad()
+	local group, sort = a:squad(), a.random()
 	for i, id in kinds do
-		local kind = if id == "miner" then MINER else Kinds.get(id)
-		local person, gun, uniform = AiKit.make(kind, danger, a.random, uid)
+		local kind = if id == "miner" then MINER elseif id == "townsman" then TOWNSMAN else Kinds.get(id)
+		local person, gun, uniform = AiKit.make(kind, danger, a.random, uid, nil, sort)
 		a:add({
 			name = `{id}{i}`,
 			side = "enemy",

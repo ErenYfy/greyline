@@ -10,6 +10,7 @@ const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) =
 const yard = data.scene === "foreman";
 const camp = data.scene === "night", clash = data.scene === "clash";
 // A real room of the town: room/ beside the frames, made by room.py.
+const habits = data.scene === "crew" || data.scene === "wary";
 const beds = data.scene === "beds";
 const night = data.scene === "fire" || camp || yard || beds, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -224,7 +225,12 @@ if (beds) {
         }
       }
     }
-    for (const x of [-34, 10]) box(x, 9, 9.4, 0.4, 18, 0.4, paint(0x39403c));
+    if (habits) {
+      box(-6, 9, -112, 150, 18, 1, brick), box(-6, 1, -111.4, 150, 2, 0.9, grey), box(-58, 7, -50, 1, 14, 90, grey), box(54, 7, -50, 1, 14, 90, brick);
+      for (let x = -75; x < 66; x += 11) box(x, 9.4, -111.3, 4, 5.4, 0.4, paint(0x23292c, 0.25)), box(x, 6.4, -111, 4.8, 0.5, 0.9, paint(0x8a8478));
+      const low = rows(64, 28, [126, 78, 60], "#6a6258", 0.4, [1.6, 1.2]);
+      for (const b of data.boxes) box((b.x0 + b.x1) / 2, b.height / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.height, b.z1 - b.z0, low), box((b.x0 + b.x1) / 2, b.height + 0.2, (b.z0 + b.z1) / 2, b.x1 - b.x0 + 0.6, 0.4, b.z1 - b.z0 + 0.6, grey);
+    } else for (const x of [-34, 10]) box(x, 9, 9.4, 0.4, 18, 0.4, paint(0x39403c));
   }
 }
 

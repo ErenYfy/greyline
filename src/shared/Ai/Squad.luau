@@ -31,6 +31,9 @@ export type Squad = {
 	through: any?, -- who does now
 	throughTill: number,
 	roll: any?, -- the Foreman counts his men (Rollcall)
+	rush: { by: any, go: number, stop: number }?, -- they come all at once (Natures)
+	nextRush: number,
+	sort: number?, -- picks whether all of them are miners (Ai/Kit)
 	tell: any?, -- what they have told each other about somebody (Tells)
 }
 
@@ -77,6 +80,9 @@ function Squad.new(radio: boolean?): Squad
 		strips = false,
 		roll = nil,
 		tell = nil,
+		rush = nil,
+		nextRush = 0,
+		sort = nil,
 	}
 end
 

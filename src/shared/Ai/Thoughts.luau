@@ -88,6 +88,7 @@ export type Words =
 	| "here"
 	| "lost"
 	| "clear"
+	| "ready"
 	| "lostAlone"
 	| "clearAlone"
 
@@ -246,6 +247,10 @@ export type Mind = {
 	beside: Vector3?, -- where it walks to beside a friend
 	aim: Aim?,
 	stalk: any?, -- how its hunt goes (Stalk)
+	pressed: number, -- how often it gave way in this fight
+	gives: { spot: Vector3, till: number, back: boolean }?, -- to the next corner (Natures)
+	nextGive: number,
+	nextCreep: number,
 	blocked: boolean, -- somebody stands where it wanted to go (Apart)
 	aside: { at: Vector3, till: number }?, -- makes room
 	nextAside: number,

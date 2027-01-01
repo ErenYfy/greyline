@@ -156,6 +156,8 @@ local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
 local UPPER = 0.728 -- shoulder to elbow
 local FORE = 0.76 + 0.125 -- elbow to the middle of the hand
 local HAND = 0.17 -- and from there to its end
+-- A hand that knocks on the gun: where, and how it comes off.
+local RAP, RAISED = Vector3.new(-0.3, 0.05, -0.35), Vector3.new(-0.5, 0.3, 0.1)
 
 BodyPose.BODY = {
 	leftShoulder = Vector3.new(-1, 0.563, 0),
@@ -472,7 +474,7 @@ local function solve(input: Input, prone: boolean): Output
 	local right: Vector3, left: Vector3 = loose(1), loose(-1)
 
 	local held: GunPose.Output? = nil
-	local frame: CFrame? = nil
+	local frame: CFrame?, side: Vector3? = nil, nil
 	if gun then
 		local rig, body = gun.rig, BodyPose.BODY
 		local low = if prone then 0 else Ease.smooth(input.low or 0)
@@ -532,6 +534,9 @@ local function solve(input: Input, prone: boolean): Output
 			support = support:Lerp(inside(body.leftShoulder, held.support), held.leftOff)
 			trigger = trigger:Lerp(inside(body.rightShoulder, held.trigger), held.rightOff)
 		end
+		-- Flat against its side, just ahead of the magazine.
+		side = at
+			* (RAP + Vector3.new(0, 0, rig.pivots.Magazine.Z) + RAISED * (input.act and input.act.raps or 0))
 		if away > 0 then
 			at = between(gun, at, stored(gun), Ease.smooth(away))
 		end
@@ -548,7 +553,9 @@ local function solve(input: Input, prone: boolean): Output
 		if toRight then
 			right = right:Lerp(look * toRight, doing)
 		end
-		if toLeft then
+		if act.raps and side then
+			left = left:Lerp(side, doing * armed)
+		elseif toLeft then
 			left = left:Lerp(look * toLeft, doing)
 		end
 	end

@@ -207,12 +207,15 @@ local function light(kind: Kinds.Kind, person: Items.Item, gun: Items.Item, newU
 	end
 end
 
-local function pickLook(kind: Kinds.Kind, random: () -> number): Kinds.Look?
+-- People who go about together are all of one sort (`sort` is their roll), so that
+-- one helmet says how the whole group will fight.
+local function pickLook(kind: Kinds.Kind, random: () -> number, sort: number?): Kinds.Look?
 	local looks = kind.looks
 	if looks == nil then
 		return nil
 	end
-	local roll = random()
+	local own = random()
+	local roll = if sort and looks[1].character then sort else own
 	for _, look in looks do
 		roll -= look.chance
 		if roll < 0 then
@@ -247,14 +250,15 @@ function Kit.make(
 	danger: number,
 	random: () -> number,
 	newUid: Inventory.NewUid,
-	night: boolean?
+	night: boolean?,
+	sort: number?
 ): (Items.Item, Items.Item?, string, string?)
 	local price = kind.price[1] + (kind.price[2] - kind.price[1]) * danger
 	local person = Inventory.new("@person", newUid())
 	local parts: { [string]: Items.Item } = {}
 	person.parts = parts
 
-	local look = pickLook(kind, random)
+	local look = pickLook(kind, random, sort)
 	local gunId = pickGun(kind, look, price, random)
 	local gun: Items.Item?, spare: (() -> Items.Item?)? = nil, nil
 	if gunId then
