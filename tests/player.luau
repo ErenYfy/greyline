@@ -459,6 +459,12 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 	}
 
+	stubs.Nearby = {
+		start = nothing,
+		glow = function()
+			return 0, nil
+		end,
+	}
 	if raid then
 		-- The real ones: there is a body here, and things around it.
 		stubs.Health, stubs.Interact = nil, nil

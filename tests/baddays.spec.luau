@@ -69,7 +69,7 @@ end
 -- And in it, each with something they found there.
 local function start(third: boolean?): any
 	local t = leave(third)
-	t.lobby.pass(66)
+	t.lobby.pass(36)
 	assert(#t.lobby.trips == (if third then 3 else 2), `{#t.lobby.trips} trips`)
 	t.ticket = t.lobby.trips[1].options.data
 	t.lobby.quit(t.a)
@@ -409,7 +409,7 @@ return {
 		-- Roblox takes it and never says another word.
 		local t = leave()
 		t.lobby.silent = true
-		t.lobby.pass(66)
+		t.lobby.pass(36)
 		assert(#t.lobby.trips == 0)
 		t.lobby.silent = false
 		t.lobby.pass(45)
@@ -418,7 +418,7 @@ return {
 
 		-- It says so twice, or that an earlier one is still going on.
 		t = leave()
-		t.lobby.pass(66)
+		t.lobby.pass(36)
 		local failed = t.lobby.teleport.TeleportInitFailed
 		failed.fire(t.a, Enum.TeleportResult.Failure, "no")
 		failed.fire(t.a, Enum.TeleportResult.Failure, "no")
@@ -440,7 +440,7 @@ return {
 	["the lists of the raids can't be reached on arrival"] = function()
 		for _, long in { false, true } do
 			local t = leave()
-			t.lobby.pass(66)
+			t.lobby.pass(36)
 			local ticket = t.lobby.trips[1].options.data
 			t.lobby.quit(t.a)
 			t.lobby.pass(3)

@@ -210,7 +210,7 @@ local function words(model: Model): string
 	end
 	local needs = model:GetAttribute("Key")
 	local def = if type(needs) == "string" then Items.get(needs) else nil
-	return Layout.why(mains, if def then def.name else nil)
+	return `[lock]  {Layout.why(mains, if def then def.name else nil)}`
 end
 
 local GRIP = 0.16 -- studs from the axis of a handle to where the hand takes it

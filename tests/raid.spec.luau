@@ -239,6 +239,31 @@ return {
 		assert(Queue.squadOf(raid, 21) == 3 and Queue.squadOf(raid, 99) == nil)
 	end,
 
+	["a young raid with one squad in it takes one more, and back in whom the trip failed"] = function()
+		local raid = Queue.add(Queue.new("r", 1000), squad(1, 2), 1001)
+		local left = raid.leavesAt
+		local two = Queue.follow(raid, squad(5), left + 60)
+		assert(two and two.standing == 2 and Queue.squadOf(two, 5) == 2)
+		assert(Queue.follow(two, squad(6), left + 61) == nil, "somebody behind two who fight")
+		assert(Queue.follow(raid, squad(5), left + Rules.JOIN) == nil, "too late to be fair")
+		assert(Queue.follow(raid, { ids = { 5 }, home = "", drifter = true }, left + 60) == nil)
+		two.standing = 1
+		assert(#Queue.follow(two, squad(6), left + 90).squads == 3, "one of the two is gone")
+		two.standing = 0
+		assert(Queue.follow(two, squad(6), left + 90) == nil, "into a raid without anybody")
+		raid.over = true
+		assert(Queue.follow(raid, squad(5), left + 60) == nil)
+		raid.over = nil
+		-- One of them never got there.
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "back into a raid that never began")
+		raid.endsAt = left + Rules.LENGTH
+		assert(Queue.follow(raid, squad(2), left + 60) == raid)
+		raid.out = { 2 }
+		assert(Queue.follow(raid, squad(2), left + 60) == nil, "a second life in the same raid")
+		local ten = Queue.add(Queue.new("t", 1000), squad(1, 2, 3, 4), 1001)
+		ten.squads[1].ids = { 1, 2, 3, 4, 7, 8, 9 }
+		assert(Queue.follow(ten, squad(11, 12, 13, 14), ten.leavesAt + 5) == nil, "more than fit")
+	end,
 	["drifters take no squad's place, and only four fit"] = function()
 		local function drifter(id: number): any
 			return { ids = { id }, home = "h", drifter = true }

@@ -23,6 +23,10 @@ export type Raid = {
 	waits: { [string]: string }?,
 	server: string?, -- the new server that goes on with it, while it is up
 	fallen: { number }?, -- user ids killed while their connection was gone
+	-- From the raid's server while it is young: how many squads are still in it, and
+	-- the user ids it is over for.
+	standing: number?,
+	out: { number }?,
 }
 
 local Queue = {}
@@ -102,6 +106,37 @@ function Queue.add(raid: Raid, squad: Squad, now: number): Raid?
 		return nil
 	end
 	return with(raid, squad)
+end
+
+-- Into a raid that has left, as long as it is young and only one squad is in it: with
+-- few people online they would hardly ever meet otherwise. Whoever fights already
+-- gets nobody new behind them.
+function Queue.follow(raid: Raid, squad: Squad, now: number): Raid?
+	local players, squads = Queue.soldiers(raid)
+	if raid.over or raid.waits or squad.drifter or now >= raid.leavesAt + Rules.JOIN then
+		return nil
+	end
+	-- Their trip failed, and the raid runs without them: they have a place in it.
+	local mine = Queue.squadOf(raid, squad.ids[1])
+	if mine and raid.endsAt then
+		for _, id in squad.ids do
+			if Queue.squadOf(raid, id) ~= mine or table.find(raid.out or {}, id) then
+				return nil
+			end
+		end
+		return raid
+	elseif
+		(raid.standing or squads) ~= 1
+		or squads >= Rules.SQUADS
+		or players + #squad.ids > Rules.PLAYERS
+	then
+		return nil
+	end
+	local new = with(raid, squad)
+	if new then
+		new.standing = 2
+	end
+	return new
 end
 
 -- A drifter run into a raid that is already going on.

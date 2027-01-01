@@ -163,6 +163,8 @@ local function beside(id: string, body: CFrame): CFrame
 	})
 end
 
+local tell: (player: Player) -> ()
+
 -- Something a person dropped, `body` is the middle of them. It's cleared away after a while.
 function Loot.drop(item: Items.Item, body: CFrame)
 	local root = ground(item)

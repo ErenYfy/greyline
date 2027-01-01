@@ -28,7 +28,7 @@ export type View = {
 	squad: { Member },
 	invites: { Person }, -- squads that want you
 	others: { { id: number, name: string, asked: boolean, busy: boolean?, level: number? } }, -- people here to invite; busy: about to leave
-	queue: { leavesAt: number, players: number, going: boolean, late: boolean }?,
+	queue: { leavesAt: number, players: number, going: boolean, late: boolean, running: boolean? }?,
 	drifter: Standing.State?, -- once your save is there
 	late: boolean?, -- the leader picked the other time of day
 	follow: number?, -- whose lobby you can go to
