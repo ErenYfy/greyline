@@ -1,6 +1,7 @@
 --!strict
 local harness = require("./harness")
 local Facts = harness.shared("Items/Facts")
+local PartShop = harness.shared("Traders/PartShop")
 local Gunsmith = harness.shared("Gunsmith")
 local Guns = harness.shared("Guns")
 local Inventory = harness.shared("Inventory")
@@ -119,6 +120,37 @@ return {
 		end
 	end,
 
+	["without parts of your own the right shows what can be bought"] = function()
+		local item = gun()
+		local stash = Inventory.new("@stash", uid())
+		local shop = PartShop.list(stash, {}, nil, 0)
+		local before = Gunsmith.look(item)
+		local offers = Layout.offers(item, { sling_strap = 1 }, shop)
+		assert(#offers > 4 and Gunsmith.look(item) == before)
+		local places, free = {}, true
+		for _, one in offers do
+			assert(shop[one.part].can and one.part ~= "sling_strap", one.part)
+			local key = `{one.holder} {one.slot}`
+			places[key] = (places[key] or 0) + 1
+			assert(places[key] <= 4)
+			-- Each one fits; free places come first.
+			local trial = Inventory.copy(item)
+			local old, problem = Gunsmith.swap(trial, one.holder, one.slot, Inventory.new(one.part, uid()))
+			assert(problem == nil, one.part)
+			assert(free or old ~= nil, one.part)
+			free = free and old == nil
+		end
+		local more = { shop = shop, offers = offers, buying = true, saved = {}, loose = {} }
+		local out = solve(item, more)
+		local first = actions(out.sheet, "part")[1].action.arg
+		assert(first.part == offers[1].part and has(out.sheet, "To buy"))
+		assert(not has(out.sheet, "Click again to buy it"))
+		more.sure = first.part
+		assert(has(solve(item, more).sheet, "Click again to buy it"))
+		more.buying = false
+		assert(has(solve(item, more).sheet, "None of your parts fit this gun"))
+	end,
+
 	["all your guns are there, the list scrolls, and any can be picked"] = function()
 		local item = gun()
 		local guns: { any } = { { item = item, worn = true } }
@@ -159,7 +191,6 @@ return {
 	end,
 
 	["a part you don't have says what it costs, or why it can't be bought"] = function()
-		local PartShop = harness.shared("Traders/PartShop")
 		local Quests = harness.shared("Progress/Quests")
 		local stash = Inventory.new("@stash", uid())
 		local marks = Inventory.new("marks", uid())
