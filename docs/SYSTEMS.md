@@ -155,6 +155,8 @@ The game is two places: the lobby (`Hideout.rbxl`, the start place) and the raid
 
 No empty map and no black gap on the way: when the countdown starts, everybody is told only their own place (`at` in `RaidState`), the server streams it to them (`ReplicationFocus`) and `client/Curtain` loads the street there. The last moment of the countdown goes to black, and the curtain opens once the body stands in a drawn street. `client/Leaving` puts up the loading screen of the other place from the click on, both ways, and takes it away if the way failed. What takes long says so: after 15 seconds on the loading screen, after 7 behind the curtain. The server's own words for it come as `TravelNews` and win.
 
+`server/RaidLog` writes one line into the server's log whenever somebody goes in, comes back, gets out, dies, loses the connection or is still inside at the end, with all they carry. The game's owner reads it in the game: F9, Log, Server. Look there first when somebody says that gear is gone.
+
 ## Quests
 
 **Switched off for now** (`shared/Features`, `quests = false`): the base game comes first, a story later. `Quests.offered`, `running`, `take`, `give` and `finish` then do nothing, so pages, marks, letters and counting go quiet by themselves; saves keep what was taken. Trust isn't asked for, what a quest opened at a trader opens a level later (`Traders.offers`), and raids give 3.3 times the experience (`Levels`), because three quarters of it came from quests (`tools/career`). Traders give 8 points more of the price (`Traders.ALONE`) for what was found in a raid; for anything else buying, swapping and crafting in circles would pay. Tests of quests turn them on with `harness.story`; `noquests.spec` reads every page for a leftover.
@@ -416,6 +418,12 @@ What stays possible: Roblox sends every body within streaming distance, so a che
 To see a gun's moves without Studio: `python tools/preview/moves.py <claude-items> <out> <gun id>:draw,fire,loaded,fast,empty,jam,look,check,away` films them with the game's own code and the real model, with sound when `--sounds <guns/parts>` is given; `--every 6` writes single pictures instead. After that run `touch.py`, above.
 
 `Guns/SoundLeads` says how long into each recording its click comes, so a sound is started early enough to land on the move. Run `python tools/sounds/leads.py <guns/parts/handling>` after changing a recording. `client/RoundInHand` shows the round or clip that goes in next.
+
+## Notes of the private test place
+
+While Workspace has the attribute `TestNotes` (only the build for a private test sets it, never the project files), both places write down what a tester won't: errors and warnings on server and client, what didn't load, frames and memory every minute, START, trips and loading, who went in with what, who died where to what. F8 marks "something is wrong here" with place, time and direction. `shared/Notes` is the rules, `server/TestNotes` keeps the book, `server/RaidNotes` adds what only a raid knows, `client/TestNotes` is the tester's half.
+
+Nobody's name or number is in a line: the game's owner is "owner", others are "friend 1" and so on, and `Notes.clean` takes names and ids out of error texts. Once a minute the lines go into the data store `TestNotes_1`, one entry for each server; nothing leaves Roblox. `tools/notes/page.py` makes one page out of them. New lines: `TestNotes.add(player, kind, text)`.
 
 ## Hands without a gun
 
