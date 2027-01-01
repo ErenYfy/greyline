@@ -10,7 +10,7 @@ const [data, models] = await Promise.all(["frames.json", "model.json"].map((f) =
 const yard = data.scene === "foreman";
 const camp = data.scene === "night", clash = data.scene === "clash";
 // A real room of the town: room/ beside the frames, made by room.py.
-const habits = data.scene === "crew" || data.scene === "wary" || data.scene === "bomb" || data.scene === "toss";
+const habits = data.scene === "crew" || data.scene === "wary" || data.scene === "bomb" || data.scene === "toss" || data.scene === "pinned";
 const beds = data.scene === "beds";
 const night = data.scene === "fire" || camp || yard || beds, indoors = data.scene === "search";
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
