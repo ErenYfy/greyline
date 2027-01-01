@@ -329,6 +329,9 @@ Forearm.inject = {
 		local half = shape.size.X / 2
 		local middle = Vector3.new(0, shape.size.Y / 2, 0)
 		local into = on * CFrame.Angles(0, math.rad(-20), 0) * CFrame.Angles(0, 0, math.rad(-105))
+		-- Two come in a pack. Seen from here the second lies behind the one that's used,
+		-- with its green end ahead.
+		local pair = CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, math.pi, 0)
 		local hover = Ease.ramp(t, -0.1, plan.hit - 0.2)
 		local back = Ease.ramp(t, plan.hit - 0.2, plan.hit - 0.07)
 		local jab = Ease.land(t, plan.hit - 0.07, plan.hit, 0.15)
@@ -343,7 +346,7 @@ Forearm.inject = {
 		local item = into.Rotation + centre
 		local lying = lay(plan.limb, low, 1, low)
 		return {
-			item = item * CFrame.new(-middle),
+			item = item * pair * CFrame.new(-middle),
 			right = centre - way * 0.08 + Vector3.new(0.1, 0, 0.06),
 			left = lying.left,
 			leg = lying.leg,
@@ -431,7 +434,7 @@ Forearm.sew = {
 		local reach = Ease.land(t, 0.35, 0.72, 0.3)
 		local lifted = Ease.ramp(t, 0.8, 1.1)
 		local ready = Vector3.new(0.62, -0.72, -1.05) + low
-		local take = shown * spot + Vector3.new(0.12, 0.02, 0.06)
+		local take = shown * spot + Vector3.new(0.05, -0.02, 0.01)
 		local held = Vector3.new(0.42, -0.42, -1) + low
 		local right = ready:Lerp(take, reach):Lerp(held, lifted)
 		if use.piece and packs then

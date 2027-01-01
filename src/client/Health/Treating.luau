@@ -69,13 +69,13 @@ end
 function Treating.begin(id: string, takes: number, placed: boolean?, zone: Zones.Zone?)
 	Treating.stop()
 	local use = Using.get(id, placed)
-	local view = ItemView.held(id)
+	local view = ItemView.held(id, nil, Using.size(id))
 	local shape = view:shape()
 	local beats = UsePose.beats(use, takes, shape)
 	local long = whole(beats)
 	local given: { Given } = {}
 	for _, other in use.gives or {} do
-		table.insert(given, { id = other, view = ItemView.world(other) })
+		table.insert(given, { id = other, view = ItemView.world(other, Using.size(other)) })
 	end
 	hand = {
 		view = view,

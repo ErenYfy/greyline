@@ -266,6 +266,9 @@ local HALF_OUT = 0.32 -- share of that for a look
 local MOUTH_OUT = 0.13 -- and where it catches on the edge of the well
 local FOLLOW = 0.6 -- studs the hands on a pistol rise for a full turn upwards
 local POUCH = CFrame.new(-0.45, -1.75, -0.55) * CFrame.Angles(math.rad(-35), math.rad(20), math.rad(15))
+-- A magazine held up before the eyes: its side and the rounds on top.
+local SHOWN = CFrame.new(-0.3, 0, -1.05) * CFrame.Angles(math.rad(22), math.rad(48), math.rad(-6))
+local FIST_LOW = -0.55
 local HEAVE = 0.035 -- studs a gun comes back with its handle
 local TOSS = Vector3.new(-2.2, 0.3, 0.4) -- studs a second an old magazine is thrown aside with
 local OVER = Vector3.new(-0.05, 0.3, 0.02) -- a hand ready to slap a handle
@@ -396,6 +399,11 @@ local function handPlace(place: string, now: Now): (Vector3, CFrame)
 			else 0
 		local at = seated * CFrame.new(out * share) * tilt
 		return at * onMagazine, at
+	elseif place == "shown" then
+		-- The fist by its foot stays where one sees it, however long it is.
+		local by = magazineHand(rig, now.hold)
+		local at = SHOWN + Vector3.new(0, FIST_LOW + math.abs(by.Y), 0)
+		return at * onMagazine, at
 	elseif place == "pouch" then
 		return now.pouch * onMagazine, now.pouch
 	end
@@ -415,7 +423,8 @@ local function between(keys: { Reloads.Key }, p: number): (string, string, numbe
 end
 
 -- Where the hand is while it changes a magazine.
-local CHANGING = { seated = true, rocked = true, mouth = true, peek = true, below = true, pouch = true }
+local CHANGING =
+	{ seated = true, rocked = true, mouth = true, peek = true, below = true, shown = true, pouch = true }
 
 -- How the gun is turned on top of its reload pose, around the grip.
 local function leaning(line: { Reloads.Lean }, p: number): CFrame
@@ -449,9 +458,20 @@ local function armBetween(a: Holds.Arm, b: Holds.Arm, t: number): Holds.Arm
 	}
 end
 
+-- What the hands do for it with this gun.
+local BEHIND = 0.1 -- studs its magazine is behind the grip
+local function timelineOf(gun: Guns.Gun, kind: Reloads.Kind): Reloads.Timeline
+	local lines = Reloads[gun.reload]
+	local rig = gun.rig
+	local hidden = gun.kind == "pistol" or rig.pivots.Magazine.Z > rig.points.PistolGrip.Z + BEHIND
+	local held = if kind == "check" and hidden then lines.held else nil
+	return held or lines[kind]
+end
+GunPose.timelineOf = timelineOf
+
 -- How much of the pose for loading there is at this moment.
 function GunPose.tipped(gun: Guns.Gun, kind: Reloads.Kind, p: number): number
-	local timeline = Reloads[gun.reload][kind]
+	local timeline = timelineOf(gun, kind)
 	return (timeline.tip or 1)
 		* (if timeline.enter == false then 1 else Ease.ramp(p, 0, timeline.poseIn))
 		* (if timeline.leave == false then 1 else 1 - Ease.ramp(p, timeline.poseOut[1], timeline.poseOut[2]))
@@ -469,7 +489,7 @@ function GunPose.solve(gun: Guns.Gun, input: Input): Output
 	else
 		look = 1
 	end
-	local timeline = if reload then Reloads[gun.reload][reload.kind] else nil
+	local timeline = if reload then timelineOf(gun, reload.kind) else nil
 	local p = if reload then reload.progress else 0
 
 	local tippedBy = 0

@@ -38,7 +38,7 @@ export type Timeline = {
 	push: { Lean }?, -- what the hand's own pushing and pulling does to the gun, on top of `lean`
 }
 
-export type Kind = Types.ReloadKind | "check" | "look" | "chamber"
+export type Kind = Types.ReloadKind | "check" | "held" | "look" | "chamber"
 
 local NEVER = { 2, 3 }
 local ROCK = 32
@@ -783,6 +783,33 @@ local checkMagazine: Timeline = {
 		{ at = 0.85, turn = v(0, 0, 0) },
 	},
 }
+
+-- A pistol's is hidden in both fists, and that behind the grip of a long gun is off
+-- the screen: it comes all the way out and is held up before the eyes.
+local checkHeld: Timeline = with(checkMagazine, {
+	hand = keys(
+		0,
+		"handguard",
+		0.2,
+		"seated",
+		0.24,
+		"seated",
+		0.33,
+		"below",
+		0.44,
+		"shown",
+		0.58,
+		"shown",
+		0.67,
+		"below",
+		0.74,
+		"seated",
+		0.8,
+		"seated",
+		1,
+		"handguard"
+	),
+})
 
 -- What can't come out halfway is only felt and looked at.
 local checkSeated: Timeline = {
@@ -1813,6 +1840,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	rockCatch = {
 		loaded = rockSwap,
@@ -1823,6 +1851,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedRockLeft,
 		check = with(checkMagazine, { rock = ROCK }),
+		held = with(checkHeld, { rock = ROCK }),
 	},
 	rock = {
 		loaded = rockSwap,
@@ -1833,6 +1862,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberRight,
 		feed = feedRock,
 		check = with(checkMagazine, { rock = ROCK }),
+		held = with(checkHeld, { rock = ROCK }),
 	},
 	-- It stayed open, handle and all: a short tug lets it go.
 	rockOpen = {
@@ -1848,6 +1878,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberRight,
 		feed = feedRock,
 		check = with(checkMagazine, { rock = ROCK }),
+		held = with(checkHeld, { rock = ROCK }),
 	},
 	rightHandle = {
 		loaded = swap,
@@ -1858,6 +1889,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberRight,
 		feed = feedRight,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	leftHandle = {
 		loaded = swap,
@@ -1868,6 +1900,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	leftHandleOpen = {
 		loaded = swap,
@@ -1882,6 +1915,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	slap = {
 		loaded = swap,
@@ -1892,6 +1926,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	-- The magazine lies on top and shows its rounds.
 	topMagazine = {
@@ -1911,6 +1946,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		stuck = stuckBolt,
 		chamber = chamberBolt,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	beltBox = {
 		loaded = beltLoaded,
@@ -1931,6 +1967,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	pistolRack = {
 		loaded = swap,
@@ -1941,6 +1978,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	pistolPull = {
 		loaded = swap,
@@ -1951,6 +1989,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 		chamber = chamberLeft,
 		feed = feedLeft,
 		check = checkMagazine,
+		held = checkHeld,
 	},
 	tube = {
 		open = tubeOpen,
@@ -2051,7 +2090,7 @@ local reloads: { [string]: { [Kind]: Timeline } } = {
 }
 
 for name, kinds in reloads do
-	for _, kind in { "loaded", "empty", "feed", "check" } :: { Kind } do
+	for _, kind in { "loaded", "empty", "feed", "check", "held" } :: { Kind } do
 		local line = kinds[kind]
 		if line and line.carry ~= NEVER then
 			kinds[kind] = weighed(line)

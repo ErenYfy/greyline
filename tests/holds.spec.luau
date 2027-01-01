@@ -297,12 +297,15 @@ return {
 	end,
 	["the hands hold a grenade, and the other one takes its ring"] = function()
 		check(only("grenade"), function(frame, side)
-			local middle = assert(Grenades.get(frame.id)).middle
+			local times = frame.scale or 1 -- larger in the own hands
+			local middle = assert(Grenades.get(frame.id)).middle * times
 			if side == "left" then
 				-- The ring hangs in front of the fuse, just over the body.
-				return if frame.name == "pull 0.55" then { Vector3.new(-0.05, middle * 2, -0.08) } else nil
+				return if frame.name == "pull 0.55"
+					then { Vector3.new(-0.05 * times, middle * 2, -0.08 * times) }
+					else nil
 			end
-			local half = Vector3.new(0.08, middle, 0.08)
+			local half = Vector3.new(0.08 * times, middle, 0.08 * times)
 			return box(Vector3.new(0, middle, 0) - half, Vector3.new(0, middle, 0) + half)
 		end)
 	end,

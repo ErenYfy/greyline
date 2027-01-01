@@ -11,7 +11,8 @@ local FIST, FIST_LEFT, MOUTH = Common.FIST, Common.FIST_LEFT, Common.MOUTH
 local Mouth = {}
 
 local GRIP = 0.12 -- seconds a hand needs to close around something
-local OPENER = Vector3.new(0.24, -0.03, 0.06) -- from a tin opener to the hand that works it
+local PUSHED = 0.16 -- of its length a bar comes out of the wrapper
+local OPENER = Vector3.new(0.17, -0.03, 0.04) -- from a tin opener to the hand that works it
 local TWISTS = 3 -- turns of the wrist until a cap is off
 
 local function disc(at: CFrame, half: number, kind: Using.Cloth): Common.Bit
@@ -94,12 +95,18 @@ Mouth.taste = {
 			)
 			else CFrame.new()
 		high = if bar then shape.size.X else high
-		local spot = Vector3.new(0, high * (if bar then 0.32 else 0.35), 0)
+		-- With every bite a bar gets shorter: it sinks into the fist.
+		local sink = 0
+		local looks = if bar and use.inside then PUSHED * high else 0
 		local loose = use.piece and shape.pieces[use.piece]
 
 		-- Sips or bites, each a bit further back than the last.
 		local bite, count = Common.round(t, plan.from, till, plan.count)
 		local up = Ease.land(bite, 0, 0.32, 0.25) * (1 - Ease.ramp(bite, 0.68, 1))
+		if bar and t > plan.from then
+			sink = 0.5 * high * (count - 1 + Ease.ramp(bite, 0.5, 0.8)) / plan.count
+		end
+		local spot = Vector3.new(0, high * (if bar then 0.32 else 0.35) + sink, 0)
 		-- A tin stays where it is, only turned a bit to the spoon.
 		local spooning = 0
 		if plan.spoon then
@@ -112,7 +119,7 @@ Mouth.taste = {
 		local pour = if plan.drink then 5 * math.sin(math.clamp((bite - 0.33) / 0.35, 0, 1) * math.pi) else 0
 		local tip = turned(6, 8 * side, 0):Lerp(turned(steep + pour, 0, 0), up)
 		local rest = Vector3.new(0.24 * side, -0.52, -1) + fist
-		local lips = CFrame.new(MOUTH) * turned(steep, 0, 0) * CFrame.new(0, -high, 0) * spot
+		local lips = CFrame.new(MOUTH) * turned(steep, 0, 0) * CFrame.new(0, -high - looks, 0) * spot
 		local at = rest:Lerp(lips, up) + low + Vector3.new(0.03, -0.05, -0.05) * tear
 
 		-- The hand that holds it gives way under the other one, and gets firm again.
@@ -135,6 +142,11 @@ Mouth.taste = {
 		local away = if side == 1 then Common.AWAY else Common.AWAY_RIGHT
 		-- The corner of the hand is enough, or it would cover what it does.
 		local beside = Vector3.new(-0.15 * side, -0.07, 0.03)
+		if use.opens == "tab" or use.opens == "opener" then
+			beside *= 0.5 -- a small thing to get hold of
+		elseif use.opens == "cap" then
+			beside *= 0.75
+		end
 		local reach = Ease.land(t, -0.2, 0.2 - GRIP / 2, 0.4)
 		local other: Vector3
 		if use.piece and loose then
@@ -225,13 +237,50 @@ Mouth.taste = {
 				+ 0.9 * Ease.land(t, plan.rip or 0.42, (plan.rip or 0.42) + 0.13, 0.4)
 			other = away:Lerp(top + beside + Vector3.new(-0.22, 0.12, 0) * rip, reach)
 				:Lerp(away, Ease.ramp(t, 0.62, 1))
+			local torn = t - (plan.rip or 0.42)
+			if bar and use.inside and torn > 0 then
+				-- The bar is pushed out of its wrapper, and the strip goes with the hand.
+				local out = PUSHED * high * Ease.smooth(math.clamp(torn / 0.22, 0, 1))
+				for i, wide in { 0.66, 0.74, 0.7 } do -- lumpy, not a plank
+					local long = (PUSHED * high + 0.03) / 3
+					table.insert(bits, {
+						at = upright * stand * CFrame.new(
+							shape.size.X / 2 + out - (i - 0.5) * long,
+							shape.size.Y / 2,
+							0.006 * (i % 2) - 0.022
+						) * turned(0, 3 * (i - 2), 0),
+						size = Vector3.new(
+							long + 0.006,
+							shape.size.Y * (0.62 + 0.08 * (i % 2)),
+							shape.size.Z * wide
+						),
+						kind = use.inside,
+						shade = 0.86 + 0.08 * (i % 3),
+					})
+				end
+				local strip = fall(
+					CFrame.new(other + Vector3.new(0.13, 0.13, -0.04)) * turned(0, 20, 35),
+					math.max(0, torn - 0.2),
+					Vector3.new(-0.7, 0.2, 0)
+				)
+				if strip then
+					table.insert(bits, {
+						at = strip,
+						size = Vector3.new(0.19, 0.012, 0.1),
+						kind = "black" :: Using.Cloth,
+					})
+				end
+			end
 		end
-		local hand = at - fist
+		-- Tipped up it would hang there alone: the fist comes round to its side.
+		local flank = Vector3.new((shape.size.X / 2 + 0.07) * side, -0.04, 0.0)
+		local hand = if plan.drink then (at - fist):Lerp(at + flank, math.clamp(up, 0, 1)) else at - fist
 		if plan.spoon and t > (plan.crack or plan.opened - 0.3) then
 			-- What's inside, and a spoon that goes from there to the mouth.
 			local body = shape.pieces.Item_Body
 			local wide = if body then body.size.X else 0.36
-			table.insert(bits, disc(upright * CFrame.new(0, high + 0.001, 0), wide * 0.43, "stew"))
+			local food: Using.Cloth = use.inside or "stew"
+			table.insert(bits, disc(upright * CFrame.new(0, high + 0.001, 0), wide * 0.43, food))
 			local eaten = Ease.window(bite, 0.34, 0.56, 0.72, 0.98)
 			local stir = Vector3.new(0.03 * math.sin(bite * 40), 0, 0.03 * math.cos(bite * 40))
 				* Ease.window(bite, 0.1, 0.16, 0.26, 0.32)
@@ -251,16 +300,13 @@ Mouth.taste = {
 					size = Vector3.new(0.022, 0.012, long),
 					kind = "steel" :: Using.Cloth,
 				})
-				table.insert(bits, {
-					at = stem * CFrame.new(0, 0, -long),
-					size = Vector3.new(0.07, 0.014, 0.1),
-					kind = "steel" :: Using.Cloth,
-				})
+				table.insert(bits, disc(stem * CFrame.new(0, 0, -long), 0.05, "steel"))
 				if bite > 0.24 and bite < 0.7 then
 					table.insert(bits, {
-						at = stem * CFrame.new(0, 0.014, -long),
-						size = Vector3.new(0.055, 0.022, 0.075),
-						kind = "stew" :: Using.Cloth,
+						at = stem * CFrame.new(0, 0.012, -long),
+						size = Vector3.new(0.076, 0.022, 0.076),
+						kind = food,
+						round = true,
 					})
 				end
 			end
@@ -318,7 +364,11 @@ Mouth.share = {
 		-- Pills are pressed through the foil, which holds and then gives.
 		local press = 0.4 * Ease.window(bite, 0.2, 0.265, 0.27, 0.36)
 			+ 0.6 * Ease.window(bite, 0.262, 0.28, 0.29, 0.36)
-		local left = Vector3.new(-0.22, -0.64, -1.22) + low + Vector3.new(0.03, 0.05, 0.05) * dip
+		-- A tall one sits lower, or the arm goes over it right across the view.
+		local tall = math.max(0, shape.size.Y - 0.55)
+		local left = Vector3.new(-0.22, -0.64 - 0.55 * tall, -1.22)
+			+ low
+			+ Vector3.new(0.03, 0.05, 0.05) * dip
 		local spot = if flat
 			then shape.size * Vector3.new(0, 0.5, 0)
 			else Vector3.new(0, shape.size.Y * 0.35, 0)

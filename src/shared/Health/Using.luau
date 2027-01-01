@@ -27,6 +27,8 @@ export type Cloth =
 	| "thread"
 	| "steel"
 	| "stew"
+	| "fish"
+	| "oat"
 	| "tablet"
 	| "coated"
 
@@ -43,6 +45,7 @@ export type Use = {
 	gives: { string }?, -- items that come out of it: one after the other, or the roll that's put on
 	mouth: number?, -- where a bag opens, share of its height without a handle
 	feel: ("tin" | "can" | "soft" | "hard")?, -- how it opens and what a bite sounds like
+	inside: Cloth?, -- what a tin is full of, or what shows where a bar is torn open
 }
 
 local uses: { [string]: Use } = {
@@ -97,7 +100,14 @@ local uses: { [string]: Use } = {
 	surgery_kit = { move = "sew", sound = "surgery", gives = { "bandage" } },
 	ration_can = { move = "taste", sound = "tin", opens = "opener", piece = "Item_Opener", feel = "tin" },
 	stew_can = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab", feel = "tin" },
-	sprats_tin = { move = "taste", sound = "tin", opens = "tab", piece = "Item_Tab", feel = "tin" },
+	sprats_tin = {
+		move = "taste",
+		sound = "tin",
+		opens = "tab",
+		piece = "Item_Tab",
+		feel = "tin",
+		inside = "fish",
+	},
 	crackers = { move = "share", sound = "wrapper", piece = "Item_Crackers", takes = true, feel = "hard" },
 	chocolate_bar = {
 		move = "taste",
@@ -106,7 +116,7 @@ local uses: { [string]: Use } = {
 		piece = "Item_Wrap",
 		feel = "hard",
 	},
-	energy_bar = { move = "taste", sound = "wrapper", opens = "wrap", feel = "soft" },
+	energy_bar = { move = "taste", sound = "wrapper", opens = "wrap", feel = "soft", inside = "oat" },
 	ration_frp2 = {
 		move = "share",
 		sound = "wrapper",
@@ -124,6 +134,19 @@ local uses: { [string]: Use } = {
 }
 
 local Using = {}
+
+-- Our fists are a bit wider than real ones, and next to them small things looked
+-- like toys. In your own hands these are drawn larger, like pistols and knives.
+Using.LARGER = 1.2
+local SMALL: { [Move]: boolean } = { taste = true, share = true, photo = true }
+-- Big enough to fill the view as they are.
+local BIG: { [string]: boolean } = { juice_carton = true, ration_frp2 = true }
+
+-- How many times as large as it lies about it is in your own hands.
+function Using.size(id: string): number
+	local use = uses[id]
+	return if use and SMALL[use.move] and not BIG[id] then Using.LARGER else 1
+end
 
 -- What a quest wants set down may be anything; everything else is a bag.
 function Using.get(id: string, placed: boolean?): Use
