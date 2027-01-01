@@ -430,16 +430,20 @@ export type Tile = {
 
 -- A name in as many lines as it takes to be read in full, and how big: two at
 -- a space in the middle, and smaller letters for one long word. Smaller ones are
--- whole numbers, the game rounds the rest up and then a letter is missing.
-function Look.name(text: string, room: number, size: number): ({ string }, number)
+-- whole numbers, the game rounds the rest up and then a letter is missing. On a
+-- small screen no name goes under LEAST if two lines or the last bit of room help.
+local LEAST = 11
+function Look.name(text: string, room: number, size: number, least: number?): ({ string }, number)
 	size = math.max(size, math.floor(size + 0.5))
 	local whole = Letters.width(text, size)
 	if whole <= room then
 		return { text }, size
 	end
 	-- A little smaller on one line reads better than two lines over the picture.
-	if whole * 0.78 <= room then
-		return { text }, math.floor(size * room / whole)
+	local one = math.floor(size * room / whole)
+	local spaced = string.find(text, " ", 1, true) ~= nil
+	if whole * 0.78 <= room and (one >= (least or LEAST) or not spaced) then
+		return { text }, one
 	end
 	local best, longest = { text }, whole
 	for at in string.gmatch(text, "() ") do
@@ -452,7 +456,11 @@ function Look.name(text: string, room: number, size: number): ({ string }, numbe
 	if longest <= room then
 		return best, size
 	end
-	return best, math.floor(math.max(size * 0.66, size * room / longest))
+	local letters = math.floor(math.max(size * 0.66, size * room / longest))
+	if letters < LEAST then
+		letters = math.max(letters, math.min(LEAST, math.floor(size * (room + 1.5) / longest)))
+	end
+	return best, letters
 end
 
 -- One item. x, y, w and h are the cells it fills.
@@ -471,9 +479,16 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	})
 	-- On a small one the picture starts under the name, or the two are hard to read.
 	local name = tile.label or tile.name
-	local lines, letters = Look.name(name or "", w - edge - px(6, s), (if small then 17 else 19) * s)
+	-- A big one has the room for two full lines. In one cell with a number at its
+	-- foot the second line is half behind the number, so there one line goes on longer.
+	local size = (if small then 17 else 19) * s
+	local least = if tile.apart and not small
+		then math.floor(size * 0.9)
+		elseif tile.note and h < 70 * s then LEAST - 1
+		else nil
+	local lines, letters = Look.name(name or "", w - edge - px(6, s), size, least)
 	local top = 0
-	if name and name ~= "" and (small or tile.apart or h < 100 * s) then
+	if name and name ~= "" and (small or tile.apart or tile.sort ~= "gun" or h < 100 * s) then
 		-- With a number at the foot too, two lines stand on the picture, or none is left of it.
 		local two = if h > 70 * s then 35 elseif tile.note then 13 else 24
 		top = px(if #lines > 1 then two else 15, s)
