@@ -16,6 +16,7 @@ local Body = require(ReplicatedStorage.Shared.Health.Body)
 local ChoiceLayout = require(ReplicatedStorage.Shared.Menu.ChoiceLayout)
 local Compare = require(ReplicatedStorage.Shared.Menu.Compare)
 local Containers = require("./Containers")
+local Dusk = require("./Dusk")
 local Foresee = require(ReplicatedStorage.Shared.Inventory.Foresee)
 local Furniture = require(ReplicatedStorage.Shared.Map.Containers)
 local Habits = require("./Habits")
@@ -284,7 +285,7 @@ end
 
 local function drawTip(lines: { Words })
 	local size, at = gui.AbsoluteSize, Pointer.at()
-	tipView:draw(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines))
+	tipView:draw(Dusk.dim(TipLayout(size.X, size.Y, Zoom.scale(size.X, size.Y), at.X, at.Y, lines)))
 end
 
 local function drawMenu()
@@ -304,6 +305,7 @@ local function drawMenu()
 			why = now.why,
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(menuSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(menuSheet, at.X, at.Y)
@@ -326,6 +328,7 @@ local function drawSplitter()
 			all = Inventory.count(now.item),
 			keys = Pointer.kind() == "mouse",
 		})
+		Dusk.dim(splitSheet)
 	end
 	local at = Pointer.at()
 	local _, on = Sheet.at(splitSheet, at.X, at.Y)
@@ -363,6 +366,7 @@ local function drawCloser()
 		solid = table3d:ready(),
 		device = Pointer.kind(),
 	})
+	Dusk.dim(out.sheet)
 	closerOut = out
 	local at = Pointer.at()
 	local _, on = Sheet.at(out.sheet, at.X, at.Y)

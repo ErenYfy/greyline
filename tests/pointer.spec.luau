@@ -65,6 +65,9 @@ local function client(width: number, height: number): any
 		UserInputService = input,
 		RunService = { RenderStepped = frame },
 		Lighting = { ClockTime = 12 },
+		ReplicatedFirst = {
+			GetAttribute = function() end,
+		},
 		ContextActionService = {
 			BindActionAtPriority = function(_, _, act)
 				world.bound = act

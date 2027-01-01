@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local CalloutLayout = require(ReplicatedStorage.Shared.Menu.CalloutLayout)
 local Chooser = require("./Chooser")
 local Compass = require(ReplicatedStorage.Shared.Raid.Compass)
+local Dusk = require("./Dusk")
 local Input = require("./Input")
 local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -96,7 +97,7 @@ function Callouts.start()
 			close()
 		end
 		Rules.pass(said, os.clock())
-		view:draw(CalloutLayout.solve(page, gui.AbsoluteSize.Y, said))
+		view:draw(Dusk.dim(CalloutLayout.solve(page, gui.AbsoluteSize.Y, said)))
 	end)
 end
 
