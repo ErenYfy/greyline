@@ -8,7 +8,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Awards = require(ReplicatedStorage.Shared.Progress.Awards)
 local Features = require(ReplicatedStorage.Shared.Features)
 local Guns = require(ReplicatedStorage.Shared.Guns)
+local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
 local HideoutLayout = require(ReplicatedStorage.Shared.Hideout.HideoutLayout)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+local InventoryLayout = require(ReplicatedStorage.Shared.Menu.InventoryLayout)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Kinds = require(ReplicatedStorage.Shared.Traders.Kinds)
 local Models = require("./Models")
@@ -26,6 +29,7 @@ local Fetch = {}
 local AT_ONCE = 12 -- pictures
 local PAUSE = 0.1 -- seconds between two lots, so that nothing else has to wait
 local OPEN = 36 -- of each trader: what stands there when their page opens stays ready
+local GUNS = 6 -- of their own that stay ready
 local LEVELS = 2 -- of a trader: what is above that is far down on the shelf
 
 local started = false
@@ -125,6 +129,41 @@ function Fetch.guns(): { string }
 		end
 	end
 	return list
+end
+
+local seen: { [any]: boolean } = {} -- roots that were looked through: a change makes them anew
+local MINE = 120 -- things of a stash, from the top
+
+-- What they have themselves: their gear is the page opened most, and their gun stands
+-- on the bench.
+function Fetch.own(roots: { Items.Item })
+	local new = false
+	for _, root in roots do
+		new = new or not seen[root]
+	end
+	if not new then
+		return
+	end
+	table.clear(seen)
+	local list: { string }, guns: { string } = {}, {}
+	for _, id in InventoryLayout.LIKE do
+		table.insert(list, id)
+	end
+	for _, root in roots do
+		seen[root] = true
+		local count = 0
+		Inventory.walk(root, function(item)
+			count += 1
+			table.insert(list, item.id)
+			local def = Items.get(item.id)
+			if def and def.gun and Gunsmith.moddable(item.id) and #guns < GUNS then
+				table.insert(guns, Written.write(item))
+			end
+			return count >= MINE
+		end)
+	end
+	Warm.keep(list)
+	Warm.mine(guns)
 end
 
 -- Once is enough, it goes on by itself.

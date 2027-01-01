@@ -18,6 +18,9 @@ local Wear = require("./Wear")
 
 local MenuPlace = {}
 
+-- Somebody down in a room of the hideout is that far from all of it again. So while
+-- they are, it hangs below its floor.
+local BELOW = Vector3.new(0, -70 - Set.PLACE.Y, -Set.PLACE.Z)
 local LAMPS = 1.5 -- seconds until lamps shine on what the camera has just come to
 local LATE = 6 -- seconds after which they are shown as they are, whatever is still missing
 local FADE = 0.4 -- seconds the dark takes to go
@@ -70,6 +73,7 @@ local shown: Place? = nil
 local air = Air.new(Set.AIR)
 local inside = false
 local rested = 0 -- since when
+local low, movedAt = false, 0 -- it hangs below the hideout, and since when it is where it is
 local resting = false -- all still in the world, but another part of it is looked at
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
 local visited, visitedAt = 0, 0 -- the stall that is looked at behind the list
@@ -170,6 +174,8 @@ local function enter()
 			for _, place in all() do
 				if place.since and (place.at.Position - eye).Magnitude > FAR then
 					place.since = os.clock()
+				elseif place.since then
+					place.since = math.max(place.since, movedAt)
 				end
 				if os.clock() - rested > APART then
 					undress(place, place == lobby)
@@ -241,14 +247,46 @@ function MenuPlace.stall(id: string?): Folder?
 	return if id then meant().root else nil
 end
 
+-- Where your own place in the lobby hangs.
+function MenuPlace.where(): CFrame
+	return lobby.at
+end
+
 -- The next view is there at once.
 function MenuPlace.cut()
 	cut = true
 end
 
--- The hideout is shown. It lies below, near enough that the lamps up here go on
+-- All of it up to the camera that looks at the hideout from above, or down to the one
+-- that stands in a room.
+local function hang(down: boolean)
+	if down == low then
+		return
+	end
+	low, movedAt = down, os.clock()
+	local by = if down then BELOW else -BELOW
+	local parts: { BasePart }, to = {}, {} :: { CFrame }
+	for _, place in all() do
+		if place == back then
+			continue
+		end
+		place.at += by
+		for _, part in if place.root then place.root:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				table.insert(parts, part)
+				table.insert(to, part.CFrame + by)
+			end
+		end
+	end
+	workspace:BulkMoveTo(parts, to, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- The hideout is shown, from far above it or from inside. It lies below, near enough that the lamps up here go on
 -- shining: so all of it stays, and whoever comes back doesn't wait in the dark.
-function MenuPlace.rest()
+function MenuPlace.rest(aloft: boolean)
+	if resting or inside then
+		hang(not aloft)
+	end
 	if not inside then
 		return
 	end

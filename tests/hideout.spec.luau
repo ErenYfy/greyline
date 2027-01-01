@@ -596,7 +596,7 @@ return {
 				local seen: { [string]: any } = {}
 				local last: any = nil
 				for _, e in HideoutLayout.solve(view) do
-					if e.action and e.action.name == "room" and e.line and e.h > 60 then -- not the marks
+					if e.action and e.action.name == "room" and e.line and e.h > 60 and e.w < 110 then -- not the marks, nor the card with the next one
 						assert(seen[e.action.arg] == nil, "twice")
 						assert(last == nil or last.x + last.w <= e.x, "one tile on another")
 						assert(e.x >= 0 and e.x + e.w <= size[1] and e.w >= 38, `{e.w} wide`)

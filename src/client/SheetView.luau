@@ -103,6 +103,21 @@ local function gunOn(row: Row, element: Sheet.Element)
 	show()
 end
 
+-- The quarter of the round glow that gets thinner towards that corner: where it
+-- starts on the picture, and half of how big that is.
+local HALF = 64
+local QUARTERS = {
+	upleft = Vector2.zero,
+	upright = Vector2.new(HALF, 0),
+	downleft = Vector2.new(0, HALF),
+	downright = Vector2.new(HALF, HALF),
+}
+
+-- Drawn with the picture of a glow, all of it or a quarter.
+local function spot(element: Sheet.Element): boolean
+	return element.soft == true and (element.fades == nil or QUARTERS[element.fades] ~= nil)
+end
+
 -- Few elements have these, so they're made when first needed.
 local function extras(row: Row, element: Sheet.Element)
 	local corner = row.corner
@@ -116,7 +131,7 @@ local function extras(row: Row, element: Sheet.Element)
 	end
 	local id = if element.picture
 		then Pictures[element.picture]
-		elseif element.soft then (Effects.puff("glow"))
+		elseif spot(element) then (Effects.puff("glow"))
 		else nil
 	local image = row.image
 	if id and image == nil then
@@ -138,6 +153,9 @@ local function extras(row: Row, element: Sheet.Element)
 		image.Position = UDim2.fromScale(0.5, 0.5)
 		image.Visible = id ~= nil
 		image.Image = id or ""
+		local quarter = if element.soft and element.fades then QUARTERS[element.fades] else nil
+		image.ImageRectOffset = quarter or Vector2.zero
+		image.ImageRectSize = if quarter then Vector2.one * HALF else Vector2.zero
 		image.ImageTransparency = element.fade or 0
 		image.Rotation = if element.turned then -90 else 0
 		image.Size = if element.turned then UDim2.fromOffset(h, w) else UDim2.fromOffset(w, h)
@@ -147,6 +165,17 @@ end
 
 -- Degrees to turn a gradient that is full at its start.
 local THINNER = { right = 0, down = 90, left = 180, up = 270 }
+local STRAIGHT = NumberSequence.new(0, 1)
+-- As thin as the picture of a round glow from its middle to its edge, so that a
+-- quarter of that one fits into the corner between two of these.
+local GLOW = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0),
+	NumberSequenceKeypoint.new(0.1, 0.1),
+	NumberSequenceKeypoint.new(0.35, 0.67),
+	NumberSequenceKeypoint.new(0.5, 0.86),
+	NumberSequenceKeypoint.new(0.7, 0.96),
+	NumberSequenceKeypoint.new(1, 1),
+})
 
 local function paint(row: Row, element: Sheet.Element, hover: boolean)
 	local box, gradient = row.box, row.gradient
@@ -155,7 +184,7 @@ local function paint(row: Row, element: Sheet.Element, hover: boolean)
 	if hover and element.over then
 		fill, low = element.over, nil
 	end
-	box.BackgroundTransparency = if fill and not element.soft then element.fade or 0 else 1
+	box.BackgroundTransparency = if fill and not spot(element) then element.fade or 0 else 1
 	if fill and low and gradient == nil then
 		gradient = Instance.new("UIGradient")
 		gradient.Rotation = 90
@@ -174,13 +203,13 @@ local function paint(row: Row, element: Sheet.Element, hover: boolean)
 	local thin = row.thin
 	if element.fades and thin == nil then
 		thin = Instance.new("UIGradient")
-		thin.Transparency = NumberSequence.new(0, 1)
 		thin.Parent = box
 		row.thin = thin
 	end
 	if thin then
 		thin.Enabled = element.fades ~= nil
-		thin.Rotation = THINNER[element.fades or "right"]
+		thin.Transparency = if element.soft then GLOW else STRAIGHT
+		thin.Rotation = THINNER[element.fades or "right"] or 0
 	end
 	row.stroke.Enabled = element.line ~= nil
 	if element.line then

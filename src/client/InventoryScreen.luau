@@ -1252,6 +1252,10 @@ function InventoryScreen.soldier(): Set.Shot?
 		return nil
 	end
 	local size, at = gui.AbsoluteSize, made.soldier
+	if size.X < 1 or size.Y < 1 then
+		-- Shown for the very first time it has no size yet, and the camera got lost.
+		size = workspace.CurrentCamera.ViewportSize
+	end
 	local wounds = tab == "Health"
 	return {
 		x = (at.x + at.w / 2 - math.floor(pan)) / size.X,
