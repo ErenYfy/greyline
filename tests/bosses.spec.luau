@@ -466,6 +466,8 @@ return {
 			end
 			local hit = group[1]
 			local wound = { damage = 1, penetration = 60, armorDamage = 0, by = player.Character }
+			-- By day hardly anybody needs it.
+			world.workspace:SetAttribute("SkyHour", 1)
 			world.load("Health").damage(hit, "leftArm", wound)
 			world.pass(2)
 			assert(hit:GetAttribute("Lamps") == "light", `dark while {hit:GetAttribute("Doing")}`)
