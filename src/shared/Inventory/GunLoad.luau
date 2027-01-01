@@ -5,6 +5,7 @@ local GunState = require("../Guns/GunState")
 local GunTypes = require("../Guns/Types")
 local Inventory = require("../Inventory")
 local Items = require("../Items")
+local Loading = require("../Guns/Loading")
 local Types = require("../Items/Types")
 local Wear = require("../Guns/Wear")
 
@@ -31,6 +32,31 @@ end
 
 function GunLoad.magazine(gunItem: Item): Item?
 	return gunItem.parts and gunItem.parts.magazine
+end
+
+local heaviest: { [string]: number } = {} -- kg of a round, by caliber
+
+local function round(caliber: string): number
+	if heaviest[caliber] == nil then
+		heaviest[caliber] = 0
+		for _, def in Items.list do
+			if def.ammo and def.ammo.caliber == caliber then
+				heaviest[caliber] = math.max(heaviest[caliber], def.weight)
+			end
+		end
+	end
+	return heaviest[caliber]
+end
+
+-- How much longer this magazine takes to put in than the gun's usual one. Full
+-- ones are counted, so it doesn't change while the gun is fired.
+function GunLoad.heft(gun: GunTypes.Gun, magazine: Item?): number
+	local def = if magazine then Items.get(magazine.id) else nil
+	if def == nil or def.magazine == nil or gun.usualLoad == nil then
+		return 1
+	end
+	local kg = def.weight + def.magazine.size * round(def.magazine.caliber)
+	return Loading.heft(kg, def.size.w, gun.usualLoad)
 end
 
 -- Where the next round comes from: the magazine, or the gun itself.
@@ -88,6 +114,7 @@ function GunLoad.state(
 		state.mode = before.mode
 		state.nextShotAt = before.nextShotAt
 		state.wear = before.wear
+		state.skill = before.skill
 	end
 	-- A magazine put in from the inventory screen: rack it as well.
 	if before == nil or before.reload == nil then
@@ -98,17 +125,24 @@ function GunLoad.state(
 	state.boltOpen = not state.chambered
 	state.wear.condition = gunItem.durability or Wear.NEW
 	if not state.chambered then
-		state.wear.jammed = false -- someone took the stuck round out
+		state.wear.jammed = nil -- someone took the stuck round out
 	end
 	for _, spare in GunLoad.spares(person, gunItem) do
 		table.insert(state.spares, #(spare.rounds :: { string }))
+		table.insert(state.hefts, GunLoad.heft(gun, spare))
 	end
+	state.heft = GunLoad.heft(gun, GunLoad.magazine(gunItem))
 	for _, stack in loose(person, gunItem) do
 		state.loose += Inventory.count(stack)
 	end
-	-- Moving things in your bag doesn't stop a reload, unless it took the magazines.
-	if before and before.reload and (gun.inside or GunState.canReload(gun, state)) then
-		state.reload = before.reload
+	-- Moving things in your bag doesn't stop a reload, unless it took the magazines
+	-- or put in a heavier one than the hand set out for.
+	local going = before and before.reload
+	if going and (gun.inside or GunState.canReload(gun, state)) then
+		local changes = going.kind == "loaded" or going.kind == "empty" or going.kind == "fast"
+		if gun.inside or not changes or going.heft == nil or going.heft == GunState.nextHeft(state) then
+			state.reload = going
+		end
 	end
 	return state
 end
@@ -121,17 +155,22 @@ function GunLoad.fire(gunItem: Item): Types.Def?
 	return if id then Items.get(id) else nil
 end
 
--- Racks out a stuck round and brings up the next one. Gives back the stuck one.
-function GunLoad.clear(gunItem: Item): string?
-	local stuck = gunItem.chamber
-	gunItem.chamber = nil
-	chamber(gunItem)
-	return stuck
+-- Clears a jam and brings up the next round. Gives back those that fell out.
+function GunLoad.clear(gunItem: Item, kind: string): { string }
+	local out: { string } = {}
+	for _ = 1, Wear.lost(kind) or 0 do
+		if gunItem.chamber then
+			table.insert(out, gunItem.chamber)
+		end
+		gunItem.chamber = nil
+		chamber(gunItem)
+	end
+	return out
 end
 
 -- Puts in the fullest spare. The old magazine goes where the new one was; if it
--- doesn't fit there or anywhere else it's handed back to be dropped.
-local function swap(person: Item, gunItem: Item): Item?
+-- doesn't fit there or anywhere else, or was let go, it's handed back to be dropped.
+local function swap(person: Item, gunItem: Item, letGo: boolean): Item?
 	local best: Item? = nil
 	for _, spare in GunLoad.spares(person, gunItem) do
 		if best == nil or #(spare.rounds :: { string }) > #(best.rounds :: { string }) then
@@ -149,8 +188,8 @@ local function swap(person: Item, gunItem: Item): Item?
 	parts.magazine = best
 	gunItem.parts = parts
 	chamber(gunItem)
-	if old == nil then
-		return nil
+	if old == nil or letGo then
+		return old
 	end
 	local back: Inventory.Target = {
 		holder = place.holder.uid,
@@ -251,8 +290,8 @@ function GunLoad.finish(kind: GunTypes.ReloadKind, person: Item, gunItem: Item):
 		insert(person, gunItem)
 	elseif kind == "clip" then
 		pushClip(person, gunItem)
-	elseif kind == "loaded" or kind == "empty" then
-		return swap(person, gunItem)
+	elseif kind == "loaded" or kind == "empty" or kind == "fast" then
+		return swap(person, gunItem, kind == "fast")
 	end
 	return nil
 end

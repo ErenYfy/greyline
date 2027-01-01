@@ -4,6 +4,7 @@
 --
 -- Nothing runs in the background. Everything is worked out from the clock when
 -- somebody looks, so it goes on while the player is in a raid or away.
+local Features = require("./Features")
 local Deals = require("./Traders/Deals")
 local Inventory = require("./Inventory")
 local Items = require("./Items")
@@ -110,6 +111,27 @@ function Hideout.help(state: State, what: Rooms.Help): number
 	return help
 end
 
+-- The same in words for one room at a level: "Drifter runs 5% sooner".
+function Hideout.words(id: string, level: number): { string }
+	local room, words = rooms[id], {}
+	for help, steps in if room then room.helps or {} else {} do
+		local by = steps[level]
+		if by and by ~= 1 and (help ~= "reward" or Features.quests) then
+			local share = if help == "fuel" then 1 / by - 1 else math.abs(by - 1)
+			local percent = `{math.floor(share * 100 + 0.5)}%`
+			table.insert(words, (string.gsub(Rooms.WORDS[help], "%%", (string.gsub(percent, "%%", "%%%%")))))
+		end
+	end
+	if id == "generator" and FASTER[level] then
+		table.insert(
+			words,
+			`With power things get made {math.floor((1 - FASTER[level]) * 100 + 0.5)}% faster`
+		)
+	end
+	table.sort(words)
+	return words
+end
+
 -- Seconds until the power goes out.
 function Hideout.lasts(state: State): number
 	return state.power.left / Hideout.help(state, "fuel")
@@ -202,7 +224,9 @@ function Hideout.asks(state: State, id: string, who: Who?): { Ask }
 		local level = if step.trust then step.trust[trader.id] else nil
 		if level then
 			table.insert(asks, {
-				text = `trust level {level} with {trader.name}`,
+				text = if Features.quests
+					then `trust level {level} with {trader.name}`
+					else `level {level} with {trader.name}`,
 				met = who == nil or who.trust(trader.id) >= level,
 			})
 		end
@@ -264,7 +288,8 @@ end
 
 function Hideout.time(state: State, recipe: Recipe): number
 	local level = Hideout.level(state, "generator")
-	return if state.power.on and level > 0 then math.ceil(recipe.time * FASTER[level]) else recipe.time
+	local time = recipe.time * Hideout.help(state, "work")
+	return math.ceil(if state.power.on and level > 0 then time * FASTER[level] else time)
 end
 
 function Hideout.make(state: State, stash: Item, recipeId: string, now: number): string?

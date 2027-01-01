@@ -197,13 +197,22 @@ return {
 		local inventory = raid.load("InventoryServer")
 		assert(inventory.person(a2).parts.primary.uid == before)
 		carry(inventory, a2, "marks", 700)
+		local early = raid.now < 7 * 60
 
 		stand(raid, a2, EXITS.rail_tunnel)
-		raid.pass(6)
+		raid.pass(2)
+		local warned = raid.last(a2, "RaidExit")[1].early
+		raid.pass(4)
 		assert(result(raid, a2) == nil and raid.last(a2, "RaidExit")[1].leaveAt)
 		raid.pass(2)
 		local out = result(raid, a2)
 		assert(out.outcome == "extracted" and out.exit == "Rail Tunnel" and out.found == 700)
+		-- In and out: it is all theirs, but nothing of it is "found in a raid" any more.
+		assert(early and out.through and warned)
+		Inventory.walk(game.saved.player_1.person, function(item: any)
+			assert(not item.found, item.id)
+			return false
+		end)
 		assert(a2.Character == nil and bodies(raid) == 0)
 		raid.pass(3)
 		raid.ask(a2, "RaidLeave")
@@ -277,11 +286,66 @@ return {
 		second.humanoid.Health = 0
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == 3, "on to the next one")
+		assert(raid.last(third, "ProgressNews") == nil, "nobody tells them who died")
+		local told = raid.last(dead, "RaidSquad")[1]
+		assert(told.mates == 1 and #told.squad == 2, "who already reads the pages")
+		assert(told.squad[1].name == "Player2" and told.squad[1].how == "died")
+		assert(told.squad[2].how == "in" and raid.last(third, "RaidSquad") == nil)
 		third.humanoid.Health = 0
+		assert(#result(raid, third).squad == 2 and result(raid, third).mates == 0)
 		raid.pass(1)
 		assert(raid.last(dead, "RaidWatch")[1] == nil and other.humanoid.Health > 0)
-		raid.pass(6)
+		raid.pass(12)
+		assert(#raid.trips == 0, "no time to read how it ended")
+		assert(raid.last(dead, "RaidSquad")[1].backAt > raid.now)
+		raid.pass(9)
 		assert(#raid.trips == 1 and raid.trips[1].player == dead and dead.ReplicationFocus == nil)
+	end,
+	["the squad in the lobby hears who comes, goes and picks another time"] = function()
+		local lobby = lobbyServer(Server.shared())
+		local a, b, c = lobby.join(1), lobby.join(2), lobby.join(3)
+		lobby.pass(0.2)
+		local function said(player: any): string?
+			local message = lobby.last(player, "LobbyNo")
+			assert(message == nil or message[2] == true, "as if something went wrong")
+			return message and message[1]
+		end
+		local function ask(player: any, name: string, arg: any)
+			lobby.ask(player, "LobbyAsk", name, arg)
+			lobby.pass(1)
+		end
+		ask(a, "invite", 2)
+		ask(b, "decline", 1)
+		assert(said(a) == "Player2 doesn't want to right now")
+		for _, player in { b, c } do
+			ask(a, "invite", player.UserId)
+			ask(player, "accept", 1)
+			ask(player, "ready", true)
+		end
+		assert(said(a) == "Player3 is in your squad now" and said(b) == said(a) and said(c) == nil)
+		-- What the squad sees of each other.
+		local folder = lobby.lastBody.Parent
+		local gun = folder:FindFirstChild("2"):GetAttribute("Gun")
+		assert(gun and string.find(gun, "magazine=", 1, true), "nothing in the hands")
+		-- By night one needs other things than by day.
+		ask(b, "late", true)
+		assert(lobby.last(b, "LobbyNo")[1] == "Only the leader can do that")
+		assert(not lobbyView(lobby, c).late)
+		ask(a, "late", true)
+		local view = lobbyView(lobby, c)
+		assert(view.late and not view.squad[2].ready and not view.squad[3].ready)
+		assert(string.find(said(c) :: string, "picked another time: %d%d:%d%d"))
+		ask(c, "ready", true)
+		ask(a, "late", true) -- the same again
+		assert(lobbyView(lobby, c).squad[3].ready)
+		ask(c, "leave")
+		assert(said(a) == "Player3 left your squad")
+		ask(a, "kick", 2)
+		assert(lobby.last(b, "LobbyNo")[1] == "The leader took you out of the squad")
+		ask(a, "invite", 3)
+		ask(c, "accept", 1)
+		lobby.quit(c)
+		assert(said(a) == "Player3 left the game")
 	end,
 	["a drifter joins a raid that is running, with borrowed things, and gets a parcel"] = function()
 		local game = Server.shared()
@@ -399,6 +463,7 @@ return {
 		raid.quit(a2)
 		lobby.pass(raid.now - lobby.now)
 		local a3 = lobby.join(1)
+		lobby.ask(a3, "RaidReturn", false)
 		lobby.join(3)
 		lobby.pass(3)
 		lobby.ask(a3, "LobbyAsk", "invite", 3)
@@ -512,11 +577,46 @@ return {
 		assert(result(world, player) == nil)
 		world.pass(6)
 		assert(result(world, player).outcome == "missing" and player.Character == nil)
+		assert(#result(world, player).loss.gone > 0)
 		assert(not Inventory.contains(world.saved.player_1.person, gun))
 		-- In Studio the next raid begins by itself.
 		world.pass(Rules.RESULT + 2)
 		assert(player.Character and inventory.person(player))
 		assert(world.last(player, "RaidState")[1].phase == "running")
+	end,
+	["nobody is hurt before they see the raid, but not for long"] = function()
+		local world, player = studio()
+		local health = world.load("Health")
+		local function hit(who: any): boolean
+			local before = health.condition(who.Character).health
+			health.damage(who.Character, "thorax", { damage = 20, penetration = 90, armorDamage = 1 })
+			return health.condition(who.Character).health < before
+		end
+		assert(hit(player), "who sees the raid is safe")
+		local slow, walker, late = world.join(2), world.join(3), world.join(4)
+		slow.blind, walker.blind, late.blind = true, true, true
+		world.pass(1)
+		assert(health.sheltered(slow.Character) and not hit(slow), "shot behind a black screen")
+		late.blind = false
+		world.pass(0.5)
+		assert(hit(late), "they see it now")
+		local root = walker.Character:FindFirstChild("HumanoidRootPart")
+		root.CFrame += Vector3.new(9, 0, 0)
+		world.pass(0.5)
+		assert(hit(walker), "safe while they walk about")
+		world.pass(10)
+		assert(hit(slow), "safe for ever")
+	end,
+	["whoever hurts somebody can be hurt, whatever their screen says"] = function()
+		local world, player = studio()
+		local cheat = world.join(2)
+		cheat.blind = true
+		world.pass(0.5)
+		local health = world.load("Health")
+		local shot = { damage = 1, penetration = 0, armorDamage = 0, by = cheat.Character }
+		assert(health.sheltered(cheat.Character))
+		health.damage(player.Character, "head", shot)
+		assert(not health.sheltered(cheat.Character), "shoots, and nobody can shoot back")
 	end,
 	["the result counts kills"] = function()
 		local world, player = studio()
@@ -531,6 +631,25 @@ return {
 		player.humanoid.Health = 0
 		local out = result(world, player)
 		assert(out.players == 1 and out.enemies == 1)
+		assert(#out.kills == 2 and out.kills[1].player and out.kills[1].who == "player")
+		assert(out.kills[2].name == "A drifter" and out.kills[2].zone == "head" and out.kills[2].xp > 100)
+	end,
+	["the result says what dying cost, before the body has it"] = function()
+		local world, player, inventory = studio()
+		local person = inventory.person(player)
+		local chain = Inventory.new("gold_chain", "chain")
+		person.parts.special1 = Inventory.new("surgery_kit", "kit")
+		table.clear(person.grids[1])
+		table.insert(person.grids[1], { x = 0, y = 0, turned = false, item = chain })
+		person.parts.helmet = Inventory.new("helmet_anvil", "helmet")
+		person.parts.helmet.insured = player.UserId
+		player.humanoid.Health = 0
+		local loss = result(world, player).loss
+		assert(loss.gone[1].id == "gold_chain" and loss.gone[1].worth == Items.get("gold_chain").price)
+		assert(loss.insured[1].id == "helmet_anvil" and loss.kept[1].id == "surgery_kit")
+		for _, find in loss.gone do
+			assert(find.id ~= "soldier_tag", "their own tag is no loss")
+		end
 	end,
 	["a dead player gets a new life in Studio, on their own place"] = function()
 		local world, player, inventory = studio()

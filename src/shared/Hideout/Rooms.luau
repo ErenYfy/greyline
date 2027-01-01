@@ -21,6 +21,7 @@ export type Step = {
 -- What a station changes outside the hideout. All are multipliers.
 export type Help =
 	"fuel" -- burned
+	| "work" -- time to make things
 	| "fix_guns" -- what repairs cost
 	| "fix_armor"
 	| "hunger" -- in a raid
@@ -30,8 +31,8 @@ export type Help =
 	| "mend" -- how fast injuries heal after a raid
 	| "xp" -- earned in a raid
 	| "train_body" -- Endurance and Strength
-	| "train_hands" -- Medic, Quick Hands and Searching
-	| "train_guns" -- Recoil Control
+	| "train_hands" -- Medic, Quick hands and Searching
+	| "train_guns" -- Recoil control
 	| "pause" -- between drifter runs
 	| "insurance" -- until lost gear is back
 	| "reward" -- Marks for quests
@@ -53,33 +54,54 @@ local Rooms = {}
 
 Rooms.recipes = Recipes
 
+-- What each of them says, with how much more, less or faster it is, in percent.
+Rooms.WORDS = {
+	fuel = "Fuel lasts % longer",
+	work = "Things get made % faster",
+	fix_guns = "Gun repairs % cheaper",
+	fix_armor = "Armor repairs % cheaper",
+	hunger = "You get hungry % slower",
+	thirst = "You get thirsty % slower",
+	breath = "You run % longer",
+	treat = "You treat wounds % faster",
+	mend = "Injuries heal % faster",
+	xp = "% more experience in raids",
+	train_body = "Strength and Endurance grow % faster",
+	train_hands = "Medic, Quick hands and Searching grow % faster",
+	train_guns = "Recoil control grows % faster",
+	pause = "Drifter runs % sooner",
+	insurance = "Insured gear is back % sooner",
+	reward = "Quests pay % more",
+	fee = "Market fee % lower",
+} :: { [Help]: string }
+
 Rooms.list = {
 	{
 		id = "stash",
 		name = "Stash",
 		about = "More shelves for everything you own.",
 		steps = {
-			{ time = 0, marks = 0, goods = {}, gives = "10 x 30 places" },
+			{ time = 0, marks = 0, goods = {}, gives = "10 × 30 places" },
 			{
 				time = 1 * HOUR,
-				marks = 90000,
+				marks = 55000,
 				goods = { { id = "bolts_box", count = 3 }, { id = "wrench_adjust", count = 1 } },
 				rooms = { vents = 1 },
-				gives = "10 x 44 places",
+				gives = "10 × 44 places",
 			},
 			{
 				time = 6 * HOUR,
 				marks = 260000,
 				goods = { { id = "bolts_box", count = 6 }, { id = "multitool", count = 2 } },
 				rooms = { vents = 2, heat = 2 },
-				gives = "10 x 56 places",
+				gives = "10 × 56 places",
 			},
 			{
 				time = 14 * HOUR,
 				marks = 620000,
 				goods = { { id = "electric_motor", count = 2 }, { id = "multitool", count = 3 } },
 				rooms = { generator = 3, workbench = 3, heat = 3, intel = 2 },
-				gives = "10 x 70 places",
+				gives = "10 × 70 places",
 			},
 		},
 	},
@@ -97,7 +119,7 @@ Rooms.list = {
 			},
 			{
 				time = 3 * HOUR,
-				marks = 90000,
+				marks = 55000,
 				goods = {
 					{ id = "electric_motor", count = 1 },
 					{ id = "fuse_ceramic", count = 4 },
@@ -133,7 +155,7 @@ Rooms.list = {
 			},
 			{
 				time = 3 * HOUR,
-				marks = 80000,
+				marks = 48000,
 				goods = { { id = "soldering_iron", count = 1 }, { id = "multitool", count = 1 } },
 				rooms = { light = 1 },
 				gives = "Grenades and simple electronics",
@@ -165,7 +187,7 @@ Rooms.list = {
 			},
 			{
 				time = 3 * HOUR,
-				marks = 85000,
+				marks = 48000,
 				goods = { { id = "pressure_gauge", count = 1 }, { id = "medkit_car", count = 2 } },
 				rooms = { generator = 1 },
 				skills = { medic = 2 },
@@ -196,7 +218,7 @@ Rooms.list = {
 			},
 			{
 				time = 4 * HOUR,
-				marks = 85000,
+				marks = 50000,
 				goods = { { id = "pressure_gauge", count = 2 }, { id = "lab_flask", count = 1 } },
 				rooms = { workbench = 1 },
 				gives = "A bottle every 4 hours",
@@ -242,7 +264,8 @@ Rooms.list = {
 	{
 		id = "door",
 		name = "Main door",
-		about = "The way in. A better door is no use by itself, but nobody builds anything good behind a bad one.",
+		about = "The way in. Behind a good door you can build good things, and drifters who trust it knock more often.",
+		helps = { pause = { 0.95, 0.9, 0.85 } },
 		steps = {
 			{
 				time = 5 * MINUTE,
@@ -252,7 +275,7 @@ Rooms.list = {
 			},
 			{
 				time = 2 * HOUR,
-				marks = 60000,
+				marks = 40000,
 				goods = { { id = "bolts_box", count = 4 }, { id = "multitool", count = 1 } },
 				rooms = { light = 1 },
 				skills = { endurance = 2 },
@@ -274,7 +297,8 @@ Rooms.list = {
 	{
 		id = "light",
 		name = "Lights",
-		about = "You see what you are doing. Better stations need better light.",
+		about = "You see what you are doing, so work goes faster. Better stations need better light.",
+		helps = { work = { 0.95, 0.9, 0.85 } },
 		steps = {
 			{
 				time = 5 * MINUTE,
@@ -284,7 +308,7 @@ Rooms.list = {
 			},
 			{
 				time = 90 * MINUTE,
-				marks = 45000,
+				marks = 35000,
 				goods = { { id = "copper_wire", count = 2 }, { id = "fuse_ceramic", count = 3 } },
 				rooms = { generator = 1 },
 				gives = "Tubes over every corner",
@@ -305,7 +329,8 @@ Rooms.list = {
 	{
 		id = "vents",
 		name = "Air shafts",
-		about = "Fresh air from above. Engines, stoves and sleepers all need it.",
+		about = "Fresh air from above. Engines, stoves and sleepers all need it, and wounds close faster in it.",
+		helps = { mend = { 1.1, 1.2, 1.3 } },
 		steps = {
 			{
 				time = 10 * MINUTE,
@@ -315,7 +340,7 @@ Rooms.list = {
 			},
 			{
 				time = 2 * HOUR,
-				marks = 55000,
+				marks = 38000,
 				goods = { { id = "electric_motor", count = 1 }, { id = "bolts_box", count = 2 } },
 				gives = "Fans and new ducts",
 			},
@@ -343,7 +368,7 @@ Rooms.list = {
 			},
 			{
 				time = 90 * MINUTE,
-				marks = 50000,
+				marks = 36000,
 				goods = { { id = "wrench_adjust", count = 2 }, { id = "bolts_box", count = 3 } },
 				rooms = { vents = 1 },
 				skills = { endurance = 1 },
@@ -377,7 +402,7 @@ Rooms.list = {
 			},
 			{
 				time = 2 * HOUR,
-				marks = 60000,
+				marks = 42000,
 				goods = { { id = "pressure_gauge", count = 1 }, { id = "bolts_box", count = 2 } },
 				rooms = { water = 1, vents = 1 },
 				gives = "Simple rigs and bags",
@@ -406,7 +431,7 @@ Rooms.list = {
 			},
 			{
 				time = 3 * HOUR,
-				marks = 70000,
+				marks = 42000,
 				goods = { { id = "electric_motor", count = 1 }, { id = "stew_can", count = 3 } },
 				rooms = { washroom = 2 },
 				gives = "Stew and energy drinks",
@@ -435,14 +460,14 @@ Rooms.list = {
 				marks = 15000,
 				goods = { { id = "duct_tape", count = 2 }, { id = "cable_ties", count = 2 } },
 				rooms = { vents = 1 },
-				gives = "Run 4% longer",
+				gives = "A mattress and a blanket",
 			},
 			{
 				time = 3 * HOUR,
-				marks = 65000,
+				marks = 45000,
 				goods = { { id = "multitool", count = 1 }, { id = "chocolate_bar", count = 4 } },
 				rooms = { generator = 1 },
-				gives = "Run 8% longer",
+				gives = "A real bed",
 			},
 			{
 				time = 8 * HOUR,
@@ -452,7 +477,7 @@ Rooms.list = {
 					{ id = "tea_tin", count = 3 },
 					{ id = "old_watch", count = 1 },
 				},
-				gives = "Run 12% longer",
+				gives = "Beds, and sofas to sit on",
 			},
 		},
 	},
@@ -469,10 +494,10 @@ Rooms.list = {
 		steps = {
 			{
 				time = 4 * HOUR,
-				marks = 90000,
+				marks = 58000,
 				goods = { { id = "circuit_board", count = 2 }, { id = "pocket_compass", count = 1 } },
 				rooms = { door = 1, vents = 1, generator = 1, workbench = 1 },
-				gives = "Drifter runs 15% sooner",
+				gives = "A map, and drifters who talk",
 			},
 			{
 				time = 10 * HOUR,
@@ -480,7 +505,7 @@ Rooms.list = {
 				goods = { { id = "field_radio", count = 1 }, { id = "data_drive", count = 1 } },
 				rooms = { door = 2, medical = 2, kitchen = 2 },
 				skills = { search = 3 },
-				gives = "Insurance 20% sooner, quests pay 10% more",
+				gives = "A radio, and people who look for your gear",
 			},
 			{
 				time = 20 * HOUR,
@@ -491,7 +516,7 @@ Rooms.list = {
 					{ id = "relay_board", count = 3 },
 				},
 				rooms = { workbench = 3, generator = 3 },
-				gives = "Market fee 30% lower",
+				gives = "A line to everybody who trades",
 			},
 		},
 	},
@@ -513,13 +538,13 @@ Rooms.list = {
 				marks = 85000,
 				goods = { { id = "copper_wire", count = 2 }, { id = "multitool", count = 1 } },
 				rooms = { light = 3, workbench = 2 },
-				gives = "More targets. Recoil Control grows 5% faster",
+				gives = "More targets",
 			},
 			{
 				time = 10 * HOUR,
 				marks = 210000,
 				goods = { { id = "electric_motor", count = 2 }, { id = "relay_board", count = 1 } },
-				gives = "Recoil Control grows 10% faster",
+				gives = "A lane like the army has",
 			},
 		},
 	},
@@ -539,7 +564,7 @@ Rooms.list = {
 				},
 				rooms = { rest = 3 },
 				skills = { search = 5 },
-				gives = "15% more experience in raids, hands learn 30% faster",
+				gives = "A whole wall to read",
 			},
 		},
 	},
@@ -558,7 +583,7 @@ Rooms.list = {
 					{ id = "lab_flask", count = 1 },
 				},
 				rooms = { generator = 3, vents = 3 },
-				gives = "Legs and back get fit 40% faster",
+				gives = "Clean air, day and night",
 			},
 		},
 	},
@@ -609,7 +634,7 @@ Rooms.list = {
 					{ id = "copper_wire", count = 8 },
 				},
 				rooms = { generator = 3, workbench = 3 },
-				gives = "Fuel lasts twice as long",
+				gives = "The roof feeds the batteries",
 			},
 		},
 	},
@@ -617,43 +642,31 @@ Rooms.list = {
 		id = "wall",
 		name = "Blocked tunnel",
 		about = "Somebody walled it up from this side. There is a draught between the bricks.",
-		helps = { fuel = { 1, 0.97, 0.94, 0.9, 0.86, 0.8 } },
+		helps = { fuel = { 0.97, 0.93, 0.88, 0.8 } },
 		steps = {
 			{
 				time = 30 * MINUTE,
-				marks = 10000,
+				marks = 8000,
 				goods = { { id = "pliers", count = 1 }, { id = "duct_tape", count = 1 } },
-				rooms = { medical = 1, water = 1 },
-				gives = "You see how thick it is",
-			},
-			{
-				time = HOUR,
-				marks = 20000,
-				goods = { { id = "wrench_adjust", count = 1 }, { id = "pliers", count = 2 } },
+				rooms = { door = 1, light = 1 },
 				gives = "The loose bricks are out",
 			},
 			{
-				time = 2 * HOUR,
-				marks = 35000,
-				goods = { { id = "multitool", count = 1 }, { id = "bolts_box", count = 2 } },
+				time = HOUR,
+				marks = 12000,
+				goods = { { id = "wrench_adjust", count = 1 }, { id = "pliers", count = 2 } },
 				gives = "A hole to look through",
 			},
 			{
-				time = 3 * HOUR,
-				marks = 55000,
-				goods = { { id = "electric_motor", count = 1 }, { id = "wrench_adjust", count = 2 } },
+				time = 2 * HOUR,
+				marks = 18000,
+				goods = { { id = "bolts_box", count = 1 }, { id = "pliers", count = 2 } },
 				gives = "A hole to crawl through",
 			},
 			{
 				time = 4 * HOUR,
-				marks = 80000,
-				goods = { { id = "fuel_canister", count = 1 }, { id = "multitool", count = 1 } },
-				gives = "The rubble is gone",
-			},
-			{
-				time = 6 * HOUR,
-				marks = 120000,
-				goods = { { id = "electric_motor", count = 1 }, { id = "bolts_box", count = 6 } },
+				marks = 24000,
+				goods = { { id = "wrench_adjust", count = 2 }, { id = "duct_tape", count = 3 } },
 				gives = "The old tunnel is yours",
 			},
 		},
@@ -671,7 +684,7 @@ Rooms.list = {
 					{ id = "wrench_adjust", count = 2 },
 					{ id = "duct_tape", count = 4 },
 				},
-				rooms = { wall = 6, light = 2, vents = 2 },
+				rooms = { wall = 4, light = 2, vents = 2 },
 				gives = "Train Strength and Endurance",
 			},
 		},
@@ -683,9 +696,9 @@ Rooms.list = {
 		steps = {
 			{
 				time = 3 * HOUR,
-				marks = 90000,
+				marks = 26000,
 				goods = { { id = "duct_tape", count = 2 }, { id = "silver_coin", count = 1 } },
-				rooms = { wall = 6, light = 2 },
+				rooms = { wall = 4 },
 				gives = "Room for 4 trophies",
 			},
 			{
@@ -711,7 +724,7 @@ Rooms.list = {
 				time = 2 * HOUR,
 				marks = 80000,
 				goods = { { id = "bolts_box", count = 3 }, { id = "multitool", count = 1 } },
-				rooms = { wall = 6, light = 3, stash = 2 },
+				rooms = { wall = 4, light = 3, stash = 2 },
 				trust = { tinker = 2 },
 				gives = "Room for 4 guns",
 			},
@@ -738,9 +751,9 @@ Rooms.list = {
 		steps = {
 			{
 				time = 2 * HOUR,
-				marks = 70000,
+				marks = 30000,
 				goods = { { id = "duct_tape", count = 2 }, { id = "cable_ties", count = 3 } },
-				rooms = { wall = 6, light = 2 },
+				rooms = { wall = 4 },
 				trust = { quartermaster = 2 },
 				gives = "One stand",
 			},
@@ -769,7 +782,7 @@ Rooms.list = {
 		steps = {
 			{
 				time = HOUR,
-				marks = 45000,
+				marks = 30000,
 				goods = { { id = "brass_lighter", count = 1 }, { id = "tea_tin", count = 1 } },
 				rooms = { door = 1 },
 				gives = "Leave up to five things",

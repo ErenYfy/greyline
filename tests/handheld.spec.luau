@@ -135,6 +135,31 @@ return {
 			end
 		end
 	end,
+	["a blow and a throw go on through, and the head comes back"] = function()
+		local function speed(pose: (number) -> any, at: number): number
+			return (pose(at + 0.004).right - pose(at - 0.004).right).Magnitude / 0.008
+		end
+		local function check(what: string, at: number, pose: (number) -> any)
+			assert(speed(pose, at) > 2, `{what} stops dead: {speed(pose, at)} studs in its whole time`)
+			assert(pose(0).head.Magnitude < 1e-6 and pose(1).head.Magnitude < 1e-6, what)
+			local most = 0
+			for i = 0, 100 do
+				most = math.max(most, math.deg(pose(i / 100).head.Magnitude))
+			end
+			assert(most > 0.8 and most < 6, `{what} turns the view by {most}`)
+		end
+		local weapon = Melee.get("melee_k4")
+		for _, move in { "slash", "back", "chop" } do
+			check(move, Melee.IMPACT, function(at)
+				return HandPose.swing(move, at, weapon.points, false)
+			end)
+		end
+		for _, toss in { false, true } do
+			check(if toss then "toss" else "throw", HandPose.RELEASE, function(at)
+				return HandPose.throw(at, 0.11, toss)
+			end)
+		end
+	end,
 	["at the moment it lands the tip points ahead, near the middle"] = function()
 		for _, weapon in Melee.list do
 			for _, attack in { weapon.quick, weapon.heavy } do

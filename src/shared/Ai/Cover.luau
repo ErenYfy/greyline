@@ -22,13 +22,24 @@ Cover.EYE = Vector3.new(0, 4.6, 0)
 Cover.LOW = Vector3.new(0, 3.4, 0) -- top of a crouched head
 Cover.CHEST = Vector3.new(0, 3.2, 0)
 
+local KNEE = Vector3.new(0, 1.2, 0)
+
 local RINGS = { 5, 11, 18, 27, 38 }
 local AROUND = 12
+local OUT = 5 -- studs to step away from a wall the gun is in
+local TURNS = { 180, 135, -135, 90, -90, 45, -45, 0 } -- degrees off where the gun points, best first
 local PEEK = 3.6 -- studs to lean out sideways
 local TOO_CLOSE = 14 -- studs from the threat
+local ALONG = { 4, 8, 12 } -- studs along a wall to its other end
+local ELSEWHERE = 3.5 -- studs from where they expect the next head
 
 function Cover.shields(map: Map, spot: Spot, threat: Vector3): boolean
 	return not map.clear(threat, spot.position + (if spot.low then Cover.LOW else Cover.EYE))
+end
+
+-- Whether they can be shot at from there. Some places only hide.
+function Cover.shoots(map: Map, spot: Spot, threat: Vector3): boolean
+	return map.clear(spot.peek + Cover.EYE, threat)
 end
 
 -- Where to shoot from, or nil if the spot is only good for hiding.
@@ -45,6 +56,30 @@ local function peekFrom(map: Map, at: Vector3, low: boolean, threat: Vector3): V
 		local out = map.ground(at + way * PEEK)
 		if out and map.clear(out + Cover.EYE, threat) and map.clear(at + Cover.CHEST, out + Cover.CHEST) then
 			return out
+		end
+	end
+	return nil
+end
+
+-- The same cover, but up on the other side of it, or a few steps further along
+-- when it's low. Nil when there is only one way.
+function Cover.other(map: Map, spot: Spot, threat: Vector3, first: number): Spot?
+	local toward = (threat - spot.position) * Vector3.new(1, 0, 1)
+	if toward.Magnitude < 1 then
+		return nil
+	end
+	local side = toward.Unit:Cross(Vector3.yAxis) * first
+	for _, along in ALONG do
+		for _, way in { side, -side } do
+			local at = map.ground(spot.position + way * along)
+			if at == nil or map.clear(threat, at + Cover.LOW) then
+				continue
+			end
+			local low = map.clear(threat, at + Cover.EYE)
+			local peek = peekFrom(map, at, low, threat)
+			if peek and (peek - spot.peek).Magnitude > ELSEWHERE then
+				return { position = at, low = low, peek = peek }
+			end
 		end
 	end
 	return nil
@@ -110,6 +145,21 @@ function Cover.find(
 	-- Nothing to shoot from. Hiding is still better than standing there.
 	local first = tries[1]
 	return if first then { position = first.at, low = first.low, peek = first.at } else nil
+end
+
+-- A step to get the gun out of a wall it points into: backwards when that is
+-- free, another way the next time it's tried. Nil when nothing is free.
+function Cover.out(map: Map, from: Vector3, gun: Vector3, try: number): Vector3?
+	local way = gun * Vector3.new(1, 0, 1)
+	way = if way.Magnitude > 0.01 then way.Unit else Vector3.zAxis
+	for i = 0, #TURNS - 1 do
+		local turn = TURNS[(try + i) % #TURNS + 1]
+		local to = from + CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(way) * OUT
+		if map.clear(from + Cover.CHEST, to + Cover.CHEST) and map.clear(from + KNEE, to + KNEE) then
+			return to
+		end
+	end
+	return nil
 end
 
 return Cover

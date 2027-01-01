@@ -150,7 +150,7 @@ return {
 		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }, {}) == "workbench")
 		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }, {}) == "water")
 		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, {}) == nil, "nobody knows of the tunnel yet")
-		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, { wall = 6 }) == "gym")
+		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, { wall = 4 }) == "gym")
 		assert(Walk.near(-42, 0) == "door" and Walk.near(2, 14) == "heat" and Walk.near(-34, 0) == "runner")
 		assert(Walk.pointed({ 0, 90, 40 }, { 0, 1, 0 }, {}) == nil)
 	end,

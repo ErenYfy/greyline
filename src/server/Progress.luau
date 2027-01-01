@@ -37,7 +37,7 @@ function Progress.awards(player: Player)
 		return
 	end
 	local now = Awards.reached(progress)
-	for _, award in Awards.list do
+	for _, award in Awards.all() do
 		if had and now[award.id] and not had[award.id] then
 			Progress.say(player, `Award  ·  {award.name}`)
 		end
@@ -103,7 +103,7 @@ end
 
 function Progress.start()
 	Saves.onLoaded(function(player, data)
-		Quests.tidy(data.progress, os.time())
+		Quests.tidy(data.progress, os.time(), Saves.carried(player) ~= nil)
 		Skills.rust(data.progress.skills, Daily.day(os.time()))
 		Progress.send(player)
 	end)

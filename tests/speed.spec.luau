@@ -27,6 +27,16 @@ return {
 		assert(meter.level >= 2, "never up again")
 		assert(run(Speed.meter(3), 48, 300) == 0, "changes for no reason")
 	end,
+	["a player's wish counts for that part alone, and every part is in one"] = function()
+		local low, high = Speed.LEVELS[1], Speed.LEVELS[3]
+		local mixed = Speed.mix(1, { grass = 3, shadows = 0 })
+		assert(mixed.grass == high.grass and mixed.shadows == low.shadows and mixed.rain == low.rain)
+		mixed = Speed.mix(1, { grass = 3, shadows = 3, effects = 3, distance = 3 })
+		for name, value in high do
+			assert(mixed[name] == value, `nobody can set {name}`)
+		end
+		assert(low.grass ~= high.grass, "the levels themselves were changed")
+	end,
 	["loading is not a slow screen"] = function()
 		local meter = Speed.meter(3)
 		for _ = 1, 20 do
@@ -78,7 +88,11 @@ return {
 	end,
 	["every piece of worn gear has a colour for far away"] = function()
 		local Far = harness.shared("Wear/Far")
+		local Looks: { [string]: boolean } = { head = true, hair = true, beard = true }
 		for id, shape in harness.shared("Wear/Shapes").all do
+			if Looks[shape.kind] then
+				continue -- heads and hair take the colour the player picked
+			end
 			for _, piece in shape.pieces do
 				local hex = Far[id] and Far[id][piece.name]
 				assert(hex and #hex == 6, `{id} {piece.name}: run tools/wear/far.py`)

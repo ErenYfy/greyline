@@ -22,22 +22,17 @@ local function guns(): { Items.Item }
 	return list
 end
 
-local function name(item: Items.Item): string
-	local def = Items.get(item.id)
-	return if def then def.name else item.id
-end
-
 -- What the key does here, in words.
 function HideoutRange.offer(): string
 	local list = guns()
 	if #list == 0 then
 		return "You have no gun that can fire"
 	elseif index == 0 then
-		return `Try the {name(list[1])}`
+		return `Try the {Items.name(list[1].id)}`
 	elseif #list == 1 then
 		return "Put it down"
 	end
-	return `Next: {name(list[index % #list + 1])}`
+	return `Next: {Items.name(list[index % #list + 1].id)}`
 end
 
 function HideoutRange.next()

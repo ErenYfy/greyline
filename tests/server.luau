@@ -68,6 +68,18 @@ local function netNames(): any
 	return luau.load(fs.readFile(file), { debugName = file, environment = environment })()
 end
 
+-- As it is now: what is on its way doesn't change any more.
+local function copied(value: any): any
+	if type(value) ~= "table" or getmetatable(value) then
+		return value
+	end
+	local made = {}
+	for key, inner in value do
+		made[key] = copied(inner)
+	end
+	return made
+end
+
 function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
 	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
@@ -105,6 +117,16 @@ function Server.new(together: Shared?): any
 		while world.now < stop - 1e-9 do
 			local dt = world.frame or 1 / 60
 			world.now += dt
+			-- Their screens show the raid at once, but for those with `blind` (client/Curtain).
+			for _, player in world.players do
+				if player.Character ~= player.seen and not player.blind then
+					player.seen = player.Character
+					player.sees = world.now + 0.05
+				elseif player.sees and world.now >= player.sees and not player.blind then
+					player.sees = nil
+					world.ask(player, "RaidSeen")
+				end
+			end
 			if world.physics then
 				world.physics(dt)
 			end
@@ -134,7 +156,8 @@ function Server.new(together: Shared?): any
 						for i = 1, select("#", ...) do
 							wire.check((select(i, ...)), `{name}({i})`)
 						end
-						table.insert(world.sent, { to = player, name = name, args = { ... } })
+						local args = if world.copies then copied({ ... }) else { ... }
+						table.insert(world.sent, { to = player, name = name, args = args, at = world.now })
 					end,
 					FireAllClients = function(_, ...)
 						for i = 1, select("#", ...) do
@@ -267,6 +290,9 @@ function Server.new(together: Shared?): any
 				for _, name in { "AddUserId", "Reconcile" } do
 					profile[name] = function() end
 				end
+				function profile.IsActive()
+					return shares.sessions[key] == profile
+				end
 				profile.OnAfterSave = signal()
 				function profile.Save()
 					wire.check(profile.Data, "save", true)
@@ -293,6 +319,17 @@ function Server.new(together: Shared?): any
 	local services: { [string]: any } = {
 		Players = playersService,
 		TeleportService = teleport,
+		-- Names with "bad" in them come back as hashes; `world.noFilter` makes it fail.
+		TextService = {
+			FilterStringAsync = function(_, text: string)
+				assert(not world.noFilter, "filter failed")
+				return {
+					GetNonChatStringForBroadcastAsync = function()
+						return (string.gsub(text, "bad", "###"))
+					end,
+				}
+			end,
+		},
 		MemoryStoreService = {
 			GetHashMap = function()
 				return memory
@@ -445,6 +482,7 @@ function Server.new(together: Shared?): any
 			if hit then
 				hit.Instance = hit.Instance or floor
 				hit.Material = hit.Material or roblox.Enum.Material.Concrete
+				hit.Distance = hit.Distance or if hit.Position then (hit.Position - from).Magnitude else nil
 			end
 			return hit
 		end
@@ -455,7 +493,22 @@ function Server.new(together: Shared?): any
 				Instance = floor,
 				Position = roblox.Vector3.new(from.X, 0, from.Z),
 				Normal = roblox.Vector3.new(0, 1, 0),
+				Distance = from.Y,
 			}
+		end
+		return nil
+	end
+	-- Many lines next to each other, close enough for thin walls.
+	space.Blockcast = function(_, from: any, size: any, move: any, params: any)
+		local steps = if world.wall then 8 else 1
+		for i = -steps, steps do
+			for k = -steps, steps do
+				local side = roblox.Vector3.new(i / steps * size.X / 2, 0, k / steps * size.Z / 2)
+				local hit = space:Raycast(from.Position + side, move, params)
+				if hit then
+					return hit
+				end
+			end
 		end
 		return nil
 	end
@@ -665,6 +718,13 @@ function Server.new(together: Shared?): any
 			{ UserId = id, Parent = playersService, Name = `player{id}`, DisplayName = `Player{id}` }
 		player.GetJoinData = function()
 			return { TeleportData = ticket }
+		end
+		local attributes: { [string]: any } = {}
+		player.GetAttribute = function(_, name: string)
+			return attributes[name]
+		end
+		player.SetAttribute = function(_, name: string, value: any)
+			attributes[name] = value
 		end
 		player.RequestStreamAroundAsync = function() end
 		player.Kick = function(_, why)

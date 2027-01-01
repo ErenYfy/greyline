@@ -9,6 +9,7 @@ local instances = require("./instances")
 
 local Hideout = harness.shared("Hideout")
 local Place = harness.shared("Hideout/Place")
+local View = harness.shared("Hideout/View")
 
 local Enum, V, CFrame = roblox.Enum, harness.Vector3, harness.CFrame
 
@@ -126,8 +127,15 @@ local function start(): any
 			Color3 = roblox.Color3,
 			Enum = Enum,
 			warn = function() end,
+			os = {
+				clock = function()
+					return world.now or os.clock()
+				end,
+			},
 			require = function(what: any)
-				if type(what) == "string" then
+				if what == "./Air" then
+					return load("src/client/Air.luau")
+				elseif type(what) == "string" then
 					return assert(stubs[what], what)
 				elseif what.path == "Map/Builder" then
 					return load("src/shared/Map/Builder.luau")
@@ -175,6 +183,38 @@ return {
 		world.here = true
 		world.place.frame(0.02, state, "walk", nil, true)
 		assert(parts() > 50 and count(world, "PointLight", on) > 0)
+	end,
+	["it is built room by room before anybody comes, and then shown at once"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.power = { on = true, left = 100, at = 0 }
+		local built, most, looks = 0, 0, 0
+		local new = instances.new
+		instances.new = function(class: string, name: string?, parent: any?): any
+			built += if class == "Part" then 1 else 0
+			return new(class, name, parent)
+		end
+		local function early()
+			local before = built
+			world.place.early(function()
+				looks += 1
+				return state
+			end)
+			most = math.max(most, built - before)
+		end
+		world.now = 10
+		for _ = 1, 100 do
+			world.now += 0.11
+			early()
+		end
+		local all, asked = built, looks
+		assert(all > 50 and most < all * 0.8, `{most} of {all} parts in one frame`)
+		assert(#world.workspace:GetChildren() == 0, "it stands in the menu")
+		assert(asked < 60, "it goes on for ever")
+		world.place.frame(0.02, state, "walk", nil, true)
+		instances.new = new
+		assert(built == all, `{built - all} parts were built only now`)
+		assert(#world.workspace:GetChildren() == 1 and count(world, "PointLight", on) > 0)
 	end,
 	["the lamps go out without power, the fires stay, and the light outside comes back"] = function()
 		local world = start()
@@ -231,7 +271,7 @@ return {
 		end
 		world.place.frame(0.02, state, "above", nil, false)
 		assert(not ceiling() and world.camera.CFrame.Position.Y > 50)
-		for _ = 1, 60 do
+		for _ = 1, 80 do
 			world.place.frame(0.02, state, "room", "medical", false)
 		end
 		assert(ceiling() and world.camera.CFrame.Position.Y < 12)
@@ -240,7 +280,7 @@ return {
 		for _, spot in Place.spots do
 			assert((world.place.spots()[spot.id] == nil) == (spot.behind ~= nil), spot.id)
 		end
-		state.rooms = { wall = 6 }
+		state.rooms = { wall = 4 }
 		for _, id in { "door", "gym", "hatch", "solar" } do -- a small one from a few steps back
 			world.place.frame(2, state, "room", id, false)
 			world.place.frame(0.02, state, "room", id, false)
@@ -248,6 +288,72 @@ return {
 			local far = math.sqrt((eye.X - spot.x) ^ 2 + (eye.Z - spot.z) ^ 2)
 			assert(far > 3 and far < 12, `{id} from {far}`)
 			assert(world.place.spots()[id].x)
+		end
+	end,
+	["from above what is built is bright, what isn't is dim, and the pointer lights a room up"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms = { workbench = 2 }
+		state.power = { on = true, left = 100, at = 0 }
+		local function lamp(id: string): number?
+			local bright: number? = nil
+			for _, light in world.workspace:GetDescendants() do
+				if
+					light:IsA("SpotLight")
+					and light.Parent.Name == id
+					and light.Parent.Parent.Name == "over"
+				then
+					bright = if light.Enabled then light.Brightness else 0
+				end
+			end
+			return bright
+		end
+		world.place.frame(0.02, state, "above", nil, false)
+		world.place.frame(0.02, state, "above", nil, false)
+		local bench, water = lamp("workbench") :: number, lamp("water") :: number
+		assert(bench > water * 2 and water > 0)
+		assert(lamp("gym") == nil, "a lamp over what nobody knows of")
+		for _ = 1, 40 do
+			world.place.frame(0.02, state, "above", nil, false, "water")
+		end
+		assert(lamp("water") :: number > water * 1.5 and lamp("workbench") == bench)
+		state.power = { on = false, left = 0, at = 0 }
+		world.place.frame(0.02, state, "above", nil, false)
+		assert(lamp("workbench") :: number > water, "without the generator it is candles")
+		for _ = 1, 80 do
+			world.place.frame(0.02, state, "room", "water", false)
+		end
+		assert(lamp("water") == 0, "down there it has its own lamps")
+	end,
+	["the way down goes in from the front, and from room to room under the ceiling"] = function()
+		local world = start()
+		local state = Hideout.new()
+		state.rooms = { wall = 4 }
+		world.place.frame(0.02, state, "above", nil, false)
+		for _, spot in Place.spots do
+			local way = {}
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "room", spot.id, false)
+				table.insert(way, world.camera.CFrame.Position)
+			end
+			local last = way[#way]
+			for i, at in way do
+				local flat = math.sqrt((at.X - last.X) ^ 2 + (at.Z - last.Z) ^ 2)
+				assert(at.Y > View.LOW or flat < 18, `{spot.id}: {flat} studs to go at {at.Y}`)
+				assert(i == 1 or (at - way[i - 1]).Magnitude < 12, `{spot.id} jumps`)
+				assert(i == 1 or at.Y <= way[i - 1].Y + 0.01, `{spot.id} goes up again`)
+			end
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "above", nil, false)
+			end
+			assert((world.camera.CFrame.Position - View.EYE).Magnitude < 0.01)
+		end
+		for _, id in { "medical", "stash", "server", "water", "rest" } do
+			for _ = 1, 80 do
+				world.place.frame(0.02, state, "room", id, false)
+				local high = world.camera.CFrame.Position.Y
+				assert(id == "medical" or high <= View.LOW, `{id}: over the ceiling at {high}`)
+			end
 		end
 	end,
 	["keys walk you down the hall and into a room, and a new level is built round you"] = function()

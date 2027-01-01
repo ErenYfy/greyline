@@ -1,0 +1,176 @@
+--!strict
+-- Hits, limps, ducking and calm moves (View/Reflex) with the game's own code, as
+-- the same JSON soldiers.luau writes, for soldiers.py.
+--
+--   lune run tools/preview/reflex.luau <out.json> <fps> <gun id>:<outfit>:<act,act,...>:<kind> ...
+--
+-- Acts: <n> waits n seconds; walk, slow, run, stop, crouch, up, aim, low, calm,
+-- tense; idle=<word>; limp=<-1..1>; hurt=<0..1>; wound=<zone>; crack=<-1|1>; and
+-- hit=<part>/<from: front, back, left, right>/<force>.
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local harness = require("../../tests/harness")
+local BodyMotion = harness.shared("View/BodyMotion")
+local BodyPose = harness.shared("View/BodyPose")
+local Fit = harness.shared("Wear/Fit")
+local GunParts = harness.shared("View/GunParts")
+local Guns = harness.shared("Guns")
+local Movement = harness.shared("Movement")
+local Reflex = harness.shared("View/Reflex")
+local Soldier = harness.shared("Wear/Soldier")
+local CFrame, Vector3 = harness.CFrame, harness.Vector3
+
+local out, FPS = process.args[1], tonumber(process.args[2]) :: number
+local STEP = 1 / 120
+local SPEEDS: { [string]: number } = { walk = Movement.WALK, slow = 6, run = Movement.SPRINT, stop = 0 }
+local FROM: { [string]: any } = {
+	front = Vector3.new(0, 0, 1),
+	back = Vector3.new(0, 0, -1),
+	left = Vector3.new(1, 0, 0),
+	right = Vector3.new(-1, 0, 0),
+}
+
+local function numbers(cf: any): { number }
+	local list = { cf:GetComponents() }
+	for i, n in list do
+		list[i] = math.round(n * 1e5) / 1e5
+	end
+	return list
+end
+
+local function film(job: string, index: number): any
+	local words = string.split(job, ":")
+	local gun = assert(Guns.get(words[1]))
+	local worn = if words[2] ~= "" then string.split(words[2], "+") else {}
+	local motion, reflex = BodyMotion.new(), Reflex.new(index * 7.31, words[4])
+	motion.seed = index * 7.31
+	local how: any = { speed = 0, crouch = 0, low = true, calm = true, limp = 0, hurt = 0 }
+	local ground, frames, nextFrame, label = Vector3.zero, {}, 0, ""
+	local solved: any
+
+	local function step()
+		ground += Vector3.new(0, 0, motion.velocity.Z) * STEP
+		solved = BodyMotion.step(motion, {
+			velocity = Vector3.new(0, 0, -how.speed),
+			turned = 0,
+			crouch = how.crouch,
+			prone = false,
+			lean = 0,
+			aside = 0,
+			pitch = 0,
+			gun = gun,
+			low = how.low,
+			stow = false,
+			limp = how.limp,
+		}, STEP)
+		Reflex.step(reflex, {
+			speed = motion.velocity.Magnitude,
+			prone = false,
+			low = how.low,
+			busy = false,
+			calm = how.calm,
+			hurt = how.hurt,
+			wound = how.wound,
+			glance = motion.glance,
+			idle = how.idle,
+			near = 1,
+		}, solved, STEP)
+		if motion.now < nextFrame then
+			return
+		end
+		nextFrame += 1 / FPS
+		local parts, placed = {}, BodyPose.parts(solved)
+		for name, at in placed do
+			parts[name] = numbers(at)
+		end
+		local frame: any =
+			{ name = label, body = parts, ground = { ground.X, ground.Z }, height = 0, flash = false }
+		frame.gun = numbers(placed.UpperTorso * solved.gun)
+		frame.parts = {}
+		for name, cf in
+			GunParts.solve(gun, {
+				sinceShot = 10,
+				boltOpen = false,
+				trigger = 0,
+				mode = gun.modes[1],
+				boltCatch = 0,
+				charge = 0,
+				lift = 0,
+				open = 0,
+			})
+		do
+			frame.parts[name] = numbers(cf)
+		end
+		frame.magazine = numbers(placed.UpperTorso * solved.gun * CFrame.new(gun.rig.pivots.Magazine))
+		table.insert(frames, frame)
+	end
+
+	step()
+	for _, word in string.split(words[3], ",") do
+		local pair = string.split(word, "=")
+		local verb, value = pair[1], pair[2]
+		local seconds = tonumber(verb)
+		if seconds then
+			local till = motion.now + seconds
+			while motion.now < till do
+				step()
+			end
+			continue
+		end
+		label = word
+		if SPEEDS[verb] then
+			how.speed = SPEEDS[verb]
+		elseif verb == "crouch" or verb == "up" then
+			how.crouch = if verb == "crouch" then 1 else 0
+		elseif verb == "aim" or verb == "low" then
+			how.low = verb == "low"
+		elseif verb == "calm" or verb == "tense" then
+			how.calm = verb == "calm"
+		elseif verb == "limp" or verb == "hurt" then
+			how[verb] = tonumber(value)
+		elseif verb == "wound" then
+			how.wound = value
+		elseif verb == "idle" then
+			how.idle = value -- lean, talk, gun or road (Ai/Idle)
+		elseif verb == "crack" then
+			Reflex.crack(reflex, tonumber(value))
+		elseif verb == "hit" then
+			local what = string.split(value, "/")
+			local way = FROM[what[2]]
+			local at = BodyPose.parts(solved)[what[1]].Position - way * 0.5
+			Reflex.hit(reflex, what[1], at, way * tonumber(what[3]))
+		else
+			error(`no act {word}`)
+		end
+	end
+	local meshes = {}
+	for _, placed in Fit.solve(worn, {}) do
+		table.insert(meshes, {
+			item = placed.item,
+			name = placed.name,
+			body = placed.body,
+			cframe = numbers(placed.offset),
+			size = { placed.size.X, placed.size.Y, placed.size.Z },
+		})
+	end
+	local pivot, muzzle = gun.rig.pivots.Magazine, gun.rig.points.Muzzle
+	return {
+		gun = gun.id,
+		pivot = { pivot.X, pivot.Y, pivot.Z },
+		muzzle = { muzzle.X, muzzle.Y, muzzle.Z },
+		worn = meshes,
+		frames = frames,
+	}
+end
+
+local films = {}
+for i = 3, #process.args do
+	table.insert(films, film(process.args[i], i))
+end
+local body = {}
+for name, size in Soldier.SIZES do
+	body[name] = { size.X, size.Y, size.Z }
+end
+fs.writeFile(out, serde.encode("json", { fps = FPS, body = body, films = films }))

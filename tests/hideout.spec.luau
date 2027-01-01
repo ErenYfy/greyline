@@ -85,6 +85,45 @@ local function has(sheet: any, action: string, arg: any?): boolean
 end
 
 return {
+	["every level of every room does something, and says so"] = function()
+		local own = { stash = true, server = true, hatch = true, runner = true, gym = true }
+		for _, id in { "range", "trophies", "guns", "gear" } do
+			own[id] = true -- more room, or something to do there
+		end
+		for _, room in Hideout.list do
+			local before = ""
+			for level, step in room.steps do
+				local words = table.concat(Hideout.words(room.id, level), ", ")
+				local makes = false
+				for _, recipe in Hideout.recipes do
+					makes = makes or (recipe.room == room.id and recipe.level == level)
+				end
+				assert(step.gives ~= "" and (own[room.id] or makes or words ~= before), `{room.id} {level}`)
+				before = words
+			end
+		end
+		assert(Hideout.words("door", 1)[1] == "Drifter runs 5% sooner")
+		assert(table.find(Hideout.words("wall", 4), "Fuel lasts 25% longer"))
+		-- And what it says is so.
+		local state, recipe = Hideout.new(), Hideout.recipes[1]
+		local slow = Hideout.time(state, recipe)
+		state.rooms.light = 3
+		assert(math.abs(Hideout.time(state, recipe) - slow * 0.85) <= 1)
+	end,
+	["something opens every few levels, and never everything at once"] = function()
+		local Ahead = harness.shared("Progress/Ahead")
+		local level, times = 1, 0
+		while true do
+			local next = Ahead.after(level)
+			if next == nil then
+				break
+			end
+			assert(next.level > level and next.level - level <= 4, next.text)
+			assert(not string.find(next.text, ","), next.text)
+			level, times = next.level, times + 1
+		end
+		assert(times == 13 and level == 24)
+	end,
 	["every room, level and recipe asks for things that exist"] = function()
 		for _, room in Hideout.list do
 			for level, step in room.steps do
@@ -178,7 +217,7 @@ return {
 		assert(Hideout.blocked(state, "stash") == "Needs Air shafts level 1")
 		state.rooms.vents = 1
 		Deals.receive(stash, "bandage", 5, uid)
-		Deals.receive(stash, "marks", 90000, uid)
+		Deals.receive(stash, "marks", Hideout.room("stash").steps[2].marks, uid)
 		Deals.receive(stash, "bolts_box", 3, uid)
 		Deals.receive(stash, "wrench_adjust", 1, uid)
 		assert(Hideout.build(state, stash, "stash", NOW) == nil and stash.id == "@stash")
@@ -201,8 +240,8 @@ return {
 		assert(Hideout.build(state, stash, "vents", NOW, who) == "Needs Strength level 2")
 		who.skills.strength.points = Skills.start(2)
 		assert(Hideout.build(state, stash, "vents", NOW, who) == nil)
-		state.rooms = { wall = 6, light = 2 }
-		assert(Hideout.blocked(state, "gear", who) == "Needs trust level 2 with Quartermaster")
+		state.rooms = { wall = 4, light = 2 }
+		assert(Hideout.blocked(state, "gear", who) == "Needs level 2 with Quartermaster")
 		level = 2
 		assert(Hideout.blocked(state, "gear", who) == nil)
 	end,
@@ -451,6 +490,60 @@ return {
 						local out = i == 2 and (room.id == "workbench" or room.id == "water")
 						assert(has(sheet, "collect") == out, `{i} {room.id}`)
 					end
+				end
+			end
+		end
+	end,
+	["a tile for every room somebody knows, and all there is to make can be reached"] = function()
+		local Place = harness.shared("Hideout/Place")
+		for _, room in Hideout.list do
+			local tile = HideoutLayout.TILES[room.id]
+			assert(tile and Items.get(tile.like), room.id)
+		end
+		local start, full = Hideout.new(), Hideout.new()
+		for _, room in Hideout.list do
+			full.rooms[room.id] = #room.steps
+		end
+		for _, state in { start, full } do
+			for _, size in { { 1920, 1080 }, { 1920, 941 }, { 1190, 893 }, { 2560, 1080 } } do
+				local view: any = {
+					width = size[1],
+					height = size[2],
+					now = NOW,
+					state = state,
+					stash = rich(),
+					spots = { stash = { x = 600, y = 300 } },
+					pointed = "stash",
+					news = {},
+				}
+				local seen: { [string]: any } = {}
+				local last: any = nil
+				for _, e in HideoutLayout.solve(view) do
+					if e.action and e.action.name == "room" and e.line and e.h > 60 then -- not the marks
+						assert(seen[e.action.arg] == nil, "twice")
+						assert(last == nil or last.x + last.w <= e.x, "one tile on another")
+						assert(e.x >= 0 and e.x + e.w <= size[1] and e.w >= 38, `{e.w} wide`)
+						seen[e.action.arg], last = e, e
+					end
+				end
+				for _, room in Hideout.list do
+					assert((seen[room.id] ~= nil) == Place.known(room.id, state.rooms), room.id)
+				end
+				view.room = "workbench"
+				local made: { [string]: boolean } = {}
+				for page = 0, 8 do
+					view.page = page
+					for _, e in HideoutLayout.solve(view) do
+						if e.action and e.action.name == "make" then
+							made[e.action.arg] = true
+						end
+					end
+				end
+				for _, recipe in Hideout.recipes do
+					assert(
+						state == start or recipe.room ~= "workbench" or made[recipe.id],
+						`{recipe.id} is on no page`
+					)
 				end
 			end
 		end

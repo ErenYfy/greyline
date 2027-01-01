@@ -27,6 +27,13 @@ local CALL_AGAIN = 75
 local SHOW = 3.5 -- seconds the Ferryman stays in one place once he shoots
 local SLIP_AGAIN = 9
 local LURK = 14
+local STRIDE, STEP_ON = 24, 8 -- studs one of a drilled group runs in one go, and at least
+local NEAR = 30 -- studs at which they stop that and go in
+local WAIT_FROM, WAIT_TO = 4, 7 -- seconds in the dark before the Foreman comes
+local LAMP = 1.5 -- seconds his lamp is on before he does
+local BEFORE, BESIDE = 5, 4 -- studs from him to the guard who shields him
+local SCREEN = 14 -- studs ahead of him where the others look for cover
+local COLD = 14 -- seconds without a sign of someone
 local WATCH_FROM, WATCH_TO = 26, 48 -- studs from the dead to where the Undertaker waits
 local VIGIL = 80 -- seconds
 local TOO_MANY = 12 -- tries to find a place to watch from
@@ -59,31 +66,58 @@ local function goAt(m: Mind, w: World, b: Body, c: Memory.Contact, stop: number)
 	return order
 end
 
-local function charge(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+-- The Foreman and his night shift. All their lamps go out when they know of
+-- someone. Then his alone comes on, and a moment later he comes himself: goes
+-- in, takes a breath in the dark, goes in again. Once he is alone it stays on.
+local function shift(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	m.charge = m.charge or { on = false, lit = false, till = w.now + between(w, WAIT_FROM, WAIT_TO) }
 	local state = m.charge
-	if state == nil or w.now >= state.till then
-		-- Goes in, then takes a breath behind something, then goes in again.
-		local on = state == nil or not state.on
-		state = { on = on, till = w.now + (if on then between(w, 7, 11) else between(w, 3, 5)) }
-		m.charge = state
-		if on then
-			m.shouted = w.now
-			Squad.push(m.squad, m, (state :: any).till)
+	assert(state, "no plan")
+	local alone = #m.squad.members < 2
+	if state.on and m.litAt == nil then
+		state.on, state.till = false, w.now -- had to break off: the lamp comes first again
+	end
+	if state.on and w.now >= state.till then
+		state.on, state.lit = false, false
+		state.till = w.now + (if alone then between(w, 1, 2) else between(w, 3, 5))
+	end
+	local cold = w.now - c.knownAt > COLD or leashed(m, c.position)
+	if alone then
+		state.lit = true
+		state.till = if state.on then state.till else math.min(state.till, w.now + 2)
+	elseif cold then
+		state.lit = false
+	end
+	if not state.on then
+		if w.now < state.till or cold then
+			return nil
 		end
-		local order = if on then goAt(m, w, b, c, AT_ARMS) else nil
+		state.lit = true
+		if m.litAt == nil or w.now - m.litAt < LAMP then
+			-- Up on his feet, loads, and everybody can see where he is.
+			local order = plain("lamp")
+			order.look = c.position + REACH
+			order.target = if c.visible then c else nil
+			order.reload = b.rounds < b.magSize * 0.7 and b.spares
+			return order
+		end
+		state.on, state.till = true, w.now + between(w, 7, 11)
+		m.shouted = w.now
+		Squad.push(m.squad, m, state.till)
+		local order = goAt(m, w, b, c, AT_ARMS)
 		if order then
 			order.say = "charge"
 		end
 		return order
 	end
 	local dry = b.rounds <= 0 or b.reloading
-	if not state.on or (dry and flat(c.position, b.position) > 20) or w.now - c.knownAt > 12 then
+	if (dry and flat(c.position, b.position) > 20) or w.now - c.knownAt > 12 then
 		return nil
 	end
 	return goAt(m, w, b, c, AT_ARMS)
 end
 
--- Raging: no cover, no rest, until one of them is dead.
+-- Raging: no cover, no rest, until one of them is dead or it wears off.
 local function rage(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
 	return if w.now - c.knownAt < 20 then goAt(m, w, b, c, 10) else nil
 end
@@ -168,6 +202,152 @@ local function ghost(m: Mind, w: World, b: Body, c: Memory.Contact, since: numbe
 	return order
 end
 
+-- Down on a knee, gun on the place where someone was last, a few rounds at it
+-- now and then.
+local function overwatch(w: World, b: Body, f: Thoughts.Fight, c: Memory.Contact): Order
+	local order = plain("overwatch")
+	order.crouch, order.look = true, c.position + REACH
+	order.reload = b.rounds < b.magSize * 0.4 and b.spares
+	if w.now >= f.nextBlind and w.now - c.knownAt < 8 and b.rounds > b.magSize * 0.4 then
+		order.target, order.blind = c, true
+		if w.now > f.nextBlind + 0.8 then
+			f.nextBlind = w.now + between(w, 1.5, 3.5)
+		end
+	end
+	return order
+end
+
+-- In front of the one it guards (`at`), on the side danger comes from.
+local function shield(_: Mind, w: World, b: Body, at: Vector3, from: Vector3, c: Memory.Contact?): Order?
+	if b.healing then
+		return nil
+	end
+	local offset = (from - at) * Vector3.new(1, 0, 1)
+	local distance = offset.Magnitude
+	local toward = if distance > 1 then offset.Unit else Vector3.xAxis
+	local side = toward:Cross(Vector3.yAxis)
+	local visible = c ~= nil and c.visible
+	-- A little to one side, or he'd stand in the way of both guns.
+	local ahead = at + toward * math.min(BEFORE, distance * 0.5)
+	local own = if (b.position - at):Dot(side) >= 0 then side else -side
+	local spot = w.ground(ahead + own * BESIDE) or w.ground(ahead - own * BESIDE) or w.ground(ahead)
+	local order = plain("shield")
+	order.look = from + REACH
+	order.target = if visible then c else nil
+	order.reload = b.rounds < b.magSize * (if visible then 0.01 else 0.4) and b.spares
+	local off = if spot then flat(spot, b.position) else 0
+	if spot and off > 2 and not b.stuck then
+		order.move, order.pace = spot, if off > 7 then "run" else "jog"
+	else
+		order.crouch = not visible
+	end
+	return order
+end
+
+-- Something is there and nobody knows what: the others go and look, he doesn't
+-- leave the one he guards.
+function Natures.stay(m: Mind, w: World, b: Body, lead: Vector3): Order?
+	local boss = if m.kind.ward then Squad.one(m.squad, m.kind.ward) else nil
+	local at = if boss then Squad.where(m.squad, boss) else nil
+	if at == nil or Squad.shieldOf(m.squad, boss) ~= m then
+		return nil
+	end
+	return shield(m, w, b, at, lead, nil)
+end
+
+-- Guards somebody. One of them is always right in front of him, the others get
+-- behind something between him and them, and shoot while he goes in.
+local function ward(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	local boss = Squad.one(m.squad, m.kind.ward :: string)
+	local at = if boss then Squad.where(m.squad, boss) else nil
+	local f = m.fight
+	if boss == nil or at == nil or f == nil then
+		return nil
+	end
+	if Squad.shieldOf(m.squad, boss) == m then
+		return shield(m, w, b, at, c.position, c)
+	end
+	local offset = (c.position - at) * Vector3.new(1, 0, 1)
+	local distance = offset.Magnitude
+	local toward = if distance > 1 then offset.Unit else Vector3.xAxis
+	local side = toward:Cross(Vector3.yAxis)
+	if m.screened < m.squad.alarmAt then
+		m.screened = m.squad.alarmAt
+		local own = if (b.position - at):Dot(side) >= 0 then side else -side
+		local ahead = at + toward * math.min(SCREEN, distance * 0.5) + own * SCREEN * 0.6
+		local spot =
+			Cover.find(w, ahead, c.position + Cover.EYE, 18, false, w.random(), Squad.taken(m.squad, m))
+		local to = if spot then spot.position else w.ground(ahead)
+		m.slip = if to and not leashed(m, to) then { spot = to, till = w.now + 5, there = false } else nil
+	end
+	local slip = m.slip
+	if slip then
+		if flat(slip.spot, b.position) > ARRIVE and not b.stuck and w.now < slip.till then
+			local order = plain("screen")
+			order.move, order.pace = slip.spot, "run"
+			if c.visible then
+				order.look, order.target, order.pace = c.position + REACH, c, "jog"
+			end
+			return order
+		end
+		m.slip = nil
+	end
+	if c.visible or f.spot or w.now - m.hurtAt < HURT or not Squad.busy(m.squad, m, w.now) then
+		return nil
+	end
+	return overwatch(w, b, f, c)
+end
+
+-- Like soldiers cross a street: one runs a short way closer, the others kneel,
+-- light on, and keep that head down. There is always one in the open and always
+-- a gun on the place where someone was last.
+local function drill(m: Mind, w: World, b: Body, c: Memory.Contact): Order?
+	local f = m.fight
+	local distance = flat(c.position, b.position)
+	if
+		#m.squad.members < 2
+		or f == nil
+		or distance < NEAR
+		or w.now - c.knownAt > COLD
+		or w.now - m.hurtAt < HURT
+		or b.healing
+		or leashed(m, c.position)
+	then
+		m.slip = nil
+		Squad.ran(m.squad, m, w.now)
+		return nil
+	end
+	if Squad.runs(m.squad, m, c.position, w.now) and b.rounds > 0 and not b.reloading then
+		local slip = m.slip
+		if slip == nil then
+			local toward = ((c.position - b.position) * Vector3.new(1, 0, 1)).Unit
+			local aside = toward:Cross(Vector3.yAxis) * between(w, -10, 10)
+			local ahead = b.position + toward * math.min(STRIDE, distance - NEAR + STEP_ON) + aside
+			local taken = Squad.taken(m.squad, m)
+			local spot = Cover.find(w, ahead, c.position + Cover.EYE, 14, false, w.random(), taken)
+			local to = if spot then spot.position else w.ground(ahead)
+			if to and flat(to, c.position) > distance - STEP_ON then
+				to = w.ground(ahead) -- that would be no step forward
+			end
+			slip = { spot = to or b.position, till = 0, there = false }
+			m.slip = slip
+		end
+		assert(slip, "nowhere to run")
+		if flat(slip.spot, b.position) > ARRIVE and not b.stuck then
+			local order = plain("bound")
+			order.move, order.pace = slip.spot, "run"
+			return order
+		end
+		Squad.ran(m.squad, m, w.now)
+	else
+		m.slip = nil
+	end
+	if c.visible or f.spot then
+		return nil -- shoots like anybody, from behind something if there is anything
+	end
+	return overwatch(w, b, f, c)
+end
+
 -- Shoots from where it is. When it gets hit it ducks, like anybody.
 local function post(m: Mind, w: World, _b: Body, c: Memory.Contact): Order?
 	if w.now - m.hurtAt < HURT then
@@ -195,14 +375,18 @@ end
 -- `since` is when this fight began.
 function Natures.fight(m: Mind, w: World, b: Body, c: Memory.Contact, since: number): Order?
 	local nature = m.kind.nature
-	if m.rage then
+	if m.rage or w.now < m.fury then
 		return rage(m, w, b, c)
-	elseif nature == "charge" then
-		return charge(m, w, b, c)
+	elseif m.kind.ward then
+		return ward(m, w, b, c)
+	elseif nature == "shift" then
+		return shift(m, w, b, c)
 	elseif nature == "command" then
 		return command(m, w, b, c, since)
 	elseif nature == "ghost" then
 		return ghost(m, w, b, c, since)
+	elseif nature == "drill" then
+		return drill(m, w, b, c)
 	elseif nature == "post" then
 		return post(m, w, b, c)
 	elseif nature == "blade" then
@@ -256,6 +440,18 @@ local function vigil(m: Mind, w: World, b: Body): Order?
 	end
 	order.state, order.crouch, order.look = "vigil", true, toll.at + REACH
 	return order
+end
+
+-- Whether the lamp on its hat is out. Only the Foreman and his guards do that.
+function Natures.dark(m: Mind, now: number): boolean
+	if m.kind.nature ~= "shift" and m.kind.ward == nil then
+		return false
+	end
+	local charge = m.charge
+	local lit = not Squad.alarmed(m.squad, now)
+		or (charge ~= nil and charge.lit == true and (m.fight ~= nil or #m.squad.members < 2))
+	m.litAt = if lit then m.litAt or now else nil
+	return not lit
 end
 
 -- Someone died there.

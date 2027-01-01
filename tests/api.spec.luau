@@ -53,7 +53,9 @@ return {
 			local number = 0
 			for _, line in string.split(fs.readFile(path), "\n") do
 				number += 1
-				local left = string.match(line, "^([^=]*[^=~<>])=[^=]")
+				-- A type like { [Skills.Id]: string } sets nothing.
+				local plain = string.gsub(line, "%[[%w%.]+%]:", "")
+				local left = string.match(plain, "^([^=]*[^=~<>])=[^=]")
 				for name in string.gmatch(left or "", "%.(%u%w+)") do
 					if may[name] == false and not OURS[name] then
 						table.insert(wrong, `{path}:{number} sets {name}`)
@@ -102,5 +104,38 @@ return {
 			local light = tree.Lighting["$properties"]
 			assert(light.Technology == "Unified", `{place}: Technology is {light.Technology}`)
 		end
+	end,
+	["nothing kept in an object hides one of its functions"] = function()
+		local paths, wrong = {}, {}
+		files("src", paths)
+		for _, path in paths do
+			local source = fs.readFile(path)
+			local class = string.match(source, "(%w+)%.__index = %w+")
+			if class == nil then
+				continue
+			end
+			local kept: { [string]: boolean } = {}
+			for _, of in { "self", "new", "made" } do
+				for name in string.gmatch(source, `%f[%w]{of}%.(%w+) = `) do
+					kept[name] = true
+				end
+				for fields in string.gmatch(source, `local {of}[^\n=]* = (%b\{\})`) do
+					for name in string.gmatch(fields, "\n%s*(%w+) = ") do
+						kept[name] = true
+					end
+				end
+			end
+			for fields in string.gmatch(source, "setmetatable%(%s*(%b{})") do
+				for name in string.gmatch(fields, "[\n{]%s*(%w+) = ") do
+					kept[name] = true
+				end
+			end
+			for name in string.gmatch(source, `function {class}[.:](%w+)%(`) do
+				if kept[name] then
+					table.insert(wrong, `{path}: {name}`)
+				end
+			end
+		end
+		assert(#wrong == 0, table.concat(wrong, "\n"))
 	end,
 }

@@ -2,8 +2,13 @@
 -- The gun building page of the lobby: shows the real gun in the world behind
 -- the screen, turns it with the mouse and asks the server for each change.
 -- Menu/GunsmithLayout decides what it looks like.
+local Lighting = game:GetService("Lighting")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Air = require("./Air")
+local Builder = require(ReplicatedStorage.Shared.Map.Builder)
+local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local GunModel = require(ReplicatedStorage.Shared.GunModel)
 local Guns = require(ReplicatedStorage.Shared.Guns)
 local Gunsmith = require(ReplicatedStorage.Shared.Gunsmith)
@@ -14,24 +19,39 @@ local InventoryScreen = require("./InventoryScreen")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Models = require("./Models")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PartShop = require(ReplicatedStorage.Shared.Traders.PartShop)
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Pointer = require("./Pointer")
+local ProgressClient = require("./ProgressClient")
+local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
-local Style = require(ReplicatedStorage.Shared.Menu.Style)
+local TraderLayout = require(ReplicatedStorage.Shared.Traders.TraderLayout)
+local TraderScreen = require("./TraderScreen")
 
 local GunsmithScreen = {}
 
-local STAGE = CFrame.new(0, 4000, 0) -- far from everything else
-local START: GunsmithLayout.Look = { yaw = 14, pitch = -6, near = 1 }
+-- Under the place of the main menu (client/MenuPlace), and there before the page is
+-- opened: lamps need seconds before they shine on what is new or was far away.
+local STAGE = Set.PLACE * CFrame.new(0, -24, 10)
+local START: GunsmithLayout.Turned = { yaw = 8, pitch = -5, near = 1 }
 local TURN = 0.35 -- degrees per pixel
 local NOTICE = 3 -- seconds
+local WAIT = 4 -- seconds until what was bought has to be here
+local CLEAR, PATIENCE = 0.97, 2 -- a gun without its pictures: how clear, and seconds at most
+local STILL = 5 -- pixels a click may move
 
 local open = false
 local gunUid: string? = nil
 local place: GunsmithLayout.Place? = nil
-local hover: string? = nil
-local all = false
+local over: GunsmithLayout.Place? = nil -- under the mouse
+local overGun: string? = nil
+local pressedAt: Vector2? = nil -- on nothing, to turn the gun or to leave the place
+local hover: GunsmithLayout.Loose? = nil
+local all = true -- parts you don't have too: most can be bought right there
 local scroll, most = 0, 0
+local gunScroll, mostGuns = 0, 0
 local look = table.clone(START)
 local notice: string? = nil
 local noticeUntil = 0
@@ -40,12 +60,26 @@ local grabbed: Vector2? = nil
 local model: GunModel.GunModel? = nil
 local shown = "" -- which gun with which parts the model is
 local stage: Folder? = nil
+local blur: DepthOfFieldEffect? = nil -- of what is behind the gun
+local air = Air.new(Set.AIR)
 local fieldBefore = 70
 
 -- What there is to build with, worked out again when something changes.
-local guns: { Items.Item } = {}
+local guns: { { item: Items.Item, worn: boolean } } = {}
 local owned: { [string]: number } = {}
 local where: { [string]: { root: string, uid: string } } = {}
+local loose: { GunsmithLayout.Loose } = {} -- parts that fit the gun
+local fits: { [string]: number } = {} -- how many of them go on each free place
+local looseFor = "" -- which gun and parts that was worked out with
+local shop: { [string]: PartShop.Sold } = {}
+local sure: string? = nil -- the part that was clicked once to buy it
+local coming: { new: GunsmithLayout.Loose, gun: string, till: number }? = nil -- bought, goes on when it's here
+local builds: { Builds.Build } = {} -- all that are saved
+local saved: { GunsmithLayout.Saved } = {} -- those of this gun
+local savedFor = ""
+local showBuilds = false
+local sureBuild: number? = nil -- the one that was clicked once to buy what's missing
+local overBuild: number? = nil
 local sheet: Sheet.Sheet = {}
 local drawn = ""
 local version = 0
@@ -56,7 +90,7 @@ end
 
 local function stash(): Items.Item?
 	for _, root in InventoryClient.roots() do
-		if string.sub(root.id, 1, 6) == "@stash" then
+		if Inventory.home(root) then
 			return root
 		end
 	end
@@ -74,9 +108,15 @@ end
 
 local function gather()
 	version += 1
+	local home = stash()
+	if home then
+		local records, now = TraderScreen.records()
+		shop = PartShop.list(home, records, ProgressClient.get(), now)
+	end
 	guns, owned, where = {}, {}, {}
 	local roots: { Items.Item } = {}
-	for _, root in { InventoryClient.person() or false, stash() or false } :: { any } do
+	local person = InventoryClient.person()
+	for _, root in { person or false, stash() or false } :: { any } do
 		if root then
 			table.insert(roots, root)
 		end
@@ -85,7 +125,7 @@ local function gather()
 		Inventory.walk(root, function(item)
 			local def = Items.get(item.id)
 			if def and def.gun and Gunsmith.moddable(item.id) then
-				table.insert(guns, item)
+				table.insert(guns, { item = item, worn = root == person })
 			end
 			for _, grid in item.grids or {} do
 				for _, placed in grid do
@@ -102,45 +142,107 @@ local function gather()
 	end
 end
 
-local function current(): (Items.Item?, number)
-	for i, gun in guns do
-		if gun.uid == gunUid then
-			return gun, i
+local function current(): Items.Item?
+	for _, gun in guns do
+		if gun.item.uid == gunUid then
+			return gun.item
 		end
 	end
-	return guns[1], 1
+	return if guns[1] then guns[1].item else nil
 end
 
+-- The bench behind the gun, as soon as its models are here.
+local function furnish(folder: Folder)
+	local sketch = Set.workshop()
+	Models.with(Builder.needs({ sketch }), function()
+		if stage ~= folder then
+			return
+		end
+		local room = Builder.build("Workshop", sketch)
+		for _, thing in room:GetDescendants() do
+			if thing:IsA("BasePart") then
+				thing.CanCollide, thing.CanQuery, thing.CanTouch = false, false, false
+				thing.CFrame = STAGE * thing.CFrame
+			elseif thing:IsA("Light") then
+				thing.Shadows = false
+			end
+		end
+		room.Parent = folder
+	end)
+end
+
+-- The eye stays where it is and the gun is turned, so the room stands still.
 local function build(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "GunBuilding"
-	local wall = Instance.new("Part")
-	wall.Name = "Wall"
-	wall.Anchored, wall.CanCollide, wall.CanQuery, wall.CanTouch = true, false, false, false
-	wall.Size = Vector3.new(120, 80, 1)
-	wall.Material = Enum.Material.SmoothPlastic
-	wall.Color = Color3.fromRGB(Style.cell[1], Style.cell[2], Style.cell[3])
-	wall.CastShadow = false
-	wall.Parent = folder
-	-- One light over the camera's shoulder, a softer one from the other side.
-	for _, light in
-		{
-			{ name = "Key", bright = 7, colour = Color3.fromRGB(255, 240, 216) },
-			{ name = "Fill", bright = 4, colour = Color3.fromRGB(255, 226, 186) },
-		}
-	do
+	for _, light in Set.GUN_LAMPS do
 		local holder = Instance.new("Part")
-		holder.Name = light.name
+		holder.Name = "Lamp"
 		holder.Anchored, holder.CanCollide, holder.CanQuery, holder.CanTouch = true, false, false, false
 		holder.Transparency = 1
 		holder.Size = Vector3.one
+		holder.CFrame = STAGE * CFrame.new(light.at[1], light.at[2], light.at[3])
 		local lamp = Instance.new("PointLight")
-		lamp.Brightness, lamp.Color, lamp.Range, lamp.Shadows = light.bright, light.colour, 26, false
+		lamp.Brightness, lamp.Range, lamp.Shadows = light.bright, light.range, false
+		lamp.Color = Color3.fromRGB(light.colour[1], light.colour[2], light.colour[3])
 		lamp.Parent = holder
 		holder.Parent = folder
 	end
+	local far = Instance.new("DepthOfFieldEffect")
+	far.Name = "Workshop"
+	far.FocusDistance, far.InFocusRadius, far.NearIntensity, far.FarIntensity = 6, 6, 0, 0.6
+	far.Enabled = open
+	far.Parent = Lighting
+	blur = far
 	folder.Parent = workspace
+	stage = folder
+	furnish(folder)
 	return folder
+end
+
+-- The room without a gun, while another page is open.
+function GunsmithScreen.early()
+	if stage == nil then
+		build()
+	end
+end
+
+-- Another part of the world is shown.
+function GunsmithScreen.hide()
+	if stage then
+		stage:Destroy()
+		stage = nil
+	end
+	if blur then
+		blur:Destroy()
+		blur = nil
+	end
+end
+
+-- Its pictures only come for what is in view, and until then it is plain white. So
+-- it is nearly clear for that long.
+local function veil(root: Instance)
+	local parts: { BasePart } = {}
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = CLEAR
+			table.insert(parts, part)
+		end
+	end
+	local done = false
+	local function lift()
+		if not done then
+			done = true
+			for _, part in parts do
+				part.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	task.delay(PATIENCE, lift)
+	task.spawn(function()
+		ContentProvider:PreloadAsync(parts :: any)
+		lift()
+	end)
 end
 
 local function show(gun: Items.Item, view: CFrame, field: number)
@@ -154,7 +256,6 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 	end
 	local now = table.concat(ids, " ")
 	local folder = stage or build()
-	stage = folder
 	if now ~= shown then
 		shown = now
 		if model then
@@ -170,42 +271,41 @@ local function show(gun: Items.Item, view: CFrame, field: number)
 				end
 			end)
 		end
-		local pivot = def.rig.pivots.Magazine
-		local made = if here then GunModel.new(gun.id, pivot, gun) else nil
+		local made = if here then GunModel.new(gun.id, def.rig.pivots.Magazine, gun) else nil
 		model = made
 		if made then
 			made.root.Parent = folder
-			-- A gun without its magazine is shown without one.
-			local fitted = gun.parts and gun.parts.magazine
-			made:pose(STAGE, {}, if fitted then STAGE * CFrame.new(pivot) else nil)
+			veil(made.root)
 		end
 	end
-	local from = STAGE * view
+	local made = model
+	if made then
+		local pivot, turned = def.rig.pivots.Magazine, STAGE * view:Inverse()
+		-- A gun without its magazine is shown without one.
+		local fitted = gun.parts and gun.parts.magazine
+		made:pose(turned, {}, if fitted then turned * CFrame.new(pivot) else nil)
+	end
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = from
+	camera.CFrame = STAGE
 	camera.FieldOfView = field
-	local spots: { [string]: CFrame } = {
-		Wall = from * CFrame.new(0, 0, -view.Position.Magnitude - 14),
-		Key = from * CFrame.new(-5, 7, -2),
-		Fill = from * CFrame.new(8, 1, -4),
-	}
-	for name, frame in spots do
-		local part = folder:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.CFrame = frame
-		end
-	end
 end
 
--- Returns why not, or nil when it opened.
-function GunsmithScreen.open(): string?
+-- Returns why not, or nil when it opened. With `uid` on that gun.
+function GunsmithScreen.open(uid: string?): string?
 	gather()
+	gunUid = uid or gunUid
 	if #guns == 0 then
 		return "You have no gun to build on"
 	end
 	open = true
-	place, hover, scroll, look = nil, nil, 0, table.clone(START)
+	if blur then
+		blur.Enabled = true
+	end
+	sure, coming, sureBuild = nil, nil, nil
+	Net.event("TraderAsk"):FireServer("look")
+	place, hover, over, overGun = nil, nil, nil, nil
+	scroll, gunScroll, look = 0, 0, table.clone(START)
 	fieldBefore = workspace.CurrentCamera.FieldOfView
 	return nil
 end
@@ -221,10 +321,10 @@ function GunsmithScreen.close()
 		model:destroy()
 		model = nil
 	end
-	if stage then
-		stage:Destroy()
-		stage = nil
+	if blur then
+		blur.Enabled = false
 	end
+	air:away()
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	workspace.CurrentCamera.FieldOfView = fieldBefore
 end
@@ -242,13 +342,15 @@ end
 -- The mouse went down on nothing: it turns the gun until it's let go.
 function GunsmithScreen.grab()
 	grabbed = Pointer.at()
+	pressedAt = grabbed
 end
 
-function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
-	local gun, index = current()
+function GunsmithScreen.solve(width: number, height: number, notes: { [string]: string }): Sheet.Sheet?
+	local gun = current()
 	if not open or gun == nil then
 		return nil
 	end
+	air:put()
 	local mouse = Pointer.at()
 	if grabbed then
 		turn(mouse - grabbed)
@@ -256,7 +358,20 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 	end
 	local under = Sheet.at(sheet, mouse.X, mouse.Y)
 	hover = if under and under.name == "part" and grabbed == nil then under.arg else nil
+	over = if under and under.name == "place" and grabbed == nil then under.arg else nil
+	overGun = if under and under.name == "gun" and grabbed == nil then under.arg else nil
+	overBuild = if under and under.name == "build" and grabbed == nil then under.arg else nil
 	local says = if os.clock() < noticeUntil then notice else nil
+	local orders: { GunsmithLayout.Order }, taken = {}, {}
+	local progress = ProgressClient.get()
+	for _, quest in if progress then Quests.running(progress) else {} do
+		for _, task in quest.tasks do
+			if task.kind == "build" then
+				table.insert(orders, { task = task, name = quest.name })
+				table.insert(taken, quest.id)
+			end
+		end
+	end
 	-- Working everything out takes a moment, so only when something changed.
 	local key = table.concat(
 		{
@@ -265,47 +380,112 @@ function GunsmithScreen.solve(width: number, height: number): Sheet.Sheet?
 			height,
 			gun.uid,
 			if place then place.holder .. place.slot else "",
-			hover or "",
+			if over then over.holder .. over.slot else "",
+			overGun or "",
+			if hover then hover.part .. hover.holder .. hover.slot else "",
 			tostring(all),
+			sure or "",
+			tostring(showBuilds),
+			sureBuild or 0,
+			overBuild or 0,
 			scroll,
+			gunScroll,
 			look.yaw,
 			look.pitch,
 			look.near,
 			says or "",
+			notes.quests or "",
+			table.concat(taken, " "),
+			notes.hideout or "",
+			notes.insurance or "",
 		} :: { any },
 		"|"
 	)
 	if key ~= drawn then
 		drawn = key
+		if looseFor ~= `{version} {gun.uid}` then
+			looseFor = `{version} {gun.uid}`
+			loose, fits = GunsmithLayout.loose(gun, owned)
+		end
 		local home = stash()
+		if savedFor ~= looseFor and home then
+			savedFor, saved = looseFor, {}
+			for i, build in builds do
+				if build.id == gun.id then
+					table.insert(saved, {
+						index = i,
+						item = Builds.make(build, gun.parts and gun.parts.magazine),
+						plan = Builds.plan(gun, home, build, shop),
+					})
+				end
+			end
+		end
 		local out = GunsmithLayout.solve({
 			width = width,
 			height = height,
 			gun = gun,
 			owned = owned,
+			guns = guns,
+			gunScroll = gunScroll,
+			overGun = overGun,
 			place = place,
+			loose = loose,
+			fits = fits,
+			over = over,
 			hover = hover,
 			all = all,
+			shop = shop,
+			sure = sure,
+			saved = saved,
+			builds = showBuilds,
+			full = #builds >= Builds.MOST,
+			overBuild = overBuild,
+			sureBuild = sureBuild,
 			scroll = scroll,
 			look = look,
 			notice = says,
-			guns = #guns,
-			index = index,
+			keys = Pointer.kind() == "mouse",
 			money = home and Money.has(home),
+			notes = notes,
+			orders = orders,
 		})
-		sheet, most = out.sheet, out.most
+		sheet, most, mostGuns = out.sheet, out.most, out.mostGuns
 		show(gun, out.camera, out.field)
 	end
 	return sheet
 end
 
-local function change(part: string?)
-	local gun, at = current(), place
+-- A part you don't have: the first click asks, the second one buys. It goes on the
+-- gun as soon as it is in the stash.
+local function buy(new: GunsmithLayout.Loose, gun: Items.Item)
+	local sold = shop[new.part]
+	local problem = Gunsmith.check(gun, new.holder, new.slot, Inventory.new(new.part, "new"))
+	if sold == nil then
+		say("No trader sells this")
+	elseif problem then
+		say(InventoryScreen.why(problem))
+	elseif not sold.can then
+		say(sold.why)
+	elseif not sold.rich then
+		say(TraderLayout.why("money"))
+	elseif sure ~= new.part then
+		sure = new.part
+	elseif coming == nil or os.clock() > coming.till then
+		sure = nil
+		coming = { new = new, gun = gun.uid, till = os.clock() + WAIT }
+		Net.event("TraderAsk"):FireServer("buy", sold.trader, sold.offer, 1)
+	end
+end
+
+-- Puts a part of yours on, or takes the one off that is at the chosen place.
+local function change(new: GunsmithLayout.Loose?)
+	local gun = current()
+	local at: GunsmithLayout.Place? = if new then { holder = new.holder, slot = new.slot } else place
 	local to = gun and rootOf(gun.uid)
 	if gun == nil or at == nil or to == nil then
 		return
 	end
-	if part == nil then
+	if new == nil then
 		local problem = Gunsmith.check(gun, at.holder, at.slot)
 		local home = stash() or InventoryClient.person()
 		if problem then
@@ -315,12 +495,12 @@ local function change(part: string?)
 		end
 		return
 	end
-	local mine = where[part]
+	local mine = where[new.part]
 	if mine == nil then
-		say("You don't have that part")
+		buy(new, gun)
 		return
 	end
-	local problem = Gunsmith.check(gun, at.holder, at.slot, Inventory.new(part, mine.uid))
+	local problem = Gunsmith.check(gun, at.holder, at.slot, Inventory.new(new.part, mine.uid))
 	if problem then
 		say(InventoryScreen.why(problem))
 	else
@@ -328,20 +508,63 @@ local function change(part: string?)
 	end
 end
 
+-- Puts a saved build on. What is missing for it is bought with a second click.
+local function putBuild(index: number)
+	local gun = current()
+	for _, one in saved do
+		if gun and one.index == index then
+			local plan = one.plan
+			if plan.why then
+				say(`Missing: {plan.why}`)
+			elseif #plan.lacking > 0 and plan.price > Money.has(stash() :: Items.Item) then
+				say(TraderLayout.why("money"))
+			elseif #plan.lacking > 0 and sureBuild ~= index then
+				sureBuild = index
+				return
+			else
+				Net.event("GunBuilds"):FireServer("put", index, gun.uid, #plan.lacking > 0)
+			end
+		end
+	end
+	sureBuild = nil
+end
+
+-- From a place to the whole gun, then off the page.
+function GunsmithScreen.back(): boolean
+	local was = place ~= nil
+	place, scroll = nil, 0
+	return was
+end
+
 -- False when the click leaves this page.
 function GunsmithScreen.click(action: Sheet.Action): boolean
+	if action.name ~= "part" or action.arg.part ~= sure then
+		sure = nil
+	end
+	if action.name ~= "build" then
+		sureBuild = nil
+	end
 	if action.name == "back" then
 		return false
 	elseif action.name == "place" then
-		place, scroll = action.arg, 0
+		local to = action.arg
+		local same = place and place.holder == to.holder and place.slot == to.slot
+		place, scroll = if same then nil else to, 0
 	elseif action.name == "all" then
 		all, scroll = action.arg, 0
-	elseif action.name == "next" then
-		local _, index = current()
-		gunUid = guns[index % #guns + 1].uid
+	elseif action.name == "gun" then
+		gunUid = action.arg
 		place, scroll, look = nil, 0, table.clone(START)
 	elseif action.name == "part" then
 		change(action.arg)
+	elseif action.name == "builds" then
+		showBuilds, scroll = action.arg, 0
+	elseif action.name == "build" then
+		putBuild(action.arg)
+	elseif action.name == "save" then
+		Net.event("GunBuilds"):FireServer("save", action.arg)
+	elseif action.name == "forget" then
+		Net.event("GunBuilds"):FireServer("forget", action.arg)
 	elseif action.name == "off" then
 		change(nil)
 	end
@@ -355,6 +578,31 @@ function GunsmithScreen.start()
 			local gun = current()
 			gunUid = gun and gun.uid
 			gather()
+			local bought = coming
+			if bought and where[bought.new.part] then
+				coming = nil
+				if gunUid == bought.gun and os.clock() < bought.till then
+					change(bought.new)
+				end
+			end
+		end
+	end)
+	Net.event("TraderState").OnClientEvent:Connect(function()
+		if open then
+			task.defer(gather) -- after the traders page has taken it in
+		end
+	end)
+	Net.event("GunBuilds").OnClientEvent:Connect(function(list: { Builds.Build }, why: string?)
+		builds = list
+		version += 1
+		if open and why then
+			say(if why == "money" then TraderLayout.why(why) else InventoryScreen.why(why))
+		end
+	end)
+	Net.event("TraderNo").OnClientEvent:Connect(function(why: string)
+		if open then
+			coming = nil
+			say(TraderLayout.why(why))
 		end
 	end)
 	InventoryClient.onRefused(function(name, why)
@@ -363,14 +611,22 @@ function GunsmithScreen.start()
 		end
 	end)
 	Pointer.onReleased(function()
-		grabbed = nil
+		local from = pressedAt
+		grabbed, pressedAt = nil, nil
+		if open and from and (Pointer.at() - from).Magnitude < STILL then
+			place, scroll = nil, 0 -- a click beside everything
+		end
 	end)
 	Pointer.onScrolled(function(pixels)
 		if not open then
 			return false
 		end
-		if GunsmithLayout.inList(workspace.CurrentCamera.ViewportSize, Pointer.at()) then
+		local column = GunsmithLayout.column(workspace.CurrentCamera.ViewportSize, Pointer.at().X)
+		if column == "parts" then
 			scroll = math.clamp(scroll + pixels, 0, most)
+			return true
+		elseif column == "guns" then
+			gunScroll = math.clamp(gunScroll + pixels, 0, mostGuns)
 			return true
 		elseif Pointer.kind() == "mouse" then
 			look.near = math.clamp(look.near * 1.12 ^ (-pixels / 90), 0.7, 4)

@@ -1,10 +1,20 @@
 --!strict
--- Draws the lobby (Raid/LobbyLayout) and sends what is clicked.
+-- Draws the main menu (Raid/LobbyLayout) and the pages before a raid
+-- (Raid/GoLayout) over your soldier (client/MenuPlace), opens every other page
+-- and sends what is clicked.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
+local CreateScreen = require("./CreateScreen")
+local Features = require(ReplicatedStorage.Shared.Features)
+local Fetch = require("./Fetch")
+local Going = require(ReplicatedStorage.Shared.Raid.Going)
+local Grounds = require(ReplicatedStorage.Shared.Raid.Grounds)
 local GunsmithScreen = require("./GunsmithScreen")
+local HandbookScreen = require("./HandbookScreen")
 local HideoutPlace = require("./HideoutPlace")
 local HideoutScreen = require("./HideoutScreen")
 local Input = require("./Input")
@@ -14,8 +24,11 @@ local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local MailScreen = require("./MailScreen")
 local MarketScreen = require("./MarketScreen")
+local MenuPlace = require("./MenuPlace")
 local Money = require(ReplicatedStorage.Shared.Economy.Money)
+local Names = require(ReplicatedStorage.Shared.Raid.Names)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
@@ -23,7 +36,10 @@ local Pointer = require("./Pointer")
 local ProgressClient = require("./ProgressClient")
 local QuestScreen = require("./QuestScreen")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
+local Returning = require("./Returning")
+local SetsScreen = require("./SetsScreen")
 local SettingsScreen = require("./SettingsScreen")
+local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
 local SheetView = require("./SheetView")
 local TraderScreen = require("./TraderScreen")
@@ -33,37 +49,52 @@ local Zoom = require(ReplicatedStorage.Shared.Menu.Zoom)
 local LobbyScreen = {}
 
 local NOTICE = 4 -- seconds
+local FRESH = 5 * 60 -- seconds after a raid in which they are asked if they want to be treated
 
 local view: LobbyLayout.View? = nil
 local notice: string? = nil
 local noticeUntil = 0
+local news = false -- it is nothing that went wrong
 local late = false -- which of the two times of day the leader picked
+local step: Going.Step? = nil -- of going into a raid; nil is the main menu
+local pin = Grounds.NOW -- the one on the map that was clicked last
+local drifts = false -- as a drifter instead of the soldier
+local queued = false -- the squad waited for a raid already
 
 type Page = {
 	solve: (width: number, height: number, notes: { [string]: string }) -> Sheet.Sheet?, -- nil closes it
 	click: (action: Sheet.Action) -> boolean?, -- false closes it
-	open: (() -> string?)?, -- why it can't open now
+	open: ((uid: string?) -> string?)?, -- why it can't open now
 	close: (() -> ())?,
 	grab: (() -> ())?, -- a click on nothing
 	back: (() -> boolean)?, -- one step back; false when there is none, then it closes
-	turn: ((by: Vector2) -> ())?, -- a swipe; such a page always fits the screen
+	soldier: (() -> (Set.Shot?, boolean?))?, -- your soldier stands there behind it, or with true only the place
+	-- A swipe. Such a page always fits the screen, unless it `pans`: then it says false
+	-- for a swipe that wasn't for it.
+	turn: ((by: Vector2) -> boolean?)?,
+	pans: boolean?,
 }
 
 -- The actions "back" and "go" (to another page) are taken care of here.
 local PAGES: { [string]: Page } = {
+	create = CreateScreen,
 	guns = GunsmithScreen,
+	handbook = HandbookScreen,
 	hideout = HideoutScreen,
 	insurance = InsuranceScreen,
 	intro = IntroScreen,
 	market = MarketScreen,
+	messages = MailScreen,
 	player = PlayerScreen,
 	quests = QuestScreen,
+	sets = SetsScreen,
 	settings = SettingsScreen,
 	traders = TraderScreen,
 	uniform = UniformScreen,
 } :: any
 local page: string? = nil
 local injuries: { state: Injuries.State, speed: number }? = nil
+local hurting: boolean? = nil -- just back from a raid and hurt; nil before the server said
 local pan = Vector2.zero -- how far the page is moved, when it is bigger than the screen
 local fresh = true -- another page was opened
 
@@ -79,10 +110,16 @@ end
 
 local function notes(): { [string]: string }
 	local done, waiting, rooms = questsReady(), InsuranceScreen.waiting(), HideoutScreen.waiting()
+	local letters = MailScreen.unread()
+	local hurt = injuries
+		and Injuries.price(Injuries.now(injuries.state, workspace:GetServerTimeNow(), injuries.speed)) > 0
 	return {
+		messages = if letters > 0 then `{letters} new` else nil,
 		quests = if done > 0 then `{done} done` else nil,
 		hideout = if rooms > 0 then `{rooms} ready` else nil,
 		insurance = if waiting > 0 then `{waiting} here` else nil,
+		stash = if hurt then "Injured" else nil,
+		raid = if step then "Back to the raid" else nil,
 	} :: any
 end
 
@@ -94,63 +131,185 @@ local function leave()
 	end
 end
 
-local function go(to: string)
+local function forward(to: Going.Step?)
+	step, fresh = to, fresh or page == nil
+end
+
+local function go(to: string, uid: string?)
+	-- The key for the gear asks from anywhere. These two are finished first.
+	if page == "create" or page == "intro" then
+		return
+	end
+	leave() -- first: it may be the same page again
+	if to == "quests" and not Features.quests then
+		return
+	end
 	local next = PAGES[to]
 	local why = if InventoryClient.person() == nil
 		then "Loading your gear"
-		elseif next and next.open then next.open()
+		elseif next and next.open then next.open(uid)
 		else nil
-	leave() -- the lobby is where the reason is shown
-	if why then
-		notice, noticeUntil = why, os.clock() + NOTICE
+	-- "raid" is no page: with none open one is back in the main menu, or at the step
+	-- before a raid from where one went to look at the gear.
+	if why then -- the lobby shows it
+		notice, noticeUntil, news = why, os.clock() + NOTICE, false
 		return
 	end
 	if next then
 		page, fresh = to, true
 	elseif to == "stash" then
-		InventoryScreen.open()
+		InventoryScreen.open(nil, uid)
 	end
 end
 
+local function press(action: Sheet.Action)
+	if Returning.asked() then
+		Returning.press(action)
+	elseif action.name == "go" then
+		go(action.arg)
+	elseif action.name == "lookup" then
+		go("handbook", action.arg)
+	elseif action.name == "offers" then
+		go("market", action.arg)
+	elseif action.name == "shop" then
+		go("traders", action.arg)
+	elseif action.name == "letter" then
+		go("messages", action.arg)
+	elseif action.name == "quest" then
+		go("quests", action.arg)
+	elseif page then
+		if action.name == "back" or PAGES[page].click(action) == false then
+			leave()
+		end
+	elseif action.name == "late" then
+		late = action.arg
+		Net.event("LobbyAsk"):FireServer("late", late) -- the squad sees it too
+	elseif action.name == "step" then
+		forward(action.arg)
+	elseif action.name == "place" then
+		pin = action.arg
+	elseif action.name == "way" then
+		drifts = action.arg
+	elseif action.name == "first" then
+		drifts, step = true, "who"
+	elseif action.name == "friend" then
+		task.spawn(function()
+			local me = Players.LocalPlayer
+			local fine, can = pcall(function()
+				return SocialService:CanSendGameInviteAsync(me)
+			end)
+			if fine and can then
+				SocialService:PromptGameInvite(me)
+			else
+				notice, noticeUntil, news = "Roblox can't ask anyone right now", os.clock() + NOTICE, false
+			end
+		end)
+	elseif action.name == "treat" then
+		Net.event("Injuries"):FireServer()
+	elseif action.name == "insure" then
+		Net.event("InsuranceAsk"):FireServer("insure")
+	else
+		Net.event("LobbyAsk"):FireServer(action.name, action.arg)
+	end
+end
+
+-- What the main menu and the pages before a raid have to know.
+local function asked(width: number, height: number): Going.Screen
+	local progress, stash = ProgressClient.get(), InventoryClient.stash()
+	local last = progress and progress.record.last[1]
+	return {
+		width = width,
+		height = height,
+		now = workspace:GetServerTimeNow(),
+		loaded = InventoryClient.person() ~= nil,
+		name = Names.of(Players.LocalPlayer),
+		notice = if os.clock() < noticeUntil then notice else nil,
+		news = news,
+		money = stash and Money.has(stash),
+		xp = progress and progress.xp,
+		person = InventoryClient.person(),
+		notes = notes(),
+		late = late,
+		step = step,
+		place = pin,
+		drifts = drifts,
+		brought = InsuranceScreen.brought(),
+		fell = last ~= nil and last.outcome ~= "extracted",
+		injuries = injuries,
+	}
+end
+
 function LobbyScreen.start()
-	InventoryScreen.pages(go)
+	InventoryScreen.pages(go, notes)
+	SetsScreen.pages(go)
+	IntroScreen.start()
 	local gui = Own.screen("Lobby")
 	Own.hideRoblox()
+	-- Over the soldier's place, under everything that is written, until it is lit.
+	local veil = Instance.new("Frame")
+	veil.BackgroundColor3 = Color3.new(0, 0, 0)
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.ZIndex = 0
+	veil.Parent = gui
 	local paper = Instance.new("Frame")
 	paper.BackgroundTransparency = 1
 	paper.Parent = gui
 	local screen = SheetView.new(paper)
 	local sheet: Sheet.Sheet = {}
 	Pointer.stay()
+	-- Who wants you in their squad, over every page but the ones that show it themselves.
+	local above = SheetView.new(Own.screen("Invites", 40))
+	local asks: Sheet.Sheet = {}
+	Pointer.onCovered(function(at)
+		local action = Sheet.at(asks, at.X, at.Y)
+		if action then
+			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
+		end
+		return action ~= nil
+	end)
 
 	Net.event("LobbyState").OnClientEvent:Connect(function(new: LobbyLayout.View)
-		view = new
+		view, late = new, new.late == true
+		-- The leader started: everybody sees the clock, wherever they looked before.
+		if new.queue and not queued then
+			forward("ready")
+		end
+		queued = new.queue ~= nil
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
+		if hurting == nil then
+			local now = workspace:GetServerTimeNow()
+			hurting = now - state.at < FRESH and Injuries.price(Injuries.now(state, now, speed)) > 0
+		end
+		InventoryScreen.hurt(state, speed)
 	end)
-	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string)
-		notice, noticeUntil = why, os.clock() + NOTICE
+	Net.event("LobbyNo").OnClientEvent:Connect(function(why: string, fine: boolean?)
+		notice, noticeUntil, news = why, os.clock() + NOTICE, fine == true
 	end)
 	Pointer.onMoved(function(by)
 		if Input.inMenu() then
 			return
 		end
 		local turn = if page then PAGES[page].turn else nil
-		if turn then
-			turn(by)
-		else
+		if turn == nil or turn(by) == false then
 			pan += by
 		end
 	end)
 	Pointer.onBack(function()
 		local back = if page then PAGES[page].back else nil
-		if not Input.inMenu() and not (back and back()) then
+		if Input.inMenu() or back and back() then
+			return
+		elseif page then
 			leave()
+		elseif step and view then
+			forward(Going.back(view, asked(0, 0)))
 		end
 	end)
 	Pointer.onPressed(function(more, how, used)
-		if more or used or how == "hold" or Input.inMenu() then
+		-- What is drawn may still be the page before: a click on it isn't for this one.
+		if more or used or fresh or how == "hold" or Input.inMenu() then
 			return
 		end
 		local at = Pointer.onPage()
@@ -162,76 +321,117 @@ function LobbyScreen.start()
 				grab()
 			end
 			return
-		elseif page then
-			if action.name == "go" then
-				go(action.arg)
-			elseif action.name == "back" or PAGES[page].click(action) == false then
-				leave()
-			end
-		elseif action.name == "go" then
-			go(action.arg)
-		elseif action.name == "late" then
-			late = action.arg
-		elseif action.name == "treat" then
-			Net.event("Injuries"):FireServer()
-		else
-			Net.event("LobbyAsk"):FireServer(action.name, action.arg)
 		end
+		press(action)
 	end)
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		-- The gear screen hides the mouse for the raid; here it always stays.
 		UserInputService.MouseIconEnabled = Pointer.kind() == "mouse" and not HideoutScreen.free()
-		local fits = page ~= nil and PAGES[page].turn ~= nil
+		local fits = page ~= nil and PAGES[page].turn ~= nil and not PAGES[page].pans
 		local whole = gui.AbsoluteSize
 		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
-		if leaving then
+		if leaving or (page and Returning.asked()) then
 			leave()
+			InventoryScreen.close()
+		end
+		-- First of all they make their soldier, then they read how it works.
+		if page ~= "create" and not leaving and CreateScreen.needed and InventoryClient.person() then
+			leave()
+			page = "create"
 		end
 		if page == nil and not leaving and view and IntroScreen.wanted() then
 			page = "intro"
 		end
-		if page and page ~= "hideout" then
-			HideoutPlace.hide() -- before the page sets its own camera
+		-- The last page after a raid, once they are home.
+		if hurting and page == nil and view and not view.queue and InventoryClient.person() then
+			if not Returning.asked() then
+				hurting = false
+				InventoryScreen.open(nil, "Health")
+			end
+		end
+		if view then
+			Fetch.start()
+		end
+		if page ~= "hideout" then
+			HideoutPlace.hide() -- before the page or the menu sets its own camera
+		end
+		if page == "hideout" then
+			MenuPlace.rest() -- the same the other way round
+			GunsmithScreen.hide()
+		elseif MenuPlace.lit() then
+			GunsmithScreen.early()
+			HideoutScreen.early()
 		end
 		local shown = if page then PAGES[page].solve(size.X, size.Y, notes()) else nil
-		if shown == nil then
+		if page and shown == nil then
 			leave()
 		end
-		local behind = page == nil and HideoutScreen.behind()
-		local progress, stash = ProgressClient.get(), InventoryClient.stash()
+		-- The inventory lies over the same soldier.
+		local soldier, gear = InventoryScreen.soldier(), InventoryScreen.isOpen()
+		local quests = page == "quests"
+		local keeper: string? = if page == "traders"
+			then TraderScreen.keeper()
+			elseif quests then QuestScreen.keeper()
+			else nil
+		MenuPlace.stall(keeper)
+		local stands = if page then PAGES[page].soldier else nil
+		local beside: Set.Shot?, alone: boolean? = nil, nil
+		if stands then
+			beside, alone = stands()
+		end
+		local know = asked(size.X, size.Y)
+		know.whole = size == whole
+		MenuPlace.squad(if view then Going.mates(view) else {}, page == nil and not gear)
+		local placed = page == nil or page == "create" or keeper ~= nil or beside ~= nil
+		if page == "create" then
+			MenuPlace.frame(dt, Set.FACE, false, nil, nil, CreateScreen.turned())
+		elseif keeper then
+			MenuPlace.cut() -- the box they are seen through moves with the page
+			local here: any = if quests then QuestScreen else TraderScreen
+			MenuPlace.frame(dt, here.shot(whole, pan))
+		elseif beside then
+			MenuPlace.frame(dt, beside, alone)
+		elseif page == nil then
+			local stage: Going.Stage = if view and not gear
+				then Going.stage(view, know)
+				else { shot = soldier or Set.MENU, soldier = 0 }
+			if stage.mates == nil then
+				MenuPlace.squad(if view then Going.mates(view) else {}, false)
+			end
+			MenuPlace.frame(dt, stage.shot, stage.soldier == nil, stage.soldier, stage.drifter)
+		end
+		local cover = if placed then MenuPlace.veil(alone) else 0
+		veil.BackgroundTransparency, veil.Visible = 1 - cover, cover > 0
 		sheet = if shown
 			then shown
-			else LobbyLayout.solve(view, {
-				width = size.X,
-				height = size.Y,
-				now = workspace:GetServerTimeNow(),
-				loaded = InventoryClient.person() ~= nil,
-				person = InventoryClient.person(),
-				notice = if os.clock() < noticeUntil then notice else nil,
-				money = stash and Money.has(stash),
-				xp = progress and progress.xp,
-				notes = notes(),
-				late = late,
-				injuries = injuries,
-				clear = behind,
-			})
+			elseif gear then {}
+			elseif Returning.asked() then Returning.solve(size.X, size.Y)
+			else LobbyLayout.solve(view, know)
 		if fresh then
-			-- The lobby itself opens at its start button, the others at their top.
-			pan = if page then Vector2.zero else Vector2.new((size.X - whole.X) / 2, size.Y - whole.Y)
+			-- Every page opens at its top left, only the last one before a raid at its start button.
+			pan = if step == "ready" and page == nil then size - whole else Vector2.zero
 			fresh = false
 		end
-		pan = Vector2.new(
-			math.floor(Zoom.keep(pan.X, size.X, whole.X)),
-			math.floor(Zoom.keep(pan.Y, size.Y, whole.Y))
-		)
+		local mouse = Pointer.kind() == "mouse" and not Input.inMenu() and not HideoutScreen.free()
+		pan = Zoom.follow(pan, size, whole, Pointer.at(), if mouse then dt else 0)
+		local moved = Vector2.new(math.floor(pan.X), math.floor(pan.Y))
 		paper.Size = UDim2.fromOffset(size.X, size.Y)
-		paper.Position = UDim2.fromOffset(-pan.X, -pan.Y)
-		Pointer.setPan(pan)
+		paper.Position = UDim2.fromOffset(-moved.X, -moved.Y)
+		Pointer.setPan(moved)
 		local at = Pointer.onPage()
 		local _, hover = Sheet.at(sheet, at.X, at.Y)
 		screen:draw(sheet, if Input.inMenu() then nil else hover)
+		local elsewhere = page ~= nil or gear or (step ~= nil and step ~= "ready")
+		asks = if view
+				and elsewhere
+				and not leaving
+			then LobbyLayout.invite(view, whole.X, whole.Y, step ~= nil and page == nil and not gear)
+			else {}
+		local on = Pointer.at()
+		local _, lit = Sheet.at(asks, on.X, on.Y)
+		above:draw(asks, lit)
 	end)
 end
 

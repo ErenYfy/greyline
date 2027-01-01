@@ -6,6 +6,7 @@
 -- its bodies with it, and every screen draws the moves in between.
 local ActPose = require("./ActPose")
 local CarryPose = require("./CarryPose")
+local ClimbPose = require("./ClimbPose")
 local Ease = require("../Core/Ease")
 local GunParts = require("./GunParts")
 local GunPose = require("./GunPose")
@@ -39,8 +40,10 @@ export type Input = {
 	shift: { left: Vector3, right: Vector3 }?, -- hands on their way from another gun
 	push: Vector3?, -- studs a second gained each second, seen from the body
 	glance: number?, -- radians the head is turned to the left of the chest's way
+	nod: number?, -- radians it looks further down
 	hurt: Vector3?, -- the way a hit just threw them, 0 to 1 long, seen from the body
 	limp: number?, -- 0 to 1, on the right leg
+	climb: ClimbPose.Climbing?, -- getting over a wall
 	planted: { [string]: Foot }?, -- feet that stay where they are while the body turns
 }
 
@@ -100,10 +103,12 @@ BodyPose.HEIGHT = 3 -- from the ground to the middle of the body
 local THIGH, SHIN = 0.822, 0.926
 local LEG = THIGH + SHIN
 local SOLE = 0.252 -- from the ankle down
+BodyPose.LEG, BodyPose.SOLE = LEG, SOLE
 local TOE = 0.42 -- from the ankle to where the foot rolls off
 local HEEL = math.rad(52) -- how far the heel is up when the foot leaves
 local STEEP = math.rad(62) -- up or down; more would fold a body in half
 local SQUAT = 0.35 -- the chest sinks between the thighs this far in a full crouch
+local SHORT, DRAG = 0.5, 0.65 -- how much shorter and lower a bad leg steps
 local BEHIND = 0.2 -- a step reaches this share further back than ahead
 local BESIDE = 0.5 -- the arm hangs this far beside its shoulder joint
 local UPPER = 0.728 -- shoulder to elbow
@@ -127,8 +132,8 @@ local RUN_SWING = math.rad(13) -- how far the shoulders turn against the hips in
 
 -- Half of how far a foot goes back while it is on the ground, and for which share
 -- of two steps it is there. At more than a walk both feet leave the ground.
-local function reaching(speed: number): (number, number)
-	local reach = math.min(0.45 + speed * 0.055, 1.2)
+local function reaching(speed: number, share: number?): (number, number)
+	local reach = math.min(0.45 + speed * 0.055, 1.2) * (share or 1)
 	local stride = WorldSounds.stride(speed)
 	local down = math.min(0.64, reach / stride)
 	return down * stride, down
@@ -136,9 +141,10 @@ end
 
 -- How a foot moves in one cycle of two steps: how far ahead of the hip it is
 -- along the way, how high, and how far the heel is up. On the ground it goes
--- back exactly as fast as the body goes ahead, so it stays where it was put.
-function BodyPose.foot(phase: number, speed: number): (number, number, number)
-	local reach, down = reaching(speed)
+-- back exactly as fast as the body goes ahead, so it stays where it was put. A
+-- leg that hurts is let off sooner: `share` of the usual way.
+function BodyPose.foot(phase: number, speed: number, share: number?): (number, number, number)
+	local reach, down = reaching(speed, share)
 	local p = phase % 1
 	local middle = -BEHIND * reach
 	if p < down then
@@ -164,7 +170,7 @@ local function hanging(along: Vector3, side: Vector3): CFrame
 end
 
 -- Two bones from a joint to a point. The knee goes to the front.
-local function leg(hip: Vector3, ankle: Vector3, side: Vector3): (CFrame, CFrame)
+function BodyPose.leg(hip: Vector3, ankle: Vector3, side: Vector3): (CFrame, CFrame)
 	local away = ankle - hip
 	local far = math.clamp(away.Magnitude, math.abs(THIGH - SHIN) + 0.05, LEG * 0.999)
 	local above = math.acos(math.clamp((THIGH ^ 2 + far ^ 2 - SHIN ^ 2) / (2 * THIGH * far), -1, 1))
@@ -175,16 +181,19 @@ end
 
 -- The arm to a hand. An elbow is a hinge, so the whole arm works in one plane,
 -- which starts beside the shoulder joint and holds the hand. Which way the upper
--- arm and the lower arm are turned, in the upper torso's space.
-function BodyPose.arm(right: boolean, hand: Vector3): (CFrame, CFrame)
+-- arm and the lower arm are turned, in the upper torso's space. `lifted` turns that
+-- plane, so the elbow goes out to the side: 0 is down, a quarter turn is level.
+function BodyPose.arm(right: boolean, hand: Vector3, lifted: number?): (CFrame, CFrame)
 	local out = if right then BESIDE else -BESIDE
 	local shoulder = if right then BodyPose.BODY.rightShoulder else BodyPose.BODY.leftShoulder
 	local reach = ActPose.within(shoulder, BodyPose.BODY.arm, hand) - shoulder
 	local long = math.max(reach.Magnitude, BESIDE + 0.2)
 	local way = reach.Unit
-	local side = Vector3.new(1, 0, 0) - way * way.X
+	local side = (Vector3.new(1, 0, 0) - way * way.X).Unit
+	local turn = if right then lifted or 0 else -(lifted or 0)
+	side = side * math.cos(turn) + side:Cross(way) * math.sin(turn)
 	local share = out / long
-	local hinge = way * share + side.Unit * math.sqrt(1 - share * share)
+	local hinge = way * share + side * math.sqrt(1 - share * share)
 	local along = way * long - hinge * out
 	local far = math.clamp(along.Magnitude, FORE - UPPER + 0.05, (UPPER + FORE) * 0.999)
 	local above = math.acos(math.clamp((UPPER ^ 2 + far ^ 2 - FORE ^ 2) / (2 * UPPER * far), -1, 1))
@@ -240,13 +249,18 @@ local function solve(input: Input, prone: boolean): Output
 	local moving = Ease.smooth(input.moving or 1) * Ease.smooth(speed / 2.5)
 	local fast = Ease.clamp01((speed - Movement.WALK) / (Movement.SPRINT - Movement.WALK))
 	local crouch, air = Ease.clamp01(input.crouch or 0), Ease.smooth(input.air or 0)
+	local climb = if input.climb and not prone then ClimbPose.solve(input.climb) else nil
+	if climb then
+		crouch = math.max(crouch, climb.down)
+	end
 	local still = 1 - moving
 	local breath = math.sin((input.breath or 0) * 1.7) * still
 	-- A run with the gun held for running; nobody runs like that while aiming.
 	local run = Ease.smooth((speed - Movement.WALK) / 4) * moving * Ease.smooth(input.low or 0) * armed
 	local push, hurt = input.push or Vector3.zero, input.hurt or Vector3.zero
-	local limp = (input.limp or 0) * moving
+	local limp = (input.limp or 0) * moving -- below 0 it's the left leg
 	local cycle = phase * 2 * math.pi
+	local dips = math.max(0, -limp * math.cos(cycle - 0.6)) -- just after the bad foot lands
 
 	-- Chest and head, seen from the middle of the body.
 	local bareWaist = if prone
@@ -293,11 +307,16 @@ local function solve(input: Input, prone: boolean): Output
 			+ 0.015
 			+ 0.05 * armed * still -- nobody stands behind a gun with stiff knees
 			+ 0.08 * hurt.Magnitude
-			+ 0.13 * limp * math.max(0, -math.cos(cycle)) -- drops onto the bad leg
+			+ 0.26 * dips -- drops onto the bad leg
 		-- From one leg to the other now and then, and over the foot that carries.
 		local rest = math.sin((input.breath or 0) * 0.43) + 0.5 * math.sin((input.breath or 0) * 0.29 + 1)
 		local sway = math.sin(cycle) * 0.05 * moving + 0.05 * rest * still * (1 - crouch)
 		local middle = Vector3.new(Movement.ASIDE * (input.aside or 0) + sway, -1 - drop, 0)
+		if climb then
+			turn *= CFrame.Angles(-0.35 * climb.tip, 0, climb.roll)
+			waist *= CFrame.Angles(-0.65 * climb.tip, 0, 0)
+			neck *= CFrame.Angles(0.7 * climb.tip, 0, 0) -- the eyes stay on the way
+		end
 		joints.Root = CFrame.new(middle - Vector3.new(0, -1, 0)) * turn
 		hips = CFrame.new(middle) * turn * CFrame.new(0, 0.2, 0)
 		local way = if speed > 0.05 then velocity.Unit else Vector3.new(0, 0, -1)
@@ -309,16 +328,19 @@ local function solve(input: Input, prone: boolean): Output
 			local planted = input.planted and input.planted[name]
 			local feet = ahead * CFrame.Angles(0, if planted then planted.turn * still else 0, 0)
 			local own = phase + (if side == 1 then 0.5 else 0)
-			local far, high, heel = BodyPose.foot(own, speed)
+			local bad = math.max(0, limp * side)
+			local share = 1 - SHORT * bad
+			local far, high, heel = BodyPose.foot(own, speed, share)
 			if backward > 0 then
 				-- The same steps the other way round.
-				local a, h, up = BodyPose.foot(down - own, speed)
+				local a, h, up = BodyPose.foot(down - own, speed, share)
 				far += (-a - far) * backward
 				high += (h - high) * backward
 				heel += (up - heel) * backward
 			end
 			far, high, heel = far * moving, high * moving, heel * moving
-			high *= 1 - 0.4 * crouch
+			high *= (1 - 0.4 * crouch) * (1 - DRAG * bad)
+			heel *= 1 - DRAG * bad
 			high += if planted then planted.up * still else 0
 			heel += math.rad(24) * crouch * still * (if side == 1 then 1 else 0)
 			local stand = feet * Vector3.new((0.5 + 0.06 * still + 0.32 * crouch) * side, 0, apart * side)
@@ -331,23 +353,31 @@ local function solve(input: Input, prone: boolean): Output
 			)
 			sole = sole:Lerp(hang, air)
 			heel += math.rad(20) * air
+			if climb then
+				sole = sole:Lerp(if side == 1 then climb.right else climb.left, climb.much)
+				heel += ((if side == 1 then 0 else climb.heel) - heel) * climb.much
+			end
 			-- The heel comes up around the toes.
 			local foot = feet * CFrame.Angles(-heel, 0, 0)
 			local toe = feet * Vector3.new(0, 0, -TOE)
 			local ankle = sole + toe + foot * Vector3.new(0, SOLE, TOE)
 			local hip = hips * Vector3.new(0.5 * side, -0.2, 0)
-			local thigh, shin = leg(hip, ankle, feet.RightVector)
+			local thigh, shin = BodyPose.leg(hip, ankle, feet.RightVector)
 			joints[`{name}Hip`] = hips.Rotation:Inverse() * thigh
 			joints[`{name}Knee`] = thigh:Inverse() * shin
 			joints[`{name}Ankle`] = shin:Inverse() * foot
 		end
-		waist = CFrame.Angles(-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z, 0, -0.3 * hurt.X - 0.1 * limp)
-			* waist
+		waist = CFrame.Angles(
+			-0.03 * moving - 0.1 * fast + 0.3 * hurt.Z,
+			0,
+			-0.3 * hurt.X - (0.05 + 0.16 * dips) * limp
+		) * waist
 		-- The chest stays behind the gun, or swings against the hips.
 		local swing = math.sin(cycle) * (math.rad(7) * moving * (1 - armed) + RUN_SWING * run)
 		waist = hips.Rotation:Inverse() * CFrame.Angles(0, swing, 0) * waist
 		-- The head keeps to the way they go while the shoulders swing.
-		neck = CFrame.Angles(0.2 * fast + 0.25 * hurt.Z, -swing * 0.8 + (input.glance or 0), 0) * neck
+		local nod = 0.2 * fast + 0.25 * hurt.Z - (input.nod or 0)
+		neck = CFrame.Angles(nod, -swing * 0.8 + (input.glance or 0), 0) * neck
 	end
 	if not prone then
 		waist = CFrame.new(0, -SQUAT * crouch, 0) * waist
@@ -374,7 +404,6 @@ local function solve(input: Input, prone: boolean): Output
 	if gun then
 		local rig, body = gun.rig, BodyPose.BODY
 		local low = if prone then 0 else Ease.smooth(input.low or 0)
-		local how = if low > 0.5 then "low" else "aimed"
 		local at = CarryPose.gun(rig, body, pitch, "aimed", prone)
 		at = between(gun, at, CarryPose.gun(rig, body, pitch, "low", prone), low)
 		if run > 0 then
@@ -409,8 +438,17 @@ local function solve(input: Input, prone: boolean): Output
 			})
 			held, at = moves, moves.gun
 		end
-		local trigger = at * CarryPose.trigger(rig)
-		local support = at * CarryPose.support(rig, body, at, how)
+		-- Where the hands are on it changes with how it's held.
+		local function on(place: (how: string) -> Vector3): Vector3
+			local point = place("aimed"):Lerp(place("low"), low)
+			return at * (if run > 0 then point:Lerp(place("run"), run) else point)
+		end
+		local trigger = on(function(how)
+			return CarryPose.trigger(rig, how)
+		end)
+		local support = on(function(how)
+			return CarryPose.support(rig, body, at, how)
+		end)
 		if held then
 			-- There the ends of the arms are meant, here the middles of the hands.
 			local function inside(shoulder: Vector3, point: Vector3): Vector3
@@ -442,10 +480,20 @@ local function solve(input: Input, prone: boolean): Output
 			left = left:Lerp(look * toLeft, doing)
 		end
 	end
+	if climb then
+		local inside = chest:Inverse()
+		right = right:Lerp(inside * climb.rightHand, climb.rightHolds)
+		left = left:Lerp(inside * climb.leftHand, climb.leftHolds)
+	end
 	right = ActPose.within(BodyPose.BODY.rightShoulder, BodyPose.BODY.arm, right)
 	left = ActPose.within(BodyPose.BODY.leftShoulder, BodyPose.BODY.arm, left)
+	local elbows = act and act.elbows or { left = 0, right = 0 }
 	for name, side in SIDES do
-		local upper, lower = BodyPose.arm(side == 1, if side == 1 then right else left)
+		local upper, lower = BodyPose.arm(
+			side == 1,
+			if side == 1 then right else left,
+			(if side == 1 then elbows.right else elbows.left) * doing
+		)
 		joints[`{name}Shoulder`], joints[`{name}Elbow`] = upper, upper:Inverse() * lower
 		joints[`{name}Wrist`] = CFrame.new()
 	end

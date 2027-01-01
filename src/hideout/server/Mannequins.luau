@@ -1,16 +1,20 @@
 --!strict
 -- Nobody walks in the lobby, so a dressed soldier for each player stands in
 -- ReplicatedStorage.Mannequins under their user id. Their stash screen shows a
--- copy of it (client/Mirror).
+-- copy of it (client/Mirror), and their squad sees it beside its own (client/MenuPlace).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Characters = require(ServerScriptService.Common.Characters)
+local Guns = require(ReplicatedStorage.Shared.Guns)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Rig = require(ServerScriptService.Common.Rig)
 local Saves = require(ServerScriptService.Common.Saves)
+local Soldiers = require(ServerScriptService.Common.Soldiers)
 local Uniforms = require(ServerScriptService.Common.Uniforms)
 local Wear = require(ServerScriptService.Common.Wear)
+local Written = require(ReplicatedStorage.Shared.Gunsmith.Written)
 
 local Mannequins = {}
 
@@ -21,11 +25,28 @@ local models: { [Player]: Model } = {}
 local folder = Instance.new("Folder")
 folder.Name = "Mannequins"
 
+-- For their squad: you see your own from what you carry.
+local function arm(model: Model, person: Items.Item)
+	local worn: { [string]: Items.Item } = person.parts or {}
+	local text: string? = nil
+	for _, slot in Written.HELD do
+		local item = worn[slot]
+		if item and Guns.get(item.id) then
+			text = Written.write(item)
+			break
+		end
+	end
+	if model:GetAttribute("Gun") ~= text then
+		model:SetAttribute("Gun", text)
+	end
+end
+
 local function dress(player: Player)
 	local model, data = models[player], Saves.data(player)
 	if model and data and data.person then
-		Wear.follow(model, data.person, Uniforms.of(player))
+		Wear.follow(model, data.person, Uniforms.of(player), Soldiers.look(player))
 		Wear.swing(model, "VisorDown", false) -- so you see the face
+		arm(model, data.person)
 	end
 end
 

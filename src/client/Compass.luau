@@ -1,10 +1,12 @@
 --!strict
 -- Draws the compass strip (Raid/Compass) while the player walks around in a raid.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Input = require("./Input")
+local Night = require(ReplicatedStorage.Shared.Raid.Night)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local Rules = require(ReplicatedStorage.Shared.Raid.Compass)
@@ -49,6 +51,7 @@ function Compass.start()
 			width = gui.AbsoluteSize.X,
 			look = Rules.bearing(camera.CFrame.LookVector),
 			squad = mates,
+			night = Night.depth(Lighting.ClockTime),
 		}))
 	end)
 end

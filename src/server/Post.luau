@@ -3,6 +3,7 @@
 -- waits in their save until they are there, and is read exactly once.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mail = require(ReplicatedStorage.Shared.Progress.Mail)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Parcels = require(ReplicatedStorage.Shared.Economy.Parcels)
 local Saves = require("./Saves")
@@ -40,6 +41,23 @@ function Post.start()
 				uids[uid] = true
 			end
 			Parcels.without(data.parcels, uids)
+			if #message.uids > 0 then
+				Mail.add(data.mail, {
+					from = "insurance",
+					kind = "taken",
+					at = os.time(),
+					count = #message.uids,
+				})
+			end
+			-- Still in the raid themselves: nothing is on its way yet. It has to be in
+			-- the save, because they may finish this raid on another server.
+			if Saves.carried(player) then
+				local taken: { string } = data.taken or {}
+				for uid in uids do
+					table.insert(taken, uid)
+				end
+				data.taken = taken
+			end
 		elseif message.kind == "parcel" then
 			-- The same note can only arrive twice after a crash.
 			for _, parcel in data.parcels do

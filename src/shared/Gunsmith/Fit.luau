@@ -3,6 +3,7 @@
 -- bring slots of their own. Works on real items (`item.parts`), so the saved gun
 -- is the only truth.
 local GunData = require("./Data/Guns")
+local GunTypes = require("../Guns/Types")
 local ItemTypes = require("../Items/Types")
 local Numbers = require("./Numbers")
 local Parts = require("./Parts")
@@ -55,12 +56,24 @@ function Fit.zoom(id: string): number
 	return numbers and numbers.zoom or 1
 end
 
+-- How far a sight can be turned, nil when it always magnifies the same.
+function Fit.magnifies(id: string): GunTypes.Magnifies?
+	local numbers = Numbers[id]
+	local least = numbers and numbers.least
+	return if least then { least = least, most = numbers.zoom or 1, lever = numbers.lever == true } else nil
+end
+
 -- Whether a part's own kind and connections suit a slot, whatever else is on.
 function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
 	if not has(slot.kinds, part.kind) then
 		return "slot"
 	elseif not part.made and data.art[part.id] == nil then
 		return "slot" -- nothing to show for it on this gun
+	end
+	for _, own in part.slots or {} do
+		if own.codes == slot.codes then
+			return "slot" -- a place names the part it's on, which doesn't mean a second one goes in it
+		end
 	end
 	local connects = has(slot.codes, part.id)
 	for _, code in part.codes do
@@ -76,6 +89,13 @@ function Fit.suits(data: Types.GunSlots, slot: Slot, part: Part): Problem?
 		return "class"
 	end
 	return nil
+end
+
+-- Whether this part goes in a place like this at all, without looking at the rest
+-- of the gun. Quick.
+function Fit.fits(gunId: string, slot: Slot, id: string): boolean
+	local data, part = GunData[gunId], Parts.get(id)
+	return data ~= nil and part ~= nil and Fit.suits(data, slot, part) == nil
 end
 
 local function roll(slot: Slot): CFrame
@@ -214,7 +234,7 @@ function Fit.spot(gun: Item, holder: string, slot: string): Spot?
 end
 
 -- Whether a part is what a rule talks about.
-local function means(rule: string, part: Part): boolean
+function Fit.means(rule: string, part: Part): boolean
 	if rule == "@suppressor" then
 		return part.kind == "muzzle" and string.sub(part.id, 1, 5) == "supp_"
 	elseif rule == "@dot" then
@@ -266,7 +286,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 		end
 		for _, rule in part.blocks or {} do
 			for _, other in on do
-				if other ~= part and means(rule, other) then
+				if other ~= part and Fit.means(rule, other) then
 					return "blocked", part, other
 				end
 			end
@@ -275,7 +295,7 @@ function Fit.fault(gun: Item): (Problem?, Part?, Part?)
 			local met = false
 			for _, rule in part.needs do
 				for _, other in on do
-					met = met or means(rule, other)
+					met = met or Fit.means(rule, other)
 				end
 			end
 			if not met then

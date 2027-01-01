@@ -568,18 +568,9 @@ bare.wall = digging(0, function(room: Room)
 end)
 
 levels.wall = {
-	digging(0.12, function(room: Room) -- a hole to look through
-		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
-		put(room, "rubble", 1, 2.4, 60, 0, 0.6)
-	end),
-	digging(0.24, function(room: Room)
+	digging(0.24, function(room: Room) -- a hole to look through
 		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
 		put(room, "rubble", 0.6, 2.4, 60)
-	end),
-	digging(0.36, function(room: Room)
-		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)
-		put(room, "rubble", 0.6, 2.4, 60)
-		put(room, "rubble", 1.6, 1.8, 200, 0, 0.8)
 	end),
 	digging(0.5, function(room: Room)
 		put(room, "tool_cabinet", -2.6, 3, 90, 0, 0.8)

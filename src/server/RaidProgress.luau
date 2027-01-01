@@ -7,13 +7,19 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
+local Containers = require("./Containers")
 local Drifters = require("./Drifters")
+local Features = require(ReplicatedStorage.Shared.Features)
+local GunServer = require("./GunServer")
 local Hands = require("./Hands")
 local Health = require("./Health")
 local Home = require("./Home")
 local InventoryServer = require("./InventoryServer")
+local Items = require(ReplicatedStorage.Shared.Items)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
-local Map = require(ReplicatedStorage.Shared.Map)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
+local Measure = require(ReplicatedStorage.Shared.Gunsmith.Measure)
+local Near = require("./Near")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Progress = require("./Progress")
 local Quests = require(ReplicatedStorage.Shared.Progress.Quests)
@@ -21,8 +27,12 @@ local RaidFlow = require("./RaidFlow")
 local RateLimiter = require(ReplicatedStorage.Shared.Core.RateLimiter)
 local Record = require(ReplicatedStorage.Shared.Progress.Record)
 local Saves = require("./Saves")
+local Sight = require(ReplicatedStorage.Shared.Sight)
+local Sorts = require(ReplicatedStorage.Shared.Guns.Sorts)
 local Spots = require(ReplicatedStorage.Shared.Progress.Spots)
 local Validate = require(ReplicatedStorage.Shared.Core.Validate)
+local Wear = require("./Wear")
+local Weather = require("./Weather")
 
 local RaidProgress = {}
 
@@ -33,29 +43,51 @@ local limit = RateLimiter.new(2, 4)
 local hiding: { [Player]: number } = {} -- another number stops the old one
 local jobs = 0
 
-local function middle(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return if humanoid and humanoid.Health > 0 then humanoid.RootPart else nil
-end
-
-local function near(id: string, position: Vector3): boolean
+-- The mark of a spot, when it is in reach.
+local function mark(id: string, position: Vector3): BasePart?
 	for _, part in CollectionService:GetTagged("QuestSpot") do
 		if
 			part:IsA("BasePart")
 			and part:GetAttribute("Id") == id
 			and (part.Position - position).Magnitude <= Spots.REACH
 		then
-			return true
+			return part
 		end
 	end
-	return false
+	return nil
+end
+
+local function near(id: string, position: Vector3): boolean
+	return mark(id, position) ~= nil
+end
+
+-- Quests say where their places are; the map knows nothing of them.
+local function marks()
+	local there: { [unknown]: boolean } = {}
+	for _, part in CollectionService:GetTagged("QuestSpot") do
+		there[part:GetAttribute("Id")] = true
+	end
+	for _, spot in Spots.list do
+		local at = Spots.at(spot)
+		if Spots.here(spot) and not there[spot.id] then
+			local part = Instance.new("Part")
+			part.Name = spot.id
+			part.Size = Vector3.one
+			part.Position = at
+			part.Transparency = 1
+			part.Anchored = true
+			part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+			part:SetAttribute("Id", spot.id)
+			part.Parent = workspace
+			part:AddTag("QuestSpot")
+		end
+	end
 end
 
 -- The first task here whose item this player carries.
 local function possible(player: Player, spot: string): Quests.Step?
 	local progress, person = Progress.of(player), InventoryServer.person(player)
-	if progress and person then
+	if progress and person and not Drifters.is(player) then
 		for _, step in Quests.placing(progress, spot) do
 			local task = step.quest.tasks[step.task]
 			if Quests.ready(person, task) then
@@ -92,7 +124,7 @@ local function onPlace(player: Player, spot: unknown)
 		stop(player)
 		return
 	end
-	local body = middle(player)
+	local body = Near.standing(player)
 	if body == nil or hiding[player] or not Validate.string(spot, 40) then
 		return
 	end
@@ -118,7 +150,7 @@ local function onPlace(player: Player, spot: unknown)
 			if hiding[player] ~= job then
 				return
 			end
-			local now = middle(player)
+			local now = Near.standing(player)
 			if now == nil or (now.Position - from).Magnitude > STILL then
 				stop(player)
 				return
@@ -127,6 +159,33 @@ local function onPlace(player: Player, spot: unknown)
 		finish(player, id)
 		stop(player)
 	end)
+end
+
+-- Takes the thing a quest wants from where it lies.
+local function onTake(player: Player, spot: unknown)
+	if not limit:allow(player, os.clock()) or not Validate.string(spot, 40) then
+		return
+	elseif Drifters.is(player) then
+		Progress.say(player, "Quests are for your own soldier, not for a drifter")
+		return
+	end
+	local id, body, progress = spot :: string, Near.standing(player), Progress.of(player)
+	local def, part = Spots.get(id), body and mark(id, body.Position)
+	if body == nil or part == nil or progress == nil or def == nil then
+		return
+	elseif def.inside and not Containers.opened(part.Position) then
+		return
+	elseif not def.inside and not Sight.reaches(body.Position, part.Position) then
+		return -- through a wall or the floor
+	end
+	for _, step in Quests.finding(progress, id) do
+		local task = step.quest.tasks[step.task]
+		Quests.pick(progress, step)
+		Progress.send(player)
+		if task.kind == "fetch" then
+			Progress.say(player, `You have {task.name}. It counts once you are out`)
+		end
+	end
 end
 
 -- They shot one of their own squad.
@@ -147,17 +206,6 @@ local function blame(player: Player)
 	)
 end
 
--- The part of the map something is in, if it is in one.
-local function areaOf(at: Vector3): string?
-	for _, area in Map.areas do
-		local b = area.bounds
-		if at.X >= b.x0 and at.X <= b.x1 and at.Z >= b.z0 and at.Z <= b.z1 then
-			return area.zone
-		end
-	end
-	return nil
-end
-
 local function onDeath(character: Model, death: Health.Death)
 	local killer = death.by and Players:GetPlayerFromCharacter(death.by)
 	if death.player then
@@ -165,27 +213,53 @@ local function onDeath(character: Model, death: Health.Death)
 	end
 	if killer == nil or killer == death.player or Drifters.is(killer) then
 		return
-	elseif death.player and RaidFlow.sameSquad(killer, death.player) then
+	elseif
+		(death.player and RaidFlow.sameSquad(killer, death.player))
+		or (death.sleeper and RaidFlow.mateOf(killer, death.sleeper))
+	then
 		blame(killer)
 		return
 	end
 	local kind = character:GetAttribute("Enemy")
-	local soldier = death.player and not Drifters.is(death.player)
+	local soldier = death.sleeper ~= nil or (death.player ~= nil and not Drifters.is(death.player))
 	local who = if soldier then "player" elseif type(kind) == "string" then kind else "drifter"
 	local head = death.zone == "head"
 	Progress.addXp(killer, Levels.kill(who, head) * Home.help(killer, "xp"))
 	local body = character:FindFirstChild("HumanoidRootPart")
-	local area = if body and body:IsA("BasePart") then areaOf(body.Position) else nil
-	local progress, from = Progress.of(killer), middle(killer)
+	local progress, from = Progress.of(killer), Near.standing(killer)
 	if progress then
 		local far: number? = nil
 		if death.cause == "shot" and from and body and body:IsA("BasePart") then
 			far = (body.Position - from.Position).Magnitude
 		end
-		Record.kill(progress.record, who, head, far)
+		local gun = if death.cause == "shot" then GunServer.held(killer) else nil
+		local quiet = gun ~= nil
+			and gun.id == Sorts.named(death.weapon)
+			and Measure.kinds(gun).suppressor == true
+		local with = if death.cause == "shot" then Sorts.named(death.weapon) else nil
+		local knew = if with then Mastery.levelOf(Mastery.kills(progress.record, with)) else 0
+		Record.kill(progress.record, who, head, far, with)
+		if with then
+			local knows, def = Mastery.levelOf(Mastery.kills(progress.record, with)), Items.get(with)
+			if knows > knew and def then
+				Progress.say(killer, `{def.name}  ·  you know it better, level {knows}`)
+			end
+		end
 		Progress.awards(killer)
+		Progress.count(killer, {
+			kind = "kill",
+			who = who,
+			head = head,
+			with = death.cause,
+			at = if body and body:IsA("BasePart") then body.Position else nil,
+			wearing = if soldier or death.player then nil else Wear.uniform(character),
+			gun = with,
+			far = if far then far / Record.STUDS else nil,
+			night = Weather.night(),
+			from = if from then from.Position else nil,
+			quiet = quiet,
+		})
 	end
-	Progress.count(killer, { kind = "kill", who = who, head = head, with = death.cause, area = area })
 end
 
 local function onOut(player: Player, result: RaidFlow.Result)
@@ -203,16 +277,23 @@ local function onOut(player: Player, result: RaidFlow.Result)
 		})
 	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then
-		Progress.addXp(player, Levels.out(result.time, result.found) * Home.help(player, "xp"))
+		Progress.addXp(player, Levels.out(result.through == true, result.found) * Home.help(player, "xp"))
 		Progress.count(player, { kind = "extract", exit = result.exitId })
+	end
+	if progress and result.standing == nil then
+		Progress.tellSteps(player, Quests.home(progress, result.outcome == "extracted"))
 	end
 	Progress.send(player)
 end
 
 function RaidProgress.start()
+	if Features.quests then
+		marks()
+	end
 	Health.onDeath(onDeath)
 	RaidFlow.onOut(onOut)
 	Net.event("QuestPlace").OnServerEvent:Connect(onPlace)
+	Net.event("QuestTake").OnServerEvent:Connect(onTake)
 	Players.PlayerRemoving:Connect(function(player)
 		hiding[player] = nil
 		limit:forget(player)

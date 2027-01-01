@@ -3,42 +3,12 @@
 --
 --   lune run tools/preview/traders <folder> [folder with icons] [width] [height]
 --
--- Icons are <item id>.png from icon.py and trader_<id>.png from faces.py. Some
--- gear is made up for the picture where the game doesn't have it yet.
+-- Icons are <item id>.png from icon.py. In the hole
+-- at the top left is <folder>/<trader>.png, a square picture of the trader.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local draw = require("./sheet")
 local harness = require("../../tests/harness")
-local Items = harness.shared("Items")
-
-local extra: { [string]: any } = {}
-local realGet = Items.get
-Items.get = function(id: string)
-	return realGet(id) or extra[id]
-end
-local function gear(id: string, short: string, w: number, h: number, price: number, more: any)
-	if realGet(id) then
-		return
-	end
-	more.id, more.name, more.short, more.size, more.price = id, short, short, { w = w, h = h }, price
-	more.stack, more.weight, more.slots = 1, 1.5, more.slots or {}
-	extra[id] = more
-	table.insert(Items.list, more)
-end
-local function plate(class: number): any
-	return { class = class, durability = 60, zones = { "thorax" } }
-end
-local GUN = { "primary", "secondary" }
-gear("k45p_thorn_v2", "K45 Thorn", 2, 1, 16000, { gun = "ar556_sentry", slots = { "holster" } })
-gear("vk47_bastion_v2", "VK-47", 5, 2, 38000, { gun = "ar556_sentry", slots = GUN })
-gear("pdw57_gale_v2", "PDW-57", 4, 2, 62000, { gun = "ar556_sentry", slots = GUN })
-gear("vd54_steppe_v2", "VD-54", 6, 2, 98000, { gun = "ar556_sentry", slots = GUN })
-gear("rig_grimwald_t56", "T56", 3, 2, 12000, { slots = { "rig" }, grids = { { w = 3, h = 2 } } })
-gear("daypack", "Daypack", 3, 4, 17000, { slots = { "backpack" }, grids = { { w = 4, h = 4 } } })
-gear("helmet_clearholt_warden", "Warden", 2, 2, 28000, { slots = { "helmet" }, armor = plate(3) })
-gear("helmet_varrow_hc", "Varrow HC", 2, 2, 52000, { slots = { "helmet" }, armor = plate(4) })
-gear("carrier_drift3", "Drift 3", 3, 3, 66000, { slots = { "armor" }, armor = plate(4) })
-
 local Quests = harness.shared("Progress/Quests")
 local Inventory = harness.shared("Inventory")
 local Layout = harness.shared("Traders/TraderLayout")
@@ -53,15 +23,19 @@ local function new(id: string, count: number?): any
 	made += 1
 	local item = Inventory.new(id, `p{made}`)
 	item.count = count or item.count
+	harness.shared("Gunsmith").factory(item, function()
+		made += 1
+		return `p{made}`
+	end)
 	return item
 end
-local rifle, magazine = new("vk47_bastion_v2"), new("mag_ar556_30")
-magazine.rounds = table.create(30, "ammo_556_fmj")
-rifle.parts = { magazine = magazine }
+local rifle, magazine = new("vk47_bastion"), new("mag_vk47_30")
+magazine.rounds = table.create(30, "ammo_762x39_fmj")
+rifle.parts.magazine = magazine
 rifle.durability = 61
 local worn = new("carrier_drift3")
 worn.durability = 31
-local coin, chain, watch = new("silver_coin"), new("gold_chain"), new("old_watch")
+local battery, motor, chain = new("car_battery"), new("electric_motor"), new("gold_chain")
 local stash = new("@stash")
 for _, item in
 	{
@@ -69,15 +43,15 @@ for _, item in
 		new("daypack"),
 		worn,
 		new("helmet_varrow_hc"),
-		new("car_battery"),
-		new("electric_motor"),
+		battery,
+		motor,
 		new("marks", 184500),
 		new("crowns", 1240),
 		new("ammo_556_fmj", 60),
 		new("ammo_556_fmj", 44),
-		coin,
+		new("silver_coin"),
 		chain,
-		watch,
+		new("old_watch"),
 		new("pliers"),
 		new("bolts_box"),
 		new("wrench_adjust"),
@@ -94,14 +68,32 @@ for _, item in
 		new("fuel_canister"),
 		new("mag_ar556_30"),
 		new("grenade_frag"),
+		new("k45_bramble"),
+		new("rig_grimwald_t56"),
+		new("medkit_ward"),
+		new("ammobox_556"),
+		new("grenade_smoke"),
+		new("optic_holo_box"),
+		new("ration_can"),
+		new("stew_can"),
+		new("tea_tin"),
+		new("lab_flask"),
+		new("copper_wire"),
+		new("helmet_clearholt_warden"),
+		new("ammo_762x39_fmj", 60),
+		new("mag_ar556_30"),
+		new("headset_quillmere_c3"),
+		new("armor_gatekeeper"),
 	}
 do
 	assert(Inventory.add(stash, item) == nil, item.id)
 end
 
+local known = Quests.new()
+known.xp = 30000
 local records: any = {}
 for id, rep in { quartermaster = 412, ilse = 236, tinker = 64, broker = 815 } do
-	records[id] = { rep = rep, restock = (Traders.restock(id, NOW)), bought = {} }
+	records[id] = { rep = rep, traded = rep * 900, restock = (Traders.restock(id, NOW)), bought = {} }
 end
 records.quartermaster.bought.grenade_flash = 5
 
@@ -112,22 +104,52 @@ local function save(name: string, more: any)
 		now = NOW,
 		stash = stash,
 		records = records,
-		progress = Quests.new(),
+		progress = known,
 		count = 1,
-		table = {},
-		shelfScroll = 0,
-		stashScroll = 0,
+		given = {},
+		mode = if more.given then "sell" else "buy",
+		scroll = { goods = 0, given = 0, stash = 0 },
 	}
 	for key, value in more do
 		view[key] = value
 	end
-	fs.writeFile(`{folder}/{name}.html`, draw((Layout.solve(view)), width, height, "#000", icons))
+	local sheet, areas = Layout.solve(view)
+	local at = areas.portrait
+	local back = `#000 url({view.trader}.png) {at.x}px {at.y}px/{at.w}px {at.h}px no-repeat`
+	fs.writeFile(`{folder}/{name}.html`, draw(sheet, width, height, back, icons))
 end
 
+local quests = Quests.offered("ilse")
+if quests[1] then
+	Quests.take(known, quests[1].id, NOW)
+end
+fs.writeFile(
+	`{folder}/traders-all.html`,
+	draw(
+		harness.shared("Traders/PeopleLayout").solve({
+			width = width,
+			height = height,
+			now = NOW,
+			money = Layout.money(stash),
+			records = records,
+			progress = known,
+		}),
+		width,
+		height,
+		"#000",
+		icons
+	)
+)
 save("traders-buy", { trader = "quartermaster", pick = "ar556_sentry" })
 save("traders-swap", { trader = "ilse", pick = "swap_medkit_field" })
-save("traders-sell", { trader = "broker", table = { coin.uid, chain.uid, watch.uid } })
+save("traders-sell", {
+	trader = "broker",
+	given = { battery.uid, motor.uid, chain.uid },
+	takes = { electric_motor = 1, duct_tape = 2 },
+})
 save("traders-tinker", { trader = "tinker" })
 save("traders-armor", { trader = "quartermaster", filter = "armor", pick = "armor_gatekeeper" })
 save("traders-quest", { trader = "tinker", pick = "swap_field_radio" })
-save("traders-repair", { trader = "tinker", table = { rifle.uid, worn.uid } })
+save("traders-repair", { trader = "tinker", given = { rifle.uid, worn.uid } })
+save("traders-stash", { trader = "tinker", given = {} })
+save("traders-idle", { trader = "broker" })

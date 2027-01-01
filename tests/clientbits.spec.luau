@@ -75,11 +75,11 @@ return {
 			})
 			FreeHand.reach("take", Vector3.new(0, -2, -3), "bandage")
 			wait(0.3)
-			local hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			local hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false, 1 / 60)
 			assert(at.Position.Y < -1000, "nobody knows yet how to hold it")
 			pieces.a = {}
 			wait(0.05)
-			hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false)
+			hand = FreeHand.step(CFrame.new(), Vector3.new(0, -1, -1), false, 1 / 60)
 			assert(gone ~= seen, `size {size}`)
 			if seen then
 				-- Its middle is in the hand: models stand on their lowest point.
@@ -92,8 +92,26 @@ return {
 		local frame, came, left = instances.signal(), instances.signal(), instances.signal()
 		local attributes: { [string]: any } = { Turn = 90, Hinge = CFrame.new(5, 0, 0) }
 		local stands: any = nil
+		local axis = CFrame.new(4, 3.5, 0.1)
+		local handle: any = { at = attributes.Hinge * axis, Name = "Handle_a" }
+		function handle.IsA()
+			return true
+		end
+		function handle.GetPivot()
+			return handle.at
+		end
+		function handle.PivotTo(_, at)
+			handle.at = at
+		end
 		local look = {
+			GetPivot = function()
+				return stands or attributes.Hinge
+			end,
+			GetDescendants = function()
+				return { handle }
+			end,
 			PivotTo = function(_, at)
+				handle.at = at * (stands or attributes.Hinge):Inverse() * handle.at -- it goes along
 				stands = at
 			end,
 		}
@@ -108,7 +126,7 @@ return {
 				return look
 			end,
 		}
-		local Doors = load("Doors", {
+		local Doors, wait = load("Doors", {
 			Players = {},
 			RunService = { RenderStepped = frame },
 			CollectionService = {
@@ -124,6 +142,8 @@ return {
 			},
 		}, {
 			["./FreeHand"] = {},
+			["./DoorSounds"] = {},
+			["./Input"] = {},
 			["./Interact"] = { onOffer = function() end },
 			["./InventoryClient"] = {},
 			Net = {},
@@ -144,5 +164,149 @@ return {
 		attributes.Turn = 90
 		frame.fire(1 / 60)
 		assert(not at(90) and not at(0), "it swings from now on")
+		wait(0.15)
+		frame.fire(1 / 60)
+		local down = (stands * axis):Inverse() * handle.at
+		assert(math.abs(select(3, down:ToOrientation()) - math.rad(Layout.PRESSED)) < 0.01, "handle not down")
+		assert(down.Position.Magnitude < 1e-3, "the handle left its axis")
+		wait(1)
+		frame.fire(1 / 60)
+		assert(at(90) and handle.at:FuzzyEq(stands * axis, 1e-3), "it doesn't come to rest")
+		-- Eased, it goes no faster than the hand.
+		attributes.Turn, attributes.Slow = 86, true
+		frame.fire(1 / 60)
+		assert(not at(86) and not at(90))
+	end,
+	["an item to turn fits into its window from every side"] = function()
+		local given: (() -> ())? = nil
+		local source = { ClassName = "Model" }
+		local parts = {
+			{ CFrame = CFrame.new(4, 1, 2), Size = Vector3.new(6, 1, 0.4) },
+			{ CFrame = CFrame.new(3, 0, 2), Size = Vector3.new(0.5, 2, 0.4) },
+		} :: { any }
+		for _, part in parts do
+			part.IsA = function()
+				return true
+			end
+		end
+		source.Clone = function()
+			return source
+		end
+		source.GetDescendants = function()
+			return parts
+		end
+		local Turntable = load("Turntable", {}, {
+			["./Models"] = {
+				shelf = function()
+					return "Items"
+				end,
+				find = function()
+					return source
+				end,
+				with = function(_, back)
+					given = back
+				end,
+			},
+			Gunsmith = {
+				moddable = function()
+					return false
+				end,
+			},
+			["Gunsmith/Pieces"] = {},
+		})
+		local size = roblox.Vector2.new(480, 220)
+		local window: any = nil
+		local environment = getfenv(Turntable.new)
+		environment.Vector2 = roblox.Vector2
+		environment.UDim2 = roblox.UDim2
+		environment.Color3 = roblox.Color3
+		environment.Instance = {
+			new = function(class: string): any
+				local made: any = { AbsoluteSize = size }
+				made.Destroy = function() end
+				made.GetDescendants = function()
+					return parts
+				end
+				window = if class == "ViewportFrame" then made else window
+				return made
+			end,
+		}
+		local shown = Turntable.new({})
+		shown:show({ id = "wrench", uid = "w" })
+		shown:follow(1 / 60) -- not there yet
+		assert(not shown:ready() and window.Visible == false and given)
+		given()
+		assert(shown:ready() and window.Visible)
+		for _, by in { { 0, 0 }, { 100, 0 }, { 100, 90 }, { 0, -400 }, { 300, 100 } } do
+			shown:turn(roblox.Vector2.new(by[1], by[2]))
+			for _ = 1, 120 do
+				shown:follow(1 / 60)
+			end
+			local camera = window.CurrentCamera
+			local slope = math.tan(math.rad(camera.FieldOfView / 2))
+			for _, part in parts do
+				for corner = 0, 7 do
+					local at = part.CFrame
+						* Vector3.new(
+							(corner % 2 - 0.5) * part.Size.X,
+							(corner // 2 % 2 - 0.5) * part.Size.Y,
+							(corner // 4 - 0.5) * part.Size.Z
+						)
+					local seen = camera.CFrame:PointToObjectSpace(at)
+					assert(seen.Z < 0, "it stands behind you")
+					local high, wide = seen.Y / -seen.Z / slope, seen.X / -seen.Z / slope
+					assert(
+						math.abs(high) <= 1 and math.abs(wide) <= size.X / size.Y,
+						`{by[1]} {by[2]}: cut off`
+					)
+				end
+			end
+		end
+	end,
+
+	["a raid stays black until what is near is here, but not for ever"] = function()
+		local Curtain = load("Curtain", {
+			ContentProvider = {},
+			Players = { LocalPlayer = {} },
+			RunService = {},
+		}, { ["./Own"] = {}, ["./Input"] = {}, Net = {} })
+		assert(Curtain.share(5, nil, 10) == 1, "it opened before anything was here")
+		assert(Curtain.share(1, 0, 10) == 1, "it opened before arms and gun were made")
+		assert(Curtain.share(5.5, 5, 10) == 1, "it opened before it was drawn")
+		assert(Curtain.share(8, 5, 10) == 0, "it stayed shut")
+		assert(Curtain.share(12, nil, 10) == 0, "it waits for ever")
+	end,
+
+	["a night that comes as the menu closes isn't put back to day"] = function()
+		local light: { [string]: any } = { ClockTime = 14, Brightness = 2, FogEnd = 300 }
+		local Air = load("Air", { Lighting = light }, {})
+		local air = Air.new({ ClockTime = 9, Brightness = 1 })
+		air:put()
+		assert(light.ClockTime == 9 and light.Brightness == 1)
+		light.Brightness = 3 -- the weather goes on behind the menu
+		air:put()
+		assert(light.Brightness == 1)
+		air.wants.Brightness = 0.5 -- another view of the same place
+		air:put()
+		assert(light.Brightness == 0.5)
+		light.ClockTime = 1 -- night, in the moment the raid starts
+		air:away()
+		assert(light.ClockTime == 1, "day at one in the night")
+		assert(light.Brightness == 3 and light.FogEnd == 300)
+	end,
+
+	["the light of one place is never taken for that of the game"] = function()
+		local light: { [string]: any } = { ClockTime = 14, Brightness = 2, FogEnd = 300 }
+		local Air = load("Air", { Lighting = light }, {})
+		local menu, hideout =
+			Air.new({ ClockTime = 9, Brightness = 1 }), Air.new({ Brightness = 0.1, FogEnd = 50 })
+		menu:put()
+		hideout:put()
+		assert(light.ClockTime == 14 and light.Brightness == 0.1 and light.FogEnd == 50)
+		menu:put() -- the menu is there before the hideout has gone
+		hideout:away()
+		assert(light.ClockTime == 9 and light.Brightness == 1 and light.FogEnd == 300)
+		menu:away()
+		assert(light.ClockTime == 14 and light.Brightness == 2, "the hideout's light in the raid")
 	end,
 }

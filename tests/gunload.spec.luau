@@ -52,6 +52,32 @@ local function same(a: any, b: any, when: string)
 end
 
 return {
+	["hands that know the gun need less time, for a magazine, a jam and every shell"] = function()
+		local function seconds(id: string, skill: number, jam: string?): number
+			local one = Guns.get(id)
+			local state = GunState.new(one, 1)
+			state.skill, state.mag, state.loose = skill, 0, 3
+			state.chambered = one.inside ~= nil or jam ~= nil
+			state.wear.jammed = jam
+			assert(GunState.startReload(one, state, 0), id)
+			local now = 0
+			while state.reload do
+				now = state.reload.endsAt
+				GunState.finishReload(one, state, now)
+			end
+			return now
+		end
+		for _, id in { "ar556_sentry", "m12_harrow" } do
+			assert(math.abs(seconds(id, 0.85) / seconds(id, 1) - 0.85) < 1e-6, id)
+		end
+		assert(
+			math.abs(seconds("ar556_sentry", 0.85, "dud") / seconds("ar556_sentry", 1, "dud") - 0.85) < 1e-6
+		)
+		local person, rifle = soldier({ 30 })
+		local state = GunLoad.state(gun, person, rifle, nil)
+		state.skill = 0.85
+		assert(GunLoad.state(gun, person, rifle, state).skill == 0.85, "forgotten when things are moved")
+	end,
 	["what the screen counts and what the items say never drift apart"] = function()
 		local person, rifle = soldier({ 30, 12, 30, 5 })
 		local state = GunLoad.state(gun, person, rifle, nil)
@@ -74,6 +100,112 @@ return {
 			assert(total(person) + fired == start, `step {step}: rounds lost`)
 		end
 		assert(fired == start, "every round got used")
+	end,
+	["whatever is let go or jams, nothing is lost and nothing doubled"] = function()
+		local Wear = harness.shared("Guns/Wear")
+		local kinds = { "dud", "case", "feed", "stuck" }
+		for _, id in { "ar556_sentry", "vk47_bastion", "p9_warden", "b300_crest" } do
+			local any = Guns.get(id)
+			local fitting, round = {}, nil
+			for _, def in Items.list do
+				if def.magazine and table.find(def.magazine.fits, id) then
+					table.insert(fitting, def)
+				end
+				round = round or (def.ammo and def.ammo.caliber == any.caliber and def.id)
+			end
+			local person, item, rig = soldier({}), Inventory.new(id, uid()), nil
+			person.parts.primary = item
+			rig = person.parts.rig
+			local mags = 0
+			local function put(i: number)
+				local def = fitting[i % #fitting + 1]
+				local mag = Inventory.new(def.id, uid())
+				mag.rounds = table.create(math.ceil(def.magazine.size * (i % 3 + 1) / 3), round)
+				if Inventory.add(rig, mag) == nil then
+					mags += 1
+				end
+			end
+			for i = 1, 8 do
+				put(i)
+			end
+			local ground: { any } = {}
+			local function all(): (number, number)
+				local n, m = 0, 0
+				local function count(inner: any): boolean
+					n += #(inner.rounds or {}) + (if inner.chamber then 1 else 0)
+					n += if inner.id == round then 1 else 0
+					m += if Items.get(inner.id).magazine then 1 else 0
+					return false
+				end
+				Inventory.walk(person.parts.primary, count)
+				for _, placed in rig.grids[1] do
+					Inventory.walk(placed.item, count)
+				end
+				for _, dropped in ground do
+					Inventory.walk(dropped, count)
+				end
+				return n, m
+			end
+			local start = all()
+			local state = GunLoad.state(any, person, item, nil)
+			local fired, now, fast, random = 0, 0, 0, 11
+			local function dice(sides: number): number
+				random = (random * 1103515245 + 12345) % 2147483648
+				return math.floor(random / 65536) % sides
+			end
+			for step = 1, 3000 do
+				now += 0.1
+				if dice(9) == 0 then
+					GunState.startReload(any, state, now)
+				elseif dice(3) == 0 and GunState.hurry(any, state, now) then
+					fast += 1
+				elseif GunState.fire(any, state, now) then
+					assert(GunLoad.fire(item).id == round)
+					fired += 1
+					if state.chambered and dice(6) == 0 then
+						local kind = kinds[dice(4) + 1]
+						if any.reloadTime[kind] and (kind ~= "feed" or state.mag > 0) then
+							state.wear.jammed = kind
+						end
+					end
+				end
+				local kind = GunState.finishReload(any, state, now)
+				if kind then
+					local out = GunLoad.clear(item, kind)
+					assert(#out == (Wear.lost(kind) or 0), `{kind}: {#out} fell out`)
+					for _, one in out do
+						table.insert(ground, Inventory.new(one, uid()))
+					end
+					local old = GunLoad.finish(kind, person, item)
+					assert(kind ~= "fast" or old, "the old one is on the ground")
+					if old then
+						table.insert(ground, old)
+					end
+				end
+				local counted = GunLoad.state(any, person, item, state)
+				same(state, counted, `{id} step {step}`)
+				assert(state.heft == counted.heft, "a magazine in the gun it doesn't have")
+				state = counted
+				local n, m = all()
+				assert(
+					n + fired == start and m == mags,
+					`{id} step {step}: {n + fired} of {start}, {m} of {mags}`
+				)
+			end
+			assert(fast > 0, `{id} never hurried`)
+		end
+	end,
+	["a heavier magazine put in on the way stops the reload"] = function()
+		local person, rifle = soldier({ 30 })
+		local state = GunLoad.state(gun, person, rifle, nil)
+		GunState.fire(gun, state, 1)
+		GunLoad.fire(rifle)
+		state = GunLoad.state(gun, person, rifle, state)
+		assert(GunState.startReload(gun, state, 2))
+		local drum = Inventory.new("mag_ar_60", uid())
+		drum.rounds = table.create(60, "ammo_556_fmj")
+		assert(Inventory.add(person.parts.rig, drum) == nil)
+		assert(GunLoad.state(gun, person, rifle, state).reload == nil, "a light one's time for a heavy one")
 	end,
 	["mixed rounds come out in the order they went in, last one first"] = function()
 		local person, rifle = soldier({})
@@ -114,13 +246,23 @@ return {
 		assert(Inventory.move(person, rifle.parts.magazine.uid, person, out, nil, uid) == nil)
 		assert(Inventory.move(person, spare.uid, person, slot, nil, uid) == nil)
 	end,
-	["dying leaves everything on the body but the secure container"] = function()
+	["dying leaves everything on the body but the secure container, the blade and the armband"] = function()
 		local person, rifle = soldier({ 30 })
-		local box = Inventory.new("@crate", uid())
-		person.parts.secure = box
+		local box, rig = Inventory.new("@crate", uid()), person.parts.rig
+		local blade, band = Inventory.new("melee_k4", uid()), Inventory.new("armband_red", uid())
+		person.parts.secure, person.parts.melee, person.parts.armband = box, blade, band
+		local money = Inventory.new("marks", uid())
+		money.count = 700
+		assert(Inventory.stow(person, money) == nil)
 		local kept, body = Inventory.death(person, uid)
-		assert(kept.parts.secure == box and body.parts.secure == nil and body.parts.primary == rifle)
-		assert(kept.uid ~= body.uid)
+		assert(kept.uid ~= body.uid and body.parts.primary == rifle and body.parts.rig == rig)
+		for slot, item in { secure = box, melee = blade, armband = band } do
+			assert(kept.parts[slot] == item and not Inventory.contains(body, item.uid), slot)
+		end
+		assert(Inventory.contains(body, money.uid) and not Inventory.contains(kept, money.uid))
+		-- The band can still be seen on the arm.
+		assert(table.find(harness.shared("Wear/Worn").list(body), "armband_red"))
+		assert(kept.stays == nil)
 	end,
 	["special slots take quest tools and surgery kits, and come home too"] = function()
 		local Items = harness.shared("Items")

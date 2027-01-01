@@ -127,6 +127,17 @@ return {
 		assert(Money.has(saved.stash) == before - price and next(saved.injuries.parts) == nil)
 		world.ask(player, "Injuries")
 		assert(Money.has(saved.stash) == before - price)
+		-- Or only one part, for its own price. The other goes on healing.
+		world.pass(3)
+		saved.injuries = { at = 2e9, parts = { rightLeg = { share = 0.5 }, head = { share = 0.4 } } }
+		local leg, all = Injuries.price(saved.injuries, "rightLeg"), Injuries.price(saved.injuries)
+		assert(leg + Injuries.price(saved.injuries, "head") == all and leg > 0)
+		before = Money.has(saved.stash)
+		world.ask(player, "Injuries", "tail")
+		assert(Money.has(saved.stash) == before)
+		world.ask(player, "Injuries", "rightLeg")
+		assert(Money.has(saved.stash) == before - leg)
+		assert(saved.injuries.parts.rightLeg == nil and saved.injuries.parts.head.share == 0.4)
 		-- Without the money nothing happens.
 		saved.injuries = injuries
 		Money.take(saved.stash, Money.has(saved.stash))

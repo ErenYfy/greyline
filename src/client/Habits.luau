@@ -1,20 +1,25 @@
 --!strict
--- What this player has examined, and their keys 4 to 9.
+-- What this player has examined, their keys 4 to 9 and what they look for.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local Examine = require(ReplicatedStorage.Shared.Inventory.Examine)
 local Health = require("./Health")
+local HomeClient = require("./HomeClient")
 local Input = require("./Input")
 local InventoryClient = require("./InventoryClient")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ProgressClient = require("./ProgressClient")
 local Quick = require(ReplicatedStorage.Shared.Inventory.Quick)
+local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
 local Habits = {}
 
 local known: Examine.Known = {}
 local keys: Quick.Keys = {}
+local wanted: Wanted.List = {}
+local missing: Wanted.Missing = {} -- when this server let us in
 local listeners: { () -> () } = {}
 
 -- True while it shows as "?".
@@ -29,6 +34,41 @@ end
 -- Puts this kind of item on a key, or takes it off again.
 function Habits.setKey(key: string, id: string)
 	Net.event("QuickKeys"):FireServer(key, id)
+end
+
+function Habits.wants(id: string): boolean
+	return table.find(wanted, id) ~= nil
+end
+
+-- Puts this kind on the wanted list, or takes it off again.
+function Habits.want(id: string)
+	Net.event("Wanted"):FireServer(id)
+end
+
+-- What the hideout still takes, without what you have by now.
+local function stillMissing(): Wanted.Missing
+	local home, stash, person = HomeClient.state(), InventoryClient.stash(), InventoryClient.person()
+	if home and stash then
+		return Wanted.missing(home, stash)
+	end
+	local left: Wanted.Missing = {}
+	for id, count in missing do
+		local more = count - (if person then Deals.has(person, id) else 0)
+		left[id] = if more > 0 then more else nil
+	end
+	return left
+end
+
+-- Which kinds get a mark, for one look at the page.
+function Habits.marker(): (item: Items.Item) -> boolean
+	local left = stillMissing()
+	return function(item)
+		return left[item.id] ~= nil or table.find(wanted, item.id) ~= nil
+	end
+end
+
+function Habits.wantedLines(id: string): { string }
+	return Wanted.lines(wanted, stillMissing(), id)
 end
 
 function Habits.onChanged(listener: () -> ())
@@ -63,6 +103,10 @@ function Habits.start()
 	end)
 	Net.event("QuickKeys").OnClientEvent:Connect(function(new: Quick.Keys)
 		keys = new
+		changed()
+	end)
+	Net.event("Wanted").OnClientEvent:Connect(function(list: Wanted.List, left: Wanted.Missing)
+		wanted, missing = list, left
 		changed()
 	end)
 	for _, key in Quick.KEYS do

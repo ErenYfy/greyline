@@ -127,7 +127,7 @@ function Posture.solve(character: Instance, body: Body, rig: GunTypes.Rig?): Pos
 	end
 	local gun = CarryPose.gun(rig, BodyPose.BODY, pitch, how, prone)
 	reach(joints, rest, "Left", gun * CarryPose.support(rig, BodyPose.BODY, gun, how))
-	reach(joints, rest, "Right", gun * CarryPose.trigger(rig))
+	reach(joints, rest, "Right", gun * CarryPose.trigger(rig, how))
 	return { joints = joints, gun = gun }
 end
 

@@ -18,9 +18,12 @@ local function burst(
 	seconds: number,
 	fps: number,
 	aim: number,
-	moved: ((number) -> any)?
+	moved: ((number) -> any)?,
+	other: any?
 ): { Look }
+	local gun = other or RIFLE
 	local kickback, seen = Kickback.new(), {}
+	Kickback.hold(kickback, gun.recoil)
 	local fired, view, side = 0, 0, 0
 	for frame = 0, math.floor(seconds * fps) do
 		local at = frame / fps
@@ -37,9 +40,9 @@ local function burst(
 			side = math.deg(side),
 			roll = math.deg(step.roll),
 		})
-		while fired < shots and at >= fired * 60 / RIFLE.rpm do
+		while fired < shots and at >= fired * 60 / gun.rpm do
 			fired += 1
-			Kickback.shot(kickback, Recoil.shot(RIFLE.recoil, fired, aim, "stand"), 1, RIFLE.recoil.settle)
+			Kickback.shot(kickback, Recoil.shot(gun.recoil, fired, aim, "stand"), 1, gun.recoil.settle)
 		end
 	end
 	return seen
@@ -100,6 +103,64 @@ return {
 			end
 		end
 		assert(math.abs(last - stops) < 0.9, `{stops} when it stops, {last} after`)
+	end,
+	["every kind of gun has its own feel"] = function()
+		-- One aimed shot: how far back and up the gun goes, how far the view, and
+		-- how long until each has mostly found back.
+		local function feel(id: string)
+			local gun = Guns.get(id)
+			local seen = burst(1, 3, 120, 1, nil, gun)
+			local back, up, view = most(seen, "back"), most(seen, "up"), most(seen, "view")
+			local gunBack, viewBack = 0, 0
+			local rest = seen[#seen].view
+			for _, look in seen do
+				if math.abs(look.back) > back * 0.12 then
+					gunBack = look.at
+				end
+				if look.view - rest > (view - rest) * 0.1 then
+					viewBack = look.at
+				end
+			end
+			local side = 0
+			for _, look in burst(20, 20 * 60 / gun.rpm, 120, 1, nil, gun) do
+				side = math.max(side, math.abs(look.side))
+			end
+			return {
+				back = back,
+				up = up,
+				view = view,
+				gun = gunBack,
+				home = viewBack,
+				side = side,
+			}
+		end
+		local rifle, pistol = feel("ar556_sentry"), feel("p9_warden")
+		local smg, shotgun = feel("t9_hornet"), feel("m12_harrow")
+		local marksman, sniper = feel("sr308_longrun"), feel("hn300_sable")
+		local machine = feel("lmg556_anvil")
+		assert(pistol.up > rifle.up * 5 and pistol.gun < 0.45, "a pistol flips and is down again")
+		assert(smg.view < rifle.view * 0.6 and smg.gun < rifle.gun, "a submachine gun hardly moves")
+		assert(shotgun.back > rifle.back * 2 and shotgun.gun > rifle.gun * 1.4, "a shotgun shoves")
+		assert(marksman.view > rifle.view * 1.15 and marksman.home > rifle.home)
+		assert(sniper.view > marksman.view * 1.5 and sniper.home > rifle.home * 1.6, "it takes its time")
+		assert(machine.view < rifle.view and machine.side > rifle.side * 1.3, "it drags to the sides")
+	end,
+	["working the bolt or the pump moves the gun and leaves it where it was"] = function()
+		for _, id in { "m12_harrow", "hn300_sable" } do
+			local gun = Guns.get(id)
+			local function at(cycle: number?)
+				return GunPose.solve(gun, { aim = 1, sprint = 0, wall = 0, cycle = cycle }).gun
+			end
+			local still = at(nil)
+			assert((at(0.45).Position - still.Position).Magnitude > 0.03, id)
+			assert(at(0.999):FuzzyEq(still, 1e-3) and at(0):FuzzyEq(still, 1e-3), id)
+			local last = still.Position
+			for i = 0, 100 do
+				local here = at(i / 100.001).Position
+				assert((here - last).Magnitude < 0.02, `{id} jumps at {i}`)
+				last = here
+			end
+		end
 	end,
 	["the sights are level at both ends of raising them"] = function()
 		local middle = GunPose.solve(RIFLE, { aim = 0.5, sprint = 0, wall = 0 }).gun

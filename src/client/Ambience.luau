@@ -26,9 +26,7 @@ local function weather(name: string): number
 end
 
 -- From all around, so it isn't at any place in the world.
-local function thunder(delay: number)
-	task.wait(delay)
-	local name, volume = WorldSounds.thunder(delay, Echo.place ~= "open")
+local function around(name: string, volume: number)
 	local takes = Sounds.takes(name)
 	if #takes == 0 then
 		return
@@ -43,6 +41,19 @@ local function thunder(delay: number)
 		sound:Destroy()
 	end)
 	sound:Play()
+end
+
+local function thunder(delay: number)
+	task.wait(delay)
+	around(WorldSounds.thunder(delay, Echo.place ~= "open"))
+end
+
+-- The war far away, now and then.
+local function war()
+	while true do
+		task.wait(WorldSounds.warPause(math.random()))
+		around(WorldSounds.war(math.random(), Echo.place ~= "open"))
+	end
 end
 
 local function loop(name: string, file: string): Sound?
@@ -85,6 +96,7 @@ end
 function Ambience.start()
 	Net.event("Thunder").OnClientEvent:Connect(thunder)
 	task.spawn(singles)
+	task.spawn(war)
 	local places: { [AreaSounds.Area]: Sound } = {}
 	for area, file in AreaSounds.LOOPS do
 		local sound = loop(area, file)

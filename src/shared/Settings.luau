@@ -8,27 +8,178 @@ export type Settings = {
 	all: number, -- loudness, 0 to 1
 	world: number,
 	menu: number,
+	fov: number, -- how wide the view is, in degrees
+	bob: number, -- how much the head goes with every step, 0 to 1
+	aimPress: boolean, -- one press aims and the next one stops
+	leanPress: boolean,
+	runPress: boolean,
+	bodyShown: boolean, -- the small body at the bottom left, also when nothing is wrong
+	speedShown: boolean, -- pictures a second
+	detail: number, -- how much is drawn, 1 to 3; 0 is as much as the screen can do
+	grass: number, -- the same for parts of it; 0 is like the rest
+	shadows: number,
+	effects: number,
+	distance: number,
 	keys: Keys.Custom,
 	cards: boolean, -- has read the introduction in the lobby
-	hints: number, -- how many hints they have had in raids
 }
 
-type Range = { id: string, name: string, from: number, to: number, step: number, usual: number }
+export type Range = {
+	id: string,
+	name: string,
+	hint: string?,
+	from: number,
+	to: number,
+	step: number,
+	usual: number,
+	unit: "%" | "°" | nil,
+}
+export type Choice = { id: string, name: string, hint: string?, options: { string } } -- counted from 0
+export type Switch = { id: string, name: string, hint: string?, off: string, on: string }
 
 local Settings = {}
 
 Settings.MOUSE = {
-	{ id = "mouse", name = "Mouse speed", from = 0.1, to = 3, step = 0.1, usual = 1 },
-	{ id = "aim", name = "While aiming", from = 0.1, to = 2, step = 0.1, usual = 1 },
+	{
+		id = "mouse",
+		name = "Mouse speed",
+		hint = "How fast you turn",
+		from = 0.1,
+		to = 3,
+		step = 0.1,
+		usual = 1,
+	},
+	{
+		id = "aim",
+		name = "While aiming",
+		hint = "On top of that, with the gun up",
+		from = 0.1,
+		to = 2,
+		step = 0.1,
+		usual = 1,
+	},
 } :: { Range }
 
 Settings.VOLUME = {
-	{ id = "all", name = "Everything", from = 0, to = 1, step = 0.05, usual = 1 },
-	{ id = "world", name = "The world", from = 0, to = 1, step = 0.05, usual = 1 },
-	{ id = "menu", name = "Menus", from = 0, to = 1, step = 0.05, usual = 1 },
+	{
+		id = "all",
+		name = "Everything",
+		hint = "All sounds together",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "world",
+		name = "The world",
+		hint = "Shots, steps, doors, the wind",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+	{
+		id = "menu",
+		name = "Menus",
+		hint = "Clicks, and moving things in your gear",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
 } :: { Range }
 
-local MOST_HINTS = 100
+Settings.VIEW = {
+	{
+		id = "fov",
+		name = "Field of view",
+		hint = "A wider view makes what is ahead of you smaller",
+		from = 60,
+		to = 90,
+		step = 1,
+		usual = 70,
+		unit = "°",
+	},
+	{
+		id = "bob",
+		name = "Head movement",
+		hint = "How much the view moves with every step",
+		from = 0,
+		to = 1,
+		step = 0.05,
+		usual = 1,
+		unit = "%",
+	},
+} :: { Range }
+
+Settings.SWITCHES = {
+	{
+		id = "aimPress",
+		name = "Aim",
+		hint = "Press once: until you press it again",
+		off = "Hold",
+		on = "Press once",
+	},
+	{
+		id = "leanPress",
+		name = "Lean",
+		hint = "Press once: until you press it again",
+		off = "Hold",
+		on = "Press once",
+	},
+	{
+		id = "runPress",
+		name = "Run",
+		hint = "Press once: until you press it again or aim",
+		off = "Hold",
+		on = "Press once",
+	},
+} :: { Switch }
+
+-- What stands on the screen in a raid.
+Settings.SCREEN = {
+	{
+		id = "bodyShown",
+		name = "Your body",
+		hint = "The small one at the bottom left",
+		off = "When it's hurt",
+		on = "Always",
+	},
+} :: { Switch }
+Settings.RATE = {
+	{
+		id = "speedShown",
+		name = "Frames a second",
+		hint = "How fast the game runs here",
+		off = "Hidden",
+		on = "Shown",
+	},
+} :: { Switch }
+
+local LEVELS = { "Like the rest", "Low", "Medium", "High" }
+
+-- How much is drawn (shared/Speed).
+Settings.DRAWN = {
+	{
+		id = "detail",
+		name = "All of it",
+		hint = "By itself: less when the game gets slow",
+		options = { "By itself", "Low", "Medium", "High" },
+	},
+	{ id = "grass", name = "Grass", hint = "How far around you it grows", options = LEVELS },
+	{ id = "shadows", name = "Shadows", hint = "Of lamps, and of what people wear", options = LEVELS },
+	{ id = "effects", name = "Effects", hint = "Smoke, sparks, rain, bullet holes", options = LEVELS },
+	{
+		id = "distance",
+		name = "Far away",
+		hint = "Trees, lamps and people in the distance",
+		options = LEVELS,
+	},
+} :: { Choice }
 
 local function fit(range: Range, value: unknown): number
 	if type(value) ~= "number" or value ~= value then
@@ -45,11 +196,18 @@ function Settings.clean(raw: unknown): Settings
 	local new: any = {
 		keys = Keys.clean(from.keys),
 		cards = from.cards == true,
-		hints = if type(from.hints) == "number" and from.hints == from.hints
-			then math.floor(math.clamp(from.hints, 0, MOST_HINTS))
-			else 0,
 	}
-	for _, list in { Settings.MOUSE, Settings.VOLUME } do
+	for _, list in { Settings.SWITCHES, Settings.SCREEN, Settings.RATE } do
+		for _, switch in list do
+			new[switch.id] = from[switch.id] == true
+		end
+	end
+	for _, choice in Settings.DRAWN do
+		local value = from[choice.id]
+		local fine = type(value) == "number" and value % 1 == 0 and value >= 0 and value < #choice.options
+		new[choice.id] = if fine then value else 0
+	end
+	for _, list in { Settings.MOUSE, Settings.VOLUME, Settings.VIEW } do
 		for _, range in list do
 			new[range.id] = fit(range, from[range.id])
 		end

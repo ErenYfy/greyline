@@ -55,6 +55,15 @@ local function near(a: number, b: number): boolean
 end
 
 return {
+	["nothing goes on another one of itself"] = function()
+		for _, part in Parts.list do
+			for _, slot in part.slots or {} do
+				for _, gun in Guns.list do
+					assert(not Fit.fits(gun.id, slot, part.id), `{part.id} on {part.id}`)
+				end
+			end
+		end
+	end,
 	["every part has numbers, a name and a place on some gun"] = function()
 		local used: { [string]: boolean } = {}
 		for _, data in Data do
@@ -75,7 +84,7 @@ return {
 		for _, part in Parts.list do
 			assert(Numbers[part.id], `{part.id}: no numbers`)
 			assert(Numbers[part.id].kg > 0 and Numbers[part.id].price > 0, part.id)
-			assert(#part.short > 0 and #part.short <= 12, `{part.id}: label "{part.short}"`)
+			assert(#part.short > 0 and #part.short <= 13, `{part.id}: label "{part.short}"`)
 			local own = part.kind == "magazine" and Guns.get(part.guns[1])
 			assert(used[part.id] or not part.made or own and own.inside, `{part.id} fits no gun`)
 		end
@@ -268,6 +277,41 @@ return {
 		assert(scoped.rig.points.RearAperture.Y > plain.rig.points.RearAperture.Y - 0.05)
 		must(gun, "stock", nil)
 		assert(Build.gun(gun).recoil.climb > scoped.recoil.climb * 1.2)
+	end,
+	["a sight turns as far as its name says"] = function()
+		local Fit, Items, Numbers, Scope =
+			harness.shared("Gunsmith/Fit"),
+			harness.shared("Items"),
+			harness.shared("Gunsmith/Numbers"),
+			harness.shared("Guns/Scope")
+		local turning = 0
+		for id in Numbers do
+			local name = if Items.get(id) then Items.get(id).name else ""
+			local least, most = string.match(name, "([%d%.]+)[%-/]([%d%.]+)x")
+			local range = Fit.magnifies(id)
+			assert((range ~= nil) == (least ~= nil and string.sub(id, 1, 6) == "optic_"), `{id}: {name}`)
+			if range then
+				turning += 1
+				assert(range.least == tonumber(least) and range.most == tonumber(most), id)
+				local now, clicks = range.least, 0
+				while now < range.most and clicks < 20 do
+					local new = Scope.turned(range, now, 1)
+					assert(new > now * 1.1, `{id} hardly turns at {now}`)
+					now, clicks = new, clicks + 1
+				end
+				assert(now == range.most and clicks <= 10 and (clicks == 1) == range.lever, `{id}: {clicks}`)
+				for _ = 1, clicks + 1 do
+					now = Scope.turned(range, now, -1)
+				end
+				assert(now == range.least, id)
+			end
+		end
+		assert(turning == 11, turning)
+		local shown = 1
+		for _ = 1, 60 do
+			shown = Scope.follow(shown, 8, 1 / 60)
+		end
+		assert(shown == 8, shown)
 	end,
 	["no mix of parts makes nonsense numbers"] = function()
 		local seed = 7

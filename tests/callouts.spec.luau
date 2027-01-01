@@ -18,7 +18,11 @@ return {
 		assert(#said == 4 and said[4].text == "No" and said[1].who == "player 3")
 		Callouts.pass(said, 7 + Callouts.STAY)
 		assert(#said == 1 and said[1].who == "player 4")
-		assert(#CalloutLayout.solve(0, 900, {}) == 0 and #CalloutLayout.solve(0, 900, said) == 3)
+		local words = {}
+		for _, e in CalloutLayout.solve(0, 900, said) do
+			table.insert(words, e.text)
+		end
+		assert(#CalloutLayout.solve(0, 900, {}) == 0 and table.concat(words, " ") == "player 4 No")
 	end,
 	["where it came from, in letters"] = function()
 		assert(Compass.wind(0) == "N" and Compass.wind(350) == "N" and Compass.wind(50) == "NE")

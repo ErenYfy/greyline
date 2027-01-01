@@ -44,6 +44,7 @@ local function show()
 	clouds.Color = colour(look.cloud)
 	grade.TintColor = colour(look.tint)
 	workspace.GlobalWind = GUST * weather.wind
+	workspace:SetAttribute("Sky", weather.kind)
 	workspace:SetAttribute("Rain", weather.rain)
 	workspace:SetAttribute("Fog", weather.fog)
 	workspace:SetAttribute("Wind", weather.wind)
@@ -67,6 +68,10 @@ end
 -- 0 to 1: how well enemies see now, in the dark and in fog.
 function Weather.light(): number
 	return Sky.daylight(hour) * Sky.sight(weather)
+end
+
+function Weather.night(): boolean
+	return Sky.night(hour)
 end
 
 -- 0 to 1: how much of a noise gets through the rain.
