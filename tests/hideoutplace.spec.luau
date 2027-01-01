@@ -82,6 +82,10 @@ return {
 		for id, looks in harness.shared("Hideout/CellarRooms") do
 			assert(#looks == #Place.levels[id] + 1, id)
 			for i in looks do
+				if Cellar.needs(id, i - 1) == nil then
+					assert(i == 1 and #looks > 4, `{id} {i} is missing`) -- the stash is there from the start
+					continue
+				end
 				each({ Place.room(id, i - 1, nil, true) }, function(piece)
 					assert(piece.kind ~= "prop" or Props[piece.id], piece.id)
 				end)

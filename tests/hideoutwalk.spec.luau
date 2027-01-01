@@ -286,7 +286,7 @@ return {
 			world.place.frame(0.02, state, "room", "medical", false)
 		end
 		assert(ceiling() and world.camera.CFrame.Position.Y < 12)
-		harness.near(world.camera.CFrame.Position.Z, -11.6, 0.01)
+		harness.near(world.camera.CFrame.Position.Z, -12.6, 0.01) -- as rooms drawn in one piece are looked at
 		assert(world.camera.CFrame.LookVector.Z < -0.8, "not into the room")
 		for _, spot in Place.spots do
 			assert((world.place.spots()[spot.id] == nil) == (spot.behind ~= nil), spot.id)

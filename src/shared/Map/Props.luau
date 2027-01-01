@@ -508,6 +508,14 @@ local Props: { [string]: Prop } = {
 }
 
 local Rooms: { [string]: Prop } = {
+	cellar_stash_1 = { low = { -11.57, 0, -21.98 }, high = { 11.69, 12, -0.1 }, collide = "none" },
+	cellar_stash_1_lid = { low = { -12.25, 7.15, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_stash_2 = { low = { -11.57, 0, -21.98 }, high = { 11.78, 12, -0.1 }, collide = "none" },
+	cellar_stash_2_lid = { low = { -12.25, 8.35, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_stash_3 = { low = { -11.57, 0, -21.98 }, high = { 11.78, 12, -0.1 }, collide = "none" },
+	cellar_stash_3_lid = { low = { -12.25, 9.9, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_stash_4 = { low = { -11.57, -0.1, -21.98 }, high = { 11.65, 12, -0.1 }, collide = "none" },
+	cellar_stash_4_lid = { low = { -12.25, 9.9, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 	cellar_workbench_0 = { low = { -12.36, -0.21, -21.98 }, high = { 11.57, 12, -0.1 }, collide = "none" },
 	cellar_workbench_0_lid = { low = { -12.25, 7.5, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 	cellar_workbench_1 = { low = { -11.57, 0, -21.98 }, high = { 11.7, 12, -0.1 }, collide = "none" },
@@ -516,6 +524,14 @@ local Rooms: { [string]: Prop } = {
 	cellar_workbench_2_lid = { low = { -12.25, 8.35, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 	cellar_workbench_3 = { low = { -11.57, 0, -21.98 }, high = { 11.61, 12, -0.1 }, collide = "none" },
 	cellar_workbench_3_lid = { low = { -12.25, 9.9, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_medical_0 = { low = { -11.57, -0.04, -21.98 }, high = { 11.57, 12, -0.1 }, collide = "none" },
+	cellar_medical_0_lid = { low = { -12.25, 7.5, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_medical_1 = { low = { -11.57, 0, -21.98 }, high = { 11.82, 12, -0.1 }, collide = "none" },
+	cellar_medical_1_lid = { low = { -12.25, 7.15, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_medical_2 = { low = { -11.57, 0, -21.98 }, high = { 11.57, 12, -0.1 }, collide = "none" },
+	cellar_medical_2_lid = { low = { -12.25, 8.35, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
+	cellar_medical_3 = { low = { -11.57, 0, -21.98 }, high = { 11.57, 12, -0.1 }, collide = "none" },
+	cellar_medical_3_lid = { low = { -12.25, 9.9, -22 }, high = { 12.25, 12, 0 }, collide = "none" },
 }
 
 for id, room in Rooms do
