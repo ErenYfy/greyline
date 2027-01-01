@@ -29,11 +29,13 @@ local PLACE = CFrame.new(0, 3000, 0)
 -- black until then. So in the lobby your place and the stalls stand near each other
 -- and stay there. No nearer than this: the lamps of one shine through its walls.
 local STALLS = {
-	CFrame.new(-50, 0, 0),
-	CFrame.new(50, 0, 0),
-	CFrame.new(-50, -50, 0),
-	CFrame.new(50, -50, 0),
+	Set.PLACE * CFrame.new(-50, 0, 0),
+	Set.PLACE * CFrame.new(50, 0, 0),
+	Set.PLACE * CFrame.new(-50, -50, 0),
+	Set.PLACE * CFrame.new(50, -50, 0),
 }
+local FAR = 110 -- studs from which the camera comes too far for the lamps to be ready
+local ROUND = 0.8 -- seconds at each stall while all traders are listed
 local EARLY = 1 -- seconds between two stalls that are set up before somebody asks
 
 type Place = {
@@ -50,7 +52,7 @@ local function empty(at: CFrame): Place
 	return { at = at, root = nil, asked = false, figure = nil, drifter = nil, mates = {}, since = nil }
 end
 
-local lobby = empty(CFrame.identity)
+local lobby = empty(Set.PLACE)
 local back = empty(PLACE) -- the same after a raid
 local stalls: { [string]: Place } = {} -- by trader
 for i, one in Traders.list do
@@ -66,7 +68,10 @@ local trader: string? = nil -- or this trader's
 local shown: Place? = nil
 local air = Air.new(Set.AIR)
 local inside = false
+local rested = 0 -- since when
+local resting = false -- all still in the world, but another part of it is looked at
 local now: Set.Shot = Set.MENU -- where the camera is, on its way to `goal`
+local visited, visitedAt = 0, 0 -- the stall that is looked at behind the list
 local cut = false -- to the next view without a flight
 local from: Set.Shot, goal: Set.Shot, flown = Set.MENU, Set.MENU, 1
 
@@ -117,8 +122,59 @@ local function build(place: Place, trader: string?): Place
 	return place
 end
 
+local function all(): { Place }
+	local list = { lobby, back }
+	for _, stall in stalls do
+		table.insert(list, stall)
+	end
+	return list
+end
+
+-- Their clothes are asked for again: out of sight they lose their pictures.
+local function undress(place: Place)
+	if place.figure then
+		place.figure:away()
+	end
+	if place.drifter then
+		place.drifter:away()
+	end
+	for _, figure in place.mates do
+		figure:away()
+	end
+end
+
+-- The set hangs over the hideout, and there is a sun there.
+local function shadows(on: boolean)
+	for _, place in all() do
+		if place.root and place.since then
+			for _, part in place.root:GetDescendants() do
+				if part:IsA("BasePart") and part:GetAttribute("Casts") ~= false then
+					if not on and not part.CastShadow then
+						part:SetAttribute("Casts", false)
+					end
+					part.CastShadow = on
+				end
+			end
+		end
+	end
+end
+
 local function enter()
 	if not inside then
+		if resting then
+			resting = false
+			shadows(true)
+			local camera = workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else Vector3.zero
+			for _, place in all() do
+				if place.since and (place.at.Position - eye).Magnitude > FAR then
+					place.since = os.clock()
+				end
+				if os.clock() - rested > APART then
+					undress(place)
+				end
+			end
+		end
 		inside = true
 		now, from, flown = goal, goal, 1
 	end
@@ -164,6 +220,11 @@ function MenuPlace.veil(alone: boolean?): number
 	return dark
 end
 
+-- Nothing lies over it any more.
+function MenuPlace.clear(): boolean
+	return dark == 0
+end
+
 -- Whose stall is meant, or nil for your own place. Returns what is there of it,
 -- for what lies on the table.
 function MenuPlace.stall(id: string?): Folder?
@@ -179,28 +240,35 @@ function MenuPlace.cut()
 	cut = true
 end
 
--- Another part of the world is shown: all of it goes, and the light is as it was.
-function MenuPlace.hide()
+-- The hideout is shown. It lies below, near enough that the lamps up here go on
+-- shining: so all of it stays, and whoever comes back doesn't wait in the dark.
+function MenuPlace.rest()
 	if not inside then
 		return
 	end
-	inside = false
+	inside, resting, rested = false, true, os.clock()
+	air:away()
+	shadows(false)
+	shown = nil
+	home, trader = false, nil
+end
+
+-- Another part of the world is shown: all of it goes, and the light is as it was.
+function MenuPlace.hide()
+	if not inside and not resting then
+		return
+	end
+	if resting then
+		shadows(true)
+	end
+	inside, resting = false, false
 	air:away()
 	Stand.place = CFrame.identity
-	local all = { lobby, back }
-	for _, stall in stalls do
-		table.insert(all, stall)
-	end
-	for _, place in all do
+	for _, place in all() do
 		if place.root then
 			place.root.Parent = nil
 		end
-		for _, figure in { place.figure, place.drifter } :: { Figure.Figure } do
-			figure:away()
-		end
-		for _, figure in place.mates do
-			figure:away()
-		end
+		undress(place)
 		place.since = nil
 	end
 	shown = nil
@@ -314,8 +382,9 @@ function MenuPlace.frame(
 	if place.figure then
 		place.figure.side = side or 0
 		place.figure.unarmed = turn ~= nil -- whoever is just being made: it would cover the chin
+		place.figure.faint = alone == true and place == lobby
 		place.figure:frame(os.clock(), turn)
-		place.figure:show(not alone)
+		place.figure:show(not alone or place.figure.faint)
 	end
 	around(place, alone)
 	-- The drifter gets dressed behind your back, so that nobody sees them half done.
@@ -331,6 +400,28 @@ function MenuPlace.frame(
 		end
 		place.drifter:show(drifter ~= nil or waits)
 	end
+end
+
+-- While all traders are listed nothing of this place can be seen. The camera uses
+-- that to go round their stalls: lamps, clothes and faces are only got ready for
+-- what it looks at. `likely` is who will be opened next, it stays with them.
+function MenuPlace.visit(dt: number, shot: Set.Shot, likely: string?)
+	local time = os.clock()
+	local at = visited
+	for i, one in Traders.list do
+		if one.id == likely then
+			at = i
+		end
+	end
+	if likely == nil and time - visitedAt > ROUND then
+		at = visited % #Traders.list + 1
+	end
+	if at ~= visited then
+		visited, visitedAt = at, time
+	end
+	MenuPlace.stall(Traders.list[math.max(1, visited)].id)
+	cut = true
+	MenuPlace.frame(dt, shot)
 end
 
 return MenuPlace

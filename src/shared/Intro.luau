@@ -40,9 +40,8 @@ for _, card in CARDS do
 	table.insert(Intro.PICTURES, card.picture)
 end
 
--- `key` is what this player has "[O]" on, written the same way. While it `waits`
--- for its pictures there are only the first words.
-function Intro.solve(width: number, height: number, key: string?, waits: boolean?): Sheet.Sheet
+-- While it `waits` for its pictures there are only the first words.
+function Intro.solve(width: number, height: number, waits: boolean?): Sheet.Sheet
 	local sheet: Sheet.Sheet = {}
 	local s = math.min(width / 1920, height / 1080)
 	local function px(value: number): number
@@ -109,11 +108,11 @@ function Intro.solve(width: number, height: number, key: string?, waits: boolean
 			cy = Look.words(sheet, left, cy, wide, s, text, { size = 27, colour = Look.dim }) + px(2)
 		end
 		if card.key then
-			local cap = string.match(key or "[O]", "%[(.-)%]") or "O"
+			local cap = string.match(Look.named("[O]"), "^%[(.+)%]$") or "O"
 			local room = Look.width(card.key, Look.small, s)
 				+ Look.width(cap, Look.small, s)
 				+ px(26 + 18 + 8)
-			Look.keys(sheet, left + room, cy + px(14), px(34), s, { { key = cap, text = card.key } })
+			Look.keys(sheet, left + room, cy + px(14), px(34), s, { { key = "[O]", text = card.key } })
 		end
 	end
 	Look.button(sheet, x, y + (tall + gap) * 2 + px(16), px(400), px(78), s, {

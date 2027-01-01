@@ -274,6 +274,7 @@ local function onOut(player: Player, result: RaidFlow.Result)
 			time = result.time,
 			kills = result.players + result.enemies,
 			found = result.found,
+			through = if result.through then true else nil,
 		})
 	end
 	if result.outcome == "extracted" and result.exitId and result.standing == nil then

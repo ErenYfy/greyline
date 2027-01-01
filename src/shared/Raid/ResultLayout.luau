@@ -49,7 +49,6 @@ export type Death = {
 export type View = {
 	width: number,
 	height: number,
-	keys: ((text: string) -> string)?,
 	now: number,
 	name: string?, -- what your soldier is called
 	death: Death?,
@@ -737,12 +736,9 @@ end
 
 -- The way on in the middle, as wide as in Tarkov, and quieter things beside it.
 local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, page: number, pages: number)
-	local function keyed(text: string): string
-		return if view.keys then view.keys(text) else text
-	end
 	local w, h = px(380, s), px(68, s)
 	local x, y = math.floor((view.width - w) / 2), view.height - px(110, s)
-	local key = string.match(keyed("[F]"), "%[(.-)%]") or "F"
+	local key = string.match(Look.named("[F]"), "^%[(.+)%]$") or "F"
 	Look.button(sheet, x, y, w, h, s, {
 		text = if page < pages then "NEXT" else "MAIN MENU",
 		size = 34,
@@ -767,7 +763,7 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 	end
 	local line = y + math.floor((h - px(Look.PROMPT, s)) / 2)
 	if page > 1 then
-		Look.prompt(sheet, x - px(110, s), line, s, keyed("[Q]  Back"), nil, true, { name = "back" })
+		Look.prompt(sheet, x - px(110, s), line, s, "[Q]  Back", nil, true, { name = "back" })
 	end
 	if result.mates > 0 then
 		Look.prompt(
@@ -775,7 +771,7 @@ local function foot(sheet: Sheet.Sheet, view: View, s: number, result: Result, p
 			x + w + px(200, s),
 			line,
 			s,
-			keyed("[R]  Watch your squad"),
+			"[R]  Watch your squad",
 			nil,
 			true,
 			{ name = "watch" }

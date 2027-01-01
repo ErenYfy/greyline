@@ -10,6 +10,7 @@ local Traders = harness.shared("Traders")
 local CalloutLayout = harness.shared("Menu/CalloutLayout")
 local Compass = harness.shared("Raid/Compass")
 local Body = harness.shared("Health/Body")
+local Keys = harness.shared("Keys")
 local Daily = harness.shared("Progress/Daily")
 local Here = harness.shared("Map/Here")
 local HudLayout = harness.shared("Raid/HudLayout")
@@ -138,6 +139,18 @@ hud("hud-waiting", {
 		{ name = "ErenYfy", here = true },
 		{ name = "Mika", here = true },
 		{ name = "Jonas", here = false },
+	},
+}, "#000 url(outlook.png) center/cover")
+hud("hud-counting", {
+	phase = "waiting",
+	here = 12,
+	outlook = 1,
+	now = 100,
+	startsAt = 104,
+	mates = {
+		{ name = "ErenYfy", here = true },
+		{ name = "Mika", here = true },
+		{ name = "Jonas", here = true },
 	},
 }, "#000 url(outlook.png) center/cover")
 hud("hud-arrived", {
@@ -710,7 +723,7 @@ record.raids, record.outs, record.seconds, record.heads, record.runs = 84, 47, 9
 record.bestStreak, record.bestFound, record.bestKills, record.farthest = 7, 412600, 11, 41
 record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1312, kills = 5, found = 184300 },
-	{ outcome = "extracted", exit = "Bus Stop", time = 1544, kills = 3, found = 96200 },
+	{ outcome = "extracted", exit = "Gate", time = 212, kills = 0, found = 21200, through = true },
 	{ outcome = "died", time = 402, kills = 1, found = 0 },
 	{ outcome = "extracted", exit = "Bus Stop", time = 1090, kills = 2, found = 71800 },
 	{ outcome = "died", time = 866, kills = 4, found = 0 },
@@ -720,7 +733,7 @@ record.last = {
 	{ outcome = "extracted", exit = "Bus Stop", time = 1203, kills = 2, found = 58400 },
 	{ outcome = "extracted", exit = "Bus Stop", time = 1466, kills = 4, found = 127500 },
 }
-record.missing = 4
+record.missing, record.through = 4, 2
 record.guns = {
 	ar556_sentry = 71,
 	vk47_bastion = 38,
@@ -997,6 +1010,68 @@ for _, tab in SettingsLayout.TABS do
 		"#000 url(back-empty.png) center/100% 100%"
 	)
 end
+-- A German keyboard, and somebody who swapped two keys.
+Keys.read(function(key)
+	local own = { Y = "z", Z = "y", Comma = "," }
+	return own[key] or if #key == 1 then string.lower(key) else ""
+end)
+save(
+	"settings-german",
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = settings,
+		tab = "keys",
+		notice = "Magazine is on F now",
+		marks = 184500,
+	}),
+	"#000 url(back-empty.png) center/100% 100%"
+)
+Keys.read(function()
+	return ""
+end)
+-- With a controller.
+local Look, Pad = harness.shared("Menu/Look"), harness.shared("Pad")
+save(
+	"settings-pad",
+	SettingsLayout.solve({
+		width = width,
+		height = height,
+		settings = Settings.clean(nil),
+		tab = "keys",
+		pad = true,
+		marks = 184500,
+	}),
+	"#000 url(back-empty.png) center/100% 100%"
+)
+local keys = Look.named
+Look.named = function(text: string): string
+	return Keys.show(
+		{},
+		text,
+		setmetatable({}, {
+			__index = function(_, id)
+				return Pad.label(id)
+			end,
+		})
+	)
+end
+hud("pad-waiting", {
+	phase = "waiting",
+	here = 11,
+	outlook = 1,
+	mates = { { name = "ErenYfy", here = true }, { name = "Mika", here = true } },
+}, "#000 url(outlook.png) center/cover")
+save(
+	"pad-list",
+	CalloutLayout.choose(
+		{ "Field medkit", "Bandage", "Tourniquet", "Painkillers", "Water bottle", "Frag grenade" },
+		2,
+		height
+	),
+	"#000 url(street.png) center/cover"
+)
+Look.named = keys
 save("compass", Compass.solve({ width = width, look = 38, squad = { 50, 200 } }), GAME)
 save(
 	"callouts",

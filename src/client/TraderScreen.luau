@@ -38,6 +38,7 @@ local mode: TraderLayout.Mode = "buy"
 local LISTS: { TraderLayout.Name } = { "goods", "given", "stash" }
 local scroll: TraderLayout.Scroll = { goods = 0, given = 0, stash = 0 }
 local areas: TraderLayout.Areas? = nil
+local portrait: any = nil -- where it was last
 local notice: string? = nil
 local noticeUntil = 0
 
@@ -242,10 +243,16 @@ function TraderScreen.keeper(): string?
 	return if all then nil else trader
 end
 
+-- Whether all of them are listed.
+function TraderScreen.lists(): boolean
+	return open and all
+end
+
 -- Where they have to stand to be in it. `pan` is how far the page is moved on
 -- the screen.
 function TraderScreen.shot(screen: Vector2, pan: Vector2): Set.Shot
-	local box = if areas then areas.portrait else { x = 0, y = 0, w = 1, h = 1 }
+	portrait = if areas then areas.portrait else portrait
+	local box = portrait or { x = pan.X, y = pan.Y, w = screen.X / 3, h = screen.Y / 2 }
 	local x, top = box.x - pan.X, box.y - pan.Y
 	return Set.portrait(
 		(x + box.w / 2) / screen.X,

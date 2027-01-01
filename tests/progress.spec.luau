@@ -694,6 +694,20 @@ return {
 		assert(record.bestStreak == 7 and record.streak == 7 and record.bestFound == 12000)
 		assert(#record.last == Record.LAST and record.last[1].kills == record.raids)
 	end,
+	["a run through is neither survived nor died"] = function()
+		local record = Record.new()
+		local function out(through: boolean?)
+			Record.raid(
+				record,
+				{ outcome = "extracted", exit = "Gate", time = 60, kills = 0, found = 900, through = through }
+			)
+		end
+		out()
+		out(true)
+		assert(record.raids == 2 and record.outs == 1 and record.streak == 1 and record.through == 1)
+		out()
+		assert(record.bestStreak == 2 and record.last[2].through)
+	end,
 	["the player page fits on every window, new and well used"] = function()
 		local old = at(Levels.MAX)
 		for _, quest in Quests.list do

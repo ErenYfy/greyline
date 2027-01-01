@@ -1,5 +1,6 @@
 --!strict
 -- Things that belong to this player's own screen, for every system on it.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 
@@ -57,6 +58,10 @@ function Own.hideRoblox()
 	do
 		StarterGui:SetCoreGuiEnabled(kind, false)
 	end
+	-- Its own way to pick buttons takes the walking keys away, and is on the key that
+	-- opens the gear on a controller. client/Pointer does that here.
+	GuiService.GuiNavigationEnabled = false
+	GuiService.AutoSelectGuiEnabled = false
 end
 
 return Own

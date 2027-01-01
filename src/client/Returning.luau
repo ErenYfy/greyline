@@ -19,6 +19,11 @@ function Returning.asked(): boolean
 	return till ~= nil
 end
 
+-- On the way back to them.
+function Returning.going(): boolean
+	return going
+end
+
 function Returning.solve(width: number, height: number): Sheet.Sheet
 	return ReturnLayout.solve({
 		width = width,

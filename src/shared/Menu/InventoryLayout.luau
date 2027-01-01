@@ -119,6 +119,7 @@ local GAP = 8
 local TOP, FOOT = 84, 72
 local HEAD = 35 -- a heading with the space under it
 local SPACE = 22 -- between two sections
+local NOTED = 294 -- how wide a heading with a note is
 local HOLDER = 120 -- a rig or bag next to what's in it, two cells
 local EDGE = 4 -- a column is this much wider than what's in it, for the outlines
 local PLACES: { [Column]: { x: number, w: number } } = {
@@ -674,7 +675,18 @@ function InventoryLayout.solve(input: Input): Layout
 		local worn = root.parts and root.parts[name]
 		local box = layout.columns[column]
 		local x, w, h = box.x + EDGE, px(HOLDER), px(HOLDER)
-		y = headed(column, root, worn, x, y, box.w - EDGE * 2, words, note)
+		-- What is said about it stands near it, not at the far end of a wide column.
+		local across = box.w - EDGE * 2
+		y = headed(
+			column,
+			root,
+			worn,
+			x,
+			y,
+			if note then math.min(across, px(NOTED)) else across,
+			words,
+			note
+		)
 		slot(column, root, root, name, x, y, w, h)
 		local lowest = y + h
 		if worn then
@@ -694,7 +706,7 @@ function InventoryLayout.solve(input: Input): Layout
 		local below = headed(column, root, root, x, y, px(240), "Pockets")
 		if own and not input.set then
 			local at = x + px(280)
-			heading(column, at, y, px(294), "Special", "Kept when you die")
+			heading(column, at, y, px(NOTED), "Special", "Kept when you die")
 			for i, name in Inventory.SPECIAL do
 				slot(column, root, root, name, at + (i - 1) * (cell + gap), below, cell, cell)
 			end

@@ -45,6 +45,7 @@ export type Name =
 	| "RaidWatch" -- client: see the raid through the eyes of the next squad mate · server to owner: whose (user id), nil when nobody is left
 	| "RaidSeen" -- client: the raid is on the screen now, see client/Curtain
 	| "RaidLeave" -- client: done with the result, back to the lobby
+	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
@@ -122,6 +123,7 @@ local NAMES: { Name } = {
 	"RaidSeen",
 	"RaidLeave",
 	"RaidSquad",
+	"TravelNews",
 	"RaidWatch",
 	"LobbyState",
 	"LobbyAsk",

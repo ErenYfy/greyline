@@ -9,6 +9,7 @@ local Extracts = require("./Extracts")
 local Items = require("../Items")
 local Letters = require("../Menu/Letters")
 local Look = require("../Menu/Look")
+local Rules = require("./Rules")
 local Sheet = require("../Menu/Sheet")
 local StatusLayout = require("./StatusLayout")
 local Style = require("../Menu/Style")
@@ -16,7 +17,6 @@ local Style = require("../Menu/Style")
 export type View = {
 	width: number,
 	height: number,
-	keys: ((text: string) -> string)?, -- puts the player's own keys into "[F]  Open"
 	now: number,
 	phase: "waiting" | "running" | "over",
 	here: number,
@@ -24,6 +24,9 @@ export type View = {
 	place: string, -- what it is called, and how it is there: "Evening, 16:49"
 	when: string,
 	waited: number, -- seconds, for the others
+	startsAt: number?, -- all are here, and it is being counted down
+	black: number?, -- how much of client/Curtain there is, 0 to 1, and for how many seconds already
+	shut: number?,
 	mates: { { name: string, here: boolean } }, -- your squad, you first
 	arrived: number?, -- seconds since you stand there
 	endsAt: number?,
@@ -58,6 +61,8 @@ local HudLayout = {}
 
 HudLayout.NIGHT = 0.3 -- how much darker everything is at night
 local QUESTS = 5 -- at most this many lines
+local DARK = 0.7 -- seconds before the start that the page takes to go black
+local SLOW = 7 -- seconds of black until it says why
 local TOP = 58 -- pixels the compass needs, at every size
 
 HudLayout.KEYS = {
@@ -108,7 +113,7 @@ local function bar(sheet: Sheet.Sheet, x: number, y: number, w: number, s: numbe
 end
 
 local function prompt(sheet: Sheet.Sheet, view: View, y: number, s: number, text: string, colour: any?)
-	Look.prompt(sheet, view.width / 2, y, s, if view.keys then view.keys(text) else text, colour)
+	Look.prompt(sheet, view.width / 2, y, s, text, colour)
 end
 
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
@@ -153,21 +158,38 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 		} :: Sheet.Element
 	)
 	ky = Look.heading(sheet, x, ky, w, s, "Keys") + px(8, s)
+	local keyW = px(150, s)
+	for _, line in lines do -- "LB + Right" on a controller
+		local key = string.match(Look.named(line), "^%[(.-)%]%s")
+		keyW = math.max(keyW, Look.width(key or "", Look.body, s) + px(26, s))
+	end
 	for i, line in lines do
-		local shown = if view.keys then view.keys(line) else line
-		local key, does = string.match(shown, "^%[(.-)%]%s*(.*)$")
-		local keyW = px(150, s)
+		local key, does = string.match(Look.named(line), "^%[(.-)%]%s+(.*)$")
 		Look.words(sheet, x, ky + (i - 1) * row, keyW, s, key or "", { bold = true })
 		Look.words(sheet, x + keyW, ky + (i - 1) * row, w - keyW, s, does or "", { colour = Look.dim })
 	end
-	local all = view.here >= view.expected
+	local note = `{view.here} of {view.expected} are here`
+	if view.startsAt == nil then
+		ArriveLayout.wait(sheet, edge, width - edge, height, width, s, {
+			doing = "Waiting for players",
+			note = if view.waited > Rules.ARRIVE then `{note}. This takes longer than usual` else note,
+			clock = view.waited,
+			clockNote = "waited so far",
+			share = view.here / math.max(1, view.expected),
+		})
+		return
+	end
+	local left = math.max(0, view.startsAt - view.now)
 	ArriveLayout.wait(sheet, edge, width - edge, height, width, s, {
-		doing = if all then "Going in" else "Waiting for players",
-		note = `{view.here} of {view.expected} are here`,
-		clock = view.waited,
-		clockNote = "waited so far",
-		share = view.here / math.max(1, view.expected),
+		doing = "Going in",
+		note = note,
+		clock = math.ceil(left),
+		clockNote = "until you are out there",
+		share = 1 - left / Rules.COUNT,
 	})
+	if left < DARK then
+		Sheet.box(sheet, 0, 0, width, height, { 0, 0, 0 }, left / DARK)
+	end
 end
 
 -- Where and when one is, for the first seconds.
@@ -344,7 +366,6 @@ local function standing(sheet: Sheet.Sheet, view: View, s: number)
 		y += px(12, s)
 	end
 	if text ~= "" then
-		text = if view.keys then view.keys(text) else text
 		Look.prompt(sheet, view.width / 2, y + px(4, s), s, text, colour, true)
 		y += px(4 + Look.PROMPT, s)
 	end
@@ -365,9 +386,8 @@ local function watching(sheet: Sheet.Sheet, view: View, s: number)
 	})
 	Look.words(sheet, 0, y - px(76, s), view.width, s, name, { size = 34, bold = true, align = "middle" })
 	for i, key in { { "[R]  Next squad mate", "watch" }, { "[F]  Main menu", "next" } } do
-		local text = key[1]
 		local x = middle + px(if i == 1 then -170 else 170, s)
-		Look.prompt(sheet, x, y, s, if view.keys then view.keys(text) else text, nil, true, { name = key[2] })
+		Look.prompt(sheet, x, y, s, key[1], nil, true, { name = key[2] })
 	end
 end
 
@@ -382,7 +402,13 @@ function HudLayout.solve(view: View): Sheet.Sheet
 	elseif view.phase == "waiting" then
 		waiting(sheet, view, s)
 	else
-		StatusLayout.draw(sheet, view.width, view.height, s, view.status)
+		local black = view.black or 0
+		if black < 1 then
+			StatusLayout.draw(sheet, view.width, view.height, s, view.status)
+			Sheet.dim(sheet, 1 - black)
+		elseif (view.shut or 0) > SLOW then
+			ArriveLayout.slow(sheet, px(StatusLayout.EDGE, s), view.height, s)
+		end
 		if view.arrived then
 			arrived(sheet, view, s)
 		end

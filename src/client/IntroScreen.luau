@@ -2,7 +2,6 @@
 -- The introduction (Shared/Intro): a page in the lobby the first time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Input = require("./Input")
 local Intro = require(ReplicatedStorage.Shared.Intro)
 local Set = require(ReplicatedStorage.Shared.Menu.Set)
 local Sheet = require(ReplicatedStorage.Shared.Menu.Sheet)
@@ -19,7 +18,7 @@ function IntroScreen.solve(width: number, height: number): Sheet.Sheet
 	local from = since or os.clock()
 	since = from
 	local waits = not Warm.ready(Intro.PICTURES) and os.clock() - from < LONGEST
-	return Intro.solve(width, height, Input.show("[O]"), waits)
+	return Intro.solve(width, height, waits)
 end
 
 function IntroScreen.soldier(): Set.Shot?

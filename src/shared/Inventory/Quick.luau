@@ -53,4 +53,25 @@ function Quick.find(person: Item, id: string): Item?
 	return best
 end
 
+-- Every kind in the pockets and the rig that can be used, in the order of the keys
+-- it's on, for a controller that has no keys 4 to 9.
+function Quick.list(person: Item, keys: Keys): { string }
+	local ids: { string }, rank: { [string]: string } = {}, {}
+	for _, holder in { person, (person.parts and person.parts.rig) :: any } do
+		for _, grid in holder.grids or {} do
+			for _, placed in grid :: { Types.Placed } do
+				local id = placed.item.id
+				if rank[id] == nil and Quick.can(id) then
+					rank[id] = `{Quick.keyOf(keys, id) or "z"}{id}`
+					table.insert(ids, id)
+				end
+			end
+		end
+	end
+	table.sort(ids, function(a, b)
+		return rank[a] < rank[b]
+	end)
+	return ids
+end
+
 return Quick

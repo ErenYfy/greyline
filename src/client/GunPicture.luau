@@ -8,8 +8,10 @@
 -- itself: the slot stays empty (seen in Studio). So when its page comes back it is
 -- moved a hair, and once in a while after that; one of them in each frame.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
+local Dark = require(ReplicatedStorage.Shared.Inventory.Dark)
 local Models = require("./Models")
 local Pieces = require(ReplicatedStorage.Shared.Gunsmith.Pieces)
 local Shown = require(ReplicatedStorage.Shared.Inventory.Shown)
@@ -47,6 +49,7 @@ local turn = 0 -- whose turn it is of them
 local waking: RBXScriptConnection? = nil
 local free: { Shot } = {} -- the one put away last is at the end
 local line: { Shot } = {} -- their models are here, they wait to be built
+local whole: { [string]: boolean } = {} -- the guns whose surfaces were fetched once
 local counted, built = 0, 0
 local connection: RBXScriptConnection? = nil
 
@@ -84,13 +87,28 @@ local function build(shot: Shot): boolean
 	return true
 end
 
+-- It is built at once but only shown with its surfaces: until then its still
+-- picture stands there, and not an empty cell.
 local function finish(shot: Shot)
-	if build(shot) then
+	if not build(shot) then
+		return
+	end
+	local function there()
 		shot.ready = true
-		if shot.told then
+		if shot.told and not shot.dead then
 			shot.told()
 		end
 	end
+	local key = `{shot.text}{shot.light}`
+	if whole[key] then
+		there()
+		return
+	end
+	task.spawn(function()
+		ContentProvider:PreloadAsync(shot.frame:GetChildren())
+		whole[key] = true
+		there()
+	end)
 end
 
 -- Whether one more may be built in this frame.
@@ -122,8 +140,10 @@ local function make(text: string, light: boolean): Shot
 	frame.BorderSizePixel = 0
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	-- Bright, as black guns on a dark cell can hardly be seen.
-	frame.Ambient = Color3.fromRGB(196, 202, 208)
-	frame.LightColor = Color3.fromRGB(255, 250, 242)
+	-- More than 1 is fine: it only makes the surfaces brighter than they are.
+	local more = Dark[Written.read(text).id] or 1
+	frame.Ambient = Color3.new(0.77 * more, 0.79 * more, 0.82 * more)
+	frame.LightColor = Color3.new(1 * more, 0.98 * more, 0.95 * more)
 	-- From above and in front, a little from the left of the picture.
 	frame.LightDirection = Vector3.new(-0.75, -0.8, -0.35)
 	local camera = Instance.new("Camera")

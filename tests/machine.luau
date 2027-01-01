@@ -816,6 +816,9 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 			GetLastInputType = function()
 				return self.last
 			end,
+			GetStringForKeyCode = function(_, key)
+				return self.printed and self.printed[key.Name] or ""
+			end,
 			GetFocusedTextBox = function()
 				return self.typing
 			end,
@@ -829,15 +832,17 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 				return self.keys[key] == true
 			end,
 			GetGamepadState = function()
-				return {}
+				return self.sticks or {}
 			end,
 			GetConnectedGamepads = function()
 				return {}
 			end,
 		},
 		ContextActionService = {
-			BindActionAtPriority = function(_, name, act)
-				self.pad = { name = name, act = act }
+			BindActionAtPriority = function(_, name, act, _, _, ...)
+				if name ~= "Look" then -- client/Stick reads the stick by itself
+					self.pad = { name = name, act = act, keys = { ... } }
+				end
 			end,
 			UnbindAction = function(_, name)
 				if self.pad and self.pad.name == name then
@@ -943,6 +948,8 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 	end
 	local held = rawget(storage, MOCK).values
 	held.Shared, held.Client = path("src/shared"), path("src/client")
+	local first = self.make("Folder", "First", service("ReplicatedFirst"))
+	rawget(first, MOCK).values.Screen = path("src/first/Screen")
 	local remotes = self.make("Folder", "Remotes", storage)
 	self.remotes = remotes
 
@@ -1110,6 +1117,14 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		end
 		assert(fs.isFile(file), `no module at {base}`)
 		local environment: any = table.clone(shared)
+		-- The loading screen asks for its files the old way.
+		environment.script = {
+			Parent = {
+				WaitForChild = function(_, name: string)
+					return path(`{folder}/{name}`)
+				end,
+			},
+		}
 		environment.require = function(what: any)
 			if type(what) == "table" then
 				return load(what.path)
@@ -1241,17 +1256,29 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		}, false)
 	end
 	-- A button of a controller.
-	function self.push(name: string)
+	-- A button of a controller: pressed for good, let go, or both.
+	local function button(name: string, begun: boolean)
 		use(roblox.Enum.UserInputType.Gamepad1)
 		local key = (roblox.Enum.KeyCode :: any)[name]
 		local what = { KeyCode = key, UserInputType = roblox.Enum.UserInputType.Gamepad1 }
-		if self.pad then
-			self.pad.act("", roblox.Enum.UserInputState.Begin, what)
-			self.pad.act("", roblox.Enum.UserInputState.End, what)
-		else
+		local state = roblox.Enum.UserInputState
+		if self.pad and table.find(self.pad.keys, key) then
+			self.pad.act("", if begun then state.Begin else state.End, what)
+		elseif begun then
 			input.InputBegan.fire(what, false)
+		else
 			input.InputEnded.fire(what, false)
 		end
+	end
+	function self.hold(name: string)
+		button(name, true)
+	end
+	function self.letGo(name: string)
+		button(name, false)
+	end
+	function self.push(name: string)
+		button(name, true)
+		button(name, false)
 	end
 	-- A finger that taps, or swipes when it goes somewhere.
 	function self.touch(x: number, y: number, dx: number?, dy: number?)

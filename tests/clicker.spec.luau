@@ -2,6 +2,7 @@
 -- The whole client on a pretend computer (tests/machine): the lobby's pages
 -- clicked through at random, and what keys and fingers do at the wrong moment.
 local clicker = require("./clicker")
+local roblox = require("@lune/roblox")
 local harness = require("./harness")
 
 local function lobby(width: number, height: number): any
@@ -92,6 +93,11 @@ return {
 				hid = true
 				return hide(...)
 			end
+			local rest = place.rest
+			place.rest = function(...)
+				hid = true
+				return rest(...)
+			end
 			place.frame = function(...)
 				drew = true
 				return frame(...)
@@ -144,7 +150,7 @@ return {
 		c:wait(4)
 		assert(dark == 0)
 		press(c, "go", "hideout")
-		c:wait(1)
+		c:wait(4)
 		-- Out of the world the clothes lose their pictures, so they are asked for again.
 		local figure, waits = c.m.client("Figure"), false
 		local frame = figure.frame
@@ -152,6 +158,9 @@ return {
 			frame(self, ...)
 			waits = waits or (self.trader == nil and self.patient)
 		end
+		-- From down in a room the lamps of the menu are far away, so they were out.
+		press(c, "room", "kitchen")
+		c:wait(2)
 		press(c, "go", "raid")
 		c:wait(0.5)
 		assert(dark == 1, "somebody black stands there")
@@ -334,7 +343,14 @@ return {
 		press(c, "back")
 		press(c, "go", "stash")
 		assert(c:where() == "gear")
-		c.m.hear("LobbyState", {
+		-- The real lobby's server knows nothing of this and is not to say otherwise.
+		local hear = c.m.hear
+		c.m.hear = function(name: string, ...)
+			if name ~= "LobbyState" then
+				hear(name, ...)
+			end
+		end
+		hear("LobbyState", {
 			me = 1,
 			leader = 1,
 			squad = { { id = 1, name = "player1", ready = true, away = false } },
@@ -344,6 +360,34 @@ return {
 		})
 		c:step()
 		assert(c:where() == "menu")
+		-- The loading screen of the raid is up from now on, until it fails.
+		local gui = c.m.player.PlayerGui
+		c:wait(1)
+		local way = assert(gui:FindFirstChild("Loading"), "nothing says that they are leaving")
+		local function says(words: string): boolean
+			for _, thing in way:GetDescendants() do
+				if thing:IsA("TextLabel") and string.find(thing.Text, words, 1, true) then
+					return thing.TextTransparency < 0.01
+				end
+			end
+			return false
+		end
+		assert(says("LOWER TOWN") and says("Going to the raid") and not says("longer than usual"))
+		c:wait(15)
+		assert(says("longer than usual"))
+		c.m.hear("TravelNews", { text = "Roblox didn't answer, trying again", try = 2, of = 5 })
+		c:step()
+		assert(says("trying again (2 of 5)") and not says("longer than usual"))
+		c.m.hear("TravelNews", nil)
+		hear("LobbyState", {
+			me = 1,
+			leader = 1,
+			squad = { { id = 1, name = "player1", ready = false, away = false } },
+			invites = {},
+			others = {},
+		})
+		c:step()
+		assert(gui:FindFirstChild("Loading") == nil, "it stays although they don't go")
 	end,
 
 	["the squad stands around you, dressed as they are, until they go"] = function()
@@ -690,6 +734,185 @@ return {
 		assert(settings.get().mouse ~= before, "nothing can be changed any more")
 	end,
 
+	["from the countdown to the street nothing of an empty map is seen"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local gui = m.player.PlayerGui
+		local function says(words: string): boolean
+			for _, thing in gui.Raid:GetDescendants() do
+				if thing:IsA("TextLabel") and thing.Visible and string.find(thing.Text, words, 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+		local function dark(): boolean
+			return gui.Curtain.Enabled
+				and gui.Curtain:FindFirstChildOfClass("Frame").BackgroundTransparency < 0.01
+		end
+		local state: any = { phase = "waiting", exits = {}, squad = { 1 }, here = 2, expected = 2 }
+		m.player.Character:Destroy()
+		m.player.Character = nil
+		state.startsAt, state.at = m.workspace:GetServerTimeNow() + 3, roblox.Vector3.new(0, 3, 0)
+		m.hear("RaidState", state)
+		wait(m, 1)
+		assert(says("Going in") and says("0:02"))
+		wait(m, 2)
+		m.hear(
+			"RaidState",
+			{ phase = "running", exits = {}, squad = { 1 }, here = 2, expected = 2, endsAt = m.now + 900 }
+		)
+		for _ = 1, 30 do
+			m.step(1 / 30)
+			assert(dark(), "an empty map")
+		end
+		assert(not says("longer than usual"))
+		wait(m, 8)
+		assert(dark() and says("longer than usual"), "black, and nobody says why")
+		clicker.body(m)
+		m.step(1 / 30)
+		assert(dark())
+		wait(m, 6)
+		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
+		assert(not says("longer than usual"))
+	end,
+
+	["settings stay, a page is put back by itself, and a weak laptop starts low"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local Settings, Speed = m.client("Settings"), m.client("Speed")
+		assert(Speed.level() == 2, "a weak one would stutter first")
+		local saved = m.shared("Settings")
+			.clean({ found = 1, mouse = 0.5, fov = 80, keys = { interact = "X", check = "F" } })
+		m.hear("Settings", saved)
+		assert(Speed.level() == 1 and Settings.get().mouse == 0.5)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("game"))
+		local now = Settings.get()
+		assert(now.mouse == 1 and now.fov == 80 and now.keys.interact == "X" and now.found == 1)
+		Settings.reset(m.shared("Menu/SettingsLayout").on("keys"))
+		assert(next(Settings.get().keys) == nil and Settings.get().fov == 80)
+	end,
+
+	["why a raid sent them back is still there once the loading screen is gone"] = function()
+		local c = clicker.new(3, 1920, 1080, "some")
+		press(c, "back")
+		local first = c.m.game:GetService("ReplicatedFirst")
+		local function told(): boolean
+			return string.find(c:state(), "That raid is over", 1, true) ~= nil
+		end
+		first:SetAttribute("Ready", nil)
+		c.m.hear("LobbyNo", "That raid is over")
+		c:wait(10)
+		first:SetAttribute("Ready", true)
+		c:wait(5)
+		assert(told(), "gone before anybody could read it")
+		c:wait(4)
+		assert(not told())
+	end,
+
+	["with a controller everything in a raid has its button"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 8)
+		local Input, seen = m.client("Input"), {} :: { string }
+		for _, action in
+			{
+				"crouch",
+				"prone",
+				"reload",
+				"check",
+				"lamps",
+				"heal",
+				"point",
+				"mode",
+				"inventory",
+				"zoomIn",
+				"interact",
+			}
+		do
+			Input.onPressed(action, function()
+				table.insert(seen, action)
+			end)
+		end
+		local function only(...: string)
+			local wanted = table.concat({ ... }, " ")
+			assert(table.concat(seen, " ") == wanted, `{table.concat(seen, " ")}, not {wanted}`)
+			table.clear(seen)
+		end
+		m.push("ButtonB")
+		only("crouch")
+		m.hold("ButtonB")
+		wait(m, 0.6)
+		m.letGo("ButtonB")
+		only("prone")
+		m.push("DPadUp")
+		only("heal")
+		m.hold("ButtonL1")
+		m.push("DPadUp")
+		m.push("ButtonA")
+		m.letGo("ButtonL1")
+		only("lamps")
+		-- Aiming: the pad leans and turns the sight, and lets go of it with the gun.
+		m.hold("ButtonL2")
+		assert(Input.held("aim"))
+		m.push("DPadRight")
+		assert(Input.held("leanRight") and not Input.held("leanLeft"))
+		m.push("DPadUp")
+		only("zoomIn")
+		m.hold("ButtonL3")
+		assert(Input.held("sprint") and Input.held("leanRight"), "holding the breath")
+		m.letGo("ButtonL3")
+		assert(not Input.held("sprint"))
+		m.letGo("ButtonL2")
+		assert(not Input.held("aim") and not Input.held("leanRight"), "nothing would stop it")
+		-- Running goes on until the stick is let go.
+		local Enum = roblox.Enum
+		m.sticks = { { KeyCode = Enum.KeyCode.Thumbstick1, Position = roblox.Vector3.new(0, 1, 0) } }
+		m.push("ButtonL3")
+		wait(m, 1)
+		assert(Input.held("sprint"))
+		m.sticks = nil
+		wait(m, 0.1)
+		assert(not Input.held("sprint"))
+		-- The right stick looks, slower through a strong scope.
+		local camera = m.workspace.CurrentCamera
+		local function turned(times: number): number
+			local before = camera.CFrame.LookVector
+			m.client("Settings").look(1 / times, 1, times)
+			m.client("Stick").step(camera, 0.1)
+			return math.acos(math.clamp(before:Dot(camera.CFrame.LookVector), -1, 1))
+		end
+		m.sticks = { { KeyCode = Enum.KeyCode.Thumbstick2, Position = roblox.Vector3.new(1, 0, 0) } }
+		local bare = turned(1)
+		assert(bare > 0.1 and bare / turned(8) > 6)
+		m.sticks = nil
+		-- The gear: the triggers turn its tabs, B closes it.
+		m.push("ButtonSelect")
+		wait(m, 0.5)
+		only("inventory")
+		assert(m.player.PlayerGui.Inventory.Enabled and m.pad)
+		m.push("ButtonR2")
+		wait(m, 0.2)
+		m.push("ButtonB")
+		wait(m, 0.2)
+		assert(not m.player.PlayerGui.Inventory.Enabled and m.pad == nil)
+		only()
+	end,
+
+	["with a controller the triggers turn the pages of the main menu"] = function()
+		local c = clicker.new(3, 1920, 1080, "some")
+		press(c, "back")
+		local seen = {}
+		for _ = 1, 8 do
+			c.m.push("ButtonR2")
+			c:wait(0.6)
+			seen[c:where()] = true
+		end
+		for _, page in { "menu", "gear", "traders", "guns", "hideout", "market" } do
+			assert(seen[page], `never at {page}`)
+		end
+		c:check()
+	end,
+
 	["no menu opens under the end of a raid"] = function()
 		local m = clicker.raid(1920, 1080)
 		wait(m, 1)
@@ -770,8 +993,68 @@ return {
 		assert((space.CurrentCamera.CFrame.Position - before).Magnitude < 90, "too far away")
 		press(c, "go", "hideout")
 		c:wait(0.5)
-		many, workshop = rooms()
-		assert(many == 0 and workshop == nil, "they stand in the hideout")
+		c:wait(2)
+		assert(rooms() == 5, "put away")
+		local eye = space.CurrentCamera.CFrame
+		local reach = math.tan(math.rad(c.m.shared("Hideout/View").FIELD / 2)) * 2.4 -- to the side of the widest screen
+		for _, room in space:GetChildren() do
+			if room.Name == "MenuPlace" then
+				for _, part in room:GetDescendants() do
+					if part:IsA("BasePart") then
+						local at = eye:PointToObjectSpace(part.CFrame.Position)
+						assert(
+							at.Z > 0 or math.abs(at.X) > -at.Z * reach + 5,
+							`{part.Name} hangs before the hideout`
+						)
+						assert(not part.CastShadow, `{part.Name} throws a shadow on it`)
+					end
+				end
+			end
+		end
+		assert((eye.Position - before).Magnitude < 90, "too far away")
+		press(c, "go", "raid")
+		c:wait(0.7) -- not the 1.5 seconds lamps need
+		assert(c.m.client("MenuPlace").lit(), "dark after the hideout")
+	end,
+
+	["the soldier stays dressed while the map is picked"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		c:wait(4)
+		local function worst(): (number, number)
+			local figure = c.m.workspace.MenuPlace:FindFirstChild("Figure")
+			assert(figure, "taken out of the world, its surfaces go with it")
+			local least, most = 1, 0
+			for _, part in figure:GetChildren() do
+				least = math.min(least, part.LocalTransparencyModifier)
+				most = math.max(most, part.LocalTransparencyModifier)
+			end
+			return least, most
+		end
+		c.m.client("MenuPlace").frame(0.1, c.m.shared("Menu/Set").MENU, true)
+		assert(worst() > 0.9, "seen behind the map")
+		c:step(1 / 60)
+		local _, most = worst()
+		assert(most == 0, "still clear")
+	end,
+
+	["every trader stands there in the light once the list of them was read"] = function()
+		local c = lobby(1920, 1080)
+		press(c, "back")
+		press(c, "go", "traders")
+		local place, traders = c.m.client("MenuPlace"), c.m.shared("Traders").list
+		c:wait(6)
+		for _, trader in traders do
+			press(c, "trader", trader.id)
+			c:step(1 / 60)
+			c:step(1 / 60)
+			assert(place.lit() and place.clear(), `{trader.id} is in the dark`)
+			press(c, "all")
+		end
+		press(c, "go", "raid")
+		c:step(1 / 60)
+		c:step(1 / 60)
+		assert(place.lit() and place.clear(), "the main menu is dark after them")
 	end,
 
 	["nothing of the main menu shines through the character's pages"] = function()

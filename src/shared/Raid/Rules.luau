@@ -12,6 +12,7 @@ return {
 	LOCK = 3, -- seconds before leaving when nobody gets in or out any more
 	TICKET = 15 * 60, -- seconds a place in a raid stays good
 	ARRIVE = 45, -- seconds the raid waits for slow connections
+	COUNT = 6, -- seconds counted down once everybody is here
 	LATE = 3 * 60, -- seconds after the start that someone still loading may enter
 
 	SHELTER = 10, -- seconds at most that nobody can hurt someone whose screen is still black

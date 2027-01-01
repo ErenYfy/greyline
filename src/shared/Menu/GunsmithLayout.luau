@@ -356,16 +356,17 @@ local function effect(part: Gunsmith.Part): string
 	return if #text > 0 then table.concat(text, ", ") else `{rounded(n.kg, 2)} kg`
 end
 
-local function why(choice: Gunsmith.Choice): string
+-- And which part it is about.
+local function why(choice: Gunsmith.Choice): (string, string?)
 	local other = if choice.other then choice.other.name else "another part"
 	if choice.problem == "blocked" or choice.problem == "covered" then
-		return `Take off: {other}`
+		return "Take off first", other
 	elseif choice.problem == "needs" then
-		return `First: {other}`
+		return "Needs first", other
 	elseif choice.problem == "caliber" then
-		return "Take the magazine out"
+		return "Take the magazine out", nil
 	end
-	return "Doesn't fit now"
+	return "Doesn't fit now", nil
 end
 
 type Box = { x: number, y: number, w: number, h: number }
@@ -780,7 +781,15 @@ function GunsmithLayout.solve(input: Input): Output
 	Look.scroll(sheet, left + leftW - s(6), listTop, listH, scale, mostGuns + listH, gunScroll)
 
 	-- Right: the parts for the chosen place, or all of yours that fit.
-	type Row = { part: Gunsmith.Part, have: number, on: boolean, problem: string?, to: Loose, where: string? }
+	type Row = {
+		part: Gunsmith.Part,
+		have: number,
+		on: boolean,
+		problem: string?,
+		about: string?,
+		to: Loose,
+		where: string?,
+	}
 	local list: { Row } = {}
 	local empty: string
 	if chosen and place then
@@ -790,6 +799,10 @@ function GunsmithLayout.solve(input: Input): Output
 			local id = choice.part.id
 			if Items.get(id) then
 				local have = input.owned[id] or 0
+				local problem: string?, about: string? = nil, nil
+				if choice.problem then
+					problem, about = why(choice)
+				end
 				if input.all or id == fitted or have > 0 then
 					table.insert(
 						list,
@@ -797,7 +810,8 @@ function GunsmithLayout.solve(input: Input): Output
 							part = choice.part,
 							have = have,
 							on = id == fitted,
-							problem = if choice.problem then why(choice) else nil,
+							problem = problem,
+							about = about,
 							to = { part = id, holder = place.holder, slot = place.slot, count = have },
 						} :: Row
 					)
@@ -955,7 +969,8 @@ function GunsmithLayout.solve(input: Input): Output
 			elseif buys and sold then
 				tone = if sold.rich then Look.text else Look.bad
 			end
-			word(note, s(28), sure, tone)
+			-- It can't be bought now anyway, so what is in its way is said instead of the price.
+			word(row.about or note, s(28), sure, if row.about then Look.text else tone)
 			-- The whole of it can be clicked, and has an edge when the mouse is on it.
 			add({
 				x = x + 1,

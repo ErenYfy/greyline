@@ -167,6 +167,7 @@ local rounds: { [string]: { count: number, at: number } } = {} -- magazines, and
 local lookedAt = 0
 local noticeUntil = 0
 local open = false
+local TABS: { "Gear" | "Health" | "Map" } = { "Gear", "Health", "Map" }
 local tab: "Gear" | "Health" | "Map" = "Gear"
 local injuries: { state: Injuries.State, speed: number }? = nil -- in the lobby
 local ill: { input: HealthSheet.Input, sheets: { [InventoryLayout.Column]: Sheet.Sheet } }? = nil -- what is drawn of it
@@ -1303,6 +1304,9 @@ local function overlays(dt: number)
 	local out = closerOut
 	local free = splitter == nil and menu == nil and not (out and inside(out.window, at))
 	local tile = if free and Pointer.kind() ~= "touch" then under() else nil
+	if tile then
+		Pointer.over()
+	end
 	local before = rested
 	if tile == nil then
 		rested = nil
@@ -1378,6 +1382,15 @@ function InventoryScreen.start()
 		elseif open and splitter == nil then
 			local tile = under()
 			send(tile and quick(tile))
+		end
+	end)
+	-- In the lobby LobbyScreen turns the pages.
+	Pointer.onFlipped(function(by)
+		if open and splitter == nil and InventoryClient.stash() == nil then
+			local now = table.find(TABS, tab) or 1
+			tab = TABS[(now - 1 + by) % #TABS + 1]
+			scroll.worn, scroll.other = 0, 0
+			draw()
 		end
 	end)
 	Pointer.onBack(function()

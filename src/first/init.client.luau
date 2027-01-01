@@ -34,6 +34,7 @@ local function draw(dt: number)
 	if goal - shown < 0.005 then
 		shown = goal
 	end
+	local news = ReplicatedFirst:GetAttribute("News")
 	local size = screen.gui.AbsoluteSize
 	screen:draw({
 		width = size.X,
@@ -44,14 +45,17 @@ local function draw(dt: number)
 		passed = os.clock() - since,
 		tip = tip + (os.clock() - since) // TIP,
 		skip = can(),
+		news = if type(news) == "string" then news else nil,
 	})
 end
 
+-- The same screen came along from the other place.
+local arriving = TeleportService:GetArrivingTeleportGui()
+local before = arriving and arriving:GetAttribute("Tip")
+tip = if type(before) == "number" then before else tip
 screen.gui.Parent = player:WaitForChild("PlayerGui")
 draw(0)
 ReplicatedFirst:RemoveDefaultLoadingScreen()
--- The same screen came along from the other place.
-local arriving = TeleportService:GetArrivingTeleportGui()
 if arriving then
 	arriving:Destroy()
 end

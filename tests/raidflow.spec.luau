@@ -101,6 +101,30 @@ local function bodies(world: any): number
 end
 
 return {
+	["once all are here it counts down, and everybody learns only where they start"] = function()
+		local world = Server.new()
+		Rules.COUNT = 6
+		world.roll = 0
+		map(world)
+		world.boot({ Range = RANGE })
+		local a, b = world.join(1), world.join(2)
+		world.pass(1)
+		local one, two = world.last(a, "RaidState")[1], world.last(b, "RaidState")[1]
+		assert(one.phase == "waiting" and a.Character == nil)
+		assert(math.abs(one.startsAt - world.workspace:GetServerTimeNow() - 5) < 0.5, "no countdown")
+		assert(one.at ~= nil and two.at ~= nil and one.at ~= two.at)
+		-- Whoever quits now doesn't hold up the others.
+		world.quit(b)
+		world.pass(4)
+		assert(a.Character == nil, "too early")
+		world.pass(1.5)
+		one = world.last(a, "RaidState")[1]
+		assert(one.phase == "running" and one.startsAt == nil and one.at == nil)
+		assert((a.humanoid.RootPart.Position - two.at).Magnitude > 100)
+		assert(a.ReplicationFocus == nil, "they are sent the wrong place")
+		Rules.COUNT = 0
+	end,
+
 	["day and night are different raids"] = function()
 		local game = Server.shared()
 		local lobby = lobbyServer(game)

@@ -49,6 +49,8 @@ export type State = {
 	phase: "waiting" | "running" | "over",
 	here: number,
 	expected: number,
+	startsAt: number?, -- the squads go in then
+	at: Vector3?, -- and this is where yours will stand: what is there can be loaded
 	endsAt: number?,
 	exits: { { id: string, position: Vector3, open: boolean } },
 	squad: { number }, -- user ids, yours included
@@ -115,6 +117,7 @@ local LAST_LOOK = 20 -- seconds a watcher has at least to read how it ended, onc
 local phase: "waiting" | "running" | "over" = "waiting"
 local startedAt, endsAt = 0, 0
 local firstAt: number? = nil -- when the first one was ready
+local startsAt: number? = nil -- it is being counted down
 local roster: Queue.Raid? = nil
 local runners: { [Player]: Runner } = {}
 local continued = false -- this raid was in another server before, see Rosters.claim
@@ -125,7 +128,8 @@ local refused: { [Player]: boolean } = {} -- they have no place here
 local finished: { [number]: boolean } = {} -- user ids whose raid is over
 local places: { Spawns.Place } = {}
 local starts: { number } = {} -- place of each squad
-local placed: { [number]: number } = {} -- how many stand at each place
+local markers: { [Vector3]: BasePart } = {} -- what marks a place in the world
+local placed: { [Spawns.Place]: number } = {} -- how many stand at each place
 local zones: { Zone } = {}
 local exits: { [string]: Extracts.Exit } = {}
 local localSquads = 0
@@ -176,6 +180,7 @@ local function readMap()
 	for _, part in CollectionService:GetTagged("PlayerSpawn") do
 		if part:IsA("BasePart") then
 			local group = part:GetAttribute("Group")
+			markers[part.Position] = part
 			table.insert(points, { at = part.CFrame, group = if type(group) == "string" then group else nil })
 		end
 	end
@@ -230,6 +235,14 @@ local function squadIds(runner: Runner): { number }
 	return ids
 end
 
+-- Where a squad starts. Only where people join as they like one has no place yet:
+-- it gets the next one in turn.
+local function placeOf(runner: Runner): Spawns.Place
+	local place = starts[runner.squad] or (runner.squad - 1) % #places + 1
+	starts[runner.squad] = place
+	return places[place]
+end
+
 local function tell(player: Player, runner: Runner)
 	local here, expected = counts()
 	local list = {}
@@ -244,6 +257,8 @@ local function tell(player: Player, runner: Runner)
 		phase = phase,
 		here = here,
 		expected = expected,
+		startsAt = startsAt,
+		at = if startsAt and not runner.drifter then placeOf(runner)[1].Position else nil,
 		endsAt = if phase == "running" then endsAt else nil,
 		exits = list,
 		squad = squadIds(runner),
@@ -458,16 +473,9 @@ end
 
 -- Where they start, for the first time in this raid.
 local function firstPlace(runner: Runner): CFrame
-	local place = starts[runner.squad]
-	if runner.drifter then
-		place = quietPlace()
-	elseif place == nil then
-		-- Only where people join as they like: the next place in turn.
-		place = (runner.squad - 1) % #places + 1
-		starts[runner.squad] = place
-	end
+	local place = if runner.drifter then places[quietPlace()] else placeOf(runner)
 	placed[place] = (placed[place] or 0) + 1
-	return Spawns.spot(places[place], (placed[place] - 1) % 16 + 1)
+	return Spawns.spot(place, (placed[place] - 1) % 16 + 1)
 end
 
 -- Whoever goes in sees nothing until the street is there (client/Curtain). Until
@@ -510,6 +518,7 @@ function deploy(player: Player, runner: Runner)
 	runner.exit, runner.since, runner.told = nil, nil, nil
 	local at = onGround(if back then back.at else firstPlace(runner))
 	local character = Characters.spawn(player, at)
+	player.ReplicationFocus = nil
 	if runners[player] ~= runner then
 		return
 	elseif runner.state ~= "in" then
@@ -561,16 +570,26 @@ function deploy(player: Player, runner: Runner)
 	end)
 end
 
+-- Everybody is here: a few seconds to get the hands on the keys, and for the
+-- screens to load the street they will stand in.
+local function countDown(time: number)
+	startsAt = time + Rules.COUNT
+	starts = Spawns.assign(places, math.max(1, if roster then #roster.squads else localSquads), roll)
+	for player, runner in runners do
+		if runner.state == "waiting" and not runner.drifter then
+			player.ReplicationFocus = markers[placeOf(runner)[1].Position] -- or only the middle of the map is sent
+		end
+	end
+	tellAll()
+end
+
 local function begin()
-	phase = "running"
+	phase, startsAt = "running", nil
 	startedAt = now()
 	endsAt = startedAt + Rules.LENGTH
 	newExits()
 	placed = {}
-	starts = {}
 	fates = {}
-	local squads = if roster then #roster.squads else localSquads
-	starts = Spawns.assign(places, math.max(1, squads), roll)
 	for _, listener in startListeners do
 		task.spawn(listener)
 	end
@@ -677,10 +696,17 @@ end
 local function stepWaiting(time: number)
 	local here, expected = counts()
 	if here == 0 then
+		if startsAt then
+			startsAt = nil
+			tellAll()
+		end
 		return
 	end
 	firstAt = firstAt or time
-	if here >= expected or time - (firstAt :: number) >= Rules.ARRIVE then
+	if startsAt == nil and (here >= expected or time - (firstAt :: number) >= Rules.ARRIVE) then
+		countDown(time)
+	end
+	if startsAt and time >= startsAt then
 		begin()
 	end
 end

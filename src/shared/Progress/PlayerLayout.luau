@@ -163,7 +163,8 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 		return if value > 0 then text or Sheet.number(value) else nil
 	end
 	local enemies, players = Record.killed(record)
-	local kills, died = enemies + players, record.raids - record.outs - record.missing
+	local through = record.through or 0
+	local kills, died = enemies + players, record.raids - record.outs - record.missing - through
 	local function share(value: number, of: number): string
 		return `{Sheet.number(value)}  ·  {math.floor(value / math.max(1, of) * 100 + 0.5)} %`
 	end
@@ -182,6 +183,7 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 				{ "Survived", some(record.outs) },
 				{ "Died", some(died) },
 				{ "Missing", some(record.missing) },
+				{ "Run through", some(through) },
 				{ "Most survived in a row", some(record.bestStreak) },
 				{ "Most brought out", some(record.bestFound) },
 				{ "Drifter runs", some(record.runs) },
@@ -202,7 +204,8 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 	}
 	local gap = math.floor(32 * s)
 	local w = (at.w - gap * 2) // 3
-	local h = math.floor(44 * s)
+	local most = #lists[1].facts
+	local h = math.floor(264 * s / most)
 	local y = at.y
 	for i, list in lists do
 		local column: Column = { x = at.x + (i - 1) * (w + gap), y = at.y, w = w, bottom = at.bottom, s = s }
@@ -219,7 +222,7 @@ local function facts(sheet: Sheet.Sheet, record: Record.State, at: Column): numb
 			)
 		end
 	end
-	return y + 6 * h
+	return y + most * h
 end
 
 local WORDS: { [Record.Outcome]: string } = { extracted = "Survived", died = "Died", missing = "Missing" }
@@ -254,9 +257,16 @@ local function last(sheet: Sheet.Sheet, area: Page.Area, record: Record.State, a
 		Page.row(sheet, at.x, y, at.w, h, i % 2 == 1)
 		if raid then
 			local out = raid.outcome == "extracted"
-			Sheet.box(sheet, at.x, y, math.max(3, px(5)), h - 1, if out then Look.good else Look.bad)
+			Sheet.box(
+				sheet,
+				at.x,
+				y,
+				math.max(3, px(5)),
+				h - 1,
+				if raid.through then Look.dim elseif out then Look.good else Look.bad
+			)
 			local words = {
-				WORDS[raid.outcome],
+				if raid.through then "Run through" else WORDS[raid.outcome],
 				if out and raid.exit then raid.exit else "",
 				PlayerLayout.time(raid.time),
 				tostring(raid.kills),
