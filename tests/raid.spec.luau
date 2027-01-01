@@ -263,6 +263,10 @@ return {
 		local ten = Queue.add(Queue.new("t", 1000), squad(1, 2, 3, 4), 1001)
 		ten.squads[1].ids = { 1, 2, 3, 4, 7, 8, 9 }
 		assert(Queue.follow(ten, squad(11, 12, 13, 14), ten.leavesAt + 5) == nil, "more than fit")
+		-- The mark of a raid for newcomers stays whoever comes and goes.
+		local young = Queue.add(Queue.new("n", 1000, false, true), squad(1), 1001)
+		assert(young.new and Queue.follow(young, squad(5), left + 60).new)
+		assert(Queue.remove(young, 1, 1002).new)
 	end,
 	["drifters take no squad's place, and only four fit"] = function()
 		local function drifter(id: number): any

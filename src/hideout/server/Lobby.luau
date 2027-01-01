@@ -50,6 +50,7 @@ local elsewhere: { [number]: string } = {} -- away ones who are in another lobby
 local written: { [number]: string } = {} -- what the memory knows of them, in short
 local writing: { [number]: boolean } = {}
 local quit: { [number]: { mates: { number }, at: number } } = {} -- who closed the game, and was with whom
+local missed: { [number]: string } = {} -- the raid somebody's trip failed to, by user id
 local limit = RateLimiter.new(4, 8)
 
 -- `news` is nothing that went wrong.
@@ -344,11 +345,15 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 	end
 	local mine: Queue.Squad =
 		{ ids = ids, names = called, home = game.JobId, drifter = if drifter then true else nil }
+	local others = missed[player.UserId]
+	missed[player.UserId] = nil
 	local raid: Queue.Raid? = nil
 	if drifter then
 		raid = Rosters.drift(mine)
 	elseif squad.practice then
 		raid = Rosters.practice(mine, late)
+	elseif others then
+		raid = Rosters.back(others, mine)
 	end
 	if raid == nil and (drifter or not squad.practice) then
 		raid = Rosters.join(mine, late)
@@ -620,6 +625,7 @@ local function leave(player: Player)
 		task.spawn(Rosters.leave, raid, id)
 	end
 	Squads.depart(book, id, toRaid, os.clock())
+	missed[id] = nil
 	if squad and not toRaid then
 		local who = names[id] or "?"
 		tellSquad(
@@ -669,6 +675,9 @@ function Lobby.start()
 			tellAll()
 			return
 		elseif squad then
+			for _, member in inSquad(squad) do
+				missed[member.UserId] = squad.raid or missed[member.UserId]
+			end
 			settle(squad)
 		end
 		say(player, "Couldn't get to the raid. Your gear is safe")
