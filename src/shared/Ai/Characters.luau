@@ -23,6 +23,9 @@ export type Character = {
 	apart: number, -- how loosely it walks with friends; below 1 they bunch up
 	calls: number, -- seconds between two shouts
 	signs: number, -- with the hand, as nobody says a word: 0 none, 1 points at people, 2 also waves friends on
+	-- What a player can learn about them (Natures): "crew" waits for a signal and
+	-- comes all at once, "wary" gives way to whoever walks up to it.
+	habit: ("crew" | "wary")?,
 	idles: { [string]: number }, -- what it does while it waits, by how often (Idle)
 }
 
@@ -50,6 +53,7 @@ local all: { [string]: Character } = {
 		apart = 1,
 		calls = 6,
 		signs = 1,
+		habit = "wary",
 		idles = { look = 4, lean = 3, talk = 3, gun = 2, crouch = 1, road = 2 },
 	},
 	-- Never shot at anybody before the mine closed.
@@ -73,6 +77,7 @@ local all: { [string]: Character } = {
 		apart = 0.55,
 		calls = 3.5,
 		signs = 0,
+		habit = "crew",
 		idles = { look = 2, lean = 4, talk = 5, crouch = 3, road = 1 },
 	},
 	-- Has done this for years.

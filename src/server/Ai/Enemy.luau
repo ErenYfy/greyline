@@ -183,8 +183,10 @@ local SHINES = 0.85 -- of those with a light
 
 function Enemy.new(spec: Spec): Enemy
 	local kind = Kinds.get(spec.kind)
+	local sort = spec.squad.sort or Enemy.random()
+	spec.squad.sort = sort
 	local person, gunItem, uniform, head =
-		Kit.make(kind, spec.danger, Enemy.random, newUid, workspace:GetAttribute("Dark") == true)
+		Kit.make(kind, spec.danger, Enemy.random, newUid, workspace:GetAttribute("Dark") == true, sort)
 	local parts: { [string]: Items.Item } = person.parts or {}
 	local bladeItem = parts.melee :: Items.Item?
 	local character = Kinds.character(kind, uniform)
