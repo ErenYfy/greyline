@@ -56,6 +56,7 @@ Keys.FIXED = {
 	{ name = "Zoom of a scope", key = "Mouse wheel", group = "gun" },
 	{ name = "Walk", key = "W A S D", group = "body" },
 	{ name = "Slower or faster", key = "Mouse wheel", group = "body" },
+	{ name = "Lean by degrees", key = "Step aside + A D", group = "body" },
 	{ name = "Jump, climb", key = "Space", group = "body" },
 }
 

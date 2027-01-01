@@ -610,6 +610,8 @@ return {
 		local up = root.C0
 		world.ask(player, "Stance", "stand", 1)
 		assert(character:GetAttribute("Lean") == 1 and not character:GetAttribute("Crouched"))
+		world.ask(player, "Stance", "stand", -0.375)
+		assert(character:GetAttribute("Lean") == -0.375, "by degrees")
 		world.ask(player, "Stance", "prone", 1)
 		assert(character:GetAttribute("Prone") and character:GetAttribute("Crouched"))
 		assert(character:GetAttribute("Lean") == 0 and root.C0.LookVector.Y < -0.99, "not lying down")

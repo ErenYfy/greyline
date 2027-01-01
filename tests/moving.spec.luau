@@ -236,4 +236,44 @@ return {
 		)
 		assert(heavy.walk > kit.walk * 0.84 and heavy.breath > 60, `{heavy.walk} {heavy.breath}`)
 	end,
+	["with Alt the side keys lean by degrees, it stays, and Q, E or a run end it"] = function()
+		local RIGHT = Vector3.new(1, 0, 0)
+		for _, dt in { 1 / 30, 1 / 144 } do
+			local legs = Legs.new({ FLOOR })
+			legs.held.aside, legs.controls.way = true, RIGHT
+			legs.go(0.6, dt)
+			legs.held.aside, legs.controls.way = false, Vector3.zero
+			legs.go(0.5, dt)
+			local part = legs.mover.lean()
+			assert(part > 0.25 and part < 0.6, `{part}`)
+			assert(math.abs(legs.root.Position.X) < 0.01, "walked off")
+			assert(#legs.sent <= 6 and math.abs(legs.sent[#legs.sent][2] - part) < 0.07, `{#legs.sent} told`)
+			legs.controls.way = AHEAD
+			legs.go(1, dt)
+			near(legs.mover.lean(), part, 1e-3, "walking")
+			legs.controls.way = Vector3.zero
+			legs.held.leanLeft = true
+			legs.go(0.5, dt)
+			assert(legs.mover.lean() == -1)
+			legs.held.leanLeft = false
+			legs.go(0.5, dt)
+			assert(legs.mover.lean() == 0, "the key for all of it ends the other")
+			legs.held.aside, legs.controls.way = true, RIGHT
+			legs.go(3, dt)
+			assert(legs.mover.lean() == 1)
+			legs.held.aside, legs.controls.way, legs.held.sprint = false, AHEAD, true
+			legs.go(1, dt)
+			assert(legs.mover.lean() == 0 and legs.speed > Movement.WALK)
+		end
+	end,
+	["leaning by degrees stops at a wall and comes back at once"] = function()
+		local legs = Legs.new({ FLOOR, Legs.box(0.8, 0, -5, 1, 8, 10) })
+		legs.held.aside, legs.controls.way = true, Vector3.new(1, 0, 0)
+		legs.go(3)
+		local most = legs.mover.lean()
+		assert(most < 0.95, `{most}`)
+		legs.controls.way = Vector3.new(-1, 0, 0)
+		legs.go(0.4)
+		assert(legs.mover.lean() < most - 0.1, `{most} {legs.mover.lean()}`)
+	end,
 }
