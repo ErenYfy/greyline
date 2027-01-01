@@ -301,7 +301,7 @@ return {
 		lobby.pass(Rules.PRACTICE + 2)
 		assert(#lobby.trips == 2, "nobody else is waited for")
 		local ticket = lobby.trips[1].options.data
-		lobby.pass(60)
+		lobby.pass(Rules.GATHER - Rules.PRACTICE)
 		assert(#lobby.trips == 3 and lobby.trips[3].options.data.raid ~= ticket.raid)
 		-- What they have, with a part of it insured.
 		local saved = game.saved

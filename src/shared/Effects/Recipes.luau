@@ -450,8 +450,9 @@ recipes.frag = {
 			along = "flight",
 		},
 	},
-	-- A dull short knock, not a flash: brighter, whole house fronts go white (Studio, copy 30).
-	lamp = { colour = { 255, 172, 98 }, bright = 2.4, range = 26, seconds = 0.07, dark = 1.8 },
+	-- A dull short knock, not a flash: brighter, whole house fronts go white (Studio, copy 30);
+	-- longer, they stay lit when the smoke is up already (copy 35).
+	lamp = { colour = { 255, 172, 98 }, bright = 2.4, range = 26, seconds = 0.03, dark = 1.8 },
 }
 
 -- Dust that hangs where a grenade went off.

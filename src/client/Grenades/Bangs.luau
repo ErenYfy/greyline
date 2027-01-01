@@ -90,7 +90,7 @@ end
 -- How strong its light is for somebody that much in cover. Without shadows a lamp
 -- shines through every wall, and a room next door would be white.
 local function glare(cover: number): number
-	return 1 - cover * (if Speed.now().shadows > 0 then 0.5 else 0.96)
+	return 1 - cover * (if Speed.now().shadows > 0 then 0.8 else 0.96)
 end
 
 local function frag(position: Vector3, distance: number)
