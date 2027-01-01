@@ -37,6 +37,7 @@ export type Space = {
 export type Kind = {
 	root: string, -- in Inventory/Roots
 	open: string, -- what the key does while it's shut
+	search: string?, -- hands going through it, by what it's made of; nil for cloth, like a bag
 	middle: Vector3, -- where one looks and reaches
 	leaves: { [string]: Leaf },
 	first: { { leaf: string, after: number } }, -- what a hand opens first, and when it gets there
@@ -51,6 +52,7 @@ local kinds: { [string]: Kind } = {
 	cupboard = {
 		root = "@cupboard",
 		open = "Open the cupboard",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.62, 0.2),
 		leaves = {
 			Door1 = {
@@ -203,6 +205,7 @@ local kinds: { [string]: Kind } = {
 	chest = {
 		root = "@chest",
 		open = "Open the chest",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.2, 0.1),
 		leaves = {
 			Lid = {
@@ -236,6 +239,7 @@ local kinds: { [string]: Kind } = {
 	longbox = {
 		root = "@longbox",
 		open = "Open the chest",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.25, 0.1),
 		leaves = {
 			Lid = {
@@ -269,6 +273,7 @@ local kinds: { [string]: Kind } = {
 	larder = {
 		root = "@larder",
 		open = "Open the cupboard",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.65, 0.2),
 		leaves = {
 			Door = {
@@ -320,6 +325,7 @@ local kinds: { [string]: Kind } = {
 	cabinet = {
 		root = "@cabinet",
 		open = "Open the cabinet",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.55, 0.2),
 		leaves = {
 			Door1 = {
@@ -370,6 +376,7 @@ local kinds: { [string]: Kind } = {
 	stove = {
 		root = "@stove",
 		open = "Open the oven",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.5, 0.2),
 		leaves = {
 			Door1 = {
@@ -511,6 +518,7 @@ local kinds: { [string]: Kind } = {
 	gunbox = {
 		root = "@gunbox",
 		open = "Open the crate",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.372, 0.125),
 		leaves = {
 			Lid = {
@@ -540,10 +548,45 @@ local kinds: { [string]: Kind } = {
 		order = { 1 },
 		loot = { "gunbox" },
 	},
+	-- The stowage box of a tank or carrier, torn off and lying beside it.
+	stowage = {
+		root = "@stowage",
+		open = "Open the stowage box",
+		search = "furniture/search_metal",
+		middle = Vector3.new(0, 0.22, 0.05),
+		leaves = {
+			Lid = {
+				name = "Lid",
+				with = {},
+				hinge = Vector3.new(0, 0.276, -0.243),
+				axis = Vector3.xAxis,
+				turn = -112,
+				time = 0.9,
+				sound = "furniture/stowage_open",
+				handle = Vector3.new(0, 0.24, 0.26),
+			},
+		},
+		first = { { leaf = "Lid", after = 0.3 } },
+		ready = 1.35,
+		spaces = {
+			{
+				leaf = "Lid",
+				from = -0.46,
+				to = 0.46,
+				back = -0.135,
+				front = 0.215,
+				tall = 0.22,
+				rows = { { y = 0.014, z = -0.08 }, { y = 0.014, z = 0.035 }, { y = 0.014, z = 0.15 } },
+			},
+		},
+		order = { 1 },
+		loot = { "stowage" },
+	},
 	-- An ammunition tin. Its lid turns up around the left end, where the hinge is.
 	ammobox = {
 		root = "@ammobox",
 		open = "Open the ammo box",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.184, 0.06),
 		leaves = {
 			Lid = {
@@ -577,6 +620,7 @@ local kinds: { [string]: Kind } = {
 	medbox = {
 		root = "@medbox",
 		open = "Open the first aid kit",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.1, 0.085),
 		leaves = {
 			Lid = {
@@ -610,6 +654,7 @@ local kinds: { [string]: Kind } = {
 	toolbox = {
 		root = "@toolbox",
 		open = "Open the toolbox",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.15, 0.07),
 		leaves = {
 			Lid = {
@@ -643,6 +688,7 @@ local kinds: { [string]: Kind } = {
 	toolchest = {
 		root = "@toolchest",
 		open = "Open the drawer",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.26, 0.09),
 		leaves = {
 			Drawer1 = {
@@ -710,6 +756,7 @@ local kinds: { [string]: Kind } = {
 	desk = {
 		root = "@desk",
 		open = "Open the drawer",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0.609, 0.61, 0.21),
 		leaves = {
 			Drawer1 = {
@@ -777,6 +824,7 @@ local kinds: { [string]: Kind } = {
 	nightstand = {
 		root = "@nightstand",
 		open = "Open the drawer",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.56, 0.105),
 		leaves = {
 			Drawer = {
@@ -808,6 +856,7 @@ local kinds: { [string]: Kind } = {
 	register = {
 		root = "@register",
 		open = "Open the till",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.075, 0.11),
 		leaves = {
 			Drawer = {
@@ -840,6 +889,7 @@ local kinds: { [string]: Kind } = {
 	bin = {
 		root = "@bin",
 		open = "Open the bin",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.799, 0.06),
 		leaves = {
 			Lid = {
@@ -941,6 +991,7 @@ local kinds: { [string]: Kind } = {
 	safe = {
 		root = "@safe",
 		open = "Open the safe",
+		search = "furniture/search_metal",
 		middle = Vector3.new(0, 0.32, 0.15),
 		leaves = {
 			Door = {
@@ -1015,6 +1066,7 @@ local kinds: { [string]: Kind } = {
 	stash = {
 		root = "@stash_ground",
 		open = "Open the stash",
+		search = "furniture/search_wood",
 		middle = Vector3.new(0, 0.15, 0.05),
 		leaves = {
 			Lid = {
@@ -1104,6 +1156,7 @@ local kinds: { [string]: Kind } = {
 -- The same cupboard once more upstairs, without the china: for cloth.
 local linen = table.clone(kinds.cupboard)
 linen.root = "@linen"
+linen.search = nil
 linen.loot = { "drawer", "linen", "linen", "linen" }
 kinds.linen = linen
 

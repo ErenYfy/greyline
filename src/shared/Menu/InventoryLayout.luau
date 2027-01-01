@@ -202,6 +202,7 @@ local function title(item: Item): string
 		["@flatcase"] = "Suitcase",
 		["@gunbox"] = "Weapon crate",
 		["@ammobox"] = "Ammunition box",
+		["@stowage"] = "Stowage box",
 		["@medbox"] = "Medical box",
 		["@medbag"] = "Medical bag",
 		["@toolbox"] = "Toolbox",

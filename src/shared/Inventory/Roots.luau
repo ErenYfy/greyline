@@ -68,6 +68,7 @@ local roots: { [string]: Space } = {
 	-- A long crate for weapons, and one for what they fire.
 	["@gunbox"] = { slots = {}, grids = { { w = 6, h = 3 } } },
 	["@ammobox"] = { slots = {}, grids = { { w = 3, h = 2 } } },
+	["@stowage"] = { slots = {}, grids = { { w = 6, h = 3 } } },
 	["@medbox"] = { slots = {}, grids = { { w = 4, h = 2 } } },
 	["@medbag"] = { slots = {}, grids = { { w = 4, h = 2 } } },
 	["@toolbox"] = { slots = {}, grids = { { w = 4, h = 2 } } },
