@@ -58,6 +58,8 @@ local Worn = require(ReplicatedStorage.Shared.Wear.Worn)
 type Arms = { item: Items.Item, gun: Guns.Gun, state: GunState.State, refills: number }
 type Throwing = { kind: GrenadeKinds.Grenade, at: Vector3, letGoAt: number, plan: Throws.Throw }
 
+type Onward = { at: Vector3, to: number?, done: boolean }
+
 export type Enemy = {
 	model: Model,
 	humanoid: Humanoid,
@@ -71,6 +73,7 @@ export type Enemy = {
 	walker: Walker.Walker,
 	gunner: Gunner.Gunner,
 	route: Routes.Route,
+	onward: Onward?, -- looks which way to go on from there
 	turn: AlignOrientation,
 	person: Items.Item,
 	arms: Arms?,
@@ -286,6 +289,8 @@ function Enemy.new(spec: Spec): Enemy
 	return e
 end
 
+local PLACES, MOVED = 5, 6 -- places it looks at the way to, and studs after which that no longer counts
+
 local function feet(e: Enemy): Vector3
 	return e.root.Position - Vector3.new(0, e.humanoid.HipHeight + e.root.Size.Y / 2, 0)
 end
@@ -307,6 +312,35 @@ local function near(e: Enemy, at: Vector3, reach: number): { Cover.Other }
 	return list
 end
 
+-- Where its round leads next. Straight back is the last thing it does, and the real
+-- way there tells, not where it lies: so this takes a moment, nil until then.
+local function nextPlace(e: Enemy): Vector3?
+	local at, route = feet(e), e.route
+	local came = Squad.came(e.mind.squad, e.mind)
+	if came == nil then
+		return Routes.next(route, at, Enemy.random)
+	end
+	local onward = e.onward
+	if onward == nil or (onward.done and (onward.at - at).Magnitude > MOVED) then
+		local order = Routes.order(route, at, Enemy.random, came)
+		local new: Onward = { at = at, to = order[1], done = false }
+		e.onward, onward = new, new
+		local goals = {}
+		for i = 1, math.min(#order, PLACES) do
+			goals[i] = route.points[order[i]]
+		end
+		task.spawn(function()
+			local first = Walker.leads(e.root.Position, came, goals)
+			new.to, new.done = if first then order[first] else new.to, true
+		end)
+	end
+	if onward == nil or not onward.done then
+		return nil
+	end
+	e.onward = nil
+	return if onward.to then Routes.take(route, onward.to) else nil
+end
+
 function Enemy.world(e: Enemy): Mind.World
 	return {
 		now = os.clock(),
@@ -319,7 +353,7 @@ function Enemy.world(e: Enemy): Mind.World
 		end,
 		thin = Eyes.thin,
 		patrol = function()
-			return Routes.next(e.route, feet(e), Enemy.random)
+			return nextPlace(e)
 		end,
 		body = function()
 			return Bodies.near(e.model, e.head.Position)

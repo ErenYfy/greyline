@@ -312,6 +312,22 @@ return {
 		assert(sent == further, `ends at {sent}`)
 		assert(not walker.stuck, "stuck")
 	end,
+	["the way there tells whether a place lies behind them, not where it is"] = function()
+		local world = start({})
+		boot(world)
+		local ahead, round = Vector3.new(0, 0, -40), Vector3.new(0, 0, 40)
+		world.path = function(_, to)
+			-- The one ahead is behind a wall: the way there leads back first.
+			return if to == ahead
+				then { Vector3.new(0, 0, 12), Vector3.new(20, 0, 12), ahead }
+				elseif to == round then { Vector3.new(8, 0, -6), Vector3.new(20, 0, 20), round }
+				else nil
+		end
+		local Walker, came = world.load("Ai/Walker"), Vector3.new(0, 0, -1)
+		assert(Walker.leads(Vector3.zero, came, { ahead, round }) == 2, "walks back")
+		assert(Walker.leads(Vector3.zero, came, { ahead }) == nil, "not even one leads on")
+		assert(Walker.leads(Vector3.zero, came, { Vector3.new(90, 0, 0), round }) == 2, "no way there at all")
+	end,
 	["getting over a wall is heard on the server, by how fast the body rose"] = function()
 		local Climb = harness.shared("Climb")
 		local world = start({ block("Wall", Vector3.new(1.4, 0, -5), Vector3.new(2, 3, 5)) })
@@ -596,6 +612,15 @@ return {
 		)
 		world.pass(1)
 		assert(string.find(model:GetAttribute("Voice"), "^flee") and model:GetAttribute("Act") == nil)
+	end,
+	["whoever dies falls, whatever held them until then"] = function()
+		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
+		world.pass(5)
+		local model = enemies(world)[1]
+		model.PrimaryPart.Anchored = true
+		wound(world, model, player.Character, 4)
+		assert(not world.load("Health").alive(model), "should be dead")
+		assert(not model.PrimaryPart.Anchored, "dead, and still held by the hips")
 	end,
 	["they patch themselves up"] = function()
 		local world, player = raid(Vector3.new(-500, 3, 0), Vector3.new(250, 0, 0))
