@@ -241,6 +241,42 @@ return {
 		assert(charges >= 4, `{charges} times`)
 		assert(shielded / watched > 0.6, `a shield in {shielded} of {watched} moments`)
 	end,
+	["where there is no way to them the Foreman doesn't start over and over"] = function()
+		local pen =
+			{ box(0, -9, 20, 2, 3.6), box(0, 9, 20, 2, 3.6), box(-9, 0, 2, 20, 3.6), box(9, 0, 2, 20, 3.6) }
+		for seed = 1, 3 do
+			local a = arena.new(pen, seed, 260)
+			local squad = a:squad()
+			local boss = a:add({
+				name = "foreman",
+				kind = "foreman",
+				side = "home",
+				at = Vector3.zero,
+				look = Vector3.zAxis,
+				squad = squad,
+				skill = "veteran",
+			})
+			a:add({
+				name = "guard",
+				kind = "guard",
+				side = "home",
+				at = Vector3.new(4, 0, 0),
+				look = Vector3.zAxis,
+				squad = squad,
+				skill = "regular",
+			})
+			local target = a:add({ side = "raiders", at = Vector3.new(0, 0, 50), brain = false })
+			target.health = math.huge
+			local was, starts = "", 0
+			while a.now < 40 do
+				a:step()
+				local state = boss.order and boss.order.state or ""
+				starts += if state == "charge" and was ~= "charge" then 1 else 0
+				was = state
+			end
+			assert(starts >= 1 and starts <= 9, `{starts} times`)
+		end
+	end,
 	["when the guard in front of the Foreman dies the next one steps in"] = function()
 		local a, party = shift(11)
 		a:run(3)
