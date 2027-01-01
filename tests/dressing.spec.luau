@@ -24,6 +24,7 @@ local function piece(name: string, size: any): any
 end
 
 local found: { string } = {} -- the models that were looked for
+local came = instances.signal() -- a lamp that is there only now
 
 local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds: number) -> (), any)
 	local frame, clock = instances.signal(), 1000
@@ -46,7 +47,9 @@ local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds
 		Players = { LocalPlayer = { UserId = 1 } },
 		TweenService = {},
 		CollectionService = {
-			GetInstanceAddedSignal = instances.signal,
+			GetInstanceAddedSignal = function(_, tag)
+				return if tag == "MapLamp" then came else instances.signal()
+			end,
 			GetInstanceRemovedSignal = instances.signal,
 			GetTagged = function(_, tag)
 				return if tag == "Soldier" then soldiers elseif tag == "MapLamp" and lamp then { lamp } else {}
@@ -169,6 +172,30 @@ return {
 		local near, far = glow(12), glow(40)
 		assert(near > 0.9 and far > 0 and far < near / 2 and glow(70) == 0)
 		assert(glow(12, { Position = Vector3.new(0, 3, -4) }) == 0)
+	end,
+	-- The map comes with all of its lamps burning. Lost once when work was joined.
+	["a lamp far away goes off, also one that comes later or burns only at night"] = function()
+		local function make(away: number, night: boolean?): (any, any)
+			local lamp = instances.new("Part", "Lamp")
+			lamp.Position = Vector3.new(0, 10, -away)
+			lamp:SetAttribute("Night", night)
+			local light = instances.new("PointLight", "Light", lamp)
+			light.Brightness, light.Range, light.Color = 2, 60, roblox.Color3.new(1, 0.8, 0.5)
+			light.Enabled = true
+			return lamp, light
+		end
+		for _, case in { { 20, nil, true }, { 900, nil, false }, { 20, true, false } } :: { any } do
+			local lamp, light = make(case[1], case[2])
+			local _, pass = screen({}, lamp)
+			pass(1)
+			assert(light.Enabled == case[3], `{case[1]} studs away, night {case[2]}`)
+		end
+		local _, pass = screen({})
+		pass(1)
+		local lamp, light = make(900)
+		came.fire(lamp)
+		pass(1)
+		assert(not light.Enabled, "one that came later burns on")
 	end,
 	["gear keeps its pictures close by and has none far away"] = function()
 		local near, far = soldier(30), soldier(500)
