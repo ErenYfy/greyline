@@ -11,6 +11,7 @@ local Body = require("./Body")
 local Carry = require("../Carry")
 local Containers = require("../Containers")
 local Cover = require(ReplicatedStorage.Shared.Ai.Cover)
+local Alarm = require("./Alarm")
 local Drifters = require("../Drifters")
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Eyes = require("./Eyes")
@@ -765,6 +766,7 @@ local function shoot(
 			GunServer.shoot(e.model, arms.gun, ammo.id, muzzle, direction)
 		end
 		e.mind.shotAt = now
+		Alarm.mark(target.who :: Model, now)
 		Gunner.fired(e.gunner, e.skill, distance, Enemy.random)
 	end
 end
@@ -909,6 +911,12 @@ function Enemy.step(e: Enemy, others: { Enemy }, dt: number, now: number)
 		shake = attribute(e, "HurtShake", 1) - 1,
 		bulletSpeed = if arms then arms.gun.muzzleSpeed else 1000,
 		fight = Mind.inFight(e.mind, now),
+		unaware = target ~= nil and e.gunner.who ~= target.who and Alarm.unaware(
+			target.who :: Model,
+			e.head.Position,
+			e.model:GetAttribute("Lamps") ~= nil or e.model:GetAttribute("HeadLight") ~= nil,
+			now
+		),
 		slow = if order.sweep then Sweep.SPEED else nil,
 	}, dt, Enemy.random)
 

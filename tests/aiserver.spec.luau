@@ -472,6 +472,25 @@ return {
 		drifter.grenades = usual
 		assert(thrown > 0 and thrown < 60 and acted, `{thrown} thrown, {acted}`)
 	end,
+	["who looks the other way, or into the dark, doesn't know of a gun"] = function()
+		local world, player = raid(Vector3.new(0, 3, 0), Vector3.new(0, 0, -200))
+		local Alarm = world.load("Ai/Alarm")
+		local who, at = player.Character, player.Character.PrimaryPart.Position
+		instances.move(who, CFrame.lookAt(at, at - Vector3.zAxis))
+		local ahead, behind = at - Vector3.zAxis * 60, at + Vector3.zAxis * 60
+		local now = world.now + 100
+		world.workspace:SetAttribute("Dark", false)
+		assert(Alarm.unaware(who, behind, true, now) and not Alarm.unaware(who, ahead, false, now), "by day")
+		world.workspace:SetAttribute("Dark", true)
+		assert(Alarm.unaware(who, ahead, false, now) and not Alarm.unaware(who, ahead, true, now), "at night")
+		Alarm.mark(who, now)
+		assert(not Alarm.unaware(who, behind, true, now + 5), "after a shot")
+		assert(Alarm.unaware(who, behind, true, now + 30), "long after it")
+		assert(
+			not Alarm.unaware(enemies(world)[1] or instances.new("Model", "x"), behind, true, now),
+			"enemies"
+		)
+	end,
 	["who gives up puts the hands in the air for everyone to see"] = function()
 		local drifter = harness.shared("Ai/Kinds").get("drifter")
 		local usual = drifter.breaks

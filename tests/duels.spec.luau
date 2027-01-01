@@ -1,9 +1,11 @@
 --!strict
 -- Being found by a drifter is bad, but there is always time to do something.
+local arena = require("./arena")
 local fights = require("./fights")
 local harness = require("./harness")
 local Cover = harness.shared("Ai/Cover")
 local Gunner = harness.shared("Ai/Gunner")
+local Kinds = harness.shared("Ai/Kinds")
 local Vector3 = harness.Vector3
 
 local TIMES = 40
@@ -43,6 +45,47 @@ return {
 		assert(Gunner.inTheWay({ Vector3.new(0, 3, -20) }, origin, ahead, 60))
 		assert(not Gunner.inTheWay({ Vector3.new(0, 17, -20) }, origin, ahead, 60))
 		assert(not Gunner.inTheWay({ Vector3.new(0, -160, -20) }, origin, ahead, 60))
+	end,
+	["who knows of nothing gets the first round past them, even from a marksman in a fight"] = function()
+		for _, kind in { "lookout", "guard", "foreman", "cordon", "drifter" } do
+			for seed = 1, TIMES do
+				local random = arena.random(seed)
+				local skill = Kinds.skill(Kinds.get(kind), 0.9, random)
+				local g = Gunner.new(Vector3.xAxis, seed)
+				local chest, who, shots = Vector3.new(0, 0, -60), {}, {}
+				for k = 1, 200 do
+					local input = {
+						eye = Vector3.zero,
+						look = Vector3.xAxis,
+						target = {
+							who = who,
+							point = chest,
+							head = chest + Vector3.yAxis * 1.5,
+							velocity = Vector3.zero,
+							visible = true,
+						},
+						speed = 0,
+						shake = 0,
+						bulletSpeed = 2800,
+						fight = true,
+						unaware = k == 1,
+					}
+					if Gunner.step(g, skill, input, 0.05, random) then
+						while Gunner.ready(g) do
+							local off = chest - g.direction * chest:Dot(g.direction)
+							table.insert(shots, { at = k * 0.05, off = off.Magnitude })
+							Gunner.fired(g, skill, 60, random)
+						end
+					end
+				end
+				assert(#shots > 1, `{kind} never shot`)
+				assert(shots[1].off > 1.6, `{kind}'s first round is {shots[1].off} studs off`)
+				assert(
+					shots[2].at - shots[1].at > 0.85,
+					`{kind} shot again after {shots[2].at - shots[1].at}s`
+				)
+			end
+		end
 	end,
 	["someone with the gun in a wall steps back, or sideways when something is behind"] = function()
 		local ahead = Vector3.new(0, 0, -1)
