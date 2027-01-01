@@ -119,6 +119,13 @@ Doors.STAY = {
 	n9_ground_left_front = true,
 } :: { [string]: boolean }
 
+-- The leaves of a way out (Raid/Extracts) with a key. They open for everybody
+-- once somebody used it there, and stay open; nobody has to touch them.
+Doors.GATES = {
+	way_gate_left = "freight_gate",
+	way_gate_right = "freight_gate",
+} :: { [string]: string }
+
 -- What a raid finds of a door the map leaves open: shut, a crack, or open as it
 -- was built. `draw` is a random number from 0 to 1.
 function Doors.found(ajar: number, draw: number): number

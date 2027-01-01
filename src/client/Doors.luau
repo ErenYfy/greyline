@@ -381,7 +381,7 @@ local function offer(): Interact.Offer?
 	local best: Model?, bestDot = nil, CONE
 	for model in shown do
 		local leaf = model:FindFirstChild("Leaf") :: BasePart?
-		if leaf and (leaf.Position - root.Position).Magnitude <= REACH then
+		if leaf and not model:GetAttribute("Gate") and (leaf.Position - root.Position).Magnitude <= REACH then
 			local dot = (leaf.Position - view.Position).Unit:Dot(view.LookVector)
 			if dot > bestDot then
 				best, bestDot = model, dot

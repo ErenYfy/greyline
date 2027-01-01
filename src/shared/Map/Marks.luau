@@ -64,6 +64,16 @@ list[#list].walk = {
 	Vector3.new(-140, -3.4, -87),
 }
 way(TOWN, "freight_gate", -79, 0, -43.5, Vector3.new(9, 14, 11)) -- the iron gate behind the coal yard
+-- Through the gate, between the firs and down to the track.
+list[#list].walk = {
+	Vector3.new(-79, 0, -43.5),
+	Vector3.new(-85, 0, -43.5),
+	Vector3.new(-90, -0.2, -45.5),
+	Vector3.new(-97, -0.2, -51),
+	Vector3.new(-104, -1.8, -55),
+	Vector3.new(-112, -2.6, -57),
+	Vector3.new(-140, -2.2, -57.5),
+}
 way(TOWN, "roadblock", 15.5, -11.9, 421, Vector3.new(22, 14, 14)) -- where the soldiers shut Station Street
 -- Past the tent, to the gap beside the last wall.
 list[#list].walk = {

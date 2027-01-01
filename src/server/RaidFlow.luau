@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Ai = require("./Ai")
 local Characters = require("./Characters")
+local Doors = require("./Doors")
 local Drifters = require("./Drifters")
 local Extracts = require(ReplicatedStorage.Shared.Raid.Extracts)
 local Fate = require(ReplicatedStorage.Shared.Raid.Fate)
@@ -831,6 +832,13 @@ local function onUse(player: Player)
 	end
 	if Extracts.use(exit, player.UserId, person, now()) then
 		InventoryServer.touched(player)
+		if exit.unlocked then
+			for _, zone in zones do
+				if zone.id == exit.def.id then
+					Doors.gate(zone.id, zone.at.Position)
+				end
+			end
+		end
 	end
 end
 
