@@ -192,7 +192,7 @@ local function aimedHold(gun: Guns.Gun, hold: Holds.Hold): CFrame
 		-- Never so close that the sight is in the eye.
 		eyeRelief = math.max(CLOSEST, rig.max.Z - hold.eyeRelief - rear.Z)
 	end
-	if RINGS[gun.id] and not gun.optic then
+	if (RINGS[gun.id] or gun.ring) and not gun.optic then
 		eyeRelief = math.min(eyeRelief, RING)
 	elseif hold.pull and not gun.optic and not FROM_AFAR[gun.id] then
 		eyeRelief = math.min(eyeRelief, NOTCH)

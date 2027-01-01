@@ -131,6 +131,23 @@ local function lightOf(item: string): Meshes?
 	return if next(lights[id]) then lights[id] else nil
 end
 
+-- A new shape isn't drawn for a moment, and with all of it changed at once somebody would
+-- stand there undressed. So each piece has a copy of itself in its place until it is.
+local READY, STAYS = 0.1, 0.6 -- seconds until the copies are drawn, and until they go
+local function cover(mesh: MeshPart): MeshPart
+	local copy = mesh:Clone()
+	for _, inside in copy:GetChildren() do
+		if not inside:IsA("SurfaceAppearance") then
+			inside:Destroy()
+		end
+	end
+	copy.Name, copy.CastShadow = "Cover", false
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1, weld.Parent = mesh, copy, copy
+	copy.Parent = mesh
+	return copy
+end
+
 -- Puts the light models on somebody, or the full ones. The pictures stay.
 function Wear.light(character: Model, light: boolean)
 	local now = dressed[character]
@@ -149,14 +166,30 @@ function Wear.light(character: Model, light: boolean)
 		from[piece.item] = meshes
 	end
 	now.light = light
+	local covers: { MeshPart } = {}
+	local changes: { [MeshPart]: MeshPart } = {}
 	for _, piece in now.meshes do
 		local source = (from[piece.item] or {})[piece.name]
 		if source then
-			local size = piece.mesh.Size
-			piece.mesh:ApplyMesh(source)
-			piece.mesh.Size = size
+			changes[piece.mesh] = source
+			table.insert(covers, cover(piece.mesh))
 		end
 	end
+	task.delay(READY, function()
+		if now.light ~= light then
+			return -- turned back meanwhile
+		end
+		for mesh, source in changes do
+			local size = mesh.Size
+			mesh:ApplyMesh(source)
+			mesh.Size = size
+		end
+	end)
+	task.delay(STAYS, function()
+		for _, copy in covers do
+			copy:Destroy()
+		end
+	end)
 end
 
 -- Takes the pictures off somebody's gear, or puts them back.

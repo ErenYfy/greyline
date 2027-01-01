@@ -73,10 +73,10 @@ local list: { Grenade } = {
 		},
 	},
 	{ id = "grenade_flash", name = "Stun grenade", kind = "flash", fuse = 1.8, middle = 0.19 },
-	smoke("grenade_smoke", "Green smoke grenade", Color3.fromRGB(184, 204, 176)),
-	smoke("grenade_smoke_red", "Red smoke grenade", Color3.fromRGB(212, 158, 146)),
-	smoke("grenade_smoke_violet", "Violet smoke grenade", Color3.fromRGB(186, 168, 204)),
-	smoke("grenade_smoke_yellow", "Yellow smoke grenade", Color3.fromRGB(226, 212, 160)),
+	smoke("grenade_smoke", "Green smoke grenade", Color3.fromRGB(198, 206, 190)),
+	smoke("grenade_smoke_red", "Red smoke grenade", Color3.fromRGB(216, 172, 160)),
+	smoke("grenade_smoke_violet", "Violet smoke grenade", Color3.fromRGB(196, 182, 208)),
+	smoke("grenade_smoke_yellow", "Yellow smoke grenade", Color3.fromRGB(228, 218, 178)),
 	-- A railway flare: a room as bright as day in red, and everybody around knows.
 	{
 		id = "light_flare",

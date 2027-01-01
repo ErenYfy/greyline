@@ -203,7 +203,7 @@ The new town brings none of them: they are data in `shared/Map/Marks`, with its 
 - `EnemyPatrol`: a place worth walking to, with the same `Zone`. Order doesn't matter.
 - `PlayerSpawn`: the first enemies stay away from here.
 
-Every `Zone` for drifters needs its numbers in `Ai/Waves` (how many at the start, at most at once, and over a full raid), a test compares them with the map. One player alone meets about half, in the new town most of them (`Waves.SMALL.alone`). How hard that is was measured with pretend players who listen, hide, lean out of corners and go home with a full bag (1 Jan, 124 players): in the new town about half get out alone, four in ten with a friend and one in four in a full raid, where most die by other players. What turns it: how wide the shots go (`steady`, `wild` in `Ai/Kinds`), how far a shot calls them (`Waves.SMALL.pull`), how many bosses come (`Bosses.SMALL`). Fewer enemies alone changes little. A first round of numbers was wrong, because the pretend players went in without armor and with one magazine: look at what they carry first. Measure again before turning one of them.
+Every `Zone` for drifters needs its numbers in `Ai/Waves` (how many at the start, at most at once, and over a full raid), a test compares them with the map. One player alone meets about half, in the new town most of them (`Waves.SMALL.alone`). How hard that is was measured with pretend players who listen, hide, lean out of corners and go home with a full bag (1 Jan, 128 players): in the new town about half get out alone, four in ten with a friend and three in ten in a full raid, where most die by other players. What turns it: how wide the shots go (`steady`, `wild` in `Ai/Kinds`), how far a shot calls them (`Waves.SMALL.pull`), how many bosses come (`Bosses.SMALL`). Fewer enemies alone changes little. A first round of numbers was wrong, because the pretend players went in without armor and with one magazine: look at what they carry first. Measure again before turning one of them.
 
 Somebody's first five raids, and three lost in a row, get a little quiet help (`Raid/Newcomer`; `server/Newcomers` knows who, and never tells a client). They get the start of the draw that is nearest to a way out, enemies begin and arrive 1.5 times as far from them, nobody is sent past them (`Ai/Visits`), no boss comes when everybody in the raid is new, and the lobby offers the brighter time of day first. Nobody else gets weaker and no number of theirs better. The free gear (`Inventory/Kit`) comes whenever somebody owns no gun they could load, and a newcomer gets back a plain rig, vest, pack or hat when they own none.
 
@@ -384,7 +384,7 @@ it is dropped, lies on a body or stands on the market.
 The right side with no place chosen: your parts that fit, "To buy" (`GunsmithLayout.offers`: up to four for each
 place, free places first; first for somebody who owns no part that fits) or saved builds.
 
-Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`,
+Saved builds: `Shared/Gunsmith/Builds` (`of`, `plan`, `put`), saved in `Data.builds`, Guns whose own irons are modelled folded (`FOLDED` in `Gunsmith/Build`) get a standing pair while nothing else is there to aim with: looks and line of sight only, no item and no numbers. A gun just picked up stays out of sight until its meshes can be drawn (`client/Ahead.whole`, 1.5 s at most).
 asked for over `GunBuilds` (server/Builds). They hold kinds of parts, never items, and
 leave the magazine alone. `Traders/PartShop` says which trader sells a part.
 

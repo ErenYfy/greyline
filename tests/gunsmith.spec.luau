@@ -113,6 +113,23 @@ return {
 			end
 		end
 	end,
+	["irons that are modelled flat stand up when there is nothing else to aim with"] = function()
+		local gun = new("bg50_colossus")
+		gun.parts.optic = nil
+		local function standing(): boolean
+			for _, part in Build.layout(gun).parts do
+				if part.kind == "irons" then
+					return true
+				end
+			end
+			return false
+		end
+		assert(standing() and Build.gun(gun).ring)
+		assert(gun.parts.irons == nil, "the item itself stays as it was")
+		gun.parts.optic = { uid = "glass", id = "optic_dot_micro" }
+		assert(not standing(), "flat under a scope")
+	end,
+
 	["every gun leaves the factory whole"] = function()
 		for id, data in Data do
 			local gun = new(id)
@@ -129,10 +146,24 @@ return {
 			for key, value in Build.change(gun) do
 				assert(value == 0, `{id}: {key} {value}`)
 			end
-			for mesh, frame in Build.layout(gun).own do
-				assert(frame ~= false and frame.Position.Magnitude < 1e-4, `{id}: {mesh} isn't at home`)
+			-- Only irons that are modelled flat stand up, as a pair of their own.
+			local layout = Build.layout(gun)
+			local standing = #layout.parts == 1
+			for mesh, frame in layout.own do
+				if standing and string.find(mesh, "^Sight") then
+					assert(frame == false, `{id}: {mesh} is there twice`)
+				else
+					assert(frame ~= false and frame.Position.Magnitude < 1e-4, `{id}: {mesh} isn't at home`)
+				end
 			end
-			assert(#Build.layout(gun).parts == 0, id)
+			if not standing then
+				local rig, plain = (Build.gun(gun) :: any).rig, Guns.get(id).rig
+				for _, point in { "RearAperture", "FrontPost" } do
+					local off = (rig.points[point] - plain.points[point]).Magnitude
+					assert(off < 0.01, `{id}: its own {point} is {off} studs off`)
+				end
+			end
+			assert(#layout.parts == 0 or standing and layout.parts[1].id == "irons_fold_poly", id)
 		end
 	end,
 	["a part only goes where it belongs"] = function()

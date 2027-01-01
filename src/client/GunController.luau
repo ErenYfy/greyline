@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Ahead = require("./Ahead")
 local Aimed = require("./Aimed")
 local Ballistics = require(ReplicatedStorage.Shared.Guns.Ballistics)
 local ArmPose = require(ReplicatedStorage.Shared.View.ArmPose)
@@ -108,6 +109,7 @@ local heldListeners: { (uid: string?) -> () } = {}
 local aim, sprint, wall = 0, 0, 0
 local raised = false -- the sights are coming up
 local stowed = 0
+local WHOLE = 1.5 -- seconds a gun waits out of sight for its meshes at most
 local firm = true -- the hands aren't on the ground
 local stowing: { [string]: boolean } = {} -- who wants the gun away
 local waiting: { () -> () } = {} -- to call when it is
@@ -166,6 +168,7 @@ end
 
 function GunController.drop()
 	drawing += 1
+	stowing.loading = nil
 	if held then
 		if held.scope then
 			held.scope:destroy()
@@ -282,7 +285,18 @@ function GunController.equip(id: string, state: GunState.State, same: boolean?)
 	if not same then
 		aim, sprint, wall, checking = 0, 0, 0, 0
 		checkedAt, seenAt = -10, -10
-		stowed = 1 -- it comes up from below
+		stowed = 1 -- it comes up from below, once it's whole
+		local this = held
+		stowing.loading = true
+		if
+			Ahead.whole(names, WHOLE, function()
+				if held == this then
+					stowing.loading = nil
+				end
+			end)
+		then
+			stowing.loading = nil
+		end
 	end
 end
 
