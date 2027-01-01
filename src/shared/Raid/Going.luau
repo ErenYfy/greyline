@@ -4,6 +4,7 @@
 local Early = require("../Progress/Early")
 local Items = require("../Items")
 local Injuries = require("../Health/Injuries")
+local Card = require("../Progress/Card")
 local Deals = require("../Traders/Deals")
 local Outfits = require("../Inventory/Outfits")
 local OutfitShop = require("../Traders/OutfitShop")
@@ -71,6 +72,7 @@ export type Screen = {
 	notes: { [string]: string }, -- page id: something waits there
 	again: OutfitShop.Plan?, -- what it takes to wear the same as in the last raid
 	went: Outfits.Thing?, -- and that gear
+	card: Card.Card?, -- somebody they look at closer
 	damage: Deals.Damage?, -- guns and armor on them that have suffered
 	fixes: Refill.Fixes?, -- what is missing and can be had
 	refill: Refill.Plan?, -- what it takes to fill their magazines

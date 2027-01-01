@@ -48,6 +48,7 @@ export type Name =
 	| "RaidLeave" -- client: done with the result, back to the lobby
 	| "TravelNews" -- server to owner: what holds up the loading screen or the way, { text, try?, of? }, nil when it is over
 	| "LobbyState" -- server to owner: squad, invites, others here, see Lobby.View
+	| "PersonCard" -- server to who asked with "look": how somebody here has done, see Progress/Card
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
@@ -128,6 +129,7 @@ local NAMES: { Name } = {
 	"TravelNews",
 	"RaidWatch",
 	"LobbyState",
+	"PersonCard",
 	"LobbyAsk",
 	"LobbyNo",
 	"RaidReturn",

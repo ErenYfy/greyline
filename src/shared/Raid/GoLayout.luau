@@ -7,6 +7,7 @@ local CarryLayout = require("./CarryLayout")
 local Going = require("./Going")
 local Grounds = require("./Grounds")
 local Look = require("../Menu/Look")
+local PersonLayout = require("./PersonLayout")
 local Packed = require("./Packed")
 local Night = require("./Night")
 local Page = require("../Menu/Page")
@@ -478,7 +479,8 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 	local s, px = area.s, area.px
 	local top, bottom = px(Look.NAV + 28), screen.height - px(GoLayout.FOOT + 24)
 	local w = px(LEFT)
-	local y = SquadLayout.draw(sheet, area, view, area.x, top, w)
+	local seen = if screen.card then screen.card.id else nil
+	local y = SquadLayout.draw(sheet, area, view, area.x, top, w, seen)
 	if not Going.alone(view) then
 		Look.button(sheet, area.x + w - px(124), y, px(124), px(42), s, {
 			text = "Leave squad",
@@ -491,7 +493,7 @@ local function ready(sheet: Sheet.Sheet, area: Page.Area, view: View, screen: Sc
 		y += px(46)
 	end
 	y = SquadLayout.invites(sheet, view, area.x, y + px(14), w, bottom, s)
-	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom)
+	SquadLayout.people(sheet, area, view, area.x, y + px(6), w, bottom, seen)
 
 	w = px(RIGHT)
 	local x = area.x + area.w - w
@@ -598,6 +600,9 @@ function GoLayout.solve(view: View, screen: Screen): Sheet.Sheet
 	end
 	if screen.whole ~= false then
 		SquadLayout.names(sheet, view, screen, area.s)
+	end
+	if screen.card and step == "ready" and view.queue == nil then
+		PersonLayout.draw(sheet, area.s, area.x + area.px(LEFT + 14), area.px(Look.NAV + 28), screen.card)
 	end
 	head(sheet, area, view, screen, step)
 	return sheet

@@ -102,6 +102,10 @@ return {
 		assert(not acts(GoLayout.solve(told, screen({ step = "who" })), "step", "ready"), "the first time")
 		local first = GoLayout.solve(told, screen({ step = "who", knows = true }))
 		assert(acts(first, "step", "ready") and acts(first, "step", "where"))
+		local card =
+			harness.shared("Progress/Card").of(2, "Mika", nil, harness.shared("Progress/Quests").new())
+		local seen = GoLayout.solve(told, screen({ step = "ready", card = card }))
+		assert(acts(seen, "look", 2) and string.find(said(seen), "Most in one raid"))
 		local fill = { open = 3, rounds = 74, lacks = 0, bought = 38, price = 3420 }
 		local half = GoLayout.solve(told, screen({ step = "ready", refill = fill }))
 		assert(string.find(said(half), "3 magazines aren't full") and acts(half, "fill"))

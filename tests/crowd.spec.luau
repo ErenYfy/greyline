@@ -243,6 +243,7 @@ return {
 				"late",
 				"practice",
 				"drift",
+				"look",
 			},
 			Uniform = { "uniform_combat_multi" },
 			Injuries = { "" },

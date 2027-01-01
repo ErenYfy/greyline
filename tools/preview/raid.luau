@@ -636,6 +636,25 @@ two.squad = {
 	{ id = 3, name = "Jonas", level = 4, ready = true, away = false },
 }
 go("go-ready", two, { step = "ready" })
+go("go-ready-card", two, {
+	step = "ready",
+	card = {
+		id = 2,
+		name = "mika_2011",
+		soldier = "Mika",
+		level = 9,
+		raids = 41,
+		outs = 23,
+		enemies = 96,
+		players = 12,
+		seconds = 41000,
+		awards = 6,
+		most = 9,
+		streak = 5,
+		gun = "ar556_sentry",
+		gunKills = 51,
+	},
+})
 go(
 	"go-ready-fill",
 	two,

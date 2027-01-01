@@ -37,6 +37,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Own = require("./Own")
 local PlayerScreen = require("./PlayerScreen")
 local Pointer = require("./Pointer")
+local Card = require(ReplicatedStorage.Shared.Progress.Card)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
 local HomeClient = require("./HomeClient")
 local OutfitShop = require(ReplicatedStorage.Shared.Traders.OutfitShop)
@@ -71,6 +72,7 @@ local late = false -- which of the two times of day the leader picked
 local step: Going.Step? = nil -- of going into a raid; nil is the main menu
 local pin = Grounds.NOW -- the one on the map that was clicked last
 local drifts = false -- as a drifter instead of the soldier
+local card: Card.Card? = nil -- somebody they look at closer
 local queued = false -- the squad waited for a raid already
 local joining: { to: number, at: number }? = nil -- whose squad you said yes to
 
@@ -148,7 +150,7 @@ local function leave()
 end
 
 local function forward(to: Going.Step?)
-	step, fresh = to, fresh or page == nil
+	step, fresh, card = to, fresh or page == nil, nil
 end
 
 local function go(to: string, uid: string?)
@@ -211,6 +213,8 @@ local function press(action: Sheet.Action)
 			view.practice = action.arg -- at once; the server's word comes after it
 		end
 		Net.event("LobbyAsk"):FireServer("practice", action.arg)
+	elseif action.name == "look" and card and card.id == action.arg then
+		card = nil
 	elseif action.name == "late" then
 		late = action.arg
 		Net.event("LobbyAsk"):FireServer("late", late) -- the squad sees it too
@@ -335,6 +339,7 @@ local function asked(width: number, height: number): Going.Screen
 		fixes = missing,
 		again = if step == "ready" then again() else nil,
 		went = SetsScreen.went(),
+		card = card,
 		damage = if step == "ready" then damage() else nil,
 		touch = Pointer.kind() == "touch",
 		early = if page == nil and step == nil then TraderScreen.early() else nil,
@@ -393,6 +398,9 @@ function LobbyScreen.start()
 				forward("ready")
 			end
 		end
+	end)
+	Net.event("PersonCard").OnClientEvent:Connect(function(new: Card.Card)
+		card = if step == "ready" then new else nil
 	end)
 	Net.event("Injuries").OnClientEvent:Connect(function(state: Injuries.State, speed: number)
 		injuries = { state = state, speed = speed }
