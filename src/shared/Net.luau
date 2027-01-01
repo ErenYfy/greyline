@@ -51,7 +51,6 @@ export type Name =
 	| "LobbyAsk" -- client: action name and one argument (see Lobby)
 	| "RaidReturn" -- server to owner: until when (Unix time) their soldier waits in a raid, nil when that is settled · client: true to go back, false to give up
 	| "LobbyNo" -- server to owner: why it didn't work, ready to show
-	| "TravelNews" -- server to owner: why it takes so long, see server/Travel.News; nil when that is over
 	| "TraderAsk" -- client: action name and its arguments (see TraderServer)
 	| "TraderState" -- server to owner: what you traded so far, by trader, and the time it is
 	| "TraderNo" -- server to owner: why it didn't work
