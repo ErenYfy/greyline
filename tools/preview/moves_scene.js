@@ -140,7 +140,7 @@ window.draw = (i, small) => {
     if (name === "Magazine") {
       ob.visible = !!f.magazine;
       if (f.magazine) ob.matrix.copy(matrix(f.magazine)).multiply(pivot);
-    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1));
+    } else ob.matrix.copy(f.parts[name] ? base.clone().multiply(matrix(f.parts[name])) : base).multiply((data.moved || {})[name] ? matrix(data.moved[name]) : new THREE.Matrix4()).scale(new THREE.Vector3(1, 1, 1).multiplyScalar(f.size || 1));
   }
   for (const [ob, at] of fitted) ob.matrix.copy(base).multiply(at);
   f.blocks.forEach((b, n) => arms[n].matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size)));
