@@ -139,7 +139,7 @@ local function health(sheet: Sheet.Sheet, screen: Screen, at: Column): boolean
 	local x, y, w = at.x, at.bottom - HEALTH * s, at.w
 	Look.surface(sheet, x, y, w, HEALTH * s)
 	x, w = x + 18 * s, w - 36 * s
-	y = Look.heading(sheet, x, y + 12 * s, w, s, "Injured", `Heals in {minutes} min`)
+	y = Look.heading(sheet, x, y + 12 * s, w, s, "Not fit", `Heals in {minutes} min`)
 	local line = table.concat(words, ", ", 1, math.min(SHOWN, #words))
 	y = Look.words(sheet, x, y, w, s, line, { size = 23, colour = Look.bad })
 	local more = #words - SHOWN

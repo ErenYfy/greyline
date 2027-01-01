@@ -137,7 +137,7 @@ local function shoot(me: any, you: any, away: number, now: number)
 	me.hurryX, me.hurryY = me.hurryX or gauss() * 1.8, me.hurryY or gauss() * 1.2
 	local calm = me.hurry * math.exp(-(now - me.ready) / (0.35 * me.skill))
 	local follows = (0.35 + 0.05 * you.moves) * me.skill
-	local aim = if you.lean then 3.9 else 3.3
+	local aim = if me.aims then me.aims elseif you.lean then 3.9 else 3.3
 	local middle = if you.lean then 0.35 else 0
 	-- What being hit does to the barrel.
 	settle(me, now)
@@ -196,7 +196,12 @@ local function fight(a: any, b: any, away: number, how: any): (any, any, number)
 	b.ready = sees + gun
 	b.moves, b.lean = how.speed, how.lean == true
 	a.lean = how.both == true
-	local warned = false
+	local friend = how.friend
+	if friend then
+		friend.ready = a.ready + 0.25 * random()
+		friend.hurry = a.hurry
+	end
+	local warned, turned = false, false
 	while now < LIMIT do
 		now += STEP
 		if a.first and not warned then
@@ -213,13 +218,22 @@ local function fight(a: any, b: any, away: number, how: any): (any, any, number)
 			b.hidden = true
 			break
 		end
-		for _, pair in { { a, b }, { b, a } } do
+		local pairs = { { a, b }, { b, if a.body.dead and friend then friend else a } }
+		if friend then
+			pairs[3] = { friend, b }
+		end
+		for _, pair in pairs do
 			local me, you = pair[1], pair[2]
 			if now >= me.ready and now >= me.next and not me.body.dead and not (me == b and how.back) then
 				shoot(me, you, away, now)
 			end
 		end
-		if a.body.dead or b.body.dead then
+		if a.body.dead and friend and not turned then
+			turned = true
+			b.ready, b.next, b.burst = now + 0.3, now + 0.3, 0 -- over to the other one
+			b.hurryX, b.hurryY = nil, nil
+		end
+		if a.body.dead and (friend == nil or friend.body.dead) or b.body.dead then
 			break
 		end
 	end
@@ -335,6 +349,41 @@ if PART == 4 then
 		print(line)
 	end
 end
+-- What somebody poor can still do against the best kit: where they aim, and two of them.
+if PART == 5 then
+	local POOR = {
+		{ "5.45 plain", "vk74k_thistle", "ammo_545_fmj" },
+		{ "5.45 hollow", "vk74k_thistle", "ammo_545_hp" },
+		{ "5.45 piercing", "vk74k_thistle", "ammo_545_ap" },
+		{ "9 mm plain", "bh9_cicada", "ammo_9mm_fmj" },
+		{ "buckshot", "vs12_brute", "ammo_12_buck" },
+	}
+	print(
+		"of 100, the best kit dies walking into somebody cheap who waits: chest / head / legs, and two who wait, legs"
+	)
+	for _, away in { 15, 30, 60 } do
+		for _, poor in POOR do
+			local line = string.format("  %2d studs %-14s", away, poor[1])
+			for _, way in { { 3.3, 1 }, { 4.55, 1 }, { 1.1, 1 }, { 1.1, 2 } } do
+				local dead = 0
+				for _ = 1, TRIALS do
+					local b = person("hn20_stratus", "ammo_308_ap", "best")
+					local friends = {}
+					for n = 1, way[2] do
+						local a = person(poor[2], poor[3], "cheap")
+						a.aims = way[1]
+						friends[n] = a
+					end
+					fight(friends[1], b, away, { speed = Movement.WALK, friend = friends[2] })
+					dead += if b.body.dead then 1 else 0
+				end
+				line ..= string.format(" %3.0f", dead / TRIALS * 100)
+			end
+			print(line)
+		end
+	end
+end
+
 math.randomseed(7)
 if PART == nil or PART == 1 then
 	print(

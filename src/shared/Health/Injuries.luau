@@ -1,5 +1,5 @@
 --!strict
--- Injuries that stay after a raid. They heal by themselves while time passes,
+-- What stays after a raid: injuries, hunger and thirst. They heal by themselves while time passes,
 -- also when the player is away, or at once for a few Marks in the lobby.
 local Body = require("./Body")
 local Zones = require("./Zones")
@@ -15,6 +15,8 @@ export type Injury = { share: number, broken: boolean? } -- `share` of its healt
 export type State = {
 	at: number, -- Unix time it was like this
 	parts: { [Zone]: Injury },
+	energy: number?, -- 0 to 100, nil is full
+	water: number?,
 }
 
 local Injuries = {}
@@ -28,6 +30,10 @@ local HEALS = 0.02 -- of a part's health in a minute
 local BONE = 30 * 60 -- seconds until a broken bone holds again
 local PER_HEALTH = 10 -- Marks for a point of health
 local PER_BONE = 800
+local PER_NEED = 12 -- for a point of energy or water
+local RESTS = 4 -- points of either in a minute at home
+Injuries.LOW = 60 -- below this it is worth a word, and a meal
+local FED = 50 -- nobody goes into a raid with less
 
 function Injuries.new(): State
 	return { at = 0, parts = {} }
@@ -39,6 +45,8 @@ function Injuries.after(body: Body.Body?, level: number, now: number): State
 	if not ON or level <= Injuries.FREE then
 		return state
 	end
+	state.energy = if body then body.energy else DEAD * 100
+	state.water = if body then body.water else DEAD * 100
 	for _, zone in Zones.list do
 		local part = body and body.parts[zone]
 		local share = if part then part.hp / Body.MAX[zone] else DEAD
@@ -57,6 +65,11 @@ function Injuries.now(state: State, now: number, speed: number): State
 	if not ON then
 		return left
 	end
+	local function rested(need: number?): number?
+		local filled = (need or 100) + passed / 60 * RESTS
+		return if filled < 100 then filled else nil
+	end
+	left.energy, left.water = rested(state.energy), rested(state.water)
 	for zone, injury in state.parts do
 		local share = math.min(1, injury.share + passed / 60 * HEALS)
 		local broken = injury.broken and passed < BONE
@@ -67,6 +80,14 @@ function Injuries.now(state: State, now: number, speed: number): State
 	return left
 end
 
+local function hungry(state: State): boolean
+	return (state.energy or 100) < Injuries.LOW
+end
+
+local function thirsty(state: State): boolean
+	return (state.water or 100) < Injuries.LOW
+end
+
 -- Seconds until all of it has healed, for a state from `now`. A bone keeps its
 -- own time, so this needs the state as it was saved.
 function Injuries.left(state: State, now: number, speed: number): number
@@ -74,6 +95,9 @@ function Injuries.left(state: State, now: number, speed: number): number
 	if ON then
 		for _, injury in state.parts do
 			longest = math.max(longest, (1 - injury.share) / HEALS * 60, if injury.broken then BONE else 0)
+		end
+		for _, need in { state.energy or 100, state.water or 100 } do
+			longest = math.max(longest, (Injuries.LOW - need) / RESTS * 60)
 		end
 	end
 	return math.max(0, longest / speed - math.max(0, now - state.at))
@@ -86,6 +110,10 @@ function Injuries.price(state: State): number
 		price += (1 - injury.share) * Body.MAX[zone] * PER_HEALTH
 		price += if injury.broken then PER_BONE else 0
 	end
+	-- A meal comes with any treatment, but nobody pays for a little appetite alone.
+	if price > 0 or hungry(state) or thirsty(state) then
+		price += (200 - (state.energy or 100) - (state.water or 100)) * PER_NEED
+	end
 	return math.ceil(price / 10) * 10
 end
 
@@ -97,6 +125,8 @@ function Injuries.body(state: State): Body.Body
 		part.hp = part.max * (if Zones.vital[zone] then math.max(injury.share, VITAL) else injury.share)
 		part.broken = injury.broken == true
 	end
+	body.energy = math.max(FED, state.energy or 100)
+	body.water = math.max(FED, state.water or 100)
 	return body
 end
 
@@ -123,6 +153,12 @@ function Injuries.words(state: State): { string }
 		local injury = state.parts[zone]
 		local health = `{math.floor(injury.share * 100)}%`
 		table.insert(lines, `{Zones.name[zone]} {if injury.broken then `broken, {health}` else health}`)
+	end
+	if thirsty(state) then
+		table.insert(lines, "Thirsty")
+	end
+	if hungry(state) then
+		table.insert(lines, "Hungry")
 	end
 	return lines
 end
