@@ -166,19 +166,6 @@ function Saves.newUid(): string
 	return HttpService:GenerateGUID(false)
 end
 
-local function everything(person: Items.Item): { Items.Item }
-	local list: { Items.Item } = {}
-	for _, item in person.parts or {} do
-		table.insert(list, item)
-	end
-	for _, grid in person.grids or {} do
-		for _, placed in grid do
-			table.insert(list, placed.item)
-		end
-	end
-	return list
-end
-
 -- How much of each kind that comes in stacks, and rounds wherever they are in.
 local function amounts(roots: { Items.Item }): { [string]: number }
 	local all: { [string]: number } = {}
@@ -209,8 +196,35 @@ local function welcome(data: Data, loose: { Items.Item })
 	end
 end
 
+-- Two different things with one uid are no copies, so the second gets its own.
+local function apart(person: Items.Item, stash: Items.Item)
+	local ids: { [string]: string } = {}
+	for _, root in { person, stash } do
+		Inventory.walk(root, function(item)
+			if (ids[item.uid] or item.id) ~= item.id then
+				item.uid = Saves.newUid()
+			end
+			ids[item.uid] = item.id
+			return false
+		end)
+	end
+end
+
+-- Something of the wrong kind would only break later, with half of it changed.
+local function fits(data: any, template: any, name: string)
+	for key, value in template do
+		local there = data[key]
+		if type(there) ~= type(value) then
+			error(`{name}{key} is a {type(there)}`)
+		elseif type(value) == "table" then
+			fits(there, value, `{name}{key}.`)
+		end
+	end
+end
+
 -- `back` when they are in a raid again: then what they carry is the same things.
 local function prepare(player: Player, data: Data, back: boolean)
+	fits(data, TEMPLATE, "")
 	local person: Items.Item = data.person or Inventory.new("@person", Saves.newUid())
 	local stash: Items.Item = data.stash or Inventory.new("@stash", Saves.newUid())
 	if data.person == nil then
@@ -219,13 +233,15 @@ local function prepare(player: Player, data: Data, back: boolean)
 		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
 	end
 	data.person, data.stash = person, stash
-	local loose = Inventory.repair(person)
+	apart(person, stash)
+	local seen: { [string]: boolean } = {}
+	local loose = Inventory.repair(person, Saves.newUid, seen)
 	welcome(data, loose)
 	if data.aside and not back then
-		table.move(everything(data.aside), 1, #everything(data.aside), #loose + 1, loose)
+		table.move(Inventory.within(data.aside), 1, #Inventory.within(data.aside), #loose + 1, loose)
 		data.aside = nil
 	end
-	for _, item in Inventory.repair(stash) do
+	for _, item in Inventory.repair(stash, Saves.newUid, seen) do
 		table.insert(loose, item)
 	end
 	-- A room may have fewer levels than when this was saved.
@@ -250,7 +266,7 @@ local function prepare(player: Player, data: Data, back: boolean)
 		end
 	end
 	for _, item in Extras.kept(data.hideout) do
-		for _, broken in Inventory.repair(item) do
+		for _, broken in Inventory.repair(item, Saves.newUid) do
 			table.insert(loose, broken)
 		end
 	end
@@ -276,12 +292,12 @@ local function prepare(player: Player, data: Data, back: boolean)
 	while i <= #loose do
 		local item = loose[i]
 		if Items.get(item.id) == nil then
-			for _, inner in everything(item) do
+			for _, inner in Inventory.within(item) do
 				table.insert(loose, inner)
 			end
 			item.parts, item.grids = nil, nil
 		else
-			for _, inner in Inventory.repair(item) do
+			for _, inner in Inventory.repair(item, Saves.newUid) do
 				table.insert(loose, inner)
 			end
 		end
@@ -542,6 +558,9 @@ local function join(player: Player)
 		return
 	end
 	local person = wake(player, profile.Data)
+	if person then
+		profile:Reconcile() -- that save may be from before an update
+	end
 	if not repaired(player, profile.Data, person ~= nil) then
 		player:Kick("Something in your save can't be read. Nothing was changed, please tell us about it")
 		profile:EndSession()
@@ -837,7 +856,7 @@ local function handOver(player: Player, out: { Items.Item })
 			local item = Inventory.remove(person, uid) or (data.aside and Inventory.remove(data.aside, uid))
 			-- What was in it and isn't out there stays theirs. Not in the stash: they
 			-- still carry it in the raid, and may lose it or hand it over as well.
-			for _, one in if item then everything(item) else {} do
+			for _, one in if item then Inventory.within(item) else {} do
 				local aside = data.aside or Inventory.new("@person", Saves.newUid())
 				data.aside = aside
 				table.insert((aside.grids :: any)[1], { item = one, x = 0, y = 0, turned = false })
@@ -898,7 +917,7 @@ function Saves.extract(player: Player)
 	local data, person = Saves.data(player), raids[player]
 	if data and person then
 		if borrowed[player] then
-			local out = everything(person)
+			local out = Inventory.within(person)
 			handOver(player, out)
 			settle(player, data, out, true)
 			table.insert(data.parcels, Parcels.new("drifter", out, os.time(), Saves.newUid()))

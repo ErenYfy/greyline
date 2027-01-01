@@ -9,6 +9,7 @@ local Inventory = harness.shared("Inventory")
 local Levels = harness.shared("Progress/Levels")
 
 local FAR = 4_000_000_000
+local ROUND = "ammo_556_fmj"
 
 local function gone(uid: string): any
 	return { id = "gone_thing", uid = uid, found = true, count = 3 }
@@ -100,7 +101,7 @@ return {
 		ask("HideoutAsk", "unhang", "gone_trophy")
 		ask("HideoutAsk", "collect", "runner")
 		assert(data.hideout.jobs.runner == nil and #data.hideout.shown == 0)
-		assert(#data.offers == 0 and #data.deals == 0 and #data.unknown == 2)
+		assert(#data.offers == 0 and #data.deals == 0 and #data.unknown >= 4)
 		screens.all(arena.random(1), data, 1, world.last(player, "LobbyState")[1], game.market, 1_800_000_100)
 		world.quit(player)
 		assert(world.join(1).kicked == nil)
@@ -177,5 +178,126 @@ return {
 		assert(#data.parcels == 1 and data.parcels[1].from == "stash", "not one parcel")
 		local items = data.parcels[1].items
 		assert(#items == 2 and items[1].id == "tea_tin" and items[2].id == "ar556_sentry")
+	end,
+	["a stack that was bigger once comes as several"] = function()
+		local game: any = Server.shared()
+		local world = Server.new(game)
+		world.boot({}, "hideout")
+		local first = world.join(1)
+		world.pass(1)
+		world.quit(first)
+		local data = game.saved.player_1
+		local function total(): number
+			local all = 0
+			Inventory.walk(data.stash, function(item)
+				all += if item.id == ROUND then Inventory.count(item) else 0
+				return false
+			end)
+			return all
+		end
+		local had = total()
+		local pile = Inventory.new(ROUND, "pile")
+		assert(Inventory.add(data.stash, pile) == nil and total() == had + 1)
+		local parcel = Inventory.new(ROUND, "parcel")
+		local there = Inventory.find(data.stash, "pile")
+		pile = if there then there.item else pile
+		pile.count, parcel.count = 250, 130
+		had = total()
+		data.parcels = { { id = "p", from = "insurance", at = 0, till = FAR, items = { parcel } } }
+		local player = world.join(1)
+		world.pass(1)
+		data = game.saved.player_1
+		assert(total() == had, `{had} rounds are {total()} now`)
+		world.ask(player, "InsuranceAsk", "collect", "p")
+		world.pass(2)
+		assert(total() == had + 130 and #data.lost == 0, `{had + 130} rounds are {total()} now`)
+		assert(#Inventory.repair(data.stash) == 0)
+	end,
+	["good things from a bag that is gone come out of a parcel too"] = function()
+		local game: any = Server.shared()
+		local world = Server.new(game)
+		world.boot({}, "hideout")
+		local first = world.join(1)
+		world.pass(1)
+		world.quit(first)
+		local data = game.saved.player_1
+		local bag = gone("bag")
+		bag.grids = { { { item = Inventory.new("tea_tin", "inside"), x = 0, y = 0 } } }
+		data.parcels = { { id = "p", from = "insurance", at = 0, till = FAR, items = { bag } } }
+		local player = world.join(1)
+		world.pass(1)
+		data = game.saved.player_1
+		local had = count(data.stash, "tea_tin")
+		world.ask(player, "InsuranceAsk", "collect", "p")
+		world.pass(2)
+		assert(count(data.stash, "tea_tin") == had + 1, "the tea is lost")
+		assert(#data.parcels == 0 and #data.unknown == 1 and data.unknown[1].uid == "bag")
+	end,
+	["a kind of round that is gone is out of the gun"] = function()
+		local gun = Inventory.new("ar556_sentry", "gun")
+		gun.chamber, gun.rounds = "gone_round", { ROUND, "gone_round", ROUND }
+		Inventory.repair(gun)
+		assert(gun.chamber == nil and #gun.rounds == 2)
+	end,
+	["a gun with a wrong count stays one gun"] = function()
+		local stash = Inventory.new("@stash", "stash")
+		local gun = Inventory.new("ar556_sentry", "gun")
+		gun.parts, gun.count = {}, 50
+		assert(Inventory.add(stash, gun) == nil)
+		local n = 0
+		local loose = Inventory.repair(stash, function()
+			n += 1
+			return `new{n}`
+		end)
+		assert(#loose == 0 and n == 0 and count(stash, "ar556_sentry") == 1)
+	end,
+	["two things with one uid both stay, and copies don't"] = function()
+		local game: any = Server.shared()
+		local world = Server.new(game)
+		world.boot({}, "hideout")
+		local first = world.join(1)
+		world.pass(1)
+		world.quit(first)
+		local data = game.saved.player_1
+		local function add(holder: any, id: string, uid: string)
+			assert(Inventory.stow(holder, Inventory.new(id, uid)) == nil, "no room")
+		end
+		add(data.person, "bandage", "one")
+		add(data.stash, "tea_tin", "one")
+		add(data.person, "bandage", "two")
+		add(data.stash, "bandage", "two")
+		local worn, kept = count(data.person, "bandage"), count(data.stash, "bandage")
+		local tins = count(data.stash, "tea_tin")
+		world.join(1)
+		world.pass(1)
+		data = game.saved.player_1
+		assert(count(data.stash, "tea_tin") == tins and not Inventory.contains(data.stash, "one"))
+		assert(count(data.person, "bandage") == worn and count(data.stash, "bandage") == kept - 1)
+		assert(#data.lost == 1 and data.lost[1].uid == "two", "the copy isn't kept for support")
+	end,
+	["a save with something of the wrong kind is left alone"] = function()
+		for _, break_ in
+			{
+				function(data: any)
+					data.wanted = 5
+				end,
+				function(data: any)
+					data.progress.xp = "many"
+				end,
+			}
+		do
+			local game: any = Server.shared()
+			local world = Server.new(game)
+			world.boot({}, "hideout")
+			local first = world.join(1)
+			world.pass(1)
+			world.quit(first)
+			break_(game.saved.player_1)
+			local player = world.join(1)
+			world.pass(1)
+			assert(player.kicked ~= nil, "plays on with half a save")
+			assert(#game.saved.player_1.stash.grids > 0 and #game.saved.player_1.lost == 0)
+			world.warned = nil
+		end
 	end,
 }

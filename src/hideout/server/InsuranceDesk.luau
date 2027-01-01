@@ -56,7 +56,7 @@ local function collect(_: Player, data: Saves.Data, id: any): string?
 	if data.stash == nil or not Validate.string(id, 64) then
 		return "This parcel isn't here"
 	end
-	local left = Parcels.collect(data.parcels, id, data.stash, os.time(), Saves.newUid)
+	local left = Parcels.collect(data.parcels, id, data.stash, os.time(), Saves.newUid, data.unknown)
 	if left == nil then
 		return "This parcel isn't here"
 	end
