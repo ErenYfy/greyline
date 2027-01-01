@@ -13,6 +13,7 @@ local Cellar = require(ReplicatedStorage.Shared.Hideout.Cellar)
 local Ease = require(ReplicatedStorage.Shared.Core.Ease)
 local Glow = require(ReplicatedStorage.Shared.Hideout.Glow)
 local Hideout = require(ReplicatedStorage.Shared.Hideout)
+local HideoutAlive = require("./HideoutAlive")
 local HideoutRange = require("./HideoutRange")
 local HideoutShow = require("./HideoutShow")
 local Input = require("./Input")
@@ -66,7 +67,6 @@ local AIR: { [string]: any } = {
 local NIGHT = Color3.fromRGB(7, 7, 9) -- on the range with its lamps off: to try lights and night vision
 local SHADE_COLOUR = Color3.fromRGB(6, 8, 12)
 local GLOOM = Color3.fromRGB(View.GLOOM[1], View.GLOOM[2], View.GLOOM[3])
-local EMBER = Color3.fromRGB(255, 96, 24) -- a fire drawn in Blender; its own paler orange shows as yellow in Studio
 local DIM = 5 -- how fast it gets dark when the generator stops
 local HIGH_UP = -- from above (Hideout/View)
 	Color3.fromRGB(View.AMBIENT[1], View.AMBIENT[2], View.AMBIENT[3])
@@ -90,6 +90,9 @@ local HUMS: { [string]: string } = {
 	cellar_generator_1 = "generator",
 	cellar_generator_2 = "generator",
 	cellar_generator_3 = "generator",
+	cellar_server_1 = "server",
+	cellar_server_2 = "server",
+	cellar_server_3 = "server",
 	cellar_water_2 = "water",
 	cellar_water_3 = "water",
 	fan_shaft = "fan",
@@ -119,7 +122,6 @@ local lit: boolean? = nil
 local dim = false -- the range's own switch is off
 local dimmed = false -- and its lamps are
 local gloom: number? = nil -- how dark it is now, nil before the first look
-local glows: { { part: BasePart, material: Enum.Material, colour: Color3 } } = {}
 local lamps: { { light: Light, at: Vector3 } } = {}
 local shadedAt = -SHADE
 local air = Air.new(table.clone(AIR))
@@ -267,6 +269,12 @@ local function hang(state: Hideout.State, parent: Folder)
 	under.Parent = folder
 end
 
+-- The hall and what belongs to all rooms is in the middle.
+local function roomAt(id: string): Vector3
+	local spot = Hideout.room(id) and Place.spot(id)
+	return if spot then Vector3.new(spot.x, spot.y, spot.z) else Vector3.zero
+end
+
 -- Builds what changed since the last time.
 local function refresh(state: Hideout.State)
 	local folder = root
@@ -349,13 +357,21 @@ local function refresh(state: Hideout.State)
 		x, z = Walk.START.x, Walk.START.z
 	end
 	lit = nil
-	glows, lamps, shadedAt = {}, {}, -SHADE
+	lamps, shadedAt = {}, -SHADE
 	local bright: { Glow.Lamp } = {}
-	for _, each in built do
+	local rooms: { Vector3 } = {} -- where the room of each lamp is
+	local source = roomAt("generator")
+	HideoutAlive.clear(source)
+	for id, each in built do
+		local room = roomAt(id)
+		local far = (room - source).Magnitude
 		for name, layer in each.layers do -- the ceiling's may be put away
 			for _, part in layer:GetDescendants() do
-				if part:IsA("Light") and part.Parent and part.Parent:IsA("BasePart") then
+				if part:IsA("BasePart") then
+					HideoutAlive.part(part, room, far)
+				elseif part:IsA("Light") and part.Parent and part.Parent:IsA("BasePart") then
 					table.insert(lamps, { light = part, at = part.Parent.Position })
+					table.insert(rooms, room)
 					local own = (part:GetAttribute("Bright") or part.Brightness) :: number
 					part:SetAttribute("Bright", own)
 					local at = part.Parent.Position
@@ -366,21 +382,18 @@ local function refresh(state: Hideout.State)
 						fire = string.sub(name, 1, 4) == "fire",
 					})
 				end
-				-- A lamp's own light, a screen, a dial. `flame` needs no power.
-				if not part:IsA("BasePart") or part.Material ~= Enum.Material.Neon then
-					continue
-				end
-				if part.Name == "flame" and part:IsA("MeshPart") then
-					part.Color = EMBER
-				end
-				if string.sub(part.Name, 1, 5) ~= "flame" then
-					table.insert(glows, { part = part, material = part.Material, colour = part.Color })
-				end
 			end
 		end
 	end
 	for i, share in Glow.shares(bright) do
-		lamps[i].light.Brightness = bright[i].bright * share
+		local lamp = bright[i]
+		HideoutAlive.lamp(
+			lamps[i].light,
+			lamp.bright * share,
+			lamp.fire,
+			rooms[i],
+			(rooms[i] - source).Magnitude
+		)
 	end
 	Builder.report("Hideout")
 end
@@ -401,27 +414,16 @@ local function hum(on: boolean)
 	end
 end
 
-local function burn(on: boolean)
-	if lit == on then
-		return
+local function burn(dt: number, on: boolean)
+	if lit ~= on then
+		lit = on
+		hum(on)
 	end
-	lit = on
-	hum(on)
-	for _, each in built do
-		for name, folder in each.layers do
-			if string.sub(name, 1, 4) ~= "fire" then
-				for _, light in folder:GetDescendants() do
-					if light:IsA("Light") then
-						light.Enabled = on
-					end
-				end
-			end
-		end
-	end
-	for _, glow in glows do
-		glow.part.Material = if on then glow.material else Enum.Material.SmoothPlastic
-		glow.part.Color = if on then glow.colour else glow.colour:Lerp(Color3.new(0.1, 0.1, 0.1), 0.75)
-	end
+	HideoutAlive.frame(dt, os.clock(), on)
+end
+
+local function inRange(at: Vector3): boolean
+	return at.X > Place.RANGE.from and math.abs(at.Z) < Place.RANGE.z
 end
 
 -- The lamps of the range alone, by the switch on its wall.
@@ -431,24 +433,7 @@ local function dusk(off: boolean)
 	end
 	dimmed = off
 	RangeTargets.light(not off)
-	local on = lit == true and not off
-	for name, folder in if built.range then built.range.layers else {} do
-		for _, thing in folder:GetDescendants() do
-			if thing:IsA("Light") then
-				thing.Enabled = on or (not off and string.sub(name, 1, 4) == "fire")
-			end
-		end
-	end
-	for _, glow in glows do
-		if
-			built.range
-			and glow.part.Position.X > Place.RANGE.from
-			and math.abs(glow.part.Position.Z) < Place.RANGE.z
-		then
-			glow.part.Material = if on then glow.material else Enum.Material.SmoothPlastic
-			glow.part.Color = if on then glow.colour else glow.colour:Lerp(Color3.new(0.1, 0.1, 0.1), 0.75)
-		end
-	end
+	HideoutAlive.shut(if off then inRange else nil)
 end
 
 local function enter()
@@ -456,6 +441,7 @@ local function enter()
 	if not inside then
 		inside = true
 		lit, gloom = nil, nil
+		HideoutAlive.enter()
 		target = ""
 	end
 	if root and root.Parent == nil then
@@ -617,7 +603,7 @@ function HideoutPlace.frame(
 )
 	refresh(state)
 	enter()
-	burn(state.power.on)
+	burn(dt, state.power.on)
 	local camera = workspace.CurrentCamera
 	if camera == nil then
 		return
