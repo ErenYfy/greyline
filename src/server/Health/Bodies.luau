@@ -157,6 +157,21 @@ local function fallDown(character: Model, root: BasePart, fall: Collapse.Fall)
 		part.AssemblyLinearVelocity = at:VectorToWorldSpace(speed)
 		part.AssemblyAngularVelocity = at:VectorToWorldSpace(spin)
 	end
+	local guide = fall.guide
+	if guide then
+		-- Head and chest are led to where there is room for them.
+		local way = at:VectorToWorldSpace(guide) * Vector3.new(1, 0, 1)
+		for i, part in parts do
+			if part.Name == "Head" or part.Name == "UpperTorso" then
+				local lift = lifts[i]
+				local push = way * part:GetMass()
+				lift.Force += push
+				task.delay(Collapse.GUIDED, function()
+					lift.Force -= push
+				end)
+			end
+		end
+	end
 	task.delay(Collapse.RESTS, function()
 		for _, joint in joints do
 			joint.MaxFrictionTorque = Collapse.HEAVY
