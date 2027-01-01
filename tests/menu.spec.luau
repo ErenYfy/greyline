@@ -945,4 +945,32 @@ return {
 		assert(#lines == 2 and string.sub(lines[2], -3) == "...")
 		assert(#Look.wrap("Kill 5", 400, 22, 2) == 1)
 	end,
+	["the tick of something found never lies on its number"] = function()
+		local Look = harness.shared("Menu/Look")
+		for _, s in { 1, 768 / 1080, 2 } do
+			for _, note in { "", "60", "30/30", "4,640", "500000" } do
+				local cell, sheet = math.floor(60 * s), {}
+				Look.tile(
+					sheet,
+					0,
+					0,
+					cell,
+					cell,
+					s,
+					{ sort = "goods", name = "Wire", note = note, found = true }
+				)
+				local strip, tick = nil, nil
+				for _, e in sheet do
+					if e.fill == Look.back then
+						strip, tick = if tick and note ~= "" then tick else nil, e
+					end
+				end
+				assert(tick and tick.y >= 0, "no tick")
+				assert(
+					strip == nil or tick.x + tick.w <= strip.x or tick.y + tick.h <= strip.y,
+					`{note} is half behind the tick at {s}`
+				)
+			end
+		end
+	end,
 }

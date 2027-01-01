@@ -434,7 +434,7 @@ export type Tile = {
 -- a space in the middle, and smaller letters for one long word. Smaller ones are
 -- whole numbers, the game rounds the rest up and then a letter is missing. On a
 -- small screen no name goes under LEAST if two lines or the last bit of room help.
-local LEAST = 11
+local LEAST = 12
 function Look.name(text: string, room: number, size: number, least: number?): ({ string }, number)
 	size = math.max(size, math.floor(size + 0.5))
 	local whole = Letters.width(text, size)
@@ -483,10 +483,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	local name = tile.label or tile.name
 	-- A big one has the room for two full lines. In one cell with a number at its
 	-- foot the second line is half behind the number, so there one line goes on longer.
-	local size = (if small then 17 else 19) * s
+	local size = math.max(LEAST + 1, (if small then 17 else 19) * s)
 	local least = if tile.apart and not small
 		then math.floor(size * 0.9)
-		elseif tile.note and h < 70 * s then LEAST - 1
+		elseif h < 70 * s then LEAST - 2
 		else nil
 	local lines, letters = Look.name(name or "", w - edge - px(6, s), size, least)
 	local top = 0
@@ -582,7 +582,10 @@ function Look.tile(sheet: Sheet.Sheet, x: number, y: number, w: number, h: numbe
 	if tile.found then
 		-- A tick, from two short lines.
 		local box, thick = px(20, s), math.max(2, px(3, s))
-		local ty = y + h - box
+		-- Over the number where both don't fit, or its first digit is gone.
+		local noted = tile.note ~= nil and tile.note ~= ""
+		local tight = noted and Look.width(tile.note :: string, 21, s) + px(7, s) + box > w
+		local ty = y + h - box - (if tight then px(22, s) else 0)
 		add(sheet, { x = x, y = ty, w = box, h = box, fill = Look.back, fade = tile.fade or 0.2 })
 		for _, leg in
 			{
