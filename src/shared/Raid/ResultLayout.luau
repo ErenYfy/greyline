@@ -12,6 +12,8 @@ local Kills = require("./Kills")
 local Levels = require("../Progress/Levels")
 local Look = require("../Menu/Look")
 local LootRoll = require("../Inventory/LootRoll")
+local People = require("../Traders/People")
+local PeopleLayout = require("../Traders/PeopleLayout")
 local Sheet = require("../Menu/Sheet")
 local Shown = require("../Inventory/Shown")
 local Standing = require("./Standing")
@@ -74,9 +76,9 @@ local SEEN = 150 -- how wide such a picture is
 local TILE, GAP, EACH_ROW = 176, 14, 8
 local WORTH = 34 -- the strip under a tile
 local SMALL, LARGE, WIDE = 136, 200, 8 -- tiles of what is lost, and how many of them beside each other
-local GROWN, GROWS = 520, 58 -- a list of what got better, and one line of it
-local EARNED = 900 -- how wide the experience and its bar are
-local NEXT = 60 -- room between two groups of them
+local NEXT = 60 -- room between two groups of things
+local GROWS = 58 -- a line of a list of what got better
+local WHO, GOODS = 84, 104 -- pictures of who has more at the next level, and of what
 local FIGURE = 38 -- one arm's width of the body with the hits on it
 ResultLayout.EACH, ResultLayout.LAND = 0.11, 0.25 -- seconds between two finds, and until one is there
 local COUNTS = 1.2 -- seconds the experience takes to fill the bar
@@ -111,6 +113,11 @@ function ResultLayout.pages(result: Result, gained: number?): { Kind }
 		table.insert(pages, "loss" :: Kind)
 	end
 	return pages
+end
+
+-- Whether your soldier is seen on this page.
+function ResultLayout.stands(kind: Kind): boolean
+	return kind == "you" or kind == "experience"
 end
 
 -- How many finds are there, and how far the newest is, 0 to 1.
@@ -501,82 +508,165 @@ local function kills(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	end
 end
 
--- Under the experience, next to each other: skills, guns and quests, those that
--- grew the most first. What is new in a bar is brighter.
-local function grown(sheet: Sheet.Sheet, view: View, s: number, all: Growth.Growth, y: number, share: number)
-	local lists: { { name: string, gains: { Growth.Gain } } } = {}
-	for _, one in
-		{
-			{ name = "Skills", gains = all.skills },
-			{ name = "Guns", gains = all.guns },
-			{ name = "Quests", gains = all.quests },
-		}
-	do
-		if #one.gains > 0 then
-			table.insert(lists, one)
+-- What got better, one list under the other, those that grew the most first. What
+-- is new in a bar is brighter.
+type List = { name: string, gains: { Growth.Gain } }
+local function grown(
+	sheet: Sheet.Sheet,
+	x: number,
+	y: number,
+	w: number,
+	s: number,
+	lists: { List },
+	bottom: number,
+	share: number
+)
+	local line, head = px(GROWS, s), px(50, s)
+	for i, one in lists do
+		if #one.gains == 0 then
+			continue
 		end
-	end
-	local gap = px(NEXT, s)
-	local w = math.min(px(GROWN, s), (view.width - gap * 4) // 3)
-	if #lists < 3 then -- as wide as what stands over it
-		w = (math.min(px(EARNED, s), view.width - px(40, s)) - (#lists - 1) * gap) // #lists
-	end
-	local x = (view.width - #lists * w - (#lists - 1) * gap) // 2
-	local first = y + px(50, s)
-	local room = (view.height - px(FOOT, s) - first) // px(GROWS, s)
-	for _, one in lists do
+		-- Those that come after it need room for a line too.
+		local after = 0
+		for j = i + 1, #lists do
+			after += if #lists[j].gains > 0 then head + line else 0
+		end
+		local room = math.max(0, (bottom - after - y - head) // line)
+		if room == 0 then
+			return
+		end
 		Look.heading(sheet, x, y, w, s, one.name, if #one.gains > room then tostring(#one.gains) else nil)
-		for i, gain in one.gains do
-			if i > room then
-				break
-			end
-			local to = gain.from + (gain.to - gain.from) * share
-			Look.meter(
-				sheet,
-				x,
-				first + (i - 1) * px(GROWS, s),
-				w,
-				s,
-				gain.name,
-				gain.value,
-				gain.from,
-				Look.dim,
-				{
-					share = to,
-					colour = if gain.up then Look.good else Look.bone,
-				}
-			)
+		y += head
+		for j = 1, math.min(room, #one.gains) do
+			local gain = one.gains[j]
+			Look.meter(sheet, x, y, w, s, gain.name, gain.value, gain.from, Look.dim, {
+				share = gain.from + (gain.to - gain.from) * share,
+				colour = if gain.up then Look.good else Look.bone,
+			})
+			y += line
 		end
-		x += w + gap
 	end
 end
 
+-- What the next level brings: who has more then, and the best of it to look at.
+local function opens(sheet: Sheet.Sheet, x: number, y: number, w: number, s: number, next: Ahead.Next): number
+	y = Look.words(sheet, x, y, w, s, `At level {next.level}`, { size = 46, bold = true }) + px(14, s)
+	local size, gap = px(WHO, s), px(8, s)
+	for i, one in next.opens do
+		if i > 2 then
+			break
+		end
+		local trader = nil
+		for _, each in People.list do
+			trader = if each.id == one.trader then each else trader
+		end
+		local box: any = { x = x, y = y, w = size, h = size, fill = Look.cell, line = Look.line }
+		table.insert(sheet, box)
+		local picture: any = { x = x + 1, y = y + 1, w = size - 2, h = size - 2 }
+		picture.picture = if trader then `trader_{trader.id}` else "marks"
+		picture.pad = if trader then nil else 0.14
+		table.insert(sheet, picture)
+		local left, room = x + size + px(16, s), w - size - px(16, s)
+		local name = if trader then `More from {(string.gsub(trader.name, "^The ", "the "))}` else "Market"
+		local traded = if trader and one.level then trader.traded[one.level] else nil
+		Look.words(sheet, left, y + px(10, s), room, s, name, { bold = true, size = Look.head })
+		Look.words(
+			sheet,
+			left,
+			y + px(46, s),
+			room,
+			s,
+			if trader == nil
+				then "Buy from players and sell to them"
+				elseif traded and traded > 0 then `Once you have traded {Sheet.number(traded)} Marks`
+				else trader.role,
+			{ size = Look.small, colour = Look.dim }
+		)
+		y += size + gap
+		if trader and one.level and #next.opens == 1 then
+			local goods = PeopleLayout.from(trader.id, one.level)
+			local each, high = (w - gap * 2) // 3, px(GOODS, s)
+			for j = 1, math.min(3, #goods) do
+				local def = Items.get(goods[j])
+				if def then
+					Look.tile(sheet, x + (j - 1) * (each + gap), y, each, high, s, {
+						picture = def.id,
+						gun = if def.gun then Shown.new(def.id) else nil,
+						sort = LootRoll.sort(def),
+						name = def.short or def.name,
+					})
+				end
+			end
+			y += if #goods > 0 then high + gap else 0
+		end
+	end
+	return y
+end
+
+-- Your soldier stays where they were. On their left what the raid was worth and the
+-- bar it fills, on their right what that leads to.
 local function experience(sheet: Sheet.Sheet, view: View, s: number, result: Result)
 	local time = if result.outcome == "extracted" then result.time else nil
 	local gains = Kills.gains(result.kills or {}, time, result.found, view.gained, result.new)
-	local sum, rows: { { string } } = 0, {}
+	local sum = 0
 	for _, gain in gains do
 		sum += gain.xp
-		table.insert(rows, { gain.text, gain.note, `+{Sheet.number(gain.xp)}` })
 	end
 	local share = if view.turned then math.clamp((view.turned - 0.3) / COUNTS, 0, 1) else 1
 	share = 1 - (1 - share) ^ 3
 	title(sheet, view, s, "Experience", `+{Sheet.number(math.floor(sum * share))}`, 0)
-	local y = px(if view.grown then HEAD - 34 else HEAD, s)
-	if #rows > 0 then
-		y = list(sheet, view, s, {
-			{ name = "", w = 420 },
-			{ name = "", w = 260, right = true },
-			{ name = "Experience", w = 220, right = true },
-		}, rows)
-	end
+	local w, top = px(SIDE, s), px(330, s)
+	local left, right = px(EDGE, s), view.width - px(EDGE, s) - w
 	-- The bar runs from where you were to where you are.
 	local before = math.max(0, view.xp - sum)
-	local w = math.min(px(EARNED, s), view.width - px(40, s))
-	y += px(if view.grown then 34 else 50, s)
-	level(sheet, (view.width - w) // 2, y, w, s, math.floor(before + (view.xp - before) * share))
-	if view.grown then
-		grown(sheet, view, s, view.grown, y + px(84, s), share)
+	local xp = math.floor(before + (view.xp - before) * share)
+	local now = Levels.of(xp)
+	local most = now.needed == 0
+	Look.words(sheet, left, top, w, s, `Level {now.level}`, { size = 46, bold = true })
+	if now.level > Levels.of(before).level then
+		Look.words(sheet, left, top + px(16, s), w, s, "Level up", {
+			size = Look.head,
+			bold = true,
+			colour = Look.good,
+			align = "right",
+		})
+	end
+	local y = top + px(64, s)
+	y = Look.meter(
+		sheet,
+		left,
+		y,
+		w,
+		s,
+		"Experience",
+		if most then "Highest" else `{Sheet.number(now.into)} / {Sheet.number(now.needed)}`,
+		if most then 1 else now.into / now.needed,
+		Look.bone
+	) + px(22, s)
+	for _, gain in gains do
+		local middle = y + math.floor((px(ROW, s) - Look.small * s * 1.2) / 2) + px(3, s)
+		if gain.note ~= "" then
+			local to = w - px(120, s)
+			Look.words(sheet, left, middle, to, s, gain.note, {
+				size = Look.small,
+				colour = Look.dim,
+				align = "right",
+			})
+		end
+		y = fact(sheet, left, y, w, s, gain.text, `+{Sheet.number(gain.xp)}`, 0)
+	end
+	local next, bottom = Ahead.after(Levels.of(view.xp).level), view.height - px(FOOT + 10, s)
+	local got = view.grown
+	if got then
+		local lists = { { name = "Guns", gains = got.guns }, { name = "Quests", gains = got.quests } }
+		grown(sheet, left, y + px(30, s), w, s, lists, bottom, share)
+	end
+	y = top
+	if next then
+		y = opens(sheet, right, y, w, s, next) + px(22, s)
+	end
+	if got then
+		grown(sheet, right, y, w, s, { { name = "Skills", gains = got.skills } }, bottom, share)
 	end
 end
 
@@ -865,11 +955,11 @@ function ResultLayout.draw(
 	local page = math.clamp(view.page or 1, 1, #pages)
 	local width, height = view.width, view.height
 	local kind = pages[page]
-	dark(sheet, 0, width, height, if kind == "you" then open else 0.13 * open)
+	dark(sheet, 0, width, height, if ResultLayout.stands(kind) then open else 0.13 * open)
 	if shown <= 0 then
 		return
 	end
-	if kind == "you" then
+	if ResultLayout.stands(kind) then
 		-- Your soldier in the middle, the words on dark that ends softly.
 		local side = px(EDGE + SIDE + 30, s)
 		local soft = math.max(px(120, s), math.floor(width / 2 - px(260, s)) - side)
@@ -892,6 +982,8 @@ function ResultLayout.draw(
 				fades = "down",
 			} :: any
 		)
+	end
+	if kind == "you" then
 		you(sheet, view, s, result, 1 - shown)
 	elseif kind == "kills" then
 		kills(sheet, view, s, result)
