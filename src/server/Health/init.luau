@@ -233,6 +233,10 @@ local function add(character: Model, player: Player?, tough: number?)
 		end
 	end)
 	character.Destroying:Once(function()
+		-- Giving up or getting out with a bandage in hand: their screen has to let go of it.
+		if patient.player and patient.player.Parent then
+			stopUsing(patient)
+		end
 		patients[character] = nil
 	end)
 	tell(patient)
