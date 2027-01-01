@@ -459,7 +459,7 @@ function Look.name(text: string, room: number, size: number, least: number?): ({
 	end
 	local letters = math.floor(math.max(size * 0.66, size * room / longest))
 	if letters < LEAST then
-		letters = math.max(letters, math.min(LEAST, math.floor(size * (room + 2) / longest)))
+		letters = math.max(letters, math.min(LEAST, math.floor(size * (room + 1.5) / longest)))
 	end
 	return best, letters
 end
