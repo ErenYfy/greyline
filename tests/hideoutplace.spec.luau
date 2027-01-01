@@ -203,6 +203,9 @@ return {
 		end
 		-- Nothing is used through the wall behind the hall.
 		assert(Walk.near(50, -14, -math.pi / 2) ~= "generator")
+		-- Close by and turned away from it: no name for what is behind one's back.
+		assert(Walk.near(-12, -11, math.pi) == "workbench", "looking at it")
+		assert(Walk.near(-12, -11, 0) ~= "workbench", "looking away")
 		assert(Walk.pointed({ -12, 90, 40 }, { 0, -87.6, -60 }, {}) == "workbench")
 		assert(Walk.pointed({ 36, 90, 18 }, { 0, -1, 0 }, {}) == "water")
 		assert(Walk.pointed({ 58, 90, -30 }, { 0, -1, 0 }, {}) == nil, "nobody knows of the tunnel yet")
