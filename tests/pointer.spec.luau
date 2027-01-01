@@ -185,6 +185,7 @@ local function client(width: number, height: number): any
 		Font = roblox.Font,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		os = setmetatable({
 			clock = function()
 				return world.now

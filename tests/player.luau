@@ -349,6 +349,9 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 			end,
 		},
 		MenuPlace = {
+			where = function()
+				return roblox.CFrame.new()
+			end,
 			frame = nothing,
 			hide = nothing,
 			rest = nothing,
@@ -364,6 +367,7 @@ function Player.new(world: any, player: any, width: number, height: number, raid
 		},
 		HideoutPlace = {
 			early = nothing,
+			aloft = nothing,
 			frame = nothing,
 			hide = nothing,
 			near = nothing,

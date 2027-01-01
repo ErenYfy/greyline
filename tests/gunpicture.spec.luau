@@ -94,6 +94,7 @@ local function start(): any
 		Enum = roblox.Enum,
 		ColorSequence = roblox.ColorSequence,
 		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
 		os = {
 			clock = function()
 				return world.now
