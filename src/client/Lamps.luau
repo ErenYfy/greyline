@@ -344,7 +344,8 @@ local function draw(d: Drawn)
 	local colour = if work then LAMP elseif head then WARM else rgb(look.colour)
 	local strength = d.power or 1
 	-- Several on one spot would burn it out to plain white.
-	local share = if own then strength else strength * OTHERS / math.sqrt(math.max(1, crowd))
+	local day = if own or d.of == nil then 1 else against(d.of, at.Position)
+	local share = if own then strength else strength * day * OTHERS / math.sqrt(math.max(1, crowd))
 	beam.source.CFrame = at * CFrame.new(0, 0, if own and not head then -BEZEL else 0)
 	if own then
 		throwBack(d.of, at, strength * (bright.wide + bright.narrow) / USUAL, colour)
@@ -357,7 +358,6 @@ local function draw(d: Drawn)
 		lit += 1
 		local far = (at.Position - d.eye).Magnitude
 		if d.of then
-			share *= against(d.of, at.Position)
 			beam.source.CFrame = at * CFrame.new(0, 0, -room(d.of, at))
 			if far < math.min(SHADED, nearestFar) then
 				nearest, nearestFar = d.of, far
@@ -373,7 +373,8 @@ local function draw(d: Drawn)
 		return
 	end
 	local off, far = aside(at, d.eye)
-	local strong = GunLamps.glare(off, far) * strength
+	-- By day the light in the air is as good as gone; looking into it, it still shows.
+	local strong = GunLamps.glare(off, far) * strength * math.sqrt(day)
 	if strong > 0.01 then
 		-- Wider than it looks: the picture fades out long before its edge.
 		local near = 0.12 + 0.88 * math.clamp((far - NEAR) / (FAR - NEAR), 0, 1)
@@ -397,7 +398,7 @@ local function draw(d: Drawn)
 		shaft.Width0, shaft.Width1 =
 			0.5, if work then kindOf.wide else kindOf.long * math.tan(math.rad(look.hot / 2))
 		shaft.Color = if work then kindOf.colour else ColorSequence.new(colour)
-		shaft.Transparency = NumberSequence.new(1 - (1 - kindOf.clear) * fromSide * strength, 1)
+		shaft.Transparency = NumberSequence.new(1 - (1 - kindOf.clear) * fromSide * strength * day, 1)
 		shaft.Enabled = true
 	end
 end
