@@ -582,6 +582,9 @@ local function add(character: Model): boolean
 	if not (chest and chest:IsA("BasePart") and root and root:IsA("BasePart") and humanoid and body) then
 		return false
 	end
+	if humanoid.Health <= 0 then
+		return true -- somebody who comes along later: the body lies there, nothing to act
+	end
 	local joints: { [string]: Joint } = {}
 	for name, part in Posture.JOINTS do
 		local holder = character:FindFirstChild(part)

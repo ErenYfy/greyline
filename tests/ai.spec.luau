@@ -216,6 +216,24 @@ return {
 		local none = open:world(open:add({ side = "a", at = Vector3.zero }))
 		assert(Cover.find(none, Vector3.zero, Vector3.new(0, 4.6, -80), 38, false, 0, nil) == nil)
 	end,
+	["a pole or a thin tree is no cover"] = function()
+		local threat = Vector3.new(0, 4.6, -70)
+		local function behind(wide: number): any
+			local a = arena.new({ box(0, -10, wide, wide) }, 1, 260)
+			return a:world(a:add({ side = "a", at = Vector3.zero }))
+		end
+		local function hides(wide: number, x: number): boolean
+			local spot: any = { position = Vector3.new(x, 0, -5), low = false, peek = Vector3.zero }
+			return Cover.shields(behind(wide), spot, threat)
+		end
+		assert(not hides(0.44, 0), "a signpost")
+		assert(not hides(1.2, 0) and not hides(1.2, 0.5), "a lamp post")
+		assert(hides(4, 0) and hides(4, 1.7), "not even a shed will do")
+		for turn = 0, 0.9, 0.1 do
+			local spot = Cover.find(behind(0.44), Vector3.new(0, 0, -2), threat, 38, false, turn, nil)
+			assert(spot == nil, "runs to a signpost")
+		end
+	end,
 	["from low cover some stay down and lean round its end"] = function()
 		local a = arena.new({ box(0, -10, 6, 1.5, 3.6) }, 1, 260)
 		local map = a:world(a:add({ side = "a", at = Vector3.zero }))
