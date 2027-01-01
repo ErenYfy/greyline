@@ -433,18 +433,23 @@ return {
 		local bare = Traders.worth(tinker, rifle)
 		mag.rounds = table.create(30, "ammo_556_fmj")
 		rifle.parts = { magazine = mag }
-		harness.near(Traders.worth(tinker, rifle) - bare, (whole("mag_ar556_30") + 30 * 90) * 0.5, 1e-6)
+		harness.near(
+			Traders.worth(tinker, rifle) - bare,
+			(whole("mag_ar556_30") + 30 * 90) * 0.5 * Traders.BARE,
+			1e-6
+		)
 		mag.issued = true
 		harness.near(Traders.worth(tinker, rifle), bare, 1e-6)
 		local kit = new("medkit_field")
 		local whole = Traders.worth(medic, kit)
 		kit.uses = 30
 		assert(Traders.worth(medic, kit) < whole * 0.5)
-		-- Without quests they pay a little more for what comes from a raid.
+		-- Without quests they pay a little more for what comes from a raid, and always
+		-- less for what does not.
 		local bought = Traders.worth(medic, new("bandage"))
 		local found = new("bandage")
 		found.found = true
-		harness.near(Traders.worth(medic, found), bought + 2500 * Traders.ALONE, 1e-6)
+		harness.near(Traders.worth(medic, found), bought / Traders.BARE + 2500 * Traders.ALONE, 1e-6)
 	end,
 	["several things sell in one go, or none do"] = function()
 		local a, b, gun = new("bandage"), new("water_bottle"), new("ar556_sentry")
@@ -455,10 +460,10 @@ return {
 		assert(count(mine.stash, "bandage") == 1 and count(mine.stash, "marks") == 0)
 		assert(Deals.sell(mine, "ilse", { a.uid, b.uid }, NOW, uid) == nil)
 		assert(
-			count(mine.stash, "marks") == 2500 * 0.5 + 7000 * (0.5 + Traders.ALONE)
+			count(mine.stash, "marks") == 2500 * 0.5 * Traders.BARE + 7000 * (0.5 + Traders.ALONE)
 				and count(mine.stash, "bandage") == 0
 		)
-		harness.near(mine.traders.ilse.traded, 4750 + 7000 * Traders.ALONE, 1e-6)
+		harness.near(mine.traders.ilse.traded, 2500 * 0.5 * Traders.BARE + 7000 * (0.5 + Traders.ALONE), 1e-6)
 	end,
 	["the free start gear can't be sold, and stays apart from bought rounds"] = function()
 		local Kit = harness.shared("Inventory/Kit")
