@@ -227,7 +227,7 @@ local function money(): number?
 	return total
 end
 
--- How you are. At home there is no hunger, and your health is what the last raid left.
+-- How you are. At home it is what the last raid left.
 local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter }
 	local list: { InventorySheet.Meter } = {}
 	local now = if injuries then workspace:GetServerTimeNow() else 0
@@ -244,10 +244,8 @@ local function meters(person: Items.Item, home: boolean): { InventorySheet.Meter
 		if not home and Body.bleeding(body) then
 			list[1].alarm = "Bleeding"
 		end
-		if not home then
-			add("Water", body.water, 100, Look.water)
-			add("Energy", body.energy, 100, Look.energy)
-		end
+		add("Water", body.water, 100, Look.water)
+		add("Energy", body.energy, 100, Look.energy)
 	end
 	table.insert(list, InventorySheet.armor(person))
 	local weight = Inventory.weight(person)

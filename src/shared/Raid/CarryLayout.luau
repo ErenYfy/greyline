@@ -121,7 +121,7 @@ function CarryLayout.draw(
 	if hurt and state and #wounds > 0 then
 		local more = if #wounds > 1 then ` and {#wounds - 1} more` else ""
 		table.insert(offers, {
-			text = `Injured: {string.lower(wounds[1])}{more}`,
+			text = `Not fit: {string.lower(wounds[1])}{more}`,
 			note = `Heals in {math.ceil(Injuries.left(hurt.state, screen.now, hurt.speed) / 60)} min`,
 			colour = Look.bad,
 			button = "Treat",
