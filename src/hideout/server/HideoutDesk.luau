@@ -70,7 +70,7 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		return why
 	end,
 	make = function(ask, id)
-		return Hideout.make(ask.state, ask.stash, id, ask.now)
+		return Hideout.make(ask.state, ask.stash, id, ask.now, ask.data.person)
 	end,
 	collect = collect,
 	-- Everything that is finished, from all rooms. What doesn't fit stays there.
@@ -93,9 +93,6 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 		if needs == nil or account == nil then
 			return nil
 		end
-		if kind == "make" then
-			account.person = nil -- only a room is built with what is in the bags
-		end
 		local why = Errand.go(account, needs, ask.now, Saves.newUid)
 		TraderServer.tell(ask.player)
 		return if why == nil
@@ -105,7 +102,7 @@ local actions: { [string]: (ask: Ask, id: string) -> string? } = {
 			else "Nobody sells it right now"
 	end,
 	fuel = function(ask)
-		return Hideout.fuel(ask.state, ask.stash, ask.now)
+		return Hideout.fuel(ask.state, ask.stash, ask.now, ask.data.person)
 	end,
 	switch = function(ask)
 		return Hideout.switch(ask.state, ask.now)

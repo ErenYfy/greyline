@@ -365,7 +365,7 @@ function Hideout.share(state: State, job: Job, now: number): number
 	return math.clamp(1 - (job.ready - now) / math.max(1, took), 0, 1)
 end
 
-function Hideout.make(state: State, stash: Item, recipeId: string, now: number): string?
+function Hideout.make(state: State, stash: Item, recipeId: string, now: number, person: Item?): string?
 	local recipe = recipes[recipeId]
 	if recipe == nil then
 		return "Nobody knows how to make this"
@@ -377,7 +377,7 @@ function Hideout.make(state: State, stash: Item, recipeId: string, now: number):
 		return "Something is being made already"
 	end
 	Hideout.pass(state, now)
-	if not pay(stash, recipe.needs) then
+	if not pay(stash, recipe.needs, person) then
 		return "Something is missing"
 	end
 	state.jobs[recipe.room] = {
@@ -429,7 +429,7 @@ function Hideout.collect(
 	return nil
 end
 
-function Hideout.fuel(state: State, stash: Item, now: number): string?
+function Hideout.fuel(state: State, stash: Item, now: number, person: Item?): string?
 	local level = Hideout.level(state, "generator")
 	if level == 0 then
 		return "Build the generator first"
@@ -437,7 +437,7 @@ function Hideout.fuel(state: State, stash: Item, now: number): string?
 	Hideout.pass(state, now)
 	if not Hideout.fits(state) then
 		return "The tank is full"
-	elseif not Deals.pay(stash, Hideout.FUEL, 1) then
+	elseif not pay(stash, { { id = Hideout.FUEL, count = 1 } }, person) then
 		return "You have no fuel canister"
 	end
 	state.power.left += LASTS[level]

@@ -123,13 +123,11 @@ local function errands(state: Hideout.State?): { [string]: Errand.Plan }?
 	end
 	errandsOf, plans = of, {}
 	local now = math.floor(workspace:GetServerTimeNow())
-	local account: Deals.Account = { stash = stash, traders = records, progress = progress }
+	local account: Deals.Account = { stash = stash, person = person, traders = records, progress = progress }
 	local shop = PartShop.list(stash, records, progress, now, true)
 	local step = Hideout.next(state, at)
 	if step then
-		account.person = person -- what is in the bags is used for a room
 		plans[`room/{at}`] = Errand.plan(account, step.goods, now, shop)
-		account.person = nil
 	end
 	for _, recipe in Hideout.makes(at) do
 		plans[`make/{recipe.id}`] = Errand.plan(account, recipe.needs, now, shop)

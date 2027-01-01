@@ -244,6 +244,29 @@ return {
 		assert(Deals.has(stash, "marks") == 5000 and Deals.has(stash, "bolts_box") == 1)
 		assert(Hideout.build(state, stash, "server", NOW) == "Needs Map table level 2")
 	end,
+	["things are made, and the tank is filled, with what is still in the backpack"] = function()
+		local state = Hideout.new()
+		local recipe = Hideout.recipe("fmj")
+		state.rooms = { [recipe.room] = recipe.level, generator = 1 }
+		state.power.left = 0
+		local person, bag = Inventory.new("@person", uid()), Inventory.new("daypack", uid())
+		person.parts = { backpack = bag }
+		local stash = Inventory.new("@stash", uid())
+		for _, need in recipe.needs do
+			for _ = 1, need.count do
+				assert(Inventory.add(bag, Inventory.new(need.id, uid())) == nil, "no room")
+			end
+		end
+		assert(Hideout.make(state, stash, "fmj", NOW) == "Something is missing")
+		assert(Hideout.make(state, stash, "fmj", NOW, person) == nil)
+		for _, need in recipe.needs do
+			assert(Deals.carries(person, need.id) == 0, need.id)
+		end
+		assert(Hideout.fuel(state, stash, NOW, person) == "You have no fuel canister")
+		assert(Inventory.add(bag, Inventory.new("fuel_canister", uid())) == nil)
+		assert(Hideout.fuel(state, stash, NOW, person) == nil)
+		assert(Deals.carries(person, "fuel_canister") == 0)
+	end,
 	["the stash grows with everything in it"] = function()
 		local state, stash = Hideout.new(), Inventory.new("@stash", uid())
 		assert(Hideout.blocked(state, "stash") == "Needs Air shafts level 1")

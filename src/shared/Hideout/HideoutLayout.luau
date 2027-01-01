@@ -673,7 +673,8 @@ local function card(
 	local nx = bx - step * #recipe.needs
 	local textW = nx - px(8) - tx
 	for _, need in recipe.needs do
-		local have = Deals.has(stash, need.id)
+		local stored = Deals.has(stash, need.id)
+		local have = stored + Deals.carries(view.person, need.id)
 		has = has and have >= need.count
 		Rows.thing(sheet, area, nx, middle - small // 2, small, need.id)
 		Look.lookup(sheet, nx, middle - small // 2, small, small, need.id)
@@ -687,7 +688,12 @@ local function card(
 			{
 				size = Look.small,
 				bold = true,
-				colour = if not open then Look.dim elseif have >= need.count then Look.good else Look.bad,
+				-- Amber: some of it comes out of what you carry.
+				colour = if not open
+					then Look.dim
+					elseif have < need.count then Look.bad
+					elseif stored < need.count then Look.amber
+					else Look.good,
 			}
 		)
 		nx += step
@@ -843,10 +849,13 @@ local function panel(
 			button = if power.on then "Switch off" else "Switch on",
 			action = if power.left > 0 then { name = "switch", arg = id } else nil,
 		})
-		local cans = Deals.has(stash, Hideout.FUEL)
+		local stored = Deals.has(stash, Hideout.FUEL)
+		local cans = stored + Deals.carries(view.person, Hideout.FUEL)
 		Rows.line(sheet, area, x, y, w, {
 			picture = Hideout.FUEL,
-			text = `{Items.name(Hideout.FUEL)}, {cans} in your stash`,
+			text = `{Items.name(Hideout.FUEL)}, {cans} {if cans > stored
+				then "with what you carry"
+				else "in your stash"}`,
 			button = "Fill up",
 			action = if cans > 0 and Hideout.fits(state) then { name = "fuel", arg = id } else nil,
 		})
