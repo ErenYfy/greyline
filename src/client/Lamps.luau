@@ -613,10 +613,6 @@ local function step(dt: number)
 	lit = 0
 	local camera = workspace.CurrentCamera
 	if camera then
-<<<<<<< HEAD
-		drawOwn(camera.CFrame)
-		local character = Trying.body()
-=======
 		drawOwn(camera.CFrame, dt)
 		local character = Trying.body()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
