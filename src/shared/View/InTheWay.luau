@@ -24,9 +24,10 @@ end
 -- Whether the line from `from` onwards goes through the box.
 function InTheWay.crosses(box: Box, from: Vector3, way: Vector3): boolean
 	local at, along = box.at:PointToObjectSpace(from), box.at:VectorToObjectSpace(way)
-	local near, far = 0, math.huge
+	local near: number, far: number = 0, math.huge
 	for _, axis in { "X", "Y", "Z" } do
-		local p, d, half = (at :: any)[axis], (along :: any)[axis], (box.size :: any)[axis] / 2 + WIDE
+		local p: number, d: number, half: number =
+			(at :: any)[axis], (along :: any)[axis], (box.size :: any)[axis] / 2 + WIDE
 		if math.abs(d) < 1e-6 then
 			if math.abs(p) > half then
 				return false
@@ -34,9 +35,10 @@ function InTheWay.crosses(box: Box, from: Vector3, way: Vector3): boolean
 			continue
 		end
 		local a, b = (-half - p) / d, (half - p) / d
-		near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
+		near = math.max(near, math.min(a, b))
+		far = math.min(far, math.max(a, b))
 	end
-	return near < far
+	return (far :: number) > near
 end
 
 -- The ids of the parts to fade, out of all pieces of the gun.

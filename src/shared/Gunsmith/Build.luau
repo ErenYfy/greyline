@@ -204,9 +204,9 @@ local RING: { [string]: true } = { irons_fix_rear = true, irons_fold_poly = true
 
 -- A fitted front sight that stands where the gun had its own, but higher: the gun's
 -- own rear sight is too low for it, and there is no other front sight to use.
-local function instead(gun: Item, spot: Fit.Spot, part: Parts.Part): boolean
+local function instead(gun: Item, spot: Fit.Spot, part: Types.Part): boolean
 	local base = Guns.get(gun.id)
-	local post = part.points and part.points.FrontPost
+	local post: Vector3? = part.points and part.points.FrontPost
 	if base == nil or post == nil then
 		return false
 	end
