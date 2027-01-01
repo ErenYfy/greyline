@@ -82,6 +82,18 @@ const sun = new THREE.DirectionalLight(0xe8ead8, 1.1);
 sun.position.set(-3, 6, 3);
 hands.add(sun);
 const gun = await build(hands, models.gun), cloth = await build(hands, models.sleeves || []);
+// Cloth round an arm or a leg, and what came out of a bag (uses.luau).
+const given = {}, pieces = [];
+for (const [id, meshes] of Object.entries(models.given || {})) given[id] = await build(hands, meshes);
+const brick = new THREE.BoxGeometry(1, 1, 1), coin = new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
+function piece(n) {
+  if (!pieces[n]) {
+    pieces[n] = new THREE.Mesh(brick, new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    pieces[n].matrixAutoUpdate = false;
+    hands.add(pieces[n]);
+  }
+  return pieces[n];
+}
 const pivot = new THREE.Matrix4().makeTranslation(...data.pivot).invert();
 const eye = new THREE.PerspectiveCamera(70, W / H, 0.1, 400), near = new THREE.PerspectiveCamera(70, W / H, 0.05, 20);
 eye.matrixAutoUpdate = false;
@@ -100,6 +112,18 @@ window.draw = (i) => {
   for (const ob of Object.values(cloth)) ob.visible = false;
   for (const p of f.sleeves)
     if (cloth[p.name]) (cloth[p.name].visible = true), cloth[p.name].matrix.copy(matrix(p.cframe)).scale(new THREE.Vector3(...p.size));
+  for (const ob of pieces) ob.visible = false;
+  (f.bits || []).forEach((b, n) => {
+    const ob = piece(n);
+    (ob.visible = true), (ob.geometry = b.round ? coin : brick);
+    ob.material.color.setHex(b.color);
+    ob.matrix.copy(matrix(b.cframe)).scale(new THREE.Vector3(...b.size));
+  });
+  for (const [id, set] of Object.entries(given))
+    for (const [name, ob] of Object.entries(set)) {
+      ob.visible = !!f.given && f.given.id === id && (!f.given.core || f.given.core === name);
+      if (ob.visible) ob.matrix.copy(matrix(f.given.at));
+    }
   for (const [name, ob] of Object.entries(doors)) {
     ob.visible = true;
     if (f.door && f.door.name === name) ob.matrix.copy(matrix(f.door.at)), (ob.matrixWorldNeedsUpdate = true);

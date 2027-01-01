@@ -9,6 +9,7 @@ local HandSounds = harness.shared("HandSounds")
 local Items = harness.shared("Items")
 local Melee = harness.shared("Melee")
 local ReachPose = harness.shared("View/ReachPose")
+local Kneel = harness.shared("View/Kneel")
 local UsePose = harness.shared("View/UsePose")
 local Using = harness.shared("Health/Using")
 local CFrame, Vector3 = harness.CFrame, harness.Vector3
@@ -112,6 +113,39 @@ return {
 			end, 21)
 		end
 	end,
+	["a leg is one's own: seen from above, its knee under the view"] = function()
+		local use, seconds = Using.get("bandage"), 3
+		for zone, side in { leftLeg = -1, rightLeg = 1 } do
+			local pose = UsePose.solve(use, seconds * 0.6, seconds, shapeOf(use), zone)
+			local leg = pose.leg
+			local half = leg.cframe.LookVector * leg.size.Z / 2
+			local boot, knee = leg.cframe.Position + half, leg.cframe.Position - half
+			assert(boot.Z < knee.Z - 1, "it goes away from the eyes")
+			-- Also with the widest view there is, 90 degrees.
+			assert(knee.Y / -knee.Z < -1 and boot.Y / -boot.Z > -0.6, `{knee} {boot}`)
+			assert(knee.X * side > 0 and pose.kneel > 0.95)
+		end
+		assert(UsePose.solve(use, 2, seconds, shapeOf(use), "leftArm").kneel == nil)
+	end,
+
+	["one goes down on a knee softly and comes back, and never looks at one's own chin"] = function()
+		local kneel, last = Kneel.new(), 0
+		for i = 1, 120 do
+			local turn, sinks = Kneel.step(kneel, if i <= 60 then 1 else 0, 0, 0, 1 / 60)
+			assert(math.abs(turn - last) < math.rad(2.6), `{math.deg(turn - last)} degrees in one frame`)
+			last = turn
+			if i == 60 then
+				assert(math.deg(turn) < -25 and math.deg(turn) > -35 and sinks > 1)
+			end
+		end
+		assert(math.abs(last) < math.rad(0.5))
+		kneel.at = 1
+		assert(Kneel.step(kneel, 1, math.rad(-75), 0, 0) == 0)
+		assert(math.rad(-45) + Kneel.step(kneel, 1, math.rad(-45), 0, 0) >= math.rad(-60))
+		local _, sinks = Kneel.step(kneel, 1, 0, 1, 0)
+		assert(sinks == 0, "whoever lies can't go lower")
+	end,
+
 	["a hurt leg or right arm is treated where it is, as smoothly"] = function()
 		for _, id in { "bandage", "tourniquet", "splint", "splint_alu", "medkit_field", "surgery_suture" } do
 			local seconds, use = Items.get(id).medical.time, Using.get(id)

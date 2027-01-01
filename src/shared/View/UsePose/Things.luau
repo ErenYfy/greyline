@@ -129,6 +129,7 @@ Things.kit = {
 			right = right,
 			left = if tray then trayHand else lying.left,
 			leg = if tray then nil else lying.leg,
+			kneel = if tray then nil else lying.kneel,
 			pieces = {},
 			bits = bits,
 			given = given,
