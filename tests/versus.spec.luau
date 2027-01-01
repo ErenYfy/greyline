@@ -122,6 +122,15 @@ return {
 			assert(hit(t) ~= case.safe, `{case.back} s back`)
 		end
 	end,
+	["a body that is gone stops no bullet, not even at once"] = function()
+		local t = start()
+		t.world.pass(0.5)
+		local rewind, body = t.world.load("Rewind"), t.b.Character
+		local from, move = t.root.Position + Vector3.new(0, 0, 20), Vector3.new(0, 0, -40)
+		assert(rewind.cast(t.a.Character, from, from, move, 0.1, {}), "missed him while he was there")
+		body:Destroy()
+		assert(rewind.cast(t.a.Character, from, from, move, 0.1, {}) == nil, "hit what is gone")
+	end,
 	["nothing hangs in the air over somebody who lies down"] = function()
 		local t = start()
 		-- What the pose does in Roblox: all of it on the ground but the root part.
