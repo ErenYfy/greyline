@@ -41,6 +41,14 @@ function Doors.material(prop: string): Material
 	return MATERIALS[prop] or "metal"
 end
 
+-- Why a locked door stays shut, for who tries it: what they have to look for.
+function Doors.why(mains: boolean, key: string?): string
+	if mains then
+		return "No power. The main switch is in the Signal Box"
+	end
+	return if key then `Locked. Needs the {key}` else "Shut"
+end
+
 export type Leaf = { size: { number }, middle: { number } }
 
 function Doors.leaf(prop: string): Leaf?

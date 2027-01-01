@@ -24,7 +24,14 @@ local Validate = require(ReplicatedStorage.Shared.Core.Validate)
 export type View = LobbyLayout.View
 
 -- A squad that is waiting for its raid to leave.
-type Trip = { leavesAt: number, players: number, going: boolean, busy: boolean, late: boolean }
+type Trip = {
+	leavesAt: number,
+	players: number,
+	going: boolean,
+	busy: boolean,
+	late: boolean,
+	running: boolean, -- it had left already: they go after it
+}
 
 local Lobby = {}
 
@@ -130,7 +137,13 @@ local function view(player: Player): View?
 		invites = invites,
 		others = others,
 		queue = if trip and (leaving[me] or not trip.going)
-			then { leavesAt = trip.leavesAt, players = trip.players, going = trip.going, late = trip.late }
+			then {
+				leavesAt = trip.leavesAt,
+				players = trip.players,
+				going = trip.going,
+				late = trip.late,
+				running = trip.running,
+			}
 			else nil,
 		drifter = data and data.drifter,
 		late = squad.late == true,
@@ -334,8 +347,14 @@ local function start(player: Player, late: boolean, drifter: boolean): string?
 		return "Couldn't find a raid. Try again"
 	end
 	squad.raid = raid.id
-	trips[squad] =
-		{ leavesAt = raid.leavesAt, players = Queue.soldiers(raid), going = false, busy = false, late = late }
+	trips[squad] = {
+		leavesAt = raid.leavesAt,
+		players = Queue.soldiers(raid),
+		going = false,
+		busy = false,
+		late = late,
+		running = raid.leavesAt <= os.time(),
+	}
 	-- Someone may have left while the list was being changed.
 	if #inSquad(squad) < #ids and Rosters.leave(raid.id, ids[1]) then
 		release(squad)

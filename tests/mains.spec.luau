@@ -97,6 +97,8 @@ return {
 		table.clear(heard)
 
 		world.ask(s.player, "MainsThrow")
+		-- Who did it learns what it opens, the others only that there is power.
+		assert(string.find(world.last(s.player, "ProgressNews")[1], "Post Office"))
 		assert(type(s.switch:GetAttribute("On")) == "number")
 		local street = world.workspace:FindFirstChild("Street")
 		local glass, broken = street:FindFirstChild("glass_near"), street:FindFirstChild("glass_shot")

@@ -25,7 +25,7 @@ end
 
 local found: { string } = {} -- the models that were looked for
 
-local function screen(soldiers: { any }): (any, (seconds: number) -> ())
+local function screen(soldiers: { any }, lamp: any?, wall: any?): (any, (seconds: number) -> (), any)
 	local frame, clock = instances.signal(), 1000
 	local function shared(path: string): any
 		return setmetatable({ path = path }, {
@@ -49,7 +49,7 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 			GetInstanceAddedSignal = instances.signal,
 			GetInstanceRemovedSignal = instances.signal,
 			GetTagged = function(_, tag)
-				return if tag == "Soldier" then soldiers else {}
+				return if tag == "Soldier" then soldiers elseif tag == "MapLamp" and lamp then { lamp } else {}
 			end,
 		},
 	}
@@ -94,7 +94,18 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 					act()
 				end,
 			},
-			workspace = { CurrentCamera = camera, GetAttribute = function() end },
+			RaycastParams = {
+				new = function()
+					return {}
+				end,
+			},
+			workspace = {
+				CurrentCamera = camera,
+				GetAttribute = function() end,
+				Raycast = function()
+					return wall
+				end,
+			},
 			game = {
 				GetService = function(_, service)
 					return services[service]
@@ -110,7 +121,8 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 	end
 	fakes["./Wear"] = load("Wear")
 	-- In this order, as in src/raid/client.
-	load("Nearby").start()
+	local nearby = load("Nearby")
+	nearby.start()
 	fakes["./Wear"].start()
 	return camera,
 		function(seconds)
@@ -118,7 +130,8 @@ local function screen(soldiers: { any }): (any, (seconds: number) -> ())
 				clock += 0.35
 				frame.fire(0.35)
 			end
-		end
+		end,
+		nearby
 end
 
 local function soldier(away: number): any
@@ -147,6 +160,20 @@ local function pictures(body: any): (number, number)
 end
 
 return {
+	["a burning lamp close by lights the own gun, one far off or behind a wall doesn't"] = function()
+		local function glow(away: number, wall: any?): number
+			local lamp = instances.new("Part", "Lamp")
+			lamp.Position = Vector3.new(0, 10, -away)
+			local light = instances.new("PointLight", "Light", lamp)
+			light.Brightness, light.Range, light.Color = 2, 60, roblox.Color3.new(1, 0.8, 0.5)
+			local _, pass, nearby = screen({}, lamp, wall)
+			pass(1)
+			return (nearby.glow())
+		end
+		local near, far = glow(12), glow(40)
+		assert(near > 0.9 and far > 0 and far < near / 2 and glow(70) == 0)
+		assert(glow(12, { Position = Vector3.new(0, 3, -4) }) == 0)
+	end,
 	["gear keeps its pictures close by and has none far away"] = function()
 		local near, far = soldier(30), soldier(500)
 		local camera, pass = screen({ near, far })
