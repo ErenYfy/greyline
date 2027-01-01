@@ -32,6 +32,7 @@ local FROM: { [string]: string } = {
 	market = "Market",
 	drifter = "Your drifter run",
 	stash = "No room in your stash",
+	mate = "Your squad",
 }
 
 local LEFT, RIGHT_W = 840, 504 -- how wide both sides are
@@ -210,7 +211,16 @@ local function parcels(sheet: Sheet.Sheet, area: Page.Area, view: View)
 			Sheet.box(sheet, x, y, px(5), h, Look.amber)
 		end
 		local left, strip = x + pad + px(4), px(46)
-		Page.word(sheet, left, y, w - px(220), strip, s, FROM[parcel.from], { bold = true })
+		Page.word(
+			sheet,
+			left,
+			y,
+			w - px(220),
+			strip,
+			s,
+			if parcel.who then `From {parcel.who}` else FROM[parcel.from],
+			{ bold = true }
+		)
 		Page.word(
 			sheet,
 			x + w - pad - px(250),

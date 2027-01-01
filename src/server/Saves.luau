@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Belongings = require(ReplicatedStorage.Shared.Economy.Belongings)
 local Builds = require(ReplicatedStorage.Shared.Gunsmith.Builds)
 local Blame = require(ReplicatedStorage.Shared.Raid.Blame)
 local Deals = require(ReplicatedStorage.Shared.Traders.Deals)
@@ -76,6 +77,8 @@ export type Data = {
 	watch: Suspicion.Record, -- what looked like cheating, see server/Guard
 	stamp: number, -- goes up when a save is waited for
 	taken: { string }?, -- in this raid: insured things of theirs somebody else is out with
+	theirs: { Belongings.Theirs }?, -- gear of fallen squad mates they carried out
+	sending: { Belongings.Sending }?, -- and what of it is on its way back
 	away: Away?, -- lost the connection in a raid, see server/Sleepers
 	lost: { Items.Item }, -- things a repair couldn't place; kept for support
 }
