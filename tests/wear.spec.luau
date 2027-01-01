@@ -5,6 +5,7 @@ local Check = harness.shared("Wear/Check")
 local Cloth = harness.shared("Wear/Cloth")
 local Fit = harness.shared("Wear/Fit")
 local Items = harness.shared("Items")
+local Light = harness.shared("Wear/Light")
 local Rules = harness.shared("Wear/Rules")
 local Shapes = harness.shared("Wear/Shapes")
 local Soldier = harness.shared("Wear/Soldier")
@@ -429,5 +430,39 @@ return {
 		assert(table.find(Worn.read(model:GetAttribute("Worn")), "rig_split6"))
 		world.quit(player)
 		assert(model.Parent == nil, "it stayed")
+	end,
+	["everything worn has a light model with the same pieces"] = function()
+		local plain = { head = true, hair = true, beard = true }
+		local thin = { hp_cover_scrim = true } -- a net: fewer triangles would tear it
+		for id, shape in Shapes.all do
+			local light = Light[id]
+			if light == nil then
+				assert(
+					plain[shape.kind] or thin[id],
+					`{id} has no light model: run tools/wear/light.py with --list`
+				)
+				continue
+			end
+			local other = Shapes.get(light)
+			assert(other, `{id}: {light} isn't a worn thing`)
+			assert(Light[light] == light, `{light} isn't its own light model`)
+			local names, count = {}, 0
+			for _, piece in other.pieces do
+				names[piece.name] = piece
+			end
+			for _, piece in shape.pieces do
+				count += 1
+				local same = names[piece.name]
+				assert(same, `{light} has no {piece.name}, {id} does`)
+				assert(
+					(same.size - piece.size).Magnitude < 0.05,
+					`{light} {piece.name} has another size than {id}`
+				)
+			end
+			assert(count == #other.pieces, `{light} has more pieces than {id}`)
+		end
+		for id in Light do
+			assert(Shapes.get(id), `{id} isn't a worn thing any more`)
+		end
 	end,
 }

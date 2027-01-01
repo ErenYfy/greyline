@@ -137,6 +137,25 @@ return {
 		assert(GunSounds.fired("hornet", 0.3) == GunSounds.get("quiet_pistol"))
 		assert(GunSounds.fired("hush", 1) == GunSounds.get("hush"))
 	end,
+	["big rounds have a silenced shot of their own, once it is uploaded"] = function()
+		for set, own in { bolt308 = "quiet_big", fifty = "quiet_huge", bramble = "quiet_45" } do
+			local recording = GunSounds.get(own)
+			local before = recording.shot
+			recording.shot = {}
+			local ordinary = GunSounds.fired(set, 0.3)
+			recording.shot = { "one" }
+			local now = GunSounds.fired(set, 0.3)
+			recording.shot = before
+			assert(now == recording, `{set} doesn't play {own}`)
+			assert(ordinary ~= recording and #ordinary.shot > 0, `{set} would be silent before the upload`)
+		end
+		-- It is as deep as it should be already.
+		assert(
+			GunSounds.pitch("k45_bramble", GunSounds.get("quiet_45"))
+				== GunSounds.pitch("k45_bramble", GunSounds.get("bramble"))
+		)
+		assert(GunSounds.pitch("k45_bramble", GunSounds.get("quiet_pistol")) < 1)
+	end,
 	["a shot changes with the distance and never jumps up as it gets further"] = function()
 		local set = {
 			shot = { "s" },
