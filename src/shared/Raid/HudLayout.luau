@@ -75,6 +75,7 @@ HudLayout.LINE = 76 -- letters that fit in a line of news
 local QUESTS = 5 -- at most this many lines
 local DARK = 0.7 -- seconds before the start that the page takes to go black
 local SLOW = 3 -- seconds of black until it says why
+local MISSING = 1.5 -- the same when something of the street isn't here yet
 local TOP = 58 -- pixels the compass needs, at every size
 
 HudLayout.KEYS = {
@@ -130,6 +131,13 @@ local function prompt(sheet: Sheet.Sheet, view: View, y: number, s: number, text
 	Look.prompt(sheet, view.width / 2, y, s, text, colour)
 end
 
+-- Where one goes and when. It stands still from the waiting page through the black
+-- until the street opens; returns where the next thing can start.
+local function goal(sheet: Sheet.Sheet, view: View, s: number, fade: number?): number
+	local edge = px(ArriveLayout.EDGE, s)
+	return ArriveLayout.title(sheet, edge, px(76, s), view.width - edge * 2, s, view.place, view.when, fade)
+end
+
 local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	-- With a look at the place behind it (client/Outlook).
 	local width, height = view.width, view.height
@@ -137,7 +145,7 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	ArriveLayout.shade(sheet, width, height)
 	local edge = px(ArriveLayout.EDGE, s)
 	local top = px(76, s)
-	local y = ArriveLayout.title(sheet, edge, top, width - edge * 2, s, view.place, view.when)
+	local y = goal(sheet, view, s)
 	if view.practice then
 		y = Look.words(sheet, edge, y + px(10, s), width // 2, s, "Practice raid, nothing counts", {
 			colour = Look.amber,
@@ -209,6 +217,7 @@ local function waiting(sheet: Sheet.Sheet, view: View, s: number)
 	})
 	if left < DARK then
 		Sheet.box(sheet, 0, 0, width, height, { 0, 0, 0 }, left / DARK)
+		goal(sheet, view, s)
 	end
 end
 
@@ -445,8 +454,11 @@ function HudLayout.solve(view: View): Sheet.Sheet
 		if black < 1 then
 			StatusLayout.draw(sheet, view.width, view.height, s, view.status)
 			Sheet.dim(sheet, 1 - black)
-		elseif (view.shut or 0) > SLOW then
-			ArriveLayout.slow(sheet, px(StatusLayout.EDGE, s), view.height, s, view.got, view.all)
+		elseif (view.shut or 0) > (if (view.got or 0) < (view.all or 0) then MISSING else SLOW) then
+			ArriveLayout.slow(sheet, px(ArriveLayout.EDGE, s), view.height, s, view.got, view.all)
+		end
+		if black > 0 then
+			goal(sheet, view, s, 1 - black)
 		end
 		if view.arrived then
 			arrived(sheet, view, s)
