@@ -943,6 +943,8 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 	end
 	local held = rawget(storage, MOCK).values
 	held.Shared, held.Client = path("src/shared"), path("src/client")
+	local first = self.make("Folder", "First", service("ReplicatedFirst"))
+	rawget(first, MOCK).values.Screen = path("src/first/Screen")
 	local remotes = self.make("Folder", "Remotes", storage)
 	self.remotes = remotes
 
@@ -1110,6 +1112,14 @@ function machine.new(options: { width: number, height: number, world: any, me: a
 		end
 		assert(fs.isFile(file), `no module at {base}`)
 		local environment: any = table.clone(shared)
+		-- The loading screen asks for its files the old way.
+		environment.script = {
+			Parent = {
+				WaitForChild = function(_, name: string)
+					return path(`{folder}/{name}`)
+				end,
+			},
+		}
 		environment.require = function(what: any)
 			if type(what) == "table" then
 				return load(what.path)

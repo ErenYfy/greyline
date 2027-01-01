@@ -155,10 +155,9 @@ function clicker.new(seed: number, width: number, height: number, save: Save, mo
 			return solve(...)
 		end
 	end
+	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "hideout")
 	for name in string.gmatch(fs.readFile("src/hideout/client/init.client.luau"), "Client%.(%w+)%)%.start") do
-		if name ~= "Leaving" then
-			m.client(name).start()
-		end
+		m.client(name).start()
 	end
 	self:dress()
 	self:wait(3)
@@ -618,11 +617,10 @@ function clicker.raid(width: number, height: number, models: boolean?): any
 	world.pass(2)
 	local m = machine.new({ width = width, height = height, world = world, me = me, models = models })
 	clicker.body(m)
+	m.game:GetService("ReplicatedFirst"):SetAttribute("Place", "raid")
 	for name in string.gmatch(fs.readFile("src/raid/client/init.client.luau"), "Client%.(%w+)%)%.start") do
-		if name ~= "Leaving" then
-			local told = BESIDE[name]
-			m.client(name).start(told and m.client("RaidHud")[told])
-		end
+		local told = BESIDE[name]
+		m.client(name).start(told and m.client("RaidHud")[told])
 	end
 	return m
 end

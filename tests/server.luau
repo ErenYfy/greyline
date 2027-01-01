@@ -82,6 +82,7 @@ end
 
 function Server.new(together: Shared?): any
 	local shares = together or Server.shared()
+	harness.shared("Raid/Rules").COUNT = 0 -- a spec about the countdown sets its own
 	local world: any = { now = shares.now or 100, sent = {}, players = {}, tasks = {}, trips = {} }
 	world.saved = shares.saved
 	-- Nobody can travel until a spec fills these in.

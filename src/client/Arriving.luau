@@ -98,8 +98,9 @@ local function ground(): number
 	return if root and workspace:Raycast(root.Position, FLOOR, Own.ray()) then 1 else 0
 end
 
--- `waiting` is whether nobody is in the raid yet; then there is no ground.
-function Arriving.start(waiting: (() -> boolean)?)
+-- `waiting` is whether nobody is in the raid yet; then there is no ground. `lit`
+-- is for the hideout: whether the menu is there behind this screen.
+function Arriving.start(waiting: (() -> boolean)?, lit: (() -> boolean)?)
 	local steps: { Step } = {
 		{ words = "Getting your gear", upTo = 0.35, longest = 20, done = gear },
 		{ words = "Unpacking", upTo = 0.65, longest = 15, done = models() },
@@ -112,6 +113,16 @@ function Arriving.start(waiting: (() -> boolean)?)
 			longest = 15,
 			done = function()
 				return if waiting() then 1 else ground()
+			end,
+		})
+	end
+	if lit then
+		table.insert(steps, {
+			words = "Turning on the lights",
+			upTo = 1,
+			longest = 8,
+			done = function()
+				return if lit() then 1 else 0
 			end,
 		})
 	end

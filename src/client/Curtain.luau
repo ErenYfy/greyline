@@ -1,6 +1,6 @@
 --!strict
--- The first moments of a raid stay black behind the name of the place (RaidHud)
--- until what stands around you, your arms and your gun have their pictures. One
+-- From the last second of the waiting (RaidHud) the view is black behind the name
+-- of the place, until what stands around you, your arms and your gun have their pictures. One
 -- who saw a black road and a grey sleeve first would never forget it.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -21,8 +21,12 @@ local SETTLE = 0.8 -- seconds between here and drawn
 local MOST = 10 -- who waits longer gets it as it is
 local BUSY = 25 -- the same while Workspace says `Loading`
 local FADE = 1.1
+local BODY = 20 -- and without a body: then something went wrong, and the page says so
 
 local player = Players.LocalPlayer
+local shutting: (() -> ())? = nil
+local black = 0
+local since = 0 -- when it closed
 
 -- One of each look and shape, the nearest first.
 local function around(at: Vector3): ({ Instance }, { Instance })
@@ -64,6 +68,27 @@ function Curtain.share(since: number, hereSince: number?, longest: number): numb
 	return 1 - math.clamp((since - math.min(opens, longest)) / FADE, 0, 1)
 end
 
+-- How much of it there is now, 1 for all black, and for how many seconds already.
+function Curtain.now(): (number, number)
+	return black, if black > 0 then os.clock() - since else 0
+end
+
+-- The raid begins, and the body comes in a moment: nothing of the empty map is seen.
+function Curtain.expect()
+	if shutting and player.Character == nil then
+		shutting()
+	end
+end
+
+-- Gets what stands around the start while others are still waited for.
+function Curtain.prepare(at: Vector3)
+	task.delay(1.5, function() -- it is only sent from now on
+		local close, later = around(at)
+		ContentProvider:PreloadAsync(close)
+		ContentProvider:PreloadAsync(later)
+	end)
+end
+
 function Curtain.start()
 	local gui = Own.screen("Curtain", 14) -- under the words of the raid
 	gui.Enabled = false
@@ -77,13 +102,21 @@ function Curtain.start()
 	local here: number? = nil -- since when all of it is
 	local turn = 0
 
-	local function close()
-		turn += 1
-		local mine = turn
-		from, here = os.clock(), nil
+	local function shut()
+		if black < 1 then
+			since = os.clock()
+		end
+		from, here, black = os.clock(), nil, 1
 		frame.BackgroundTransparency = 0
 		gui.Enabled = true
 		Input.setShut(true)
+	end
+	shutting = shut
+
+	local function close()
+		turn += 1
+		local mine = turn
+		shut()
 		task.delay(LEAST, function()
 			while workspace:GetAttribute("Loading") == true and os.clock() - from < BUSY do
 				task.wait(0.1)
@@ -120,10 +153,14 @@ function Curtain.start()
 		if not gui.Enabled then
 			return
 		end
-		local longest = if workspace:GetAttribute("Loading") == true then BUSY else MOST
+		local longest = if player.Character == nil
+			then BODY
+			elseif workspace:GetAttribute("Loading") == true then BUSY
+			else MOST
 		local share = Curtain.share(os.clock() - from, here, longest)
+		black = share
 		frame.BackgroundTransparency = 1 - share
-		gui.Enabled = share > 0 and player.Character ~= nil
+		gui.Enabled = share > 0
 		if Input.shut() and (share < 1 or not gui.Enabled) then
 			Input.setShut(false)
 			Net.event("RaidSeen"):FireServer() -- from now on others can hurt you

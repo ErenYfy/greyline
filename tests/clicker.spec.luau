@@ -2,6 +2,7 @@
 -- The whole client on a pretend computer (tests/machine): the lobby's pages
 -- clicked through at random, and what keys and fingers do at the wrong moment.
 local clicker = require("./clicker")
+local roblox = require("@lune/roblox")
 local harness = require("./harness")
 
 local function lobby(width: number, height: number): any
@@ -342,7 +343,14 @@ return {
 		press(c, "back")
 		press(c, "go", "stash")
 		assert(c:where() == "gear")
-		c.m.hear("LobbyState", {
+		-- The real lobby's server knows nothing of this and is not to say otherwise.
+		local hear = c.m.hear
+		c.m.hear = function(name: string, ...)
+			if name ~= "LobbyState" then
+				hear(name, ...)
+			end
+		end
+		hear("LobbyState", {
 			me = 1,
 			leader = 1,
 			squad = { { id = 1, name = "player1", ready = true, away = false } },
@@ -352,6 +360,34 @@ return {
 		})
 		c:step()
 		assert(c:where() == "menu")
+		-- The loading screen of the raid is up from now on, until it fails.
+		local gui = c.m.player.PlayerGui
+		c:wait(1)
+		local way = assert(gui:FindFirstChild("Loading"), "nothing says that they are leaving")
+		local function says(words: string): boolean
+			for _, thing in way:GetDescendants() do
+				if thing:IsA("TextLabel") and string.find(thing.Text, words, 1, true) then
+					return thing.TextTransparency < 0.01
+				end
+			end
+			return false
+		end
+		assert(says("LOWER TOWN") and says("Going to the raid") and not says("longer than usual"))
+		c:wait(15)
+		assert(says("longer than usual"))
+		c.m.hear("TravelNews", { text = "Roblox didn't answer, trying again", try = 2, of = 5 })
+		c:step()
+		assert(says("trying again (2 of 5)") and not says("longer than usual"))
+		c.m.hear("TravelNews", nil)
+		hear("LobbyState", {
+			me = 1,
+			leader = 1,
+			squad = { { id = 1, name = "player1", ready = false, away = false } },
+			invites = {},
+			others = {},
+		})
+		c:step()
+		assert(gui:FindFirstChild("Loading") == nil, "it stays although they don't go")
 	end,
 
 	["the squad stands around you, dressed as they are, until they go"] = function()
@@ -696,6 +732,49 @@ return {
 			end
 		end
 		assert(settings.get().mouse ~= before, "nothing can be changed any more")
+	end,
+
+	["from the countdown to the street nothing of an empty map is seen"] = function()
+		local m = clicker.raid(1920, 1080)
+		wait(m, 1)
+		local gui = m.player.PlayerGui
+		local function says(words: string): boolean
+			for _, thing in gui.Raid:GetDescendants() do
+				if thing:IsA("TextLabel") and thing.Visible and string.find(thing.Text, words, 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+		local function dark(): boolean
+			return gui.Curtain.Enabled
+				and gui.Curtain:FindFirstChildOfClass("Frame").BackgroundTransparency < 0.01
+		end
+		local state: any = { phase = "waiting", exits = {}, squad = { 1 }, here = 2, expected = 2 }
+		m.player.Character:Destroy()
+		m.player.Character = nil
+		state.startsAt, state.at = m.workspace:GetServerTimeNow() + 3, roblox.Vector3.new(0, 3, 0)
+		m.hear("RaidState", state)
+		wait(m, 1)
+		assert(says("Going in") and says("0:02"))
+		wait(m, 2)
+		m.hear(
+			"RaidState",
+			{ phase = "running", exits = {}, squad = { 1 }, here = 2, expected = 2, endsAt = m.now + 900 }
+		)
+		for _ = 1, 30 do
+			m.step(1 / 30)
+			assert(dark(), "an empty map")
+		end
+		assert(not says("longer than usual"))
+		wait(m, 8)
+		assert(dark() and says("longer than usual"), "black, and nobody says why")
+		clicker.body(m)
+		m.step(1 / 30)
+		assert(dark())
+		wait(m, 6)
+		assert(not gui.Curtain.Enabled and not m.client("Input").shut(), "it never opens")
+		assert(not says("longer than usual"))
 	end,
 
 	["no menu opens under the end of a raid"] = function()

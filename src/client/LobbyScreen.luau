@@ -24,6 +24,7 @@ local IntroScreen = require("./IntroScreen")
 local InventoryClient = require("./InventoryClient")
 local InventoryScreen = require("./InventoryScreen")
 local LobbyLayout = require(ReplicatedStorage.Shared.Raid.LobbyLayout)
+local Leaving = require("./Leaving")
 local MailScreen = require("./MailScreen")
 local MarketScreen = require("./MarketScreen")
 local MenuPlace = require("./MenuPlace")
@@ -332,6 +333,7 @@ function LobbyScreen.start()
 		local size = if fits then whole else Vector2.new(Zoom.page(whole.X, whole.Y))
 		-- Leaving for the raid closes everything else.
 		local leaving = view and view.queue and view.queue.going
+		Leaving.set(leaving == true or Returning.going())
 		if leaving or (page and Returning.asked()) then
 			leave()
 			InventoryScreen.close()

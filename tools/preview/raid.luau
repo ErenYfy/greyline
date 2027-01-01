@@ -140,6 +140,18 @@ hud("hud-waiting", {
 		{ name = "Jonas", here = false },
 	},
 }, "#000 url(outlook.png) center/cover")
+hud("hud-counting", {
+	phase = "waiting",
+	here = 12,
+	outlook = 1,
+	now = 100,
+	startsAt = 104,
+	mates = {
+		{ name = "ErenYfy", here = true },
+		{ name = "Mika", here = true },
+		{ name = "Jonas", here = true },
+	},
+}, "#000 url(outlook.png) center/cover")
 hud("hud-arrived", {
 	arrived = 3,
 	name = "ErenYfy",

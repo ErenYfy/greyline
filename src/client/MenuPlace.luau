@@ -218,6 +218,11 @@ function MenuPlace.veil(alone: boolean?): number
 	return dark
 end
 
+-- Nothing lies over it any more.
+function MenuPlace.clear(): boolean
+	return dark == 0
+end
+
 -- Whose stall is meant, or nil for your own place. Returns what is there of it,
 -- for what lies on the table.
 function MenuPlace.stall(id: string?): Folder?
