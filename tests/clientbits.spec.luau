@@ -421,4 +421,24 @@ return {
 		menu:away()
 		assert(light.ClockTime == 14 and light.Brightness == 2, "the hideout's light in the raid")
 	end,
+	["the old map's canal isn't under the streets of the new town"] = function()
+		local Here, Ground = harness.shared("Map/Here"), harness.shared("Map/Ground")
+		local wet: any = nil
+		for along = -900, 900, 10 do
+			for _, at in { Vector3.new(along, Ground.WATER, 0), Vector3.new(0, Ground.WATER, along) } do
+				wet = if Ground.height(at.X, at.Z) < Ground.WATER then at else wet
+			end
+		end
+		assert(wet, "no canal at all")
+		local water = load("Effects/Water", {}, { ["./Pool"] = {}, ["../Sfx"] = {} })
+		assert(water.at(wet))
+		Here.set(function(name)
+			return if name == "Places" then "station_street" else nil
+		end)
+		local there = water.at(wet)
+		Here.set(function()
+			return nil
+		end)
+		assert(not there, "somebody wades through a street")
+	end,
 }

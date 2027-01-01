@@ -34,6 +34,7 @@ Halvard follows `docs/halvard-map-plan.png`. The whole layout (roads, canal, spa
 
 ## Areas that are laid out but not built
 
+- All of this is the old map. It is only built, and only has its edge, grass and canal, when Workspace names no other part in `Places` (`shared/Map/Here`). The new town is a model that stands in the place already.
 - `Map.areas` is what the server builds. `Map.planned` is laid out and checked, but not in the game. `Map.between` holds what lies between the areas and is built too: `Roads` (markings and railway track), `Woods` (forest, hedges, field walls) and `Border` (the fence and signs at the edge, the canal weir).
 - `Shell.luau` writes a building with several floors: outer and inner walls with doors and windows, stairs, and holes in the floor. `Shell.yard` does the open ground.
 - `Wanted.luau` lists models that a layout uses but nobody has made yet, with their size in studs. When you make one, add it to the props and take it off this list.

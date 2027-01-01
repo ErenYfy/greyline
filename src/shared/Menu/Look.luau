@@ -1,6 +1,5 @@
 --!strict
--- The new look, so far only of the main menu, the inventory and what stands
--- over the game in a raid: cold and dark,
+-- The look of every menu and of what stands over the game in a raid: cold and dark,
 -- letters the colour of bone, big enough to read on a laptop. Where you are and
 -- what you can press is filled with bone, amber only says that something waits.
 -- Sizes are pixels at 1920 x 1080; `s` is the screen's scale.

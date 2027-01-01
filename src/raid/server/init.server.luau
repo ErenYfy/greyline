@@ -72,7 +72,7 @@ if workspace:GetAttribute("TestRange") then
 	Range.build()
 elseif workspace:GetAttribute("FirstLook") then
 	FirstLook.build()
-else
+elseif Here.has(Here.OLD) then -- the new town stands in the place already
 	Map.start()
 	Border.start()
 end
