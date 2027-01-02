@@ -22,19 +22,19 @@ local TestGear = {}
 
 TestGear.guns = {
 	{
-		id = "ar556_sentry",
+		id = "dw556_lancer",
 		parts = {
+			{ "barrel", "barrel_lancer_14" },
 			{ "handguard/bottom", "grip_angle_fin" },
 			{ "handguard/left", "tac_light" },
 			{ "handguard/right", "tac_laser" },
 			{ "handguard/left/switch", "sw_pressure" },
-			{ "muzzle", "supp_556" },
+			{ "barrel/muzzle", "supp_556" },
 			{ "pistolgrip", "pg_sentry_ergo" },
 			{ "stock", "stock_ar_lock" },
 			{ "stock/buttpad", "pad_ar_lock" },
 			{ "stock/cheek", "cheek_riser" },
-			{ "charging", "ch_sentry_ext" },
-			{ "optic", "optic_holo_box" },
+			{ "optic", "optic_dot_micro" },
 			{ "magnifier", "optic_mag_3x" },
 			{ "sling", "sling_strap" },
 		},
