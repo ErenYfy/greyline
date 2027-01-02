@@ -38,6 +38,7 @@ local Settings = require(ReplicatedStorage.Shared.Settings)
 local Spare = require("./Spare")
 local Standing = require(ReplicatedStorage.Shared.Raid.Standing)
 local Suspicion = require(ReplicatedStorage.Shared.Suspicion)
+local TestGear = require(ReplicatedStorage.Shared.TestGear)
 local Travel = require("./Travel")
 local Wanted = require(ReplicatedStorage.Shared.Progress.Wanted)
 
@@ -313,6 +314,11 @@ local function prepare(player: Player, data: Data, back: boolean)
 		local marks = Inventory.new("marks", Saves.newUid())
 		marks.count = START_MARKS
 		assert(Inventory.add(stash, marks) == nil, "no room for the first Marks")
+		if workspace:GetAttribute("TestGear") == true then -- only the private test has it
+			for _, wrong in TestGear.give(stash, Saves.newUid) do
+				warn(`[TestGear] {wrong}`)
+			end
+		end
 	end
 	data.person, data.stash = person, stash
 	person.id = "@person"
